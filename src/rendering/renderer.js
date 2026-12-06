@@ -3,6 +3,7 @@ import { drawCar, createTrailState } from "./car-renderer.js";
 import { createSkidLayer } from "./skid-layer.js";
 import { drawRivals } from "./rival-renderer.js";
 import { drawObstacles } from "./obstacle-renderer.js";
+import { drawBrakingMarkers } from "./braking-markers.js";
 import { HudRenderer } from "./hud-renderer.js";
 import {
   drawStartScreen,
@@ -15,7 +16,6 @@ import {
   CAR_HEIGHT,
   CAR_WIDTH,
   CAR_Y_RATIO,
-  ROAD_SAMPLE_STEP,
   SCREENS,
   TRACK_WIDTH,
   getViewportProfile,
@@ -27,7 +27,6 @@ import {
   SKID_LATERAL_VEL_THRESHOLD,
 } from "../constants/index.js";
 import { AERO_MODES } from "../constants/index.js";
-import { isMobile } from "../utils/platform.js";
 const PORTRAIT_SCALE_COMPACT = 0.68;
 const PORTRAIT_SCALE_TABLET = 0.8;
 const CAMERA_SHAKE_SPEED_KMH_SCALE = 17;
@@ -66,7 +65,6 @@ function buildRenderMetrics(width, height) {
       borderWidth: BORDER_WIDTH,
       carHeight: CAR_HEIGHT,
       carWidth: CAR_WIDTH,
-      roadSampleStep: ROAD_SAMPLE_STEP,
       trackWidth: TRACK_WIDTH,
     };
   }
@@ -82,7 +80,6 @@ function buildRenderMetrics(width, height) {
     borderWidth: Math.max(12, Math.min(BORDER_WIDTH, logW * 0.045)),
     carHeight: Math.max(78, Math.min(CAR_HEIGHT, logH * 0.14)),
     carWidth: Math.max(38, Math.min(CAR_WIDTH, logW * 0.12)),
-    roadSampleStep: profile.isCompactWidth || isMobile ? 4 : ROAD_SAMPLE_STEP,
     trackWidth: Math.min(TRACK_WIDTH, logW * 0.86),
   };
 }
@@ -193,6 +190,7 @@ class Renderer {
     if (this._skidLayer) {
       this._skidLayer.drawTo(ctx, gameState, track, metrics, roundedCameraX);
     }
+    drawBrakingMarkers(ctx, gameState, track, metrics);
     drawObstacles(ctx, gameState, track, metrics);
     drawRivals(ctx, gameState, track, metrics);
 

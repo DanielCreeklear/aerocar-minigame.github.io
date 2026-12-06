@@ -1,17 +1,16 @@
 import { Z_RESOLUTION } from "../constants/index.js";
-import { projectTrackPosition } from "./project-track-position.js";
+import { projectDepth, projectTrackPosition } from "./project-track-position.js";
 import { drawFormulaCar } from "./formula-car.js";
-const SCALE_MAX = 1.0;
+const SCALE_MAX = 1;
 const RIVAL_VISIBLE_DZ = 380;
 const RIVAL_VISIBLE_DZ_BEHIND = 300;
 const RIVAL_FADE_RANGE_PX = 70;
 function drawRivals(ctx, gameState, track, metrics) {
   const rivals = gameState.rivals;
   if (!rivals || rivals.length === 0) return;
-  const carY = metrics.carY;
-  const cameraX = (
-    gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ)
-  ).x;
+  const cameraPoint = gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ);
+  const cameraX = cameraPoint.x;
+  const cameraYaw = cameraPoint.yaw ?? 0;
   const visible = [];
   for (const rival of rivals) {
     const projected = projectTrackPosition(
@@ -20,8 +19,8 @@ function drawRivals(ctx, gameState, track, metrics) {
     const { x, y, perspective, dZ, trackPoint } = projected;
     if (dZ >= RIVAL_VISIBLE_DZ || dZ < -RIVAL_VISIBLE_DZ_BEHIND) continue;
     const scale = Math.max(0.08, Math.min(SCALE_MAX, perspective));
-    const roadAngle = Math.atan2(trackPoint.yaw ?? 0, Z_RESOLUTION);
-    const appearScreenY = carY - RIVAL_VISIBLE_DZ;
+    const roadAngle = Math.atan2((trackPoint.yaw ?? 0) - cameraYaw, Z_RESOLUTION);
+    const appearScreenY = projectDepth(RIVAL_VISIBLE_DZ, metrics).y;
     const alpha = Math.min(1, (y - appearScreenY) / RIVAL_FADE_RANGE_PX);
     visible.push({ rival, screenX: x, screenY: y, scale, alpha, roadAngle });
   }

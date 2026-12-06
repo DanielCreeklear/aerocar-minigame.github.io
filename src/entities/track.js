@@ -1,3 +1,4 @@
+import { createSurfaceGrid, getSurfaceType } from "./track-surface-grid.js";
 import {
   CHICANE_CHANCE,
   CHICANE_ENTRY_EXIT_PORTION,
@@ -10,7 +11,6 @@ import {
   CURVE_MIN_LENGTH,
   CURVE_MIN_STRENGTH,
   CURVE_STRENGTH_VARIATION,
-  CURB_HALF,
   DIRECTION_FLIP_CHANCE,
   HAIRPIN_CHANCE,
   HAIRPIN_MIN_LENGTH,
@@ -24,9 +24,7 @@ import {
   RNG_MULTIPLIER,
   STRAIGHT_LENGTH_VARIATION,
   STRAIGHT_MIN_LENGTH,
-  SURFACE_TYPES,
   TIGHT_CURVE_THRESHOLD,
-  TRACK_GRID_CELL_SIZE,
   TRACK_SEED,
   TRACK_TYPES,
   YAW_FACTOR,
@@ -58,10 +56,7 @@ class Track {
     this.lapLength = 0;
     this.seed = TRACK_SEED;
     this.randomState = TRACK_SEED;
-    this.gridData = null;
-    this.gridCols = 0;
-    this.gridRows = 0;
-    this.gridMinX = 0;
+    this.surfaceGrid = null;
 
     this._upcomingPool = [];
     this._upcomingResults = [];
@@ -395,59 +390,10 @@ class Track {
     }
   }
   _buildGrid() {
-    const pts = this.trackData;
-    if (pts.length === 0) return;
-    const cs = TRACK_GRID_CELL_SIZE;
-    const margin = CURB_HALF + cs;
-    let minX = Infinity;
-    let maxX = -Infinity;
-    for (const pt of pts) {
-      if (pt.x < minX) minX = pt.x;
-      if (pt.x > maxX) maxX = pt.x;
-    }
-    this.gridMinX = minX - margin;
-    const gridMaxX = maxX + margin;
-    this.gridCols = Math.ceil((gridMaxX - this.gridMinX) / cs) + 1;
-    this.gridRows = Math.ceil(this.lapLength / cs) + 1;
-    this.gridData = new Uint8Array(this.gridRows * this.gridCols);
-    const cols = this.gridCols;
-    const gMinX = this.gridMinX;
-    for (const pt of pts) {
-      const row = Math.floor(pt.z / cs);
-      if (row >= this.gridRows) continue;
-      const curbColL = Math.max(0, Math.floor((pt.x - CURB_HALF - gMinX) / cs));
-      const curbColR = Math.min(
-        cols - 1,
-        Math.ceil((pt.x + CURB_HALF - gMinX) / cs),
-      );
-      for (let c = curbColL; c <= curbColR; c++) {
-        const idx = row * cols + c;
-        if (this.gridData[idx] === SURFACE_TYPES.GRASS) {
-          this.gridData[idx] = SURFACE_TYPES.CURB;
-        }
-      }
-      const trackColL = Math.max(
-        0,
-        Math.floor((pt.x - PHYSICS_TRACK_HALF - gMinX) / cs),
-      );
-      const trackColR = Math.min(
-        cols - 1,
-        Math.ceil((pt.x + PHYSICS_TRACK_HALF - gMinX) / cs),
-      );
-      for (let c = trackColL; c <= trackColR; c++) {
-        this.gridData[row * cols + c] = SURFACE_TYPES.TRACK;
-      }
-    }
+    this.surfaceGrid = createSurfaceGrid(this.trackData, this.lapLength);
   }
   getSurfaceType(worldX, lapZ) {
-    if (!this.gridData) return SURFACE_TYPES.GRASS;
-    const cs = TRACK_GRID_CELL_SIZE;
-    const row = Math.floor(lapZ / cs);
-    const col = Math.floor((worldX - this.gridMinX) / cs);
-    if (row < 0 || row >= this.gridRows || col < 0 || col >= this.gridCols) {
-      return SURFACE_TYPES.GRASS;
-    }
-    return this.gridData[row * this.gridCols + col];
+    return getSurfaceType(this.surfaceGrid, worldX, lapZ);
   }
   _buildRacingLine() {
     this.racingLine = [];

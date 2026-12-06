@@ -11,7 +11,6 @@ import {
   MIN_CAR_ALPHA,
   RENDER_COLORS,
   CAR_HEADING_VISUAL_SCALE,
-  Z_RESOLUTION,
 } from "../constants/index.js";
 import { drawFormulaCar } from "./formula-car.js";
 
@@ -193,7 +192,9 @@ function drawCar(ctx, gameState, track, metrics, trailState, caches = null) {
   
   
   
-  const roadAngle = Math.atan2(carTrackInfo.yaw ?? 0, Z_RESOLUTION);
+  // The view follows the road tangent, so the player car is already aligned
+  // with the camera's forward axis. Only steering and slip rotate the body.
+  const roadAngle = 0;
   const visualHeading = (gameState.carVisualHeading || 0) * CAR_HEADING_VISUAL_SCALE;
   const steerFactor = Math.min(1, Math.abs(gameState.steerInput || 0) * 1.8);
   const playerInfluence = 0.25 + 0.75 * steerFactor; 

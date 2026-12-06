@@ -5,47 +5,8 @@ import {
   MODE_BUTTON_X_MAX_RATIO,
   MODE_BUTTON_Y_MIN_RATIO,
   PREVENT_DEFAULT_KEYS,
-  STEER_DEADZONE_DEG,
-  STEER_MAX_TILT_DEG,
-  STEER_DEADZONE_MS2,
-  STEER_MAX_TILT_MS2,
 } from "../constants/index.js";
-import { getPhysicsValue } from "../constants/physics-overrides.js";
-import {
-  browserSupportsDeviceOrientation,
-  browserSupportsDeviceMotion,
-  requiresOrientationPermission,
-  requiresMotionPermission,
-  isIOSWithoutPermission,
-  isAndroid,
-  isIOS,
-} from "../utils/platform.js";
-function normalizeTilt(raw) {
-  const sign = Math.sign(raw);
-  const abs = Math.abs(raw);
-  const maxTilt = getPhysicsValue("STEER_MAX_TILT_DEG", STEER_MAX_TILT_DEG);
-  if (abs < STEER_DEADZONE_DEG) return 0;
-  return (
-    sign *
-    Math.min(
-      1,
-      (abs - STEER_DEADZONE_DEG) / (maxTilt - STEER_DEADZONE_DEG),
-    )
-  );
-}
-function normalizeTiltMs2(raw) {
-  const sign = Math.sign(raw);
-  const abs = Math.abs(raw);
-  if (abs < STEER_DEADZONE_MS2) return 0;
-  return (
-    sign *
-    Math.min(
-      1,
-      (abs - STEER_DEADZONE_MS2) / (STEER_MAX_TILT_MS2 - STEER_DEADZONE_MS2),
-    )
-  );
-}
-const ORIENTATION_PROBE_TIMEOUT = 2000;
+import { DeviceSteering } from "./device-steering.js";
 const BOOST_KEYS = [ACTION_KEYS.SPACE, ACTION_KEYS.ENTER, ACTION_KEYS.ARROW_UP];
 const BRAKE_KEYS = [ACTION_KEYS.ARROW_DOWN, ACTION_KEYS.KEY_S];
 const LEFT_KEYS = [ACTION_KEYS.ARROW_LEFT, ACTION_KEYS.KEY_A];
@@ -67,12 +28,12 @@ class InputController {
     this._pointerSteeringActive = false;
     this._pointerSteer = 0;
     this._pressedCodes = new Set();
-    this._lastGyroSteer = null; 
     this._activePointers = new Map();
-    this._iosPermissionRequested = false;
-    this._orientationBound = false;
-    this._motionBound = false;
-    this._gyroscopeActive = false;
+    this.deviceSteering = new DeviceSteering({
+      onChange: () => this._publishSteering(),
+      onUnavailable: () => handlers.onGyroscopeUnavailable?.(),
+      onPermissionChange: (state) => handlers.onGyroPermissionChange?.(state),
+    });
     this._onKeyDown = this._onKeyDown.bind(this);
     this._onKeyUp = this._onKeyUp.bind(this);
     this.bindEvents();
@@ -93,8 +54,6 @@ class InputController {
     };
   }
   isInModeButton(x, y) {
-    
-    
     if (!this.handlers.isRaceActive?.()) return false;
     return (
       x >= this.canvas.width * MODE_BUTTON_X_MIN_RATIO &&
@@ -110,119 +69,8 @@ class InputController {
     const ratios = getInputRatios(this.canvas.width, this.canvas.height);
     return x <= this.canvas.width * ratios.left;
   }
-  _bindDeviceOrientationEvent() {
-    if (this._orientationBound) return;
-    this._orientationBound = true;
-    const probeTimer = setTimeout(() => {
-      if (!this._gyroscopeActive) {
-        this._orientationBound = false;
-      }
-    }, ORIENTATION_PROBE_TIMEOUT);
-    window.addEventListener("deviceorientation", (e) => {
-      if (!this._gyroscopeActive) {
-        clearTimeout(probeTimer);
-        this._gyroscopeActive = true;
-      }
-      const screenAngle =
-        (screen.orientation && screen.orientation.angle) ||
-        window.orientation ||
-        0;
-      let raw;
-      if (screenAngle === 90) {
-        
-        raw = -e.beta;
-      } else if (screenAngle === -90 || screenAngle === 270) {
-        
-        raw = e.beta;
-      } else {
-        
-        
-        raw = e.gamma;
-      }
-      if (raw === null || raw === undefined) return;
-      const steerValue = normalizeTilt(raw);
-      
-      
-      if (steerValue !== this._lastGyroSteer) {
-        this._lastGyroSteer = steerValue;
-        this._publishSteering();
-      }
-    });
-  }
-  _bindDeviceMotionEvent() {
-    if (this._motionBound) return;
-    this._motionBound = true;
-    const probeTimer = setTimeout(() => {
-      if (!this._gyroscopeActive) {
-        this._motionBound = false;
-      }
-    }, ORIENTATION_PROBE_TIMEOUT);
-    window.addEventListener("devicemotion", (e) => {
-      if (!this._gyroscopeActive) {
-        clearTimeout(probeTimer);
-        this._gyroscopeActive = true;
-      }
-      const ag = e.accelerationIncludingGravity;
-      if (!ag) return;
-      const screenAngle =
-        (screen.orientation && screen.orientation.angle) ||
-        window.orientation ||
-        0;
-      let raw;
-      if (screenAngle === 90) {
-        
-        raw = ag.y != null ? -ag.y : 0;
-      } else if (screenAngle === -90 || screenAngle === 270) {
-        
-        raw = ag.y != null ? ag.y : 0;
-      } else {
-        
-        
-        
-        raw = ag.x != null ? (isAndroid ? -ag.x : ag.x) : 0;
-      }
-      const steerValue = normalizeTiltMs2(raw);
-      
-      
-      if (steerValue !== this._lastGyroSteer) {
-        this._lastGyroSteer = steerValue;
-        this._publishSteering();
-      }
-    });
-  }
-  _requestIOSOrientationPermission() {
-    if (this._iosPermissionRequested) return;
-    this._iosPermissionRequested = true;
-    if (requiresMotionPermission) {
-      DeviceMotionEvent.requestPermission()
-        .then((state) => {
-          if (state === "granted") {
-            this._bindDeviceMotionEvent();
-            this.handlers.onGyroPermissionChange?.("granted");
-          } else {
-            this.handlers.onGyroPermissionChange?.("denied");
-          }
-        })
-        .catch(() => {
-          this.handlers.onGyroPermissionChange?.("denied");
-        });
-    } else if (requiresOrientationPermission) {
-      DeviceOrientationEvent.requestPermission()
-        .then((state) => {
-          if (state === "granted") {
-            this._bindDeviceOrientationEvent();
-            this.handlers.onGyroPermissionChange?.("granted");
-          } else {
-            this.handlers.onGyroPermissionChange?.("denied");
-          }
-        })
-        .catch(() => {
-          this.handlers.onGyroPermissionChange?.("denied");
-        });
-    }
-  }
   requestOrientationPermission() {
-    this._requestIOSOrientationPermission();
+    this.deviceSteering.requestPermission();
   }
   resetInputState() {
     this._activePointers.clear();
@@ -234,7 +82,7 @@ class InputController {
     this._pointerSteer = 0;
     this._pressedCodes.clear();
     this._publishHeldActions();
-    this._lastGyroSteer = null;
+    this.deviceSteering.reset();
     this.handlers.onSteerChange(0);
   }
   bindEvents() {
@@ -257,11 +105,12 @@ class InputController {
           steeringActive = true;
           const drag = x - startX;
           if (Math.abs(drag) > dragThreshold) {
-          const dragStrength = Math.min(
-            1,
-            (Math.abs(drag) - dragThreshold) / (fullSteerDrag - dragThreshold),
-          );
-          const value = Math.sign(drag) * dragStrength;
+            const dragStrength = Math.min(
+              1,
+              (Math.abs(drag) - dragThreshold) /
+                (fullSteerDrag - dragThreshold),
+            );
+            const value = Math.sign(drag) * dragStrength;
             if (Math.abs(value) > Math.abs(steerValue)) steerValue = value;
           }
         }
@@ -277,7 +126,7 @@ class InputController {
       "pointerdown",
       (e) => {
         e.preventDefault();
-        this._requestIOSOrientationPermission();
+        this.deviceSteering.requestPermission();
         try {
           this.canvas.setPointerCapture(e.pointerId);
         } catch (_) {}
@@ -340,17 +189,7 @@ class InputController {
         if (document.hidden) this.resetInputState();
       });
     }
-    if (!requiresMotionPermission && !requiresOrientationPermission) {
-      if (isIOSWithoutPermission) {
-        this.handlers.onGyroscopeUnavailable?.();
-      } else if (isAndroid && browserSupportsDeviceOrientation) {
-        this._bindDeviceOrientationEvent();
-      } else if (browserSupportsDeviceMotion) {
-        this._bindDeviceMotionEvent();
-      } else if (browserSupportsDeviceOrientation) {
-        this._bindDeviceOrientationEvent();
-      }
-    }
+    this.deviceSteering.bindAvailableSensor();
     if (typeof history !== "undefined" && history.pushState) {
       history.pushState({ gameActive: true }, "");
       window.addEventListener("popstate", () => {
@@ -417,7 +256,7 @@ class InputController {
       ? keySteer
       : this._pointerSteeringActive
         ? this._pointerSteer
-        : this._lastGyroSteer || 0;
+        : this.deviceSteering.lastValue || 0;
     this.handlers.onSteerChange(steer);
   }
 }

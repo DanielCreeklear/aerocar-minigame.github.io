@@ -4,7 +4,6 @@ export const SPEED_KMH_SCALE = 17;
 export const LATERAL_RENDER_SCALE = 2.3;
 export const CAR_WIDTH = 50;
 export const CAR_HEIGHT = 100;
-export const ROAD_SAMPLE_STEP = 3;
 export const CAR_Y_RATIO = 0.8;
 export const HALF_RATIO = 0.5;
 export const STRAIGHT_STRIPE_LENGTH = 180;

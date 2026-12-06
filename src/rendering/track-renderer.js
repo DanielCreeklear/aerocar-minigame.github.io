@@ -5,12 +5,18 @@ import {
   PHYSICS_TRACK_HALF,
   RENDER_COLORS,
 } from "../constants/index.js";
-import { HORIZON_RATIO, getRoadPerspective } from "./project-track-position.js";
+import {
+  HORIZON_RATIO,
+  MAX_PROJECTION_DISTANCE,
+  getCameraSpaceX,
+  getDistanceAtScreenY,
+  getRoadPerspective,
+} from "./project-track-position.js";
 
 const BARRIER_WIDTH = 14;
 const GRAVEL_WIDTH = 22;
 const CURB_WIDTH = (CURB_HALF - PHYSICS_TRACK_HALF) * LATERAL_RENDER_SCALE;
-const CURB_STRIPE_LENGTH = 28;
+const CURB_STRIPE_LENGTH = 10;
 
 function drawNightBackdrop(ctx, width, height) {
   const horizonY = Math.round(height * HORIZON_RATIO);
@@ -142,25 +148,34 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
   const cameraX = typeof cameraXOpt === "number" ? cameraXOpt : carTrackPoint.x;
   const horizonY = height * HORIZON_RATIO;
   const scanInfo = {};
+  const farthestDistance = Math.min(track.lapLength * 0.42, MAX_PROJECTION_DISTANCE);
 
   drawNightBackdrop(ctx, width, height);
 
-  for (let y = Math.ceil(horizonY / metrics.roadSampleStep) * metrics.roadSampleStep;
-    y < height;
-    y += metrics.roadSampleStep) {
+  for (let y = Math.ceil(horizonY); y < height; y += 1) {
     const isForeground = y > carY;
+    const dZ = Math.min(
+      farthestDistance,
+      getDistanceAtScreenY(y, height, carY),
+    );
     // Rows below the car show the track that has just passed underneath it.
-    const sliceZ = gameState.currentZ + carY - y;
+    const sliceZ = gameState.currentZ + dZ;
     const info = track.getTrackPoint(sliceZ, scanInfo);
     const perspective = getRoadPerspective(y, height, carY);
-    const centerX = width * HALF_RATIO + (info.x - cameraX) * perspective;
+    const localX = getCameraSpaceX(
+      info.x,
+      cameraX,
+      dZ,
+      carTrackPoint.yaw ?? 0,
+    );
+    const centerX = width * HALF_RATIO + localX * perspective;
     const roadWidth = metrics.trackWidth * perspective;
     const halfRoad = roadWidth * HALF_RATIO;
     const curbWidth = CURB_WIDTH * perspective;
     const shoulderWidth = Math.max(1, metrics.borderWidth * 0.8 * perspective);
     const left = centerX - halfRoad;
     const right = centerX + halfRoad;
-    const rowHeight = metrics.roadSampleStep;
+    const rowHeight = 1;
 
     drawBarrier(ctx, left - curbWidth - shoulderWidth, -1, y, rowHeight, perspective, sliceZ, roadWidth);
     drawBarrier(ctx, right + curbWidth + shoulderWidth, 1, y, rowHeight, perspective, sliceZ, roadWidth);

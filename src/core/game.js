@@ -34,6 +34,7 @@ import { SettingsState } from "../menu/states/SettingsState.js";
 import PhysicsSandboxState from "../menu/states/PhysicsSandboxState.js";
 import { setPhysicsValue } from "../constants/physics-overrides.js";
 import { createStateDependencies } from "./state-dependencies.js";
+import { RankingNameInput } from "../ui/ranking-name-input.js";
 const ORIENTATION_POLL_INTERVAL = 50;
 const ORIENTATION_POLL_MAX_MS = 500;
 const STATE_CLASSES = {
@@ -94,60 +95,7 @@ class Game {
         if (this.gameState) this.gameState.rankings = entries;
       })
       .catch(() => {});
-    this._nameInput = document.createElement("input");
-    this._nameInput.type = "text";
-    this._nameInput.maxLength = 8;
-    this._nameInput.autocomplete = "off";
-    this._nameInput.spellcheck = false;
-    this._nameInput.enterKeyHint = "done";
-    this._nameInput.inputMode = "text";
-    this._nameInput.setAttribute("autocapitalize", "characters");
-    this._nameInput.readOnly = true;
-    Object.assign(this._nameInput.style, {
-      position: "fixed",
-      background: "transparent",
-      border: "none",
-      outline: "none",
-      color: "transparent",
-      fontFamily: "'Barlow Condensed', 'Segoe UI', sans-serif",
-      fontWeight: "700",
-      letterSpacing: "4px",
-      textTransform: "uppercase",
-      caretColor: "transparent",
-      display: "none",
-      zIndex: "10",
-      padding: "0",
-      margin: "0",
-    });
-    document.body.appendChild(this._nameInput);
-    this._nameInput.addEventListener("keydown", (e) => {
-      e.stopPropagation();
-      if (e.key === "Enter") {
-        e.preventDefault();
-        const raw = this._nameInput.value
-          .trim()
-          .replace(/[^A-Z0-9]/gi, "")
-          .toUpperCase();
-        const name = raw.substring(0, 8) || "ACE";
-        this._hideNameInput();
-        this.gameState.rankingPhase = "results";
-        this.rankingService
-          .save(name, this.gameState.finalTime)
-          .then(({ rankings, newEntryIndex }) => {
-            this.rankings = rankings;
-            this.gameState.rankings = rankings;
-            this.gameState.newEntryIndex = newEntryIndex;
-          })
-          .catch((err) => {
-            console.error("[Ranking] Failed to save entry:", err);
-          });
-      }
-    });
-    this._nameInput.addEventListener("input", () => {
-      this._nameInput.value = this._nameInput.value
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "");
-    });
+    this.nameInput = new RankingNameInput(this.canvas, (name) => this._saveRankingEntry(name));
     this.input = new InputController(canvas, {
       onBrakeChange: (active) => {
         if (this.gameState.currentScreen === SCREENS.RACE) {
@@ -274,7 +222,7 @@ class Game {
   }
   _handleViewportResize() {
     const vv = typeof window !== "undefined" && window.visualViewport;
-    if (vv && this._nameInput && this._nameInput.style.display !== "none") {
+    if (vv && this.nameInput.isVisible) {
       const keyboardVisible = window.innerHeight - vv.height > 100;
       if (keyboardVisible) {
         this.canvas.style.width = `${this.canvas.width}px`;
@@ -285,7 +233,7 @@ class Game {
     this.canvas.style.width = "";
     this.canvas.style.height = "";
     resizeCanvas(this.canvas);
-    if (this._nameInput && this._nameInput.style.display !== "none") {
+    if (this.nameInput.isVisible) {
       this._showNameInput();
     }
   }
@@ -442,9 +390,7 @@ class Game {
   }
   update(dt) {
     this.gameState.screenAge = (Date.now() - this._screenChangeTime) / 1000;
-    this.gameState.pendingName = this._nameInput
-      ? this._nameInput.value.toUpperCase()
-      : "";
+    this.gameState.pendingName = this.nameInput.value.toUpperCase();
 
     this.stateManager?.update(dt);
     if (this.gameState.currentScreen !== SCREENS.RACE) return;
@@ -470,54 +416,25 @@ class Game {
     }
   }
   _showNameInput() {
-    const cw = this.canvas.width;
-    const ch = this.canvas.height;
-    const isPortrait = ch > cw;
-    const pad = Math.max(20, cw * 0.05);
-    let entryX, entryY, entryW, rowH;
-    if (isPortrait) {
-      const rkY = ch * 0.36;
-      const rkAvail = ch - 40 - (rkY + 14) - 8;
-      rowH = Math.max(24, Math.min(34, rkAvail / 5 - 4));
-      const rkStart = rkY + 14;
-      entryX = pad + 34;
-      entryY = rkStart + 4 * (rowH + 4);
-      entryW = cw - pad * 2 - 34;
-    } else {
-      const divX = Math.round(cw * 0.5);
-      const rightX = divX + 20;
-      const rightW = cw - rightX - pad;
-      const rkAvail = ch - 40 - (pad + 22) - 8;
-      rowH = Math.max(24, Math.min(42, rkAvail / 5 - 4));
-      const rkStart = pad + 22;
-      entryX = rightX + 34;
-      entryY = rkStart + 4 * (rowH + 4);
-      entryW = rightW - 34;
-    }
-
-    const fs = Math.max(16, Math.min(22, cw * 0.022));
-    Object.assign(this._nameInput.style, {
-      left: `${Math.round(entryX)}px`,
-      top: `${Math.round(entryY)}px`,
-      width: `${Math.round(entryW)}px`,
-      height: `${Math.round(rowH)}px`,
-      lineHeight: `${Math.round(rowH)}px`,
-      fontSize: `${fs}px`,
-      display: "block",
-    });
-    this._nameInput.value = "";
-    this._nameInput.readOnly = false;
-    setTimeout(() => this._nameInput.focus(), 80);
+    this.nameInput.show();
   }
   _hideNameInput() {
-    if (this._nameInput) {
-      this._nameInput.style.display = "none";
-      this._nameInput.blur();
-      this._nameInput.readOnly = true;
-    }
-
+    this.nameInput.hide();
     this.canvas.style.width = "";
     this.canvas.style.height = "";
+  }
+  _saveRankingEntry(name) {
+    this.gameState.rankingPhase = "results";
+    this.rankingService
+      .save(name, this.gameState.finalTime)
+      .then(({ rankings, newEntryIndex }) => {
+        this.rankings = rankings;
+        this.gameState.rankings = rankings;
+        this.gameState.newEntryIndex = newEntryIndex;
+      })
+      .catch((error) => {
+        console.error("[Ranking] Failed to save entry:", error);
+      });
   }
   start() {
     this.gameLoop.start((dt) => {
