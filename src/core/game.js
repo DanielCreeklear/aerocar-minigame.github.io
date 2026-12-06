@@ -133,7 +133,8 @@ class Game {
       onTelemetryExport: () => this.telemetry.exportJSON(),
       onTelemetryExportCSV: () => this.telemetry.exportCSV(),
       onTelemetryHudToggle: () => this.telemetry.toggleHUD(),
-      isRaceActive: () => this.gameState.currentScreen === SCREENS.RACE,
+      isRaceActive: () =>
+        this.gameState.currentScreen === SCREENS.RACE && !this.gameState.isTutorial,
       onBackToMenu: () => {
         if (this.gameState.currentScreen === SCREENS.RACE) {
           this._setScreen(SCREENS.START);

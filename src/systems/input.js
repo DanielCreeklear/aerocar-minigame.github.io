@@ -95,14 +95,16 @@ class InputController {
       let steeringActive = false;
       const dragThreshold = Math.max(12, this.canvas.width * 0.025);
       const fullSteerDrag = Math.max(dragThreshold + 1, this.canvas.width * 0.14);
+      const raceActive = this.handlers.isRaceActive?.();
       for (const pointer of activePointers.values()) {
         const { x, startX, startY } = pointer;
         if (this.isInModeButton(startX, startY)) continue;
+        if (!raceActive) continue;
         if (this.isInBoostZone(startX)) {
           hasBoost = true;
         } else if (this.isInBrakeZone(startX)) {
           hasBrake = true;
-        } else if (this.handlers.isRaceActive?.()) {
+        } else {
           steeringActive = true;
           const drag = x - startX;
           if (Math.abs(drag) > dragThreshold) {

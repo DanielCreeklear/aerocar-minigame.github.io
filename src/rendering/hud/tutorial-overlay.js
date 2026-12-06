@@ -86,7 +86,13 @@ export function getContinuarButtonRect(step, w, h) {
 
 export function getSkipButtonRect(w, h) {
   const { skipX, skipY, skipW, skipH } = getTutorialLayout({}, w, h);
-  return { x: skipX, y: skipY, w: skipW, h: skipH };
+  const touchPadding = 12;
+  return {
+    x: skipX - touchPadding,
+    y: skipY - touchPadding,
+    w: skipW + touchPadding * 2,
+    h: skipH + touchPadding * 2,
+  };
 }
 
 function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
