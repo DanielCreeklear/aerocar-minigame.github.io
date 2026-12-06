@@ -2,7 +2,7 @@
 import { formatTime } from "../../utils/math.js";
 
 const R4_ACCENT = "#FDB80B";
-const R4_BG = "rgba(26,26,26,0.80)";
+const R4_BG = "rgba(12,14,20,0.72)";
 const R4_SHADOW = "rgba(0,0,0,0.50)";
 const R4_FONT =
   "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
@@ -11,16 +11,13 @@ const R4_MONO = "'Courier New',monospace";
 function drawLapPanel(ctx, gameState, width, height) {
   const margin = Math.max(8, Math.min(14, width * 0.022));
   const panelW = Math.max(130, Math.min(200, width * 0.32));
-  const panelH = Math.max(76, Math.min(110, height * 0.17));
+  const panelH = Math.max(78, Math.min(94, height * 0.11));
   const x = width - panelW - margin;
   const y = margin;
 
   ctx.save();
 
-  ctx.fillStyle = R4_SHADOW;
-  ctx.fillRect(x + 4, y + 4, panelW, panelH);
-
-  ctx.fillStyle = R4_BG;
+  ctx.fillStyle = "rgba(12,14,20,0.72)";
   ctx.fillRect(x, y, panelW, panelH);
 
   ctx.fillStyle = R4_ACCENT;
@@ -47,7 +44,7 @@ function drawLapPanel(ctx, gameState, width, height) {
     : `POS ${gameState.racePosition || 1}/${fieldSize}`;
   ctx.fillText(positionLabel, right, y + 5);
 
-  const timeSz = Math.max(18, Math.min(28, panelH * 0.32));
+  const timeSz = Math.max(18, Math.min(25, panelH * 0.29));
   ctx.font = `italic bold ${timeSz}px ${R4_MONO}`;
   ctx.fillStyle = "#FFFFFF";
   ctx.textAlign = "right";

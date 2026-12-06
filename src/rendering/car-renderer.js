@@ -12,7 +12,7 @@ import {
   RENDER_COLORS,
   CAR_HEADING_VISUAL_SCALE,
 } from "../constants/index.js";
-import { drawFormulaCar } from "./formula-car.js";
+import { drawProjectedCar } from "./projected-car.js";
 
 const TRAIL_MAX = 10;
 const TRAIL_SPEED_THRESHOLD = 250 / 17;
@@ -129,12 +129,6 @@ function drawDustCloud(ctx, gameState, drawX, drawY, carWidth, carHeight) {
     ctx.globalAlpha = 1.0;
   }
 }
-function drawCarBody(ctx, gameState, metrics) {
-  const isModeZ = gameState.aeroMode === AERO_MODES.Z;
-  const bodyColor = isModeZ ? RENDER_COLORS.modeZ : RENDER_COLORS.red;
-  const accentColor = isModeZ ? RENDER_COLORS.modeZLight : RENDER_COLORS.white;
-  drawFormulaCar(ctx, metrics.carWidth, metrics.carHeight, bodyColor, accentColor);
-}
 function drawBoostFlame(ctx, gameState, metrics, caches = null) {
   if (!gameState.isBoosting || gameState.battery <= 0) return;
   const { carWidth, carHeight } = metrics;
@@ -222,15 +216,31 @@ function drawCar(ctx, gameState, track, metrics, trailState, caches = null) {
     _drawSpray(ctx, drawX, drawY, carWidth, carHeight);
   }
 
+  const isModeZ = gameState.aeroMode === AERO_MODES.Z;
+  const lateralOffset = gameState.lateralOffset || 0;
+  const bodyAlpha = gameState.isGameOver
+    ? 1
+    : Math.max(MIN_CAR_ALPHA, 1 - (gameState.currentSlip || 0) * CAR_SLIP_ALPHA_FACTOR);
+  drawProjectedCar(ctx, {
+    gameState,
+    track,
+    metrics,
+    cameraX: carTrackInfo.x,
+    cameraYaw: carTrackInfo.yaw ?? 0,
+    carZ: gameState.currentZ,
+    lateralOffset,
+    heading: totalAngle,
+    bodyColor: isModeZ ? RENDER_COLORS.modeZ : RENDER_COLORS.red,
+    accentColor: isModeZ ? RENDER_COLORS.modeZLight : RENDER_COLORS.white,
+    alpha: bodyAlpha,
+    screenOffsetX:
+      drawX - (width * HALF_RATIO + lateralOffset * LATERAL_RENDER_SCALE),
+    screenOffsetY: drawY - height * CAR_Y_RATIO,
+  });
+
   ctx.save();
   ctx.translate(drawX, drawY);
-  if (!gameState.isGameOver) {
-    const slip = gameState.currentSlip || 0;
-    ctx.globalAlpha = Math.max(MIN_CAR_ALPHA, 1 - slip * CAR_SLIP_ALPHA_FACTOR);
-  }
   ctx.rotate(totalAngle);
-  drawCarBody(ctx, gameState, { carWidth, carHeight });
-  ctx.globalAlpha = 1.0;
   drawBoostFlame(ctx, gameState, { carWidth, carHeight }, caches);
   ctx.restore();
 }

@@ -26,11 +26,13 @@ function createSurfaceGrid(trackData, lapLength) {
     const row = Math.floor(point.z / cellSize);
     if (row >= gridRows) continue;
 
-    const curbLeft = Math.max(0, Math.floor((point.x - CURB_HALF - gridMinX) / cellSize));
-    const curbRight = Math.min(gridCols - 1, Math.ceil((point.x + CURB_HALF - gridMinX) / cellSize));
-    for (let col = curbLeft; col <= curbRight; col += 1) {
-      const index = row * gridCols + col;
-      if (data[index] === SURFACE_TYPES.GRASS) data[index] = SURFACE_TYPES.CURB;
+    if (Math.abs(point.rawCurve ?? point.curve ?? 0) > 0.001) {
+      const curbLeft = Math.max(0, Math.floor((point.x - CURB_HALF - gridMinX) / cellSize));
+      const curbRight = Math.min(gridCols - 1, Math.ceil((point.x + CURB_HALF - gridMinX) / cellSize));
+      for (let col = curbLeft; col <= curbRight; col += 1) {
+        const index = row * gridCols + col;
+        if (data[index] === SURFACE_TYPES.GRASS) data[index] = SURFACE_TYPES.CURB;
+      }
     }
 
     const trackLeft = Math.max(0, Math.floor((point.x - PHYSICS_TRACK_HALF - gridMinX) / cellSize));

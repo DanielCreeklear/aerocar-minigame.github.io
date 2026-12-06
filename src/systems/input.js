@@ -12,6 +12,7 @@ const BRAKE_KEYS = [ACTION_KEYS.ARROW_DOWN, ACTION_KEYS.KEY_S];
 const LEFT_KEYS = [ACTION_KEYS.ARROW_LEFT, ACTION_KEYS.KEY_A];
 const RIGHT_KEYS = [ACTION_KEYS.ARROW_RIGHT, ACTION_KEYS.KEY_D];
 const CONTROL_KEYS = [...BOOST_KEYS, ...BRAKE_KEYS, ...LEFT_KEYS, ...RIGHT_KEYS];
+const KEY_STEER_STRENGTH = 0.72;
 
 function hasPressedKey(pressedCodes, keys) {
   return keys.some((code) => pressedCodes.has(code));
@@ -70,7 +71,7 @@ class InputController {
     return x <= this.canvas.width * ratios.left;
   }
   requestOrientationPermission() {
-    this.deviceSteering.requestPermission();
+    return this.deviceSteering.requestPermission();
   }
   resetInputState() {
     this._activePointers.clear();
@@ -251,7 +252,7 @@ class InputController {
     const leftPressed = hasPressedKey(this._pressedCodes, LEFT_KEYS);
     const rightPressed = hasPressedKey(this._pressedCodes, RIGHT_KEYS);
     const hasSteeringKey = leftPressed || rightPressed;
-    const keySteer = Number(rightPressed) - Number(leftPressed);
+    const keySteer = (Number(rightPressed) - Number(leftPressed)) * KEY_STEER_STRENGTH;
     const steer = hasSteeringKey
       ? keySteer
       : this._pointerSteeringActive

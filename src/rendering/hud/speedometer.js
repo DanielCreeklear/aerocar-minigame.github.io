@@ -1,7 +1,5 @@
 const SPEEDOMETER_MAX_KMH = 399;
 const R4_ACCENT = "#FDB80B";
-const R4_BG = "rgba(26,26,26,0.80)";
-const R4_SHADOW = "rgba(0,0,0,0.50)";
 const R4_FONT =
   "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
 const R4_MONO = "'Courier New',monospace";
@@ -15,25 +13,23 @@ function drawSpeedometer(
 ) {
   const shownSpeed = Math.round(displayedSpeedKmh);
   const ratio = Math.min(1, displayedSpeedKmh / SPEEDOMETER_MAX_KMH);
-  const panelW = Math.max(110, Math.min(170, width * 0.28));
-  const panelH = Math.max(80, Math.min(110, height * 0.17));
+  const panelW = Math.max(112, Math.min(138, width * 0.13));
+  const panelH = 72;
   const margin = Math.max(8, Math.min(16, width * 0.025));
   const x = width - panelW - margin;
   const y = height - panelH - margin - touchReserve;
   ctx.save();
-  ctx.fillStyle = R4_SHADOW;
-  ctx.fillRect(x + 4, y + 4, panelW, panelH);
-  ctx.fillStyle = R4_BG;
+  ctx.fillStyle = "rgba(12,14,20,0.72)";
   ctx.fillRect(x, y, panelW, panelH);
   ctx.fillStyle = R4_ACCENT;
   ctx.fillRect(x, y, 3, panelH);
-  const speedSz = Math.max(36, Math.min(52, panelH * 0.58));
+  const speedSz = 42;
   ctx.font = `italic bold ${speedSz}px ${R4_MONO}`;
   ctx.fillStyle = "#FFFFFF";
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
   ctx.fillText(`${shownSpeed}`, x + panelW - 8, y + 6);
-  const unitSz = Math.max(10, Math.min(13, panelH * 0.14));
+  const unitSz = 10;
   ctx.font = `italic bold ${unitSz}px ${R4_FONT}`;
   ctx.fillStyle = R4_ACCENT;
   ctx.textAlign = "right";

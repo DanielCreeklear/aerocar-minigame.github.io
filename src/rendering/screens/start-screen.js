@@ -173,6 +173,11 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     const rkAvail = h - 40 - (pad + 22) - 8;
     const rowH = Math.max(24, Math.min(42, rkAvail / 5 - 4));
     drawRankList(ctx, rightX, pad + 22, rightW, rowH, rankings, 5);
+
+    const mapY = pad + (rankings.length ? 230 : 122);
+    const mapH = Math.max(120, h - mapY - 74);
+    sectionHeader(ctx, rightX, mapY, rightW, "CIRCUITO");
+    drawMinimap(ctx, rightX, mapY + 12, rightW, mapH, track);
   }
   bottomBar(ctx, w, h, [
     { icon: "△", label: "CONFIG" },

@@ -189,8 +189,11 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
       : "#21232d";
     ctx.fillRect(left, y, roadWidth, rowHeight);
 
-    drawCurb(ctx, left - curbWidth, y, curbWidth, rowHeight, sliceZ, perspective);
-    drawCurb(ctx, right, y, curbWidth, rowHeight, sliceZ, perspective);
+    const hasCornerCurb = Math.abs(info.rawCurve ?? info.curve ?? 0) > 0.001;
+    if (hasCornerCurb) {
+      drawCurb(ctx, left - curbWidth, y, curbWidth, rowHeight, sliceZ, perspective);
+      drawCurb(ctx, right, y, curbWidth, rowHeight, sliceZ, perspective);
+    }
 
     if (!isForeground && info.marker === "start-finish") {
       const cellWidth = roadWidth / 8;

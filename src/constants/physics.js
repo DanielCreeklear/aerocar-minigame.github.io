@@ -22,7 +22,8 @@ export const MAX_STEER_HEADING = 0.16;
 
 
 export const HEADING_ALIGNMENT_RATE = 0.28;
-export const CENTRIFUGAL_FACTOR = 0.01;
+// The track curve value is yaw change per Z_RESOLUTION units.
+export const CENTRIFUGAL_FACTOR = 0.00016;
 export const CURVE_HEADING_ASSIST = 0.03;
 export const LATERAL_CENTERING_ASSIST = 0.00045;
 export const VISUAL_HEADING_LERP = 0.45;
@@ -56,6 +57,7 @@ export const OFF_TRACK_RESCUE_SPEED_FACTOR = 0.35;
 export const OFF_TRACK_RESCUE_FLASH_DURATION = 5.0;
 export const OFF_TRACK_RESCUE_RETURN_SPEED = 40;
 export const CURB_VZ_DRAG = 0.999;
+export const CURB_GRIP_FACTOR = 0.82;
 export const CAR_HEADING_VISUAL_SCALE = 0.7;
 export const CENTRIFUGAL_SLIDE_CURVE_THRESHOLD = 1.5;
 export const CENTRIFUGAL_SLIDE_DURATION = 2.5;

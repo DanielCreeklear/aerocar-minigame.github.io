@@ -167,7 +167,6 @@ class HudRenderer {
     this._backBtnRect = null;
     
     this._caches = {
-      aeroBadgeCache: new Map(),
       gripWarningCache: new Map(),
       windVignetteCache: {},
       centrifugalGradCache: {},
@@ -180,7 +179,6 @@ class HudRenderer {
     this._backBtnPressed = false;
     this._backBtnRect = null;
     
-    this._caches.aeroBadgeCache.clear();
     this._caches.gripWarningCache.clear();
     this._caches.windVignetteCache = {};
     this._caches.centrifugalGradCache = {};
@@ -218,7 +216,7 @@ class HudRenderer {
     drawLapPanel(ctx, gameState, width, height);
     drawBatteryBar(ctx, gameState, width, height);
     drawSpeedometer(ctx, this.displayedSpeedKmh, width, height, isPortrait, 0);
-    drawAeroBadge(ctx, gameState, width, height, 0, this._caches);
+    drawAeroBadge(ctx, gameState, width, height);
     drawRescueBanner(ctx, gameState, width, height);
     if (isMobile) {
       this._backBtnRect = drawBackButton(ctx, width, height, this._backBtnPressed);

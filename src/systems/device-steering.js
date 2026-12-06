@@ -26,6 +26,7 @@ class DeviceSteering {
     this.orientationBound = false;
     this.motionBound = false;
     this.active = false;
+    this.permissionPromise = null;
   }
 
   bindAvailableSensor() {
@@ -42,17 +43,22 @@ class DeviceSteering {
   }
 
   requestPermission() {
-    if (this.permissionRequested) return;
+    if (this.permissionPromise) return this.permissionPromise;
+    if (this.permissionRequested) return Promise.resolve();
     this.permissionRequested = true;
 
     if (requiresMotionPermission) {
-      this._requestPermission(DeviceMotionEvent, () => this._bindMotion());
+      this.permissionPromise = this._requestPermission(
+        DeviceMotionEvent,
+        () => this._bindMotion(),
+      );
     } else if (requiresOrientationPermission) {
-      this._requestPermission(
+      this.permissionPromise = this._requestPermission(
         DeviceOrientationEvent,
         () => this._bindOrientation(),
       );
     }
+    return this.permissionPromise || Promise.resolve();
   }
 
   reset() {
@@ -60,7 +66,7 @@ class DeviceSteering {
   }
 
   _requestPermission(sensor, bindSensor) {
-    sensor.requestPermission()
+    return sensor.requestPermission()
       .then((state) => {
         if (state === "granted") {
           bindSensor();

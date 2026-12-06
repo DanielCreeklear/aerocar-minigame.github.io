@@ -13,6 +13,7 @@ import {
   OFF_TRACK_RESCUE_RETURN_SPEED,
   OFF_TRACK_DUST_FRAMES,
   CURB_VZ_DRAG,
+  CURB_GRIP_FACTOR,
   CURB_HALF,
   SPIN_TRIGGER_SPEED,
   SPIN_EXIT_SPEED,
@@ -36,6 +37,7 @@ import {
   MAX_OVERDRIVE_FACTOR,
 } from "../../constants/index.js";
 import { getPhysicsValue } from "../../constants/physics-overrides.js";
+import { getCorneringLoad } from "../corner-load.js";
 function updateHeadingAndLateral(
   gameState,
   curvature,
@@ -60,7 +62,7 @@ function updateHeadingAndLateral(
   );
 
   const centrifugalFactorRuntime = getPhysicsValue("CENTRIFUGAL_FACTOR", CENTRIFUGAL_FACTOR);
-  const vxDemand = curvature * vz * centrifugalFactorRuntime;
+  const vxDemand = getCorneringLoad(curvature, vz, centrifugalFactorRuntime);
 
   const baseGrip = lateralFriction + (aeroGripFactor || 0) * vz;
   const safeBaseGrip = Math.max(0.001, Number.isFinite(baseGrip) ? baseGrip : 0.001);
@@ -175,7 +177,8 @@ function integrateLateralState(
   const lateralFriction =
     surfaceType === SURFACE_TYPES.GRASS
       ? OFF_TRACK_LATERAL_FRICTION
-      : strategy.lateralFriction;
+      : strategy.lateralFriction *
+        (surfaceType === SURFACE_TYPES.CURB ? CURB_GRIP_FACTOR : 1);
   const offTrack = surfaceType === SURFACE_TYPES.GRASS;
   const effectiveCurvatureForLateral = offTrack ? 0 : curvature;
   if (offTrack) {

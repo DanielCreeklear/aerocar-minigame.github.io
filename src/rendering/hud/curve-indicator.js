@@ -8,8 +8,9 @@ function drawCurveIndicator(ctx, gameState, width) {
   if (absCurve < 0.0005) return;
   const intensity = clamp(absCurve / 12, 0, 1);
   const speed = gameState.speed || 0;
+  const distance = gameState.distanceToUpcomingCurve || 0;
   const brakeNow =
-    gameState.distanceToUpcomingCurve < 1200 &&
+    distance < 1600 &&
     shouldBrakeForCurve(speed, absCurve, gameState.aeroMode);
   const arrow = curve > 0 ? ">>" : "<<";
   let color;
@@ -37,11 +38,16 @@ function drawCurveIndicator(ctx, gameState, width) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(arrow, width * 0.5, HUD_LAYOUT.curveIndicatorY);
-  if (brakeNow) {
-    ctx.font = `700 ${Math.max(11, Math.round(fontSize * 0.34))}px ${HUD_FONTS.family}`;
-    ctx.fillStyle = HUD_COLORS.curveHard;
-    ctx.fillText("FREAR", width * 0.5, HUD_LAYOUT.curveIndicatorY + fontSize * 0.62);
-  }
+  ctx.font = `700 ${Math.max(10, Math.round(fontSize * 0.32))}px ${HUD_FONTS.family}`;
+  ctx.fillStyle = brakeNow ? HUD_COLORS.curveHard : "rgba(255,255,255,0.78)";
+  const distanceCue = Number.isFinite(distance)
+    ? `CURVA ${Math.round(distance / 100) * 100}`
+    : "CURVA";
+  ctx.fillText(
+    brakeNow ? "FREAR AGORA" : distanceCue,
+    width * 0.5,
+    HUD_LAYOUT.curveIndicatorY + fontSize * 0.62,
+  );
   ctx.restore();
   if (gameState && gameState._tutorialHighlight) delete gameState._tutorialHighlight;
 }

@@ -35,6 +35,7 @@ import PhysicsSandboxState from "../menu/states/PhysicsSandboxState.js";
 import { setPhysicsValue } from "../constants/physics-overrides.js";
 import { createStateDependencies } from "./state-dependencies.js";
 import { RankingNameInput } from "../ui/ranking-name-input.js";
+import { IosTapOverlay } from "../ui/ios-tap-overlay.js";
 const ORIENTATION_POLL_INTERVAL = 50;
 const ORIENTATION_POLL_MAX_MS = 500;
 const STATE_CLASSES = {
@@ -73,8 +74,6 @@ class Game {
     this._screenChangeTime = Date.now();
     this._gyroscopeWarning = false;
     this._iosPermissionStatus = isMobile && requiresOrientationPermission ? "prompt" : null;
-
-    this._justGrantedGyroPermission = false;
 
     try {
       this._settingsDifficulty = parseInt(localStorage.getItem("cfg_difficulty") ?? "1", 10);
@@ -154,29 +153,13 @@ class Game {
         this._updateIosTapOverlay();
       },
     });
-    this._iosTapOverlay = document.createElement("button");
-    this._iosTapOverlay.type = "button";
-    this._iosTapOverlay.setAttribute("aria-hidden", "true");
-    Object.assign(this._iosTapOverlay.style, {
-      position: "fixed",
-      top: "0",
-      left: "0",
-      width: "100%",
-      height: "100%",
-      background: "transparent",
-      border: "none",
-      outline: "none",
-      padding: "0",
-      margin: "0",
-      cursor: "pointer",
-      display: "none",
-      zIndex: "5",
-      WebkitTapHighlightColor: "transparent",
+    this.iosTapOverlay = new IosTapOverlay(this.canvas, {
+      requestPermission: () => this.input.requestOrientationPermission(),
+      onTap: (x, y) => {
+        this.stateManager?.onPointerDown(x, y);
+        requestAnimationFrame(() => this.stateManager?.onPointerUp(x, y));
+      },
     });
-    document.body.appendChild(this._iosTapOverlay);
-    this._iosTapOverlay.addEventListener("click", (e) =>
-      this._handleIosTapOverlayClick(e),
-    );
     this._handleViewportResize = this._handleViewportResize.bind(this);
     window.addEventListener("resize", this._handleViewportResize);
     window.addEventListener("orientationchange", () => {
@@ -251,62 +234,10 @@ class Game {
     this._updateIosTapOverlay();
   }
   _updateIosTapOverlay() {
-    if (!this._iosTapOverlay) return;
     const show =
       this._iosPermissionStatus === "prompt" &&
       this.gameState?.currentScreen === SCREENS.START;
-    this._iosTapOverlay.style.display = show ? "block" : "none";
-  }
-  _handleIosTapOverlayClick(e) {
-    this._iosTapOverlay.style.display = "none";
-    const rect = this.canvas.getBoundingClientRect();
-    const scaleX = rect.width ? this.canvas.width / rect.width : 1;
-    const scaleY = rect.height ? this.canvas.height / rect.height : 1;
-    const cx = Math.max(
-      0,
-      Math.min(this.canvas.width, (e.clientX - rect.left) * scaleX),
-    );
-    const cy = Math.max(
-      0,
-      Math.min(this.canvas.height, (e.clientY - rect.top) * scaleY),
-    );
-    const forwardClick = () => {
-      this.stateManager?.onPointerDown(cx, cy);
-      requestAnimationFrame(() => this.stateManager?.onPointerUp(cx, cy));
-    };
-    if (requiresMotionPermission) {
-      DeviceMotionEvent.requestPermission()
-        .then((state) => {
-          if (state === "granted") this._justGrantedGyroPermission = true;
-          const status = state === "granted" ? "granted" : "denied";
-          this._iosPermissionStatus = status;
-          if (this.gameState) this.gameState.iosPermissionStatus = status;
-          if (state === "granted") this.input._bindDeviceMotionEvent();
-          forwardClick();
-        })
-        .catch(() => {
-          this._iosPermissionStatus = "denied";
-          if (this.gameState) this.gameState.iosPermissionStatus = "denied";
-          forwardClick();
-        });
-    } else if (requiresOrientationPermission) {
-      DeviceOrientationEvent.requestPermission()
-        .then((state) => {
-          if (state === "granted") this._justGrantedGyroPermission = true;
-          const status = state === "granted" ? "granted" : "denied";
-          this._iosPermissionStatus = status;
-          if (this.gameState) this.gameState.iosPermissionStatus = status;
-          if (state === "granted") this.input._bindDeviceOrientationEvent();
-          forwardClick();
-        })
-        .catch(() => {
-          this._iosPermissionStatus = "denied";
-          if (this.gameState) this.gameState.iosPermissionStatus = "denied";
-          forwardClick();
-        });
-    } else {
-      forwardClick();
-    }
+    this.iosTapOverlay?.setVisible(show);
   }
   reset(initialScreen = SCREENS.START) {
     this._screenChangeTime = Date.now();

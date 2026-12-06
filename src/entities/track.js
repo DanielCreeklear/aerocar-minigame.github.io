@@ -1,30 +1,14 @@
 import { createSurfaceGrid, getSurfaceType } from "./track-surface-grid.js";
+import { generateTrackSegments } from "./track-generation.js";
 import {
-  CHICANE_CHANCE,
   CHICANE_ENTRY_EXIT_PORTION,
-  CHICANE_LENGTH,
-  CHICANE_MIN_STRENGTH,
-  CHICANE_STRENGTH_VARIATION,
   CURVE_ENTRY_EXIT_PORTION,
   CURVE_PHASE,
-  CURVE_LENGTH_VARIATION,
-  CURVE_MIN_LENGTH,
-  CURVE_MIN_STRENGTH,
-  CURVE_STRENGTH_VARIATION,
-  DIRECTION_FLIP_CHANCE,
-  HAIRPIN_CHANCE,
-  HAIRPIN_MIN_LENGTH,
-  HAIRPIN_LENGTH_VARIATION,
-  HAIRPIN_MIN_STRENGTH,
-  HAIRPIN_STRENGTH_VARIATION,
   PHYSICS_TRACK_HALF,
   RACING_LINE_OFFSET_FACTOR,
   RNG_DIVISOR,
   RNG_INCREMENT,
   RNG_MULTIPLIER,
-  STRAIGHT_LENGTH_VARIATION,
-  STRAIGHT_MIN_LENGTH,
-  TIGHT_CURVE_THRESHOLD,
   TRACK_SEED,
   TRACK_TYPES,
   YAW_FACTOR,
@@ -82,69 +66,14 @@ class Track {
     return this.randomState / RNG_DIVISOR;
   }
   init(totalSegments, seed = this.seed) {
-    this.segments.length = 0;
     this.trackData.length = 0;
     this.setSeed(seed);
     this.randomState = this.seed;
-    let zOffset = 0;
-    let turnBalance = 0;
-    for (let i = 1; i <= totalSegments; i++) {
-      const type = this.getSegmentType(i);
-      const isChicane = this.isChicaneSegment();
-      const length = this.getSegmentLength(type, isChicane);
-      const curveStrength = this.getCurveStrength(type, isChicane, turnBalance);
-      if (type === TRACK_TYPES.CURVE) turnBalance += curveStrength;
-      const isHairpin =
-        !isChicane &&
-        type === TRACK_TYPES.CURVE &&
-        Math.abs(curveStrength) >= HAIRPIN_MIN_STRENGTH;
-      const finalLength = isHairpin
-        ? HAIRPIN_MIN_LENGTH + this.random() * HAIRPIN_LENGTH_VARIATION
-        : length;
-      const startZ = zOffset;
-      const endZ = startZ + finalLength;
-      const entryPortion = isChicane
-        ? CHICANE_ENTRY_EXIT_PORTION
-        : CURVE_ENTRY_EXIT_PORTION;
-      const isCurve = type === TRACK_TYPES.CURVE;
-      const entryBoundary = isCurve
-        ? startZ + finalLength * entryPortion
-        : startZ;
-      const exitBoundary = isCurve ? endZ - finalLength * entryPortion : endZ;
-      const apexZ = (entryBoundary + exitBoundary) / 2;
-      const direction =
-        curveStrength > 0 ? "right" : curveStrength < 0 ? "left" : "none";
-      let classification;
-      if (!isCurve) {
-        classification = "straight";
-      } else if (isHairpin) {
-        classification = "hairpin";
-      } else if (isChicane) {
-        classification = "chicane";
-      } else if (Math.abs(curveStrength) >= TIGHT_CURVE_THRESHOLD) {
-        classification = "tight-curve";
-      } else {
-        classification = "fast-curve";
-      }
-      this.segments.push({
-        index: i,
-        type,
-        length: finalLength,
-        startZ,
-        endZ,
-        curveStrength,
-        isChicane,
-        isHairpin,
-        direction,
-        classification,
-        entryBoundary,
-        exitBoundary,
-        apexZ,
-      });
-      zOffset = endZ;
-    }
-    this.totalDistance = zOffset;
-    this.lapLength = zOffset;
+    const generated = generateTrackSegments(totalSegments, () => this.random());
+    this.segments.length = 0;
+    this.segments.push(...generated.segments);
+    this.totalDistance = generated.distance;
+    this.lapLength = generated.distance;
     const pointCount = this.getPointCount();
     let currentX = 0;
     let currentYaw = 0;
@@ -169,40 +98,6 @@ class Track {
     this._markModeXZones();
     this._buildGrid();
     this._buildRacingLine();
-  }
-  getSegmentType(index) {
-    return index % 2 !== 0 ? TRACK_TYPES.STRAIGHT : TRACK_TYPES.CURVE;
-  }
-  isChicaneSegment() {
-    return this.random() < CHICANE_CHANCE;
-  }
-  getSegmentLength(type, isChicane) {
-    if (isChicane) return CHICANE_LENGTH;
-    if (type === TRACK_TYPES.STRAIGHT) {
-      return STRAIGHT_MIN_LENGTH + this.random() * STRAIGHT_LENGTH_VARIATION;
-    }
-    return CURVE_MIN_LENGTH + this.random() * CURVE_LENGTH_VARIATION;
-  }
-  getCurveStrength(type, isChicane, turnBalance) {
-    if (type !== TRACK_TYPES.CURVE) return 0;
-    let dir = turnBalance > 0 ? -1 : 1;
-    if (this.random() < DIRECTION_FLIP_CHANCE) dir *= -1;
-    const isHairpin = !isChicane && this.random() < HAIRPIN_CHANCE;
-    if (isHairpin) {
-      return (
-        (HAIRPIN_MIN_STRENGTH + this.random() * HAIRPIN_STRENGTH_VARIATION) *
-        dir
-      );
-    }
-    if (isChicane) {
-      return (
-        (CHICANE_MIN_STRENGTH + this.random() * CHICANE_STRENGTH_VARIATION) *
-        dir
-      );
-    }
-    return (
-      (CURVE_MIN_STRENGTH + this.random() * CURVE_STRENGTH_VARIATION) * dir
-    );
   }
   getPointCount() {
     return Math.max(2, Math.floor(this.lapLength / Z_RESOLUTION));
