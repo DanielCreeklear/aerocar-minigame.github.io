@@ -24,7 +24,7 @@ const HighDownforceMode = {
   drag: VZ_DRAG_MODE_Z,
   maxVz: VZ_MAX_MODE_Z,
   lateralFriction: LATERAL_FRICTION_GRIP_Z,
-  aeroGripFactor: 0.024,
+  aeroGripFactor: 0.01,
   understeerFactor: 0.08,
 };
 function getAeroStrategy(aeroMode) {

@@ -258,7 +258,7 @@ export default class PhysicsSandboxState extends GameState {
     return [
       { key: 'LATERAL_FRICTION_GRIP_X', label: 'Grip X', min: 0.1, max: 1.4, default: 0.82, step: 0.01 },
       { key: 'LATERAL_FRICTION_GRIP_Z', label: 'Grip Z', min: 0.1, max: 1.4, default: 0.97, step: 0.01 },
-      { key: 'CENTRIFUGAL_FACTOR', label: 'Corner Load', min: 0.00008, max: 0.00072, default: 0.00052, step: 0.00002 },
+      { key: 'CENTRIFUGAL_FACTOR', label: 'Corner Load', min: 0.00008, max: 0.0009, default: 0.00068, step: 0.00002 },
       { key: 'CENTRIFUGAL_DRIFT_BUILD_RATE', label: 'Drift Build', min: 0.1, max: 2.0, default: 1.2, step: 0.1 },
       { key: 'DRIFT_RECOVERY_RATE', label: 'Drift Recover', min: 0.01, max: 1.0, default: 0.15, step: 0.01 },
       { key: 'VZ_MAX_MODE_X', label: 'Max Speed X', min: 8, max: 40, default: 23, step: 0.5 },

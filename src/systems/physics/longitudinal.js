@@ -8,7 +8,6 @@ import {
   MANUAL_BRAKE_DECEL_SOFT,
   BRAKE_RAMP_RATE,
   OFF_TRACK_ACCEL_FACTOR,
-  OVERSPEED_DRAG,
   BOOST_BATTERY_DRAIN,
 } from "../../constants/index.js";
 import { getPhysicsValue } from "../../constants/physics-overrides.js";
@@ -26,7 +25,6 @@ function computeForwardVelocity(gameState, dt, strategy) {
   const boostMin = getPhysicsValue("BOOST_MIN_EFFECT", BOOST_MIN_EFFECT);
   const boostSlipFactor = getPhysicsValue("BOOST_SLIP_EFFECT_FACTOR", BOOST_SLIP_EFFECT_FACTOR);
   const offTrackAccelFactor = getPhysicsValue("OFF_TRACK_ACCEL_FACTOR", OFF_TRACK_ACCEL_FACTOR);
-  const overspeedDrag = getPhysicsValue("OVERSPEED_DRAG", OVERSPEED_DRAG);
 
   let vz = gameState.speed || 0;
   if (!gameState.isSpinning) {
@@ -67,10 +65,6 @@ function computeForwardVelocity(gameState, dt, strategy) {
     gameState.brakeRamp = 0;
   }
   
-  const maxVzActive = strategy.name === 'X' ? (maxX ?? strategy.maxVz) : (maxZ ?? strategy.maxVz);
-  if (vz > maxVzActive) {
-    vz = maxVzActive + (vz - maxVzActive) * Math.pow(overspeedDrag, dt);
-  }
   return Math.max(0, vz);
 }
 export { computeForwardVelocity };

@@ -201,11 +201,7 @@ function integrateLateralState(
     curvature,
   );
 
-  const effectiveCurvature = Math.abs(curvature) || 0;
-  const overDrive = effectiveCurvature > 0.0005 ? (gameState.overDriveFactor || 0) : 0;
-  const nextVz = !offTrack && overDrive > 0
-    ? vzAfterOffTrack * Math.pow(1 - clamp(overDrive * 0.008, 0, 0.008), dt)
-    : vzAfterOffTrack;
+  const nextVz = vzAfterOffTrack;
   const wall = CURB_HALF + OFF_TRACK_MAX_OFFSET_MARGIN;
   let x = rawX;
   if (x > wall) {
