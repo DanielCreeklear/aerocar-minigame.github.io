@@ -62,7 +62,6 @@ export const RENDER_COLORS = {
 export const CAMERA_LOOKAHEAD_Z = 300; 
 export const CAMERA_LOOKAHEAD_FACTOR = 0.4; 
 export const CAMERA_LATERAL_VEL_LOOKAHEAD = 0.12; 
-export const CAMERA_LERP = 8.0; 
 export const ZOOM_BASE = 1.0; 
 export const ZOOM_MIN = 0.90;
 export const ZOOM_MAX = 1.06;

@@ -19,7 +19,6 @@ import {
   SCREENS,
   TRACK_WIDTH,
   getViewportProfile,
-  CAMERA_LERP,
   ZOOM_BASE,
   ZOOM_MIN,
   ZOOM_LERP,
@@ -93,7 +92,6 @@ class Renderer {
     this.ctx = ctx;
     this.hud = new HudRenderer();
 
-    this._cameraX = 0;
     this._worldZoom = ZOOM_BASE;
 
     this._skidLayer = null;
@@ -152,9 +150,9 @@ class Renderer {
     }
 
     const carTrackInfo = gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ);
-    const desiredCameraX = carTrackInfo.x;
-    this._cameraX += (desiredCameraX - this._cameraX) * Math.min(1, CAMERA_LERP * dt);
-    const roundedCameraX = Math.round(this._cameraX);
+    // Keep the road directly under the car on the same track sample. A lagging
+    // camera made the car appear to drift sideways on straights and turn-in.
+    const roundedCameraX = Math.round(carTrackInfo.x);
 
     let targetZoom = ZOOM_BASE;
     if (gameState.aeroMode === AERO_MODES.Z) {

@@ -88,6 +88,15 @@ function drawLapPanel(ctx, gameState, width, height) {
   ctx.textAlign = "right";
   ctx.fillText(bestTxt, right, recY);
 
+  const gapY = recY + recLabelSz + 2;
+  const gapLabel = gameState.racePosition === 1
+    ? "LIDER"
+    : `ALVO P${gameState.racePosition - 1} · ${(gameState.gapToAheadSeconds || 0).toFixed(1)} S`;
+  ctx.font = `italic bold ${recLabelSz}px ${R4_FONT}`;
+  ctx.fillStyle = R4_ACCENT;
+  ctx.textAlign = "left";
+  ctx.fillText(gapLabel, padX, gapY);
+
   if (gameState.lastLapFlashTimer > 0 && gameState.lastLapTime != null) {
     const alpha = Math.min(1, gameState.lastLapFlashTimer / 2.0);
     const flashH = 20;

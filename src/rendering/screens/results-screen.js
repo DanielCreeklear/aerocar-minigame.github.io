@@ -1,0 +1,181 @@
+import { formatTime } from "../../utils/math.js";
+import { R } from "./theme.js";
+import {
+  bottomBar,
+  csz,
+  drawNewEntryRow,
+  drawRankList,
+  drawResultRows,
+  drawSmallButton,
+  sectionHeader,
+} from "./components.js";
+
+function drawGameOverScreen(ctx, w, h, gameState) {
+  const isPortrait = h > w;
+  const age = gameState ? gameState.screenAge || 0 : 0;
+  const fade = Math.min(1, age / 0.6);
+  const blink = Math.sin(age * Math.PI * 1.4) > 0;
+  const finalTime = (gameState && gameState.finalTime) || 0;
+  const finalPosition = gameState?.finalPosition || 1;
+  const place = `${finalPosition}º LUGAR`;
+  const rankings = (gameState && gameState.rankings) || [];
+  const phase = (gameState && gameState.rankingPhase) || "results";
+  const hlIdx = gameState
+    ? gameState.newEntryIndex != null
+      ? gameState.newEntryIndex
+      : -1
+    : -1;
+  const pending = (gameState && gameState.pendingName) || "";
+  const isEntering = phase === "entering";
+  ctx.clearRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = R.bg;
+  ctx.fillRect(0, 0, w, h);
+  const pad = Math.max(20, w * 0.05);
+  if (isPortrait) {
+    const headSz = csz(w, 0.09, 24, 44);
+    ctx.fillStyle = R.textHeader;
+    ctx.font = `700 ${headSz}px ${R.font}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(place, pad, h * 0.1);
+    sectionHeader(ctx, pad, h * 0.13, w - pad * 2, "TEMPO TOTAL");
+    const timeSz = csz(w, 0.11, 36, 64);
+    ctx.fillStyle = R.buttonBody;
+    ctx.font = `700 ${timeSz}px ${R.font}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(formatTime(finalTime), pad, h * 0.13 + 14 + timeSz);
+    const rkY = h * 0.36;
+    sectionHeader(ctx, pad, rkY, w - pad * 2, "RANKING");
+    const rkAvail = h - 40 - (rkY + 14) - 8;
+    const rowH = Math.max(24, Math.min(34, rkAvail / 5 - 4));
+    const rkStart = rkY + 14;
+    if (isEntering) {
+      drawRankList(ctx, pad, rkStart, w - pad * 2, rowH, rankings, 4);
+      drawNewEntryRow(
+        ctx,
+        pad,
+        rkStart + 4 * (rowH + 4),
+        w - pad * 2,
+        rowH,
+        finalTime,
+        pending,
+        blink,
+      );
+    } else {
+      drawResultRows(ctx, pad, rkStart, w - pad * 2, rowH, rankings, 5, hlIdx);
+    }
+  } else {
+    const divX = Math.round(w * 0.5);
+    const leftW = divX - pad - 16;
+    const rightX = divX + 20;
+    const rightW = w - rightX - pad;
+    ctx.strokeStyle = R.textHeader;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(divX, pad);
+    ctx.lineTo(divX, h - 48);
+    ctx.stroke();
+    const headSz = csz(leftW, 0.18, 24, 52);
+    ctx.fillStyle = R.textHeader;
+    ctx.font = `700 ${headSz}px ${R.font}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText("RACE", pad, h * 0.22);
+    ctx.fillText(place, pad, h * 0.22 + headSz * 1.1);
+    sectionHeader(ctx, pad, h * 0.56, leftW, "TEMPO TOTAL");
+    const timeSz = csz(leftW, 0.14, 32, 60);
+    ctx.fillStyle = R.buttonBody;
+    ctx.font = `700 ${timeSz}px ${R.font}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(formatTime(finalTime), pad, h * 0.56 + 14 + timeSz);
+    sectionHeader(ctx, rightX, pad + 8, rightW, "RANKING");
+    const rkAvail = h - 40 - (pad + 22) - 8;
+    const rowH = Math.max(24, Math.min(42, rkAvail / 5 - 4));
+    const rkStart = pad + 22;
+    if (isEntering) {
+      drawRankList(ctx, rightX, rkStart, rightW, rowH, rankings, 4);
+      drawNewEntryRow(
+        ctx,
+        rightX,
+        rkStart + 4 * (rowH + 4),
+        rightW,
+        rowH,
+        finalTime,
+        pending,
+        blink,
+      );
+    } else {
+      drawResultRows(ctx, rightX, rkStart, rightW, rowH, rankings, 5, hlIdx);
+    }
+  }
+  if (isEntering) {
+    bottomBar(ctx, w, h, [{ icon: "↵", label: "SALVAR NOME" }]);
+  } else {
+    bottomBar(ctx, w, h, [{ icon: "○", label: "JOGAR NOVAMENTE" }]);
+  }
+  ctx.restore();
+}
+
+function drawLeaderboardScreen(ctx, w, h, gameState) {
+  const isPortrait = h > w;
+  const age = gameState ? gameState.screenAge || 0 : 0;
+  const fade = Math.min(1, age / 0.5);
+  const rankings = (gameState && gameState.rankings) || [];
+  const page = (gameState && typeof gameState.leaderboardPage === "number") ? gameState.leaderboardPage : 0;
+  ctx.save();
+  ctx.globalAlpha = fade;
+  ctx.fillStyle = R.bg;
+  ctx.fillRect(0, 0, w, h);
+  const pad = Math.max(20, w * 0.05);
+  const titleSz = csz(w, 0.06, 18, 36);
+  ctx.fillStyle = R.textHeader;
+  ctx.font = `700 ${titleSz}px ${R.font}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText("RANKING", pad, pad + titleSz);
+  ctx.strokeStyle = R.textHeader;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(pad, pad + titleSz + 6);
+  ctx.lineTo(w - pad, pad + titleSz + 6);
+  ctx.stroke();
+
+  const ctrlBtnW = Math.min(72, Math.round(w * 0.14));
+  const ctrlBtnH = isPortrait ? 24 : 18;
+  const gap = 6;
+
+  const lineY = pad + titleSz + 6;
+  const nextBtnX = w - pad - ctrlBtnW;
+  const prevBtnX = nextBtnX - (ctrlBtnW + gap);
+  const ctrlBtnY = Math.round(lineY + 6);
+
+  const topY = pad + titleSz + ctrlBtnH + 18;
+  const bottomH = 40;
+  const availH = h - topY - bottomH - pad;
+
+  const minRowH = isPortrait ? 22 : 20;
+  const maxRowH = isPortrait ? 44 : 40;
+  const rowH = Math.max(minRowH, Math.min(maxRowH, Math.round(availH / 8)));
+  const effectivePageSize = Math.max(1, Math.floor(availH / (rowH + 4)));
+
+  const totalPages = Math.max(1, Math.ceil((rankings.length || 0) / effectivePageSize));
+  const curPage = Math.max(0, Math.min(page, totalPages - 1));
+
+  const showPagingControls = rankings.length > effectivePageSize;
+  if (showPagingControls) {
+    drawSmallButton(ctx, prevBtnX, ctrlBtnY, ctrlBtnW, ctrlBtnH, "ANT", false);
+    drawSmallButton(ctx, nextBtnX, ctrlBtnY, ctrlBtnW, ctrlBtnH, "PROX", false);
+  }
+
+  const offset = curPage * effectivePageSize;
+  drawRankList(ctx, pad, topY, w - pad * 2, rowH, rankings, effectivePageSize, offset);
+
+  bottomBar(ctx, w, h, [{ icon: "✕", label: "VOLTAR" }]);
+  ctx.restore();
+}
+
+export { drawGameOverScreen, drawLeaderboardScreen };

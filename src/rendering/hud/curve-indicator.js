@@ -1,14 +1,19 @@
 import { clamp } from "../../utils/math.js";
 import { responsiveSize } from "../../utils/canvas.js";
-import { HUD_COLORS, HUD_FONTS, HUD_LAYOUT } from "../../constants/index.js";
+import { AERO_MODES, HUD_COLORS, HUD_FONTS, HUD_LAYOUT } from "../../constants/index.js";
 function drawCurveIndicator(ctx, gameState, width) {
   const curve = gameState.upcomingCurvature || 0;
   const absCurve = Math.abs(curve);
   if (absCurve < 0.0005) return;
-  const intensity = clamp(absCurve / 0.003, 0, 1);
+  const intensity = clamp(absCurve / 12, 0, 1);
+  const speed = gameState.speed || 0;
+  const gripBonus = gameState.aeroMode === AERO_MODES.Z ? 1.2 : 1;
+  const brakeNow =
+    gameState.distanceToUpcomingCurve < 1200 &&
+    speed * absCurve > 65 * gripBonus;
   const arrow = curve > 0 ? ">>" : "<<";
   let color;
-  if (intensity > 0.6) {
+  if (brakeNow || intensity > 0.6) {
     color = HUD_COLORS.curveHard;
   } else if (intensity > 0.3) {
     color = HUD_COLORS.curveMild;
@@ -32,6 +37,11 @@ function drawCurveIndicator(ctx, gameState, width) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(arrow, width * 0.5, HUD_LAYOUT.curveIndicatorY);
+  if (brakeNow) {
+    ctx.font = `700 ${Math.max(11, Math.round(fontSize * 0.34))}px ${HUD_FONTS.family}`;
+    ctx.fillStyle = HUD_COLORS.curveHard;
+    ctx.fillText("FREIE", width * 0.5, HUD_LAYOUT.curveIndicatorY + fontSize * 0.62);
+  }
   ctx.restore();
   if (gameState && gameState._tutorialHighlight) delete gameState._tutorialHighlight;
 }

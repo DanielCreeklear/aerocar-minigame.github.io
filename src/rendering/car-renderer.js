@@ -4,9 +4,7 @@ import {
   BOOST_FLAME_HEIGHT_RANDOM,
   BOOST_FLAME_WIDTH,
   BOOST_FLAME_X_OFFSET,
-  CAR_HEIGHT,
   CAR_SLIP_ALPHA_FACTOR,
-  CAR_WIDTH,
   CAR_Y_RATIO,
   HALF_RATIO,
   LATERAL_RENDER_SCALE,
@@ -15,13 +13,11 @@ import {
   CAR_HEADING_VISUAL_SCALE,
   Z_RESOLUTION,
 } from "../constants/index.js";
-
+import { drawFormulaCar } from "./formula-car.js";
 
 const TRAIL_MAX = 10;
-const TRAIL_SPEED_THRESHOLD = 250 / 17; 
-const SPRAY_SPEED_THRESHOLD = 100 / 17; 
-
-
+const TRAIL_SPEED_THRESHOLD = 250 / 17;
+const SPRAY_SPEED_THRESHOLD = 100 / 17;
 
 function createTrailState() {
   return { buf: new Array(TRAIL_MAX), head: 0, len: 0 };
@@ -135,93 +131,10 @@ function drawDustCloud(ctx, gameState, drawX, drawY, carWidth, carHeight) {
   }
 }
 function drawCarBody(ctx, gameState, metrics) {
-  const { carWidth: w, carHeight: h } = metrics;
   const isModeZ = gameState.aeroMode === AERO_MODES.Z;
   const bodyColor = isModeZ ? RENDER_COLORS.modeZ : RENDER_COLORS.red;
   const accentColor = isModeZ ? RENDER_COLORS.modeZLight : RENDER_COLORS.white;
-  const bodyH = h * 0.88;
-  const noseY = -bodyH * 0.5;
-  const rearY = bodyH * 0.42;
-
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.beginPath();
-  ctx.ellipse(0, h * 0.28, w * 0.46, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  const wheelW = w * 0.2;
-  const wheelH = h * 0.17;
-  const wheelX = w * 0.34;
-  const wheelRows = [-bodyH * 0.13, bodyH * 0.24];
-  ctx.fillStyle = RENDER_COLORS.wheel;
-  for (const wheelY of wheelRows) {
-    for (const side of [-1, 1]) {
-      const wheelXPos = side * wheelX;
-      ctx.fillRect(wheelXPos - wheelW / 2, wheelY - wheelH / 2, wheelW, wheelH);
-      ctx.fillStyle = "rgba(255,255,255,0.18)";
-      ctx.fillRect(wheelXPos - wheelW / 2 + 2, wheelY - wheelH / 2, 1, wheelH);
-      ctx.fillStyle = RENDER_COLORS.wheel;
-    }
-  }
-
-  // Broad wings and a tapered monocoque make the tiny top-down sprite read as a formula car.
-  const frontWingY = noseY + h * 0.08;
-  ctx.fillStyle = accentColor;
-  ctx.fillRect(-w * 0.48, frontWingY, w * 0.96, h * 0.045);
-  ctx.fillRect(-w * 0.48, frontWingY + h * 0.055, w * 0.18, h * 0.025);
-  ctx.fillRect(w * 0.30, frontWingY + h * 0.055, w * 0.18, h * 0.025);
-
-  ctx.fillStyle = bodyColor;
-  ctx.beginPath();
-  ctx.moveTo(0, noseY);
-  ctx.lineTo(w * 0.13, noseY + bodyH * 0.22);
-  ctx.lineTo(w * 0.18, noseY + bodyH * 0.48);
-  ctx.lineTo(w * 0.35, noseY + bodyH * 0.58);
-  ctx.lineTo(w * 0.31, rearY - h * 0.02);
-  ctx.lineTo(w * 0.24, rearY + h * 0.035);
-  ctx.lineTo(-w * 0.24, rearY + h * 0.035);
-  ctx.lineTo(-w * 0.31, rearY - h * 0.02);
-  ctx.lineTo(-w * 0.35, noseY + bodyH * 0.58);
-  ctx.lineTo(-w * 0.18, noseY + bodyH * 0.48);
-  ctx.lineTo(-w * 0.13, noseY + bodyH * 0.22);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = accentColor;
-  ctx.beginPath();
-  ctx.moveTo(0, noseY + h * 0.04);
-  ctx.lineTo(w * 0.075, noseY + bodyH * 0.43);
-  ctx.lineTo(w * 0.045, rearY - h * 0.02);
-  ctx.lineTo(-w * 0.045, rearY - h * 0.02);
-  ctx.lineTo(-w * 0.075, noseY + bodyH * 0.43);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = "#17191d";
-  ctx.fillRect(-w * 0.11, noseY + bodyH * 0.43, w * 0.22, h * 0.17);
-  ctx.strokeStyle = accentColor;
-  ctx.lineWidth = Math.max(1, w * 0.035);
-  ctx.beginPath();
-  ctx.moveTo(-w * 0.13, noseY + bodyH * 0.48);
-  ctx.lineTo(-w * 0.08, noseY + bodyH * 0.39);
-  ctx.lineTo(w * 0.08, noseY + bodyH * 0.39);
-  ctx.lineTo(w * 0.13, noseY + bodyH * 0.48);
-  ctx.stroke();
-
-  ctx.fillStyle = accentColor;
-  ctx.fillRect(-w * 0.47, rearY, w * 0.94, h * 0.045);
-  ctx.fillRect(-w * 0.43, rearY + h * 0.06, w * 0.12, h * 0.022);
-  ctx.fillRect(w * 0.31, rearY + h * 0.06, w * 0.12, h * 0.022);
-
-  ctx.fillStyle = isModeZ ? RENDER_COLORS.modeZDark : RENDER_COLORS.redDark;
-  ctx.fillRect(-w * 0.29, noseY + bodyH * 0.58, w * 0.16, h * 0.12);
-  ctx.fillRect(w * 0.13, noseY + bodyH * 0.58, w * 0.16, h * 0.12);
-
-  ctx.save();
-  ctx.fillStyle = "rgba(180,220,255,0.8)";
-  ctx.beginPath();
-  ctx.ellipse(0, noseY + bodyH * 0.43, w * 0.065, h * 0.045, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  drawFormulaCar(ctx, metrics.carWidth, metrics.carHeight, bodyColor, accentColor);
 }
 function drawBoostFlame(ctx, gameState, metrics, caches = null) {
   if (!gameState.isBoosting || gameState.battery <= 0) return;

@@ -19,11 +19,7 @@ import {
   TOTAL_SEGMENTS,
   TRACK_SEED,
 } from "../constants/index.js";
-import {
-  isMobile,
-  requiresOrientationPermission,
-  requiresMotionPermission,
-} from "../utils/platform.js";
+import { isMobile, requiresOrientationPermission } from "../utils/platform.js";
 import { createRankingService } from "../ranking/index.js";
 import { createRivals } from "../entities/rival-car.js";
 import { createObstacles } from "../entities/obstacle.js";
@@ -37,8 +33,20 @@ import { GameOverState } from "../menu/states/GameOverState.js";
 import { SettingsState } from "../menu/states/SettingsState.js";
 import PhysicsSandboxState from "../menu/states/PhysicsSandboxState.js";
 import { setPhysicsValue } from "../constants/physics-overrides.js";
+import { createStateDependencies } from "./state-dependencies.js";
 const ORIENTATION_POLL_INTERVAL = 50;
 const ORIENTATION_POLL_MAX_MS = 500;
+const STATE_CLASSES = {
+  [SCREENS.PREVIEW]: TrackPreviewState,
+  [SCREENS.START]: StartMenuState,
+  [SCREENS.TUTORIAL]: TutorialState,
+  [SCREENS.RACE]: RaceState,
+  [SCREENS.GAME_OVER]: GameOverState,
+  [SCREENS.LEADERBOARD]: LeaderboardState,
+  [SCREENS.SETTINGS]: SettingsState,
+  [SCREENS.PHYSICS_SANDBOX]: PhysicsSandboxState,
+};
+
 class Game {
   constructor(canvas) {
     this.canvas = canvas;
@@ -63,7 +71,7 @@ class Game {
     this.track.init(this.totalSegments, this.trackSeed);
     this._screenChangeTime = Date.now();
     this._gyroscopeWarning = false;
-    this._iosPermissionStatus = requiresOrientationPermission ? "prompt" : null;
+    this._iosPermissionStatus = isMobile && requiresOrientationPermission ? "prompt" : null;
 
     this._justGrantedGyroPermission = false;
 
@@ -251,150 +259,12 @@ class Game {
     } catch (e) {}
   }
   _makeStateDeps() {
-    return {
-      getGameState: () => this.gameState,
-      canvas: this.canvas,
-      getHud: () => this.renderer?.hud,
-      track: this.track,
-      callbacks: {
-        advance: () => this._advanceIntroScreen(),
-        retry: () => this.reset(SCREENS.START),
-        focusNameInput: () => this._nameInput.focus(),
-        onRaceEnter: () => {},
-        onRaceExit: () => {},
-        openSettings: () => this._setScreen(SCREENS.SETTINGS),
-        openTutorial: () => this._setScreen(SCREENS.TUTORIAL),
-        openPhysicsSandbox: () => {
-
-          try { this._prevScreenBeforeSandbox = this.gameState ? this.gameState.currentScreen : null; } catch (e) {}
-          this._setScreen(SCREENS.PHYSICS_SANDBOX);
-        },
-        openLeaderboard: () => {
-
-          if (this.gameState) this.gameState.leaderboardPage = 0;
-          this._setScreen(SCREENS.LEADERBOARD);
-        },
-      changeLeaderboardPage: (delta) => {
-        if (!this.gameState) return;
-
-        const isPortrait = window.innerHeight > window.innerWidth;
-        const h = window.innerHeight;
-        const w = window.innerWidth;
-        const pad = Math.max(20, w * 0.05);
-        const titleSz = Math.max(18, Math.min(36, w * 0.06));
-        const ctrlBtnH = isPortrait ? 24 : 18;
-        const topY = pad + titleSz + ctrlBtnH + 18;
-        const availH = h - topY - 40 - pad;
-        const minRowH = isPortrait ? 22 : 20;
-        const maxRowH = isPortrait ? 44 : 40;
-        const rowH = Math.max(minRowH, Math.min(maxRowH, Math.round(availH / 8)));
-        const PAGE_SIZE = Math.max(1, Math.floor(availH / (rowH + 4)));
-        const total = (this.gameState.rankings || []).length;
-        const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-        const cur = typeof this.gameState.leaderboardPage === 'number' ? this.gameState.leaderboardPage : 0;
-        let next = cur + (delta || 0);
-        if (next < 0) next = 0;
-        if (next >= totalPages) next = totalPages - 1;
-        this.gameState.leaderboardPage = next;
-        },
-        backToMenu: () => {
-
-          if (this.gameState && this.gameState.isTutorial) {
-            this.reset(SCREENS.START);
-            return;
-          }
-          const target = this._prevScreenBeforeSandbox || SCREENS.START;
-          this._prevScreenBeforeSandbox = null;
-          this._setScreen(target);
-        },
-        requestGyroPermission: () => this.input.requestOrientationPermission(),
-        startRace: () => {
-
-          try {
-            if (!isMobile) {
-              this._startRace();
-              return;
-            }
-
-            if (requiresMotionPermission || requiresOrientationPermission) {
-              if (this._iosPermissionStatus === "granted") {
-
-                if (this._justGrantedGyroPermission) {
-                  this._justGrantedGyroPermission = false;
-                  this._gyroscopeWarning = false;
-                  if (this.gameState) this.gameState.gyroscopeWarning = false;
-                  return;
-                }
-                this._startRace();
-                return;
-              }
-
-              try {
-                this.input.requestOrientationPermission();
-              } catch (e) {
-
-                this._gyroscopeWarning = true;
-                if (this.gameState) this.gameState.gyroscopeWarning = true;
-              }
-              return;
-            }
-
-            if (this.input && this.input._gyroscopeActive) {
-              this._startRace();
-              return;
-            }
-
-            if (this.input) {
-              try {
-                if (requiresMotionPermission && this.input._bindDeviceMotionEvent)
-                  this.input._bindDeviceMotionEvent();
-                else if (this.input._bindDeviceOrientationEvent)
-                  this.input._bindDeviceOrientationEvent();
-              } catch (e) {}
-            }
-            this._gyroscopeWarning = true;
-            if (this.gameState) this.gameState.gyroscopeWarning = true;
-          } catch (err) {
-
-            this._gyroscopeWarning = true;
-            if (this.gameState) this.gameState.gyroscopeWarning = true;
-          }
-        },
-        setDifficulty: (index) => {
-          this._settingsDifficulty = index;
-          this._applyDifficultyPreset(index);
-          if (this.gameState) this.gameState.settingsDifficulty = index;
-          this._saveSettings();
-        },
-        setGyroSensitivity: (value) => {
-          this._settingsGyroSensitivity = value;
-          if (this.gameState) this.gameState.settingsGyroSensitivity = value;
-          this._saveSettings();
-
-          try { setPhysicsValue("STEER_MAX_TILT_DEG", value); } catch (_) {}
-        },
-        onGyroActivated: () => {
-          this._settingsGyroActive = true;
-          if (this.gameState) this.gameState.settingsGyroActive = true;
-          this._saveSettings();
-        },
-      },
-    };
+    return createStateDependencies(this);
   }
   _createState(screen) {
     const deps = this._makeStateDeps();
-    const STATE_MAP = {
-      [SCREENS.PREVIEW]: TrackPreviewState,
-      [SCREENS.START]: StartMenuState,
-      [SCREENS.TUTORIAL]: TutorialState,
-      [SCREENS.RACE]: RaceState,
-      [SCREENS.GAME_OVER]: GameOverState,
-      [SCREENS.LEADERBOARD]: LeaderboardState,
-      [SCREENS.SETTINGS]: SettingsState,
-      [SCREENS.PHYSICS_SANDBOX]: PhysicsSandboxState,
-    };
-    const Cls = STATE_MAP[screen];
-    return Cls ? new Cls(deps) : null;
+    const StateClass = STATE_CLASSES[screen];
+    return StateClass ? new StateClass(deps) : null;
   }
   _initStateManager() {
     this.stateManager = new StateManager();

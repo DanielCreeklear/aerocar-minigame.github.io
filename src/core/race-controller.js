@@ -8,7 +8,7 @@ import { clamp } from "../utils/math.js";
 import { updateCarPhysics } from "../systems/physics/index.js";
 import { updateRivals } from "../systems/rival-physics.js";
 
-const CURVE_LOOKAHEAD = 400;
+const CURVE_LOOKAHEAD = 1000;
 const MODE_LOOKAHEAD = 300;
 
 class RaceController {
@@ -29,7 +29,9 @@ class RaceController {
     gameState.currentTrackPoint = trackPoint;
     gameState.currentCurvature = trackPoint.rawCurve ?? trackPoint.curve ?? 0;
     gameState.isInModeXZone = Boolean(trackPoint.isModeXZone);
-    gameState.upcomingCurvature = this.getUpcomingCurvature(gameState.currentZ);
+    const upcomingCurve = this.getUpcomingCurve(gameState.currentZ);
+    gameState.upcomingCurvature = upcomingCurve?.segment.curveStrength || 0;
+    gameState.distanceToUpcomingCurve = upcomingCurve?.distanceAhead ?? Infinity;
     gameState.upcomingIsModeXZone = Boolean(
       this.track.getTrackPoint(gameState.currentZ + MODE_LOOKAHEAD).isModeXZone,
     );
@@ -69,10 +71,9 @@ class RaceController {
     }
   }
 
-  getUpcomingCurvature(currentZ) {
+  getUpcomingCurve(currentZ) {
     const features = this.track.getUpcomingFeatures(currentZ, CURVE_LOOKAHEAD);
-    const nextCurve = features.find((feature) => feature.classification !== "straight");
-    return nextCurve ? nextCurve.segment.curveStrength : 0;
+    return features.find((feature) => feature.classification !== "straight") || null;
   }
 
   startRescueIfNeeded(gameState) {

@@ -48,3 +48,10 @@ export function isDevMode() {
     return false;
   }
 }
+
+export function isPhysicsSandboxEnabled() {
+  if (typeof window === "undefined") return false;
+  if (window.__AEROCAR_DEV__ === true) return true;
+  const params = new URLSearchParams(window.location.search);
+  return params.get("dev") === "1" || params.get("dev") === "true";
+}

@@ -1,13 +1,16 @@
 import {
+  CURB_HALF,
   HALF_RATIO,
+  LATERAL_RENDER_SCALE,
+  PHYSICS_TRACK_HALF,
   RENDER_COLORS,
 } from "../constants/index.js";
 import { HORIZON_RATIO, getRoadPerspective } from "./project-track-position.js";
 
 const BARRIER_WIDTH = 14;
 const GRAVEL_WIDTH = 22;
-const CURB_WIDTH = 18;
-const CURB_STRIPE_LENGTH = 72;
+const CURB_WIDTH = (CURB_HALF - PHYSICS_TRACK_HALF) * LATERAL_RENDER_SCALE;
+const CURB_STRIPE_LENGTH = 28;
 
 function drawNightBackdrop(ctx, width, height) {
   const horizonY = Math.round(height * HORIZON_RATIO);
@@ -16,7 +19,10 @@ function drawNightBackdrop(ctx, width, height) {
   sky.addColorStop(1, "#3a2450");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, horizonY);
-  ctx.fillStyle = "#31213f";
+  const infield = ctx.createLinearGradient(0, horizonY, 0, height);
+  infield.addColorStop(0, "#30203c");
+  infield.addColorStop(1, "#24192e");
+  ctx.fillStyle = infield;
   ctx.fillRect(0, horizonY, width, height - horizonY);
 
   ctx.fillStyle = "#211833";
@@ -28,12 +34,76 @@ function drawNightBackdrop(ctx, width, height) {
   ctx.closePath();
   ctx.fill();
 
-  ctx.fillStyle = "rgba(253, 184, 11, 0.4)";
-  for (const position of [0.12, 0.27, 0.79, 0.91]) {
-    ctx.fillRect(Math.round(width * position), horizonY - 3, 2, 2);
-  }
+  ctx.fillStyle = "#191629";
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.lineTo(0, horizonY - height * 0.035);
+  ctx.lineTo(width * 0.08, horizonY - height * 0.052);
+  ctx.lineTo(width * 0.13, horizonY - height * 0.035);
+  ctx.lineTo(width * 0.19, horizonY - height * 0.06);
+  ctx.lineTo(width * 0.24, horizonY);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(width, horizonY);
+  ctx.lineTo(width, horizonY - height * 0.045);
+  ctx.lineTo(width * 0.92, horizonY - height * 0.065);
+  ctx.lineTo(width * 0.87, horizonY - height * 0.038);
+  ctx.lineTo(width * 0.82, horizonY - height * 0.058);
+  ctx.lineTo(width * 0.76, horizonY);
+  ctx.closePath();
+  ctx.fill();
+
+  drawGrandstand(ctx, width * 0.08, horizonY, width * 0.18, height * 0.075);
+  drawGrandstand(ctx, width * 0.74, horizonY, width * 0.17, height * 0.085);
+  drawFloodlight(ctx, width * 0.32, horizonY, height * 0.14);
+  drawFloodlight(ctx, width * 0.68, horizonY, height * 0.13);
+
   ctx.fillStyle = "rgba(253, 184, 11, 0.65)";
   ctx.fillRect(0, horizonY - 1, width, 1);
+}
+
+function drawGrandstand(ctx, x, baseline, width, height) {
+  const y = baseline - height;
+  ctx.fillStyle = "#171725";
+  ctx.beginPath();
+  ctx.moveTo(x, baseline);
+  ctx.lineTo(x + width * 0.08, y + height * 0.34);
+  ctx.lineTo(x + width * 0.92, y + height * 0.34);
+  ctx.lineTo(x + width, baseline);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "#30283b";
+  ctx.beginPath();
+  ctx.moveTo(x - width * 0.04, y + height * 0.3);
+  ctx.lineTo(x + width * 0.12, y);
+  ctx.lineTo(x + width * 0.9, y);
+  ctx.lineTo(x + width * 1.04, y + height * 0.3);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(253, 184, 11, 0.72)";
+  for (let i = 0; i < 11; i += 1) {
+    const lightX = x + width * (0.12 + i * 0.075);
+    ctx.fillRect(lightX, y + height * (0.47 + (i % 2) * 0.11), 2, 2);
+  }
+}
+
+function drawFloodlight(ctx, x, baseline, height) {
+  const poleTop = baseline - height;
+  ctx.strokeStyle = "#454055";
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x, baseline);
+  ctx.lineTo(x, poleTop);
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255, 220, 150, 0.22)";
+  ctx.beginPath();
+  ctx.ellipse(x, poleTop + 2, height * 0.12, height * 0.07, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "#ffe4a8";
+  ctx.fillRect(x - 5, poleTop - 2, 10, 4);
 }
 
 function drawBarrier(ctx, innerEdgeX, side, y, rowHeight, perspective, sliceZ, trackWidth) {
@@ -52,9 +122,9 @@ function drawBarrier(ctx, innerEdgeX, side, y, rowHeight, perspective, sliceZ, t
   ctx.fillRect(shadowX, y, shadowWidth, rowHeight);
   ctx.fillStyle = Math.floor(sliceZ / 6) % 2 === 0 ? "#6a6a6a" : "#626262";
   ctx.fillRect(barrierX, y, barrierWidth, rowHeight);
-  if (Math.floor(sliceZ / 24) % 2 === 0) {
-    ctx.fillStyle = "#fdb80b";
-    ctx.fillRect(barrierX, y, barrierWidth, Math.max(1, rowHeight * 0.3));
+  if (Math.floor(sliceZ / 180) % 3 === 0) {
+    ctx.fillStyle = "#d6a52d";
+    ctx.fillRect(barrierX, y, barrierWidth, Math.max(1, rowHeight * 0.16));
   }
 }
 
@@ -99,11 +169,13 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
     ctx.fillRect(left - curbWidth - shoulderWidth, y, shoulderWidth, rowHeight);
     ctx.fillRect(right + curbWidth, y, shoulderWidth, rowHeight);
 
-    ctx.fillStyle = RENDER_COLORS.asphaltStraight;
+    ctx.fillStyle = Math.floor(sliceZ / 180) % 2 === 0
+      ? RENDER_COLORS.asphaltStraight
+      : "#21232d";
     ctx.fillRect(left, y, roadWidth, rowHeight);
 
-    drawCurb(ctx, left, y, curbWidth, rowHeight, sliceZ, perspective);
-    drawCurb(ctx, right - curbWidth, y, curbWidth, rowHeight, sliceZ, perspective);
+    drawCurb(ctx, left - curbWidth, y, curbWidth, rowHeight, sliceZ, perspective);
+    drawCurb(ctx, right, y, curbWidth, rowHeight, sliceZ, perspective);
 
     if (!isForeground && info.marker === "start-finish") {
       const cellWidth = roadWidth / 8;

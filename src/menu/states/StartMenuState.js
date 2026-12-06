@@ -1,6 +1,7 @@
 import { GameState } from "../GameState.js";
 import { Button } from "../Button.js";
 import { drawStartScreen } from "../../rendering/screen-renderer.js";
+import { isPhysicsSandboxEnabled } from "../../utils/platform.js";
 
 function _roundRect(ctx, x, y, w, h, r = 8) {
   ctx.beginPath();
@@ -57,53 +58,37 @@ export class StartMenuState extends GameState {
     }
     this._rankingBtn.renderPressOverlay(ctx);
     
-    try {
-      const hostname = typeof window !== 'undefined' && window.location && window.location.hostname;
-      if (hostname === 'localhost' || hostname === '127.0.0.1') {
-        
-        const cssW = (typeof window !== 'undefined' && window.devicePixelRatio)
-          ? Math.round(w / (window.devicePixelRatio || 1))
-          : w;
-        if (cssW < 420) {
-          this._devRect = { x: 0, y: 0, w: 0, h: 0 };
-        } else {
-          const devW = Math.min(180, Math.max(110, w * 0.18));
-          const devH = 40;
-          const devX = 12;
-          
-          const footerBh = 40;
-          const devY = Math.max(12, Math.round(h - devH - 12 - footerBh));
-        
+    if (isPhysicsSandboxEnabled()) {
+      const cssWidth = window.devicePixelRatio
+        ? Math.round(w / window.devicePixelRatio)
+        : w;
+      const devW = Math.min(180, Math.max(110, w * 0.18));
+      const devH = 40;
+      const devX = 12;
+      const devY = Math.max(12, Math.round(h - devH - 12 - 40));
+
+      if (cssWidth >= 420) {
         ctx.save();
         ctx.fillStyle = 'rgba(0,0,0,0.45)';
         _roundRect(ctx, devX + 2, devY + 4, devW, devH, 10);
         ctx.fill();
-        
-        const g = ctx.createLinearGradient(devX, devY, devX + devW, devY);
-        g.addColorStop(0, '#ff8a3a');
-        g.addColorStop(1, '#ff5f2a');
-        ctx.fillStyle = g;
+        const gradient = ctx.createLinearGradient(devX, devY, devX + devW, devY);
+        gradient.addColorStop(0, '#ff8a3a');
+        gradient.addColorStop(1, '#ff5f2a');
+        ctx.fillStyle = gradient;
         _roundRect(ctx, devX, devY, devW, devH, 10);
         ctx.fill();
-        
-        ctx.lineWidth = 1;
-        ctx.strokeStyle = 'rgba(0,0,0,0.35)';
-        _roundRect(ctx, devX, devY, devW, devH, 10);
-        ctx.stroke();
-        
         ctx.fillStyle = '#fff';
         ctx.font = '700 14px monospace';
         ctx.fillText('DEV', devX + 12, devY + devH / 2 + 5);
         ctx.font = '12px monospace';
         ctx.fillText('Sandbox (D)', devX + 58, devY + devH / 2 + 5);
         ctx.restore();
-        
-          this._devRect = { x: devX, y: devY, w: devW, h: devH };
-        }
+        this._devRect = { x: devX, y: devY, w: devW, h: devH };
       } else {
         this._devRect = { x: 0, y: 0, w: 0, h: 0 };
       }
-    } catch (e) {
+    } else {
       this._devRect = { x: 0, y: 0, w: 0, h: 0 };
     }
     const footerH = 40;
@@ -213,16 +198,15 @@ export class StartMenuState extends GameState {
       requestAnimationFrame(() => this._deps.callbacks.startRace());
     }
     
-    try {
-      const hostname = typeof window !== 'undefined' && window.location && window.location.hostname;
-      if (hostname === 'localhost' || hostname === '127.0.0.1') {
-        const r = this._devRect || { x: 0, y: 0, w: 0, h: 0 };
-        if (r.w > 0 && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
-          requestAnimationFrame(() => this._deps.callbacks.openPhysicsSandbox());
-          return;
-        }
-      }
-    } catch (e) {}
+    const devRect = this._devRect;
+    if (
+      isPhysicsSandboxEnabled() &&
+      devRect.w > 0 &&
+      x >= devRect.x && x <= devRect.x + devRect.w &&
+      y >= devRect.y && y <= devRect.y + devRect.h
+    ) {
+      requestAnimationFrame(() => this._deps.callbacks.openPhysicsSandbox());
+    }
   }
   onPointerUp(_x, _y) {
     this._ctaBtn.pressed = false;
@@ -230,7 +214,6 @@ export class StartMenuState extends GameState {
     this._gyroBtn.pressed = false;
     this._rankingBtn.pressed = false;
     if (this._tutorialBtn) this._tutorialBtn.pressed = false;
-    if (this._settingsBtn) this._settingsBtn.pressed = false;
   }
 
   onEnter() {
@@ -242,12 +225,9 @@ export class StartMenuState extends GameState {
   }
 
   _onKeyDown(e) {
-    try {
-      const hostname = typeof window !== 'undefined' && window.location && window.location.hostname;
-      if (!(hostname === 'localhost' || hostname === '127.0.0.1')) return;
-      if (e.key === 'd' || e.key === 'D') {
-        this._deps.callbacks.openPhysicsSandbox();
-      }
-    } catch (err) {}
+    if (!isPhysicsSandboxEnabled()) return;
+    if (e.key === 'd' || e.key === 'D') {
+      this._deps.callbacks.openPhysicsSandbox();
+    }
   }
 }

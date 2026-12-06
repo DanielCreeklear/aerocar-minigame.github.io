@@ -22,7 +22,6 @@ import {
   LATERAL_CENTERING_ASSIST,
   CENTRIFUGAL_SLIDE_CURVE_THRESHOLD,
   CENTRIFUGAL_SLIDE_DURATION,
-  LATERAL_ACCEL_SCALE,
   OFF_TRACK_LATERAL_FRICTION,
   DRIFT_RECOVERY_RATE,
   CENTRIFUGAL_DRIFT_BUILD_RATE,
@@ -183,7 +182,7 @@ function integrateLateralState(
     gameState.centrifugalDrift =
       (gameState.centrifugalDrift || 0) * Math.pow(0.12, dt);
   }
-  const { x: rawX, vx: rawVx, diag } = updateHeadingAndLateral(
+  let { x: rawX, vx: rawVx, diag } = updateHeadingAndLateral(
     gameState,
     effectiveCurvatureForLateral,
     vz,
@@ -192,6 +191,12 @@ function integrateLateralState(
     offTrack ? 0 : strategy.aeroGripFactor,
     offTrack ? 0 : strategy.understeerFactor,
   );
+  const contactKick = gameState.collisionKick || 0;
+  if (contactKick) {
+    rawVx += contactKick;
+    rawX += contactKick * dt;
+    gameState.collisionKick = 0;
+  }
   const { nextVz: vzAfterOffTrack, isOffTrack } = applyOffTrackPenalties(
     gameState,
     rawX,
