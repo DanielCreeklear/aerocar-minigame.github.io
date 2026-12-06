@@ -24,6 +24,7 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   if (!step) return;
   const layout = getTutorialLayout(step, w, h);
   const { pad, panelW, panelH, x, y, skipW, skipH, skipX, skipY, btnW, btnH, btnX, btnY } = layout;
+  const requiresConfirmation = step.requiresConfirmation;
 
   ctx.save();
 
