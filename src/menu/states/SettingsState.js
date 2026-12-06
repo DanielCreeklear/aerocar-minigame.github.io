@@ -40,8 +40,8 @@ export class SettingsState extends GameState {
     this._sliderRect = getSettingsSliderRect(w, h);
 
     
-    const thumbY = h * 0.88;
-    this._backBtn.setRect(0, thumbY, w, h - thumbY);
+    const footerH = 40;
+    this._backBtn.setRect(0, h - footerH, w, footerH);
     this._backBtn.renderPressOverlay(ctx);
   }
 

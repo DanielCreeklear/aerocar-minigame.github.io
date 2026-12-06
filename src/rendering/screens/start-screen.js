@@ -17,6 +17,21 @@ import {
 } from "./components.js";
 
 function getSettingsLayout(w, h) {
+  if (h < 420 && w > h) {
+    const pad = Math.max(12, Math.min(20, w * 0.03));
+    const btnW = Math.min(w - pad * 2, 460);
+    const btnH = 36;
+    const titleSz = csz(w, 0.04, 16, 24);
+    const sectionGap = 8;
+    const diffY = pad + titleSz + 38;
+    const diffH = 34;
+    const gyroY = diffY + diffH + sectionGap + 14;
+    const sliderY = gyroY + btnH + 24;
+    return {
+      pad, btnW, btnH, btnGap: 8, titleSz, sectionGap,
+      diffY, diffH, gyroY, gyroH: btnH, sliderY, sliderH: 36,
+    };
+  }
   const pad = Math.max(20, w * 0.05);
   const btnW = Math.min(w - pad * 2, 380);
   const btnH = Math.max(44, Math.round(h * 0.075));
@@ -35,7 +50,7 @@ function getSettingsLayout(w, h) {
 
   const sliderY = curY + sectionGap + 14 + 16;
   const sliderH = Math.max(36, Math.round(h * 0.06));
-  return { pad, btnW, btnH, btnGap, titleSz, diffY, diffH, gyroY, gyroH, sliderY, sliderH };
+  return { pad, btnW, btnH, btnGap, titleSz, sectionGap, diffY, diffH, gyroY, gyroH, sliderY, sliderH };
 }
 
 function getSettingsGyroButtonRect(w, h) {
@@ -106,18 +121,20 @@ function drawStartScreen(ctx, w, h, gameState, track) {
       ? btnH + btnGap
       : gameState?.gyroscopeWarning ? 20 : 0;
     drawControlHint(ctx, pad, btnStartY + btnH + gyroExtra + 18, true);
-    const rkY = h * 0.63;
+    const rkY = Math.max(h * 0.63, btnStartY + btnH + gyroExtra + 88);
 
-    sectionHeader(ctx, pad, rkY, w - pad * 2, "RANKING");
-
-    const hdrBtnW = Math.min(72, Math.round(w * 0.14));
-    const hdrBtnH = 20;
-    const hdrBtnX = w - pad - hdrBtnW;
-    const hdrBtnY = rkY - hdrBtnH - 6;
-    drawSmallButton(ctx, hdrBtnX, hdrBtnY, hdrBtnW, hdrBtnH, "VER TUDO", false);
-    const rkAvail = h - 40 - (rkY + 14) - 8;
-    const rowH = Math.max(24, Math.min(34, rkAvail / 5 - 4));
-    drawRankList(ctx, pad, rkY + 14, w - pad * 2, rowH, rankings, 5);
+    if (rkY < h - 60) {
+      sectionHeader(ctx, pad, rkY, w - pad * 2, "RANKING");
+      const hdrBtnW = Math.min(72, Math.round(w * 0.14));
+      const hdrBtnH = 20;
+      const hdrBtnX = w - pad - hdrBtnW;
+      const hdrBtnY = rkY - hdrBtnH - 2;
+      drawSmallButton(ctx, hdrBtnX, hdrBtnY, hdrBtnW, hdrBtnH, "VER TUDO", false);
+      const rkAvail = h - 40 - (rkY + 14) - 8;
+      const rowH = Math.max(24, Math.min(34, rkAvail / 5 - 4));
+      const visibleRows = Math.max(1, Math.min(5, Math.floor((rkAvail + 4) / (rowH + 4))));
+      drawRankList(ctx, pad, rkY + 14, w - pad * 2, rowH, rankings, visibleRows);
+    }
   } else {
     const divX = Math.round(w * 0.5);
     const leftW = divX - pad - 16;
@@ -129,18 +146,25 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     ctx.moveTo(divX, pad);
     ctx.lineTo(divX, h - 48);
     ctx.stroke();
-    const titleSz = csz(leftW, 0.22, 36, 80);
+    const compactLandscape = h < 460;
+    const titleSz = compactLandscape
+      ? csz(leftW, 0.10, 28, 40)
+      : csz(leftW, 0.22, 36, 80);
     ctx.fillStyle = R.textHeader;
     ctx.font = `700 ${titleSz}px ${R.font}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText("APEX", pad, h * 0.28);
-    ctx.fillText("TYPE Z", pad, h * 0.28 + titleSz * 1.1);
+    const titleY = compactLandscape ? h * 0.16 : h * 0.28;
+    ctx.fillText("APEX", pad, titleY);
+    ctx.fillText("TYPE Z", pad, titleY + titleSz * 1.1);
     const subSz = csz(w, 0.02, 10, 13);
     ctx.font = `700 ${subSz}px ${R.font}`;
-    ctx.fillText(`${RIVAL_COUNT + 1} PILOTOS · ${TARGET_LAPS} VOLTAS`, pad, h * 0.28 + titleSz * 2.35);
+    ctx.fillText(`${RIVAL_COUNT + 1} PILOTOS · ${TARGET_LAPS} VOLTAS`, pad, titleY + titleSz * 2.3);
 
-    const btnStartY = h * 0.60;
+    const hasPermissionPrompt = gameState?.iosPermissionStatus === "prompt";
+    const btnStartY = compactLandscape
+      ? h * (hasPermissionPrompt ? 0.47 : 0.53)
+      : h * 0.60;
     drawRaceStartButton(
       ctx,
       pad,
@@ -174,10 +198,12 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     const rowH = Math.max(24, Math.min(42, rkAvail / 5 - 4));
     drawRankList(ctx, rightX, pad + 22, rightW, rowH, rankings, 5);
 
-    const mapY = pad + (rankings.length ? 230 : 122);
-    const mapH = Math.max(120, h - mapY - 74);
-    sectionHeader(ctx, rightX, mapY, rightW, "CIRCUITO");
-    drawMinimap(ctx, rightX, mapY + 12, rightW, mapH, track);
+    if (!compactLandscape) {
+      const mapY = pad + (rankings.length ? 230 : 122);
+      const mapH = Math.max(120, h - mapY - 74);
+      sectionHeader(ctx, rightX, mapY, rightW, "CIRCUITO");
+      drawMinimap(ctx, rightX, mapY + 12, rightW, mapH, track);
+    }
   }
   bottomBar(ctx, w, h, [
     { icon: "△", label: "CONFIG" },
@@ -215,7 +241,7 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   sectionHeader(ctx, pad, pad + titleSz + 24, btnW, "DIFICULDADE");
   drawSegmentedSelector(ctx, pad, l.diffY, btnW, l.diffH, ["FÁCIL", "NORMAL", "DIFÍCIL"], difficultyIndex);
 
-  const sectionGap = Math.max(22, Math.round(h * 0.04));
+  const sectionGap = l.sectionGap;
   sectionHeader(ctx, pad, l.diffY + l.diffH + sectionGap * 0.6, btnW, "SENSOR DE MOVIMENTO");
   const gyroLabel = gyroActive ? "SENSOR ATIVO ✓" : "ATIVAR SENSOR DE MOVIMENTO";
   drawButton(ctx, pad, l.gyroY, btnW, btnH, gyroLabel, gyroActive);

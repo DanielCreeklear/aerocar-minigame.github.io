@@ -1,18 +1,32 @@
 
-export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
-  if (!step) return;
+function getTutorialLayout(step, w, h) {
   const pad = Math.max(14, Math.round(w * 0.035));
   const panelW = Math.min(400, w - pad * 2);
   const requiresConfirmation = step.requiresConfirmation;
   const baseH = requiresConfirmation ? 155 : 135;
-  const panelH = Math.min(baseH, h * 0.26);
+  const panelH = h < 420
+    ? Math.min(h - 20, Math.max(baseH, h * 0.58))
+    : Math.min(baseH, h * 0.26);
   const x = Math.round((w - panelW) / 2);
-  
-  const y = Math.round(h * 0.08);
+  const y = h < 420 ? 10 : Math.round(h * 0.08);
+  const skipW = 58;
+  const skipH = 20;
+  const skipX = x + panelW - skipW - 10;
+  const skipY = y + 10;
+  const btnW = Math.min(140, panelW * 0.42);
+  const btnH = 32;
+  const btnX = x + Math.round((panelW - btnW) / 2);
+  const btnY = y + panelH - btnH - 10;
+  return { pad, panelW, panelH, x, y, skipW, skipH, skipX, skipY, btnW, btnH, btnX, btnY };
+}
+
+export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
+  if (!step) return;
+  const layout = getTutorialLayout(step, w, h);
+  const { pad, panelW, panelH, x, y, skipW, skipH, skipX, skipY, btnW, btnH, btnX, btnY } = layout;
 
   ctx.save();
 
-  
   ctx.fillStyle = "rgba(10,16,24,0.96)";
   ctx.fillRect(x, y, panelW, panelH);
   ctx.strokeStyle = "rgba(255,200,0,0.75)";
@@ -21,7 +35,6 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   ctx.fillStyle = "#FDB80B";
   ctx.fillRect(x, y, panelW, 3);
 
-  
   ctx.fillStyle = "#FFD700";
   const titleSz = Math.max(13, Math.min(18, w * 0.036));
   ctx.font = `700 ${titleSz}px 'Barlow Condensed', monospace`;
@@ -30,7 +43,6 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   const titleY = y + pad + titleSz + 6;
   ctx.fillText(step.title || "", titleX, titleY);
 
-  
   const instrSz = Math.max(11, Math.min(15, w * 0.030));
   ctx.font = `${instrSz}px 'Segoe UI', sans-serif`;
   ctx.fillStyle = "rgba(255,255,255,0.95)";
@@ -38,11 +50,6 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   const instrMaxW = panelW - pad * 2;
   wrapText(ctx, step.instruction || "", x + pad, instrY, instrMaxW, instrSz + 6);
 
-  
-  const skipW = 58;
-  const skipH = 20;
-  const skipX = x + panelW - skipW - 10;
-  const skipY = y + 10;
   ctx.fillStyle = "#252c33";
   ctx.fillRect(skipX, skipY, skipW, skipH);
   ctx.strokeStyle = "rgba(255,255,255,0.15)";
@@ -53,13 +60,7 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   ctx.textAlign = "center";
   ctx.fillText("PULAR", skipX + skipW / 2, skipY + skipH / 2 + 4);
 
-  
   if (requiresConfirmation) {
-    const btnW = Math.min(140, panelW * 0.42);
-    const btnH = 32;
-    const btnX = x + Math.round((panelW - btnW) / 2);
-    const btnY = y + panelH - btnH - 10;
-    
     ctx.fillStyle = "#FDB80B";
     ctx.fillRect(btnX, btnY, btnW, btnH);
     ctx.fillStyle = "#1a1a1a";
@@ -70,7 +71,6 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
 
   ctx.restore();
 
-  
   if (highlightCallback && typeof highlightCallback === "function") {
     try { highlightCallback(step.highlight); } catch (e) {}
   }
@@ -79,26 +79,14 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
 
 export function getContinuarButtonRect(step, w, h) {
   if (!step || !step.requiresConfirmation) return null;
-  const pad = Math.max(14, Math.round(w * 0.035));
-  const panelW = Math.min(400, w - pad * 2);
-  const baseH = 155;
-  const panelH = Math.min(baseH, h * 0.26);
-  const x = Math.round((w - panelW) / 2);
-  const y = Math.round(h * 0.08);
-  const btnW = Math.min(140, panelW * 0.42);
-  const btnH = 32;
-  const btnX = x + Math.round((panelW - btnW) / 2);
-  const btnY = y + panelH - btnH - 10;
+  const { btnX, btnY, btnW, btnH } = getTutorialLayout(step, w, h);
   return { x: btnX, y: btnY, w: btnW, h: btnH };
 }
 
 
 export function getSkipButtonRect(w, h) {
-  const pad = Math.max(14, Math.round(w * 0.035));
-  const panelW = Math.min(400, w - pad * 2);
-  const x = Math.round((w - panelW) / 2);
-  const y = Math.round(h * 0.08);
-  return { x: x + panelW - 58 - 10, y: y + 10, w: 58, h: 20 };
+  const { skipX, skipY, skipW, skipH } = getTutorialLayout({}, w, h);
+  return { x: skipX, y: skipY, w: skipW, h: skipH };
 }
 
 function wrapText(ctx, text, x, y, maxWidth, lineHeight) {

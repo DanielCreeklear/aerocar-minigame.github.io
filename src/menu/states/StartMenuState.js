@@ -32,26 +32,42 @@ export class StartMenuState extends GameState {
     this._lastH = h;
     const isPortrait = h > w;
     
-    const btnStartY = isPortrait ? h * 0.42 : h * 0.60;
+    const compactLandscape = !isPortrait && h < 460;
+    const hasPermissionPrompt = this._deps.getGameState()?.iosPermissionStatus === "prompt";
+    const btnStartY = isPortrait
+      ? h * 0.42
+      : compactLandscape
+        ? h * (hasPermissionPrompt ? 0.47 : 0.53)
+        : h * 0.60;
     const btnH = Math.max(44, Math.round(h * 0.075));
-    this._ctaBtn.setRect(0, btnStartY, w, btnH);
+    const pad = Math.max(20, w * 0.05);
+    const btnW = Math.min(w - pad * 2, 380);
+    const ctaW = isPortrait ? btnW : Math.min(w * 0.5 - pad - 16, btnW);
+    this._ctaBtn.setRect(pad, btnStartY, ctaW, btnH);
     this._ctaBtn.renderPressOverlay(ctx);
     
-    const pad = Math.max(20, w * 0.05);
-    const rankings = (this._deps.getGameState() && this._deps.getGameState().rankings) || [];
+    const gs = this._deps.getGameState();
+    const rankings = (gs && gs.rankings) || [];
     if (isPortrait) {
-      const rkY = h * 0.63;
-      const hdrBtnW = 86;
-      const hdrBtnH = 26;
+      const gyroExtra = gs?.iosPermissionStatus === "prompt"
+        ? btnH + Math.max(10, Math.round(h * 0.018))
+        : gs?.gyroscopeWarning ? 20 : 0;
+      const rkY = Math.max(h * 0.63, btnStartY + btnH + gyroExtra + 88);
+      const hdrBtnW = Math.min(72, Math.round(w * 0.14));
+      const hdrBtnH = 20;
       const hdrBtnX = w - pad - hdrBtnW;
-      const hdrBtnY = rkY - hdrBtnH - 6;
-      this._rankingBtn.setRect(Math.round(hdrBtnX), Math.round(hdrBtnY), Math.round(hdrBtnW), Math.round(hdrBtnH));
+      const hdrBtnY = rkY - hdrBtnH - 2;
+      if (rkY < h - 60) {
+        this._rankingBtn.setRect(Math.round(hdrBtnX), Math.round(hdrBtnY), Math.round(hdrBtnW), Math.round(hdrBtnH));
+      } else {
+        this._rankingBtn.setRect(0, 0, 0, 0);
+      }
     } else {
       const divX = Math.round(w * 0.5);
       const rightX = divX + 20;
       const rightW = w - rightX - pad;
-      const hdrBtnW = 86;
-      const hdrBtnH = 20;
+      const hdrBtnW = Math.min(72, Math.round(w * 0.12));
+      const hdrBtnH = 18;
       const hdrBtnX = rightX + rightW - hdrBtnW;
       const hdrBtnY = pad + 8 - hdrBtnH - 4;
       this._rankingBtn.setRect(Math.round(hdrBtnX), Math.round(hdrBtnY), Math.round(hdrBtnW), Math.round(hdrBtnH));
@@ -94,42 +110,23 @@ export class StartMenuState extends GameState {
     const footerH = 40;
     
     this._settingsBtn.setRect(0, 0, 0, 0);
-    const gs = this._deps.getGameState();
     if (gs && gs.iosPermissionStatus === "prompt") {
       const isPortrait = h > w;
       if (isPortrait) {
-        const tx = Math.max(18, Math.min(36, w * 0.06));
-        const availW = w - tx * 2;
-        const sz = Math.max(11, Math.min(15, availW * 0.034));
-        const btnH = sz + 16;
-        const btnW = availW * 0.9;
-        
-        
-        const btnGap = Math.max(10, Math.round(h * 0.018));
-        const gyroY = Math.round(btnStartY + btnH + btnGap + 4);
+        const gyroW = btnW * 0.9;
+        const gyroY = btnStartY + btnH + Math.max(10, Math.round(h * 0.018)) + 4;
         this._gyroBtn.setRect(
-          tx,
+          pad,
           gyroY,
-          Math.round(btnW),
-          Math.round(btnH),
+          gyroW,
+          44,
         );
       } else {
-        const titleX = Math.max(18, Math.min(40, w * 0.04));
         const divX = Math.round(w * 0.6);
-        const leftW = divX - titleX - 24;
-        const ruleY = h * 0.57;
-        const ctrlY = ruleY + 18;
-        const ctrlSz = Math.max(12, Math.min(17, w * 0.022));
-        const btnY = ctrlY + 14 + (ctrlSz + 5) * 3 + 4;
-        const sz = Math.max(11, Math.min(15, leftW * 0.034));
-        const btnH = sz + 16;
-        const btnW = leftW * 0.9;
-    this._gyroBtn.setRect(
-          titleX,
-          Math.round(btnY),
-          Math.round(btnW),
-          Math.round(btnH),
-        );
+        const leftW = divX - pad - 16;
+        const gyroW = Math.min(leftW, btnW) * 0.9;
+        const gyroY = btnStartY + btnH + Math.max(10, Math.round(h * 0.018));
+        this._gyroBtn.setRect(pad, gyroY, gyroW, 44);
       }
     } else {
       this._gyroBtn.setRect(0, 0, 0, 0);

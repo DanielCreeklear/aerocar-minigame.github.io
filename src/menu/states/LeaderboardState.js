@@ -1,6 +1,6 @@
 import { GameState } from "../GameState.js";
 import { Button } from "../Button.js";
-import { drawLeaderboardScreen } from "../../rendering/screen-renderer.js";
+import { drawLeaderboardScreen, getLeaderboardLayout } from "../../rendering/screen-renderer.js";
 
 export class LeaderboardState extends GameState {
   constructor(deps) {
@@ -15,21 +15,14 @@ export class LeaderboardState extends GameState {
     drawLeaderboardScreen(ctx, w, h, this._deps.getGameState(), this._deps.track);
     
     const footerH = 40;
-    this._backBtn.setRect(0, h - footerH, w * 0.5, footerH);
+    this._backBtn.setRect(0, h - footerH, w, footerH);
     this._backBtn.renderPressOverlay(ctx);
 
     
-    const pad = Math.max(20, w * 0.05);
-    const titleSz = Math.max(18, Math.min(36, w * 0.06));
-    const ctrlBtnW = Math.min(72, Math.round(w * 0.14));
-    const ctrlBtnH = h > w ? 24 : 18;
-    const gap = 6;
-    const lineY = pad + titleSz + 6;
-    const nextBtnX = w - pad - ctrlBtnW;
-    const prevBtnX = nextBtnX - (ctrlBtnW + gap);
-    const ctrlBtnY = Math.round(lineY + 6);
     const rankings = (this._deps.getGameState() && this._deps.getGameState().rankings) || [];
-    const showPagingControls = (rankings && rankings.length) > 10;
+    const layout = getLeaderboardLayout(w, h, rankings.length);
+    const { prevBtnX, nextBtnX, ctrlBtnY, ctrlBtnW, ctrlBtnH } = layout;
+    const showPagingControls = rankings.length > layout.pageSize;
     if (showPagingControls) {
       this._prevBtn.setRect(Math.round(prevBtnX), Math.round(ctrlBtnY), Math.round(ctrlBtnW), Math.round(ctrlBtnH));
       this._nextBtn.setRect(Math.round(nextBtnX), Math.round(ctrlBtnY), Math.round(ctrlBtnW), Math.round(ctrlBtnH));

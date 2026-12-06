@@ -27,32 +27,33 @@ function drawScanlines(ctx, width, height) {
 
 const BACK_BTN_LABEL = "✕ MENU";
 function _backBtnRect(width, height) {
-  const isPortrait = height > width;
   const sz = Math.max(10, Math.min(13, width * 0.028));
   const pad = Math.max(6, Math.min(10, width * 0.018));
   const bh = sz + pad * 2;
-  
-  const bx = isPortrait ? width - Math.round(width * 0.28) - pad : pad;
-  const by = pad;
   const bw = Math.round(width * 0.28);
+  const panelH = Math.max(78, Math.min(94, height * 0.11));
+  const bx = width - bw - pad;
+  const by = pad + panelH + 8;
   return { bx, by, bw, bh, sz };
 }
-function drawBackButton(ctx, width, height, pressed) {
+function drawBackButton(ctx, gameState, width, height, pressed) {
   const { bx, by, bw, bh, sz } = _backBtnRect(width, height);
+  const lapFlashOffset = gameState.lastLapFlashTimer > 0 ? 26 : 0;
+  const buttonY = by + lapFlashOffset;
   ctx.save();
   ctx.globalAlpha = pressed ? 0.85 : 0.55;
   ctx.fillStyle = pressed ? "#CC0000" : "#1a1a1a";
   const r = 6;
   ctx.beginPath();
-  ctx.moveTo(bx + r, by);
-  ctx.lineTo(bx + bw - r, by);
-  ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + r);
-  ctx.lineTo(bx + bw, by + bh - r);
-  ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - r, by + bh);
-  ctx.lineTo(bx + r, by + bh);
-  ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
-  ctx.lineTo(bx, by + r);
-  ctx.quadraticCurveTo(bx, by, bx + r, by);
+  ctx.moveTo(bx + r, buttonY);
+  ctx.lineTo(bx + bw - r, buttonY);
+  ctx.quadraticCurveTo(bx + bw, buttonY, bx + bw, buttonY + r);
+  ctx.lineTo(bx + bw, buttonY + bh - r);
+  ctx.quadraticCurveTo(bx + bw, buttonY + bh, bx + bw - r, buttonY + bh);
+  ctx.lineTo(bx + r, buttonY + bh);
+  ctx.quadraticCurveTo(bx, buttonY + bh, bx, buttonY + bh - r);
+  ctx.lineTo(bx, buttonY + r);
+  ctx.quadraticCurveTo(bx, buttonY, bx + r, buttonY);
   ctx.closePath();
   ctx.fill();
   ctx.strokeStyle = pressed ? "#FF4444" : "#555555";
@@ -63,18 +64,18 @@ function drawBackButton(ctx, width, height, pressed) {
   ctx.font = `bold ${sz}px ${R4_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(BACK_BTN_LABEL, bx + bw / 2, by + bh / 2);
+  ctx.fillText(BACK_BTN_LABEL, bx + bw / 2, buttonY + bh / 2);
   ctx.restore();
-  return { x: bx, y: by, w: bw, h: bh };
+  return { x: bx, y: buttonY, w: bw, h: bh };
 }
 
 
 function drawInputBars(ctx, gameState, width, height) {
   const { isBoosting, isBraking } = gameState;
   const barW = Math.max(6, Math.min(10, width * 0.015));
-  const barH = Math.max(60, Math.min(120, height * 0.18));
+  const barH = Math.max(54, Math.min(96, height * 0.14));
   const margin = Math.max(8, Math.min(14, width * 0.022));
-  const barY = height - barH - margin;
+  const barY = Math.max(margin + 100, height * 0.54 - barH * 0.5);
   const lblSz = Math.max(8, Math.min(11, width * 0.018));
 
   ctx.save();
@@ -219,7 +220,7 @@ class HudRenderer {
     drawAeroBadge(ctx, gameState, width, height);
     drawRescueBanner(ctx, gameState, width, height);
     if (isMobile) {
-      this._backBtnRect = drawBackButton(ctx, width, height, this._backBtnPressed);
+      this._backBtnRect = drawBackButton(ctx, gameState, width, height, this._backBtnPressed);
     }
     drawScanlines(ctx, width, height);
   }

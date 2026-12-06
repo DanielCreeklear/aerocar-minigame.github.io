@@ -120,18 +120,40 @@ function drawGameOverScreen(ctx, w, h, gameState) {
   ctx.restore();
 }
 
-function drawLeaderboardScreen(ctx, w, h, gameState) {
+function getLeaderboardLayout(w, h, rankingCount) {
   const isPortrait = h > w;
+  const pad = Math.max(20, w * 0.05);
+  const titleSz = csz(w, 0.06, 18, 36);
+  const ctrlBtnW = Math.min(72, Math.round(w * 0.14));
+  const ctrlBtnH = isPortrait ? 24 : 18;
+  const lineY = pad + titleSz + 6;
+  const nextBtnX = w - pad - ctrlBtnW;
+  const prevBtnX = nextBtnX - (ctrlBtnW + 6);
+  const ctrlBtnY = Math.round(lineY + 6);
+  const topY = pad + titleSz + ctrlBtnH + 18;
+  const availH = h - topY - 40 - pad;
+  const minRowH = isPortrait ? 22 : 20;
+  const maxRowH = isPortrait ? 44 : 40;
+  const rowH = Math.max(minRowH, Math.min(maxRowH, Math.round(availH / 8)));
+  const pageSize = Math.max(1, Math.floor(availH / (rowH + 4)));
+  const pageCount = Math.max(1, Math.ceil((rankingCount || 0) / pageSize));
+  return {
+    pad, titleSz, ctrlBtnW, ctrlBtnH, prevBtnX, nextBtnX, ctrlBtnY,
+    topY, rowH, pageSize, pageCount,
+  };
+}
+
+function drawLeaderboardScreen(ctx, w, h, gameState) {
   const age = gameState ? gameState.screenAge || 0 : 0;
   const fade = Math.min(1, age / 0.5);
   const rankings = (gameState && gameState.rankings) || [];
   const page = (gameState && typeof gameState.leaderboardPage === "number") ? gameState.leaderboardPage : 0;
+  const layout = getLeaderboardLayout(w, h, rankings.length);
+  const { pad, titleSz, ctrlBtnW, ctrlBtnH, prevBtnX, nextBtnX, ctrlBtnY, topY, rowH, pageSize, pageCount } = layout;
   ctx.save();
   ctx.globalAlpha = fade;
   ctx.fillStyle = R.bg;
   ctx.fillRect(0, 0, w, h);
-  const pad = Math.max(20, w * 0.05);
-  const titleSz = csz(w, 0.06, 18, 36);
   ctx.fillStyle = R.textHeader;
   ctx.font = `700 ${titleSz}px ${R.font}`;
   ctx.textAlign = "left";
@@ -144,38 +166,18 @@ function drawLeaderboardScreen(ctx, w, h, gameState) {
   ctx.lineTo(w - pad, pad + titleSz + 6);
   ctx.stroke();
 
-  const ctrlBtnW = Math.min(72, Math.round(w * 0.14));
-  const ctrlBtnH = isPortrait ? 24 : 18;
-  const gap = 6;
-
-  const lineY = pad + titleSz + 6;
-  const nextBtnX = w - pad - ctrlBtnW;
-  const prevBtnX = nextBtnX - (ctrlBtnW + gap);
-  const ctrlBtnY = Math.round(lineY + 6);
-
-  const topY = pad + titleSz + ctrlBtnH + 18;
-  const bottomH = 40;
-  const availH = h - topY - bottomH - pad;
-
-  const minRowH = isPortrait ? 22 : 20;
-  const maxRowH = isPortrait ? 44 : 40;
-  const rowH = Math.max(minRowH, Math.min(maxRowH, Math.round(availH / 8)));
-  const effectivePageSize = Math.max(1, Math.floor(availH / (rowH + 4)));
-
-  const totalPages = Math.max(1, Math.ceil((rankings.length || 0) / effectivePageSize));
-  const curPage = Math.max(0, Math.min(page, totalPages - 1));
-
-  const showPagingControls = rankings.length > effectivePageSize;
+  const curPage = Math.max(0, Math.min(page, pageCount - 1));
+  const showPagingControls = rankings.length > pageSize;
   if (showPagingControls) {
     drawSmallButton(ctx, prevBtnX, ctrlBtnY, ctrlBtnW, ctrlBtnH, "ANT", false);
     drawSmallButton(ctx, nextBtnX, ctrlBtnY, ctrlBtnW, ctrlBtnH, "PROX", false);
   }
 
-  const offset = curPage * effectivePageSize;
-  drawRankList(ctx, pad, topY, w - pad * 2, rowH, rankings, effectivePageSize, offset);
+  const offset = curPage * pageSize;
+  drawRankList(ctx, pad, topY, w - pad * 2, rowH, rankings, pageSize, offset);
 
   bottomBar(ctx, w, h, [{ icon: "✕", label: "VOLTAR" }]);
   ctx.restore();
 }
 
-export { drawGameOverScreen, drawLeaderboardScreen };
+export { drawGameOverScreen, drawLeaderboardScreen, getLeaderboardLayout };

@@ -12,12 +12,22 @@ export class GameOverState extends GameState {
     const gs = this._deps.getGameState();
     drawGameOverScreen(ctx, w, h, gs);
     const isPortrait = h > w;
-    const thumbY = h * 0.65;
-    this._retryBtn.setRect(0, thumbY, w, h - thumbY);
+    const footerH = 40;
+    this._retryBtn.setRect(0, h - footerH, w, footerH);
     if (isPortrait) {
-      this._nameEntryBtn.setRect(w * 0.1, h * 0.78, w * 0.8, h * 0.09);
+      const pad = Math.max(20, w * 0.05);
+      const rankingY = h * 0.36;
+      const availableHeight = h - 40 - (rankingY + 14) - 8;
+      const rowH = Math.max(24, Math.min(34, availableHeight / 5 - 4));
+      const rowY = rankingY + 14 + 4 * (rowH + 4);
+      this._nameEntryBtn.setRect(pad + 34, rowY, w - pad * 2 - 34, rowH);
     } else {
-      this._nameEntryBtn.setRect(w * 0.5, h * 0.76, w * 0.32, h * 0.1);
+      const pad = Math.max(20, w * 0.05);
+      const availableHeight = h - 40 - (pad + 22) - 8;
+      const rowH = Math.max(24, Math.min(42, availableHeight / 5 - 4));
+      const rightX = Math.round(w * 0.5) + 20;
+      const rowY = pad + 22 + 4 * (rowH + 4);
+      this._nameEntryBtn.setRect(rightX + 34, rowY, w - rightX - pad - 34, rowH);
     }
     if (gs.rankingPhase === "results") {
       this._retryBtn.renderPressOverlay(ctx);

@@ -69,8 +69,6 @@ export const TELEMETRY_LATERAL_WARN_GRIP_RATIO = 1.5;
 export const TELEMETRY_LATERAL_WARN_OVERDRIVE = 0.5;
 export const LATERAL_WARN_THROTTLE_MS = 5000;
 
-export const DRIFT_MIN_FRICTION_FACTOR = 0.45;
-export const DRIFT_FRICTION_SCALE = 0.85;
 export const DRIFT_HEADING_AID = 2.0;
 export const DRIFT_VX_REDUCTION = 0.0;
 export const DRIFT_ERS_REGEN_RATE = 6.0; 

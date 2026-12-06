@@ -28,8 +28,6 @@ import {
   CENTRIFUGAL_DRIFT_BUILD_RATE,
   UNDERSTEER_FACTOR,
 
-  DRIFT_MIN_FRICTION_FACTOR,
-  DRIFT_FRICTION_SCALE,
   DRIFT_HEADING_AID,
   DRIFT_VX_REDUCTION,
   DRIFT_ERS_MIN_SLIP,
@@ -66,15 +64,7 @@ function updateHeadingAndLateral(
 
   const baseGrip = lateralFriction + (aeroGripFactor || 0) * vz;
   const safeBaseGrip = Math.max(0.001, Number.isFinite(baseGrip) ? baseGrip : 0.001);
-  const naiveGripRatio = Number.isFinite(vxDemand) ? Math.abs(vxDemand) / safeBaseGrip : 0;
-  const rawOverdrive = Math.max(0, naiveGripRatio - 1);
-  const frictionDrop = clamp(rawOverdrive * DRIFT_FRICTION_SCALE, 0, 0.95);
-  const effectiveGripLimit = Math.max(
-    lateralFriction * DRIFT_MIN_FRICTION_FACTOR,
-    safeBaseGrip * (1 - frictionDrop),
-  );
-  const safeEffectiveGrip = Math.max(0.001, effectiveGripLimit);
-  const gripRatio = Number.isFinite(vxDemand) ? Math.abs(vxDemand) / safeEffectiveGrip : 0;
+  const gripRatio = Number.isFinite(vxDemand) ? Math.abs(vxDemand) / safeBaseGrip : 0;
   const overDriveFactor = Math.max(0, gripRatio - 1);
 
   gameState.overDriveFactor = overDriveFactor;
@@ -95,13 +85,15 @@ function updateHeadingAndLateral(
   gameState.carHeading = clamp(theta, -Math.PI / 2, Math.PI / 2);
   let drift = gameState.centrifugalDrift || 0;
 
-  if (Math.abs(curvature) < 0.001 && gripRatio <= 1) {
-    drift = 0;
-  } else if (gripRatio <= 1) {
-    drift *= Math.pow(getPhysicsValue("DRIFT_RECOVERY_RATE", DRIFT_RECOVERY_RATE), dt);
+  if (gripRatio <= 1) {
+    const recoveryRate = getPhysicsValue("DRIFT_RECOVERY_RATE", DRIFT_RECOVERY_RATE);
+    drift *= Math.pow(clamp(recoveryRate, 0.001, 1), dt);
   } else {
-    const buildRate = getPhysicsValue("CENTRIFUGAL_DRIFT_BUILD_RATE", CENTRIFUGAL_DRIFT_BUILD_RATE) * overDriveFactor * dt;
-    const rawDelta = vxDemand - drift;
+    const excessLoad = Math.sign(vxDemand) * Math.max(0, Math.abs(vxDemand) - safeBaseGrip);
+    const buildRate =
+      getPhysicsValue("CENTRIFUGAL_DRIFT_BUILD_RATE", CENTRIFUGAL_DRIFT_BUILD_RATE) *
+      Math.max(0.08, overDriveFactor) * dt;
+    const rawDelta = excessLoad - drift;
     drift += Math.sign(rawDelta) * Math.min(Math.abs(rawDelta), buildRate);
   }
   gameState.centrifugalDrift = drift;
@@ -113,7 +105,7 @@ function updateHeadingAndLateral(
     vx,
     diag: {
       vxDemand,
-      gripLimit: safeEffectiveGrip,
+      gripLimit: safeBaseGrip,
       gripRatio,
       overDriveFactor,
       steerEffectiveness,
