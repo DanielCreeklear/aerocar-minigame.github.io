@@ -15,9 +15,7 @@ import {
 } from "../../constants/index.js";
 function resolveTrackState(gameState, currentTrackInfo) {
   gameState.trackType = currentTrackInfo.type;
-  
-  
-  
+
   return {
     curvature: currentTrackInfo.rawCurve ?? currentTrackInfo.curve ?? 0,
   };
@@ -38,6 +36,7 @@ function advanceAlongTrack(gameState, lapLength, dt) {
   return { lapCompleted: lapLength > 0 && nextLapZ < previousLapZ };
 }
 function updateCarPhysics(gameState, track, dt = 1, sampledTrackPoint = null) {
+  gameState.curbHitTimer = Math.max(0, (gameState.curbHitTimer || 0) - dt);
   const lapLength = track.lapLength || track.totalDistance;
   const currentTrackInfo =
     sampledTrackPoint || track.getTrackPoint(gameState.currentZ);
@@ -69,7 +68,7 @@ function updateCarPhysics(gameState, track, dt = 1, sampledTrackPoint = null) {
   gameState.visualOverDrive =
     _prevVisualOD + (_overDrive - _prevVisualOD) * Math.min(1, _buildRate * dt);
   const _visualOD = gameState.visualOverDrive;
-  
+
   const visualUndersteer = strategy.understeerFactor ?? UNDERSTEER_FACTOR;
   const _steerEff = clamp(1 - _visualOD * visualUndersteer, 0, 1);
   const _targetVisualHeading = (gameState.carHeading || 0) * _steerEff;
@@ -81,11 +80,11 @@ function updateCarPhysics(gameState, track, dt = 1, sampledTrackPoint = null) {
     centrifugalForce: forces.centrifugalForce,
     effectiveGrip: forces.effectiveGrip,
   });
-  
+
   if (lateralResult && lateralResult.diag) {
     physicsTelemetry.lateral = lateralResult.diag;
   }
-  
+
   if (physicsTelemetry.lateral && TELEMETRY_LATERAL_WARN_ENABLED) {
     const lr = physicsTelemetry.lateral;
     if (

@@ -45,4 +45,4 @@ export const STEER_DEADZONE_DEG = 3;
 export const STEER_MAX_TILT_DEG = 17;
 export const STEER_DEADZONE_MS2 = 0.5;
 export const STEER_MAX_TILT_MS2 = 4.2;
-export const STEER_RATE = 0.18;
+export const STEER_RATE = 0.05;

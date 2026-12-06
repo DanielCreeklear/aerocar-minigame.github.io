@@ -18,6 +18,8 @@ import {
   SPIN_EXIT_SPEED,
   SURFACE_TYPES,
   CENTRIFUGAL_FACTOR,
+  CURVE_HEADING_ASSIST,
+  LATERAL_CENTERING_ASSIST,
   CENTRIFUGAL_SLIDE_CURVE_THRESHOLD,
   CENTRIFUGAL_SLIDE_DURATION,
   LATERAL_ACCEL_SCALE,
@@ -25,7 +27,7 @@ import {
   DRIFT_RECOVERY_RATE,
   CENTRIFUGAL_DRIFT_BUILD_RATE,
   UNDERSTEER_FACTOR,
-  
+
   DRIFT_MIN_FRICTION_FACTOR,
   DRIFT_FRICTION_SCALE,
   DRIFT_HEADING_AID,
@@ -46,12 +48,21 @@ function updateHeadingAndLateral(
 ) {
   const steerInput = gameState.steerInput || 0;
   let theta = gameState.carHeading || 0;
-  const targetTheta = steerInput * MAX_STEER_HEADING;
-  
-  
+  const curveAssist = clamp(curvature * CURVE_HEADING_ASSIST, -0.08, 0.08);
+  const centeringAssist = clamp(
+    -(gameState.lateralOffset || 0) * LATERAL_CENTERING_ASSIST,
+    -0.08,
+    0.08,
+  );
+  const targetTheta = clamp(
+    steerInput * MAX_STEER_HEADING + curveAssist + centeringAssist,
+    -MAX_STEER_HEADING,
+    MAX_STEER_HEADING,
+  );
+
   const centrifugalFactorRuntime = getPhysicsValue("CENTRIFUGAL_FACTOR", CENTRIFUGAL_FACTOR);
   const vxDemand = curvature * vz * centrifugalFactorRuntime;
-  
+
   const baseGrip = lateralFriction + (aeroGripFactor || 0) * vz;
   const safeBaseGrip = Math.max(0.001, Number.isFinite(baseGrip) ? baseGrip : 0.001);
   const naiveGripRatio = Number.isFinite(vxDemand) ? Math.abs(vxDemand) / safeBaseGrip : 0;
@@ -64,28 +75,25 @@ function updateHeadingAndLateral(
   const safeEffectiveGrip = Math.max(0.001, effectiveGripLimit);
   const gripRatio = Number.isFinite(vxDemand) ? Math.abs(vxDemand) / safeEffectiveGrip : 0;
   const overDriveFactor = Math.max(0, gripRatio - 1);
-  
+
   gameState.overDriveFactor = overDriveFactor;
 
-  
-  
   const usedOverDrive = Math.min(overDriveFactor, MAX_OVERDRIVE_FACTOR);
   const usf = understeerFactor ?? getPhysicsValue("UNDERSTEER_FACTOR", UNDERSTEER_FACTOR);
-  const driftIntensity = overDriveFactor; 
-  
+  const driftIntensity = overDriveFactor;
+
   const steerEffectiveness = clamp(
     1 - usedOverDrive * usf * (1 + driftIntensity * getPhysicsValue("DRIFT_VX_REDUCTION", DRIFT_VX_REDUCTION)),
     0,
     1,
   );
   const vxSteer = vz * Math.sin(theta) * steerEffectiveness;
-  
+
   const alignmentRate = HEADING_ALIGNMENT_RATE * (1 + driftIntensity * (DRIFT_HEADING_AID || 0));
   theta += (targetTheta - theta) * Math.min(1, alignmentRate * dt);
   gameState.carHeading = clamp(theta, -Math.PI / 2, Math.PI / 2);
   let drift = gameState.centrifugalDrift || 0;
-  
-  
+
   if (Math.abs(curvature) < 0.001 && gripRatio <= 1) {
     drift = 0;
   } else if (gripRatio <= 1) {
@@ -98,7 +106,7 @@ function updateHeadingAndLateral(
   gameState.centrifugalDrift = drift;
   const vx = vxSteer - drift;
   const x = (gameState.lateralOffset || 0) + vx * dt;
-  
+
   return {
     x,
     vx,
@@ -109,8 +117,7 @@ function updateHeadingAndLateral(
       overDriveFactor,
       steerEffectiveness,
       drift,
-      
-      
+
       runtime: { usedOverDrive },
     },
   };
@@ -120,6 +127,7 @@ function applyOffTrackPenalties(gameState, x, vz, surfaceType, dt, curvature) {
   const isOnCurb = surfaceType === SURFACE_TYPES.CURB;
   let nextVz = vz;
   if (isOffTrack) {
+    gameState.wasOnCurb = false;
     nextVz *= Math.pow(OFF_TRACK_VZ_DRAG, dt);
     nextVz = Math.min(nextVz, OFF_TRACK_MAX_SPEED);
     gameState.offTrackDustTimer = OFF_TRACK_DUST_FRAMES;
@@ -135,12 +143,15 @@ function applyOffTrackPenalties(gameState, x, vz, surfaceType, dt, curvature) {
   } else if (isOnCurb) {
     nextVz *= Math.pow(CURB_VZ_DRAG, dt);
     gameState.isSpinning = false;
+    if (!gameState.wasOnCurb) gameState.curbHitTimer = 8;
+    gameState.wasOnCurb = true;
     gameState.offTrackDustTimer = Math.max(
       0,
       (gameState.offTrackDustTimer || 0) - dt,
     );
   } else {
     gameState.isSpinning = false;
+    gameState.wasOnCurb = false;
     gameState.offTrackDustTimer = Math.max(
       0,
       (gameState.offTrackDustTimer || 0) - dt,
@@ -190,8 +201,6 @@ function integrateLateralState(
     curvature,
   );
 
-  
-  
   const effectiveCurvature = Math.abs(curvature) || 0;
   const overDrive = effectiveCurvature > 0.0005 ? (gameState.overDriveFactor || 0) : 0;
   const nextVz = !offTrack && overDrive > 0
@@ -229,22 +238,21 @@ function integrateLateralState(
   gameState.lateralOffset = x;
   gameState.lateralVelocity = rawVx;
   gameState.isOffTrack = isOffTrack;
-  
+
   if (!gameState.isSpinning && gameState.currentSlip >= DRIFT_ERS_MIN_SLIP && (gameState.overDriveFactor || 0) > 0) {
     gameState.driftTimer = (gameState.driftTimer || 0) + dt;
   } else {
     gameState.driftTimer = 0;
   }
   gameState.isDrifting = !gameState.isSpinning && (gameState.driftTimer || 0) >= DRIFT_REWARD_DELAY_S && gameState.currentSlip >= DRIFT_ERS_MIN_SLIP;
-  
-  
+
   const effectiveGripReported = diag && Number.isFinite(diag.gripLimit)
     ? diag.gripLimit
     : strategy.lateralFriction + (strategy.aeroGripFactor || 0) * vz;
 
   const forces = {
     effectiveGrip: effectiveGripReported,
-    
+
     centrifugalForce: diag && Number.isFinite(diag.vxDemand) ? Math.abs(diag.vxDemand) : 0,
   };
 

@@ -7,7 +7,6 @@ export const CAR_HEIGHT = 100;
 export const ROAD_SAMPLE_STEP = 3;
 export const CAR_Y_RATIO = 0.8;
 export const HALF_RATIO = 0.5;
-export const CURVE_STRIPE_LENGTH = 120;
 export const STRAIGHT_STRIPE_LENGTH = 180;
 export const MAX_SHAKE = 18;
 export const SHAKE_SLIP_FACTOR = 2.8;
@@ -36,20 +35,18 @@ export const BOOST_FLAME_HEIGHT_MIN = 30;
 export const BOOST_FLAME_HEIGHT_RANDOM = 20;
 export const BOOST_FLAME_X_OFFSET = -15;
 export const RENDER_COLORS = {
-  grass: "#5C6B80",
-  grassDark: "#4A5A6E",
-  skyTop: "#060c18",
-  skyHorizon: "#162436",
-  asphaltCurve: "#1E2126",
-  asphaltStraight: "#2A2E35",
-  runoff: "#8B9BB4",
+  grass: "#34264F",
+  grassDark: "#221733",
+  skyTop: "#080D20",
+  skyHorizon: "#2C1E51",
+  asphaltStraight: "#242632",
+  runoff: "#814B93",
   red: "#E60000",
   redLight: "#FF3333",
   redDark: "#990000",
   white: "#FFFFFF",
   finishWhite: "#FFFFFF",
   finishBlack: "#111111",
-  gridLine: "#FFD700",
   modeZ: "#1c3280",
   modeZLight: "#4870c0",
   modeZDark: "#0e1a48",
@@ -58,7 +55,7 @@ export const RENDER_COLORS = {
   cockpit: "#000000",
   headlight: "#FFD700",
   taillight: "#E60000",
-  asphaltModeX: "#1A2838",
+  asphaltModeX: "#202b40",
 };
 
 

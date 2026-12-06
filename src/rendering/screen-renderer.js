@@ -1,11 +1,9 @@
 import { formatTime } from "../utils/math.js";
+import { RIVAL_COUNT, TARGET_LAPS } from "../constants/index.js";
 const R = {
   bg: "#121922",
-  bgTop: "#1a1a2e",
-  bgMid: "#16213e",
   buttonBody: "#2B2B2B",
   buttonShadow: "#070a0e",
-  accent: "#E85500",
   gold: "#FDB80B",
   steel: "#FFFFFF",
   steelDim: "rgba(255, 255, 255, 0.70)",
@@ -46,24 +44,40 @@ function drawButton(ctx, x, y, w, h, label, isSelected) {
     ctx.fillRect(cbX + 3, cbY + 3, cbSize - 6, cbSize - 6);
   }
 }
-function drawSmallButton(ctx, x, y, w, h, label, isSelected) {
-  
-  ctx.save();
-  const shadow = 2;
-  
+function drawRaceStartButton(ctx, x, y, w, h) {
+  const shadow = 4;
   ctx.fillStyle = R.buttonShadow;
   ctx.fillRect(x + shadow, y + shadow, w, h);
-  
+  ctx.fillStyle = R.gold;
+  ctx.fillRect(x, y, w, h);
+
+  const size = Math.max(12, Math.min(18, h * 0.45));
+  ctx.fillStyle = R.bg;
+  ctx.font = `700 ${size}px ${R.font}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("INICIAR CORRIDA", x + 16, y + h * 0.5);
+  ctx.textAlign = "right";
+  ctx.fillText("▶", x + w - 16, y + h * 0.5);
+}
+function drawSmallButton(ctx, x, y, w, h, label, isSelected) {
+
+  ctx.save();
+  const shadow = 2;
+
+  ctx.fillStyle = R.buttonShadow;
+  ctx.fillRect(x + shadow, y + shadow, w, h);
+
   ctx.fillStyle = isSelected ? R.gold : R.buttonBody;
   ctx.fillRect(x, y, w, h);
-  
+
   ctx.strokeStyle = R.textHeader;
   ctx.lineWidth = 1;
   ctx.strokeRect(x, y, w, h);
-  
+
   const sz = Math.max(10, Math.min(12, h * 0.45));
   ctx.font = `700 ${sz}px ${R.font}`;
-  
+
   ctx.fillStyle = R.text;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -102,7 +116,7 @@ function bottomBar(ctx, w, h, actions) {
   ctx.font = `700 ${sz}px ${R.font}`;
   ctx.textBaseline = "middle";
   const cy = by + bh * 0.5;
-  
+
   const startX = 20;
   let curX = startX;
   ctx.fillStyle = R.textHeader;
@@ -181,11 +195,11 @@ function drawResultRows(ctx, x, y, w, rowH, rankings, slotCount, hlIdx) {
     const ry = y + i * (rowH + 4);
     const isHL = i === hlIdx;
     const entry = rankings && rankings[i];
-    
+
     if (isHL) {
       ctx.fillStyle = R.buttonBody;
       ctx.fillRect(x, ry, w, rowH);
-      
+
       ctx.fillStyle = R.gold;
       ctx.fillRect(x, ry, accentW, rowH);
     } else {
@@ -194,7 +208,7 @@ function drawResultRows(ctx, x, y, w, rowH, rankings, slotCount, hlIdx) {
     }
     const mid = ry + rowH * 0.5;
     const sz = Math.max(11, Math.min(16, rowH * 0.45));
-    
+
     ctx.save();
     ctx.font = `700 ${sz}px ${R.font}`;
     ctx.textAlign = "left";
@@ -297,7 +311,7 @@ function drawMinimap(ctx, mapX, mapY, mapW, mapH, track) {
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.stroke();
-  ctx.fillStyle = R.accent;
+  ctx.fillStyle = R.gold;
   ctx.beginPath();
   ctx.arc(path[0].x, path[0].y, 5, 0, Math.PI * 2);
   ctx.fill();
@@ -331,7 +345,7 @@ function drawGyroscopeWarning(ctx, x, y, w) {
   ctx.textAlign = "left";
   ctx.fillStyle = R.textHeader;
   ctx.font = `700 ${sz}px ${R.font}`;
-  
+
   ctx.fillText("[!] ATIVE O SENSOR DE MOVIMENTO / GIROSCÓPIO NO NAVEGADOR", x, y);
   ctx.restore();
 }
@@ -351,7 +365,6 @@ function drawControlHint(ctx, x, y, isPortrait) {
   }
   ctx.restore();
 }
-
 
 function drawSegmentedSelector(ctx, x, y, w, h, options, selectedIndex) {
   const shadow = 3;
@@ -380,7 +393,7 @@ function drawSlider(ctx, x, y, w, h, value, minVal, maxVal, label, unit) {
   const trackLeft = x + thumbR;
   const trackRight = x + w - thumbR;
   const thumbX = trackLeft + t * (trackRight - trackLeft);
-  
+
   const labelSz = Math.max(10, Math.min(13, h * 0.32));
   ctx.font = `700 ${labelSz}px ${R.font}`;
   ctx.fillStyle = R.textHeader;
@@ -390,18 +403,18 @@ function drawSlider(ctx, x, y, w, h, value, minVal, maxVal, label, unit) {
   const valStr = `${Math.round(value)}${unit}`;
   ctx.textAlign = "right";
   ctx.fillText(valStr, x + w, y - 4);
-  
+
   ctx.fillStyle = R.buttonBody;
   ctx.fillRect(trackLeft - thumbR, trackY, trackRight - trackLeft + thumbR * 2, trackH);
-  
+
   ctx.fillStyle = R.gold;
   ctx.fillRect(trackLeft - thumbR, trackY, (thumbX - trackLeft + thumbR), trackH);
-  
+
   ctx.fillStyle = R.buttonShadow;
   ctx.beginPath();
   ctx.arc(thumbX + 2, trackY + trackH * 0.5 + 2, thumbR, 0, Math.PI * 2);
   ctx.fill();
-  
+
   ctx.fillStyle = R.buttonBody;
   ctx.beginPath();
   ctx.arc(thumbX, trackY + trackH * 0.5, thumbR, 0, Math.PI * 2);
@@ -420,15 +433,15 @@ function getSettingsLayout(w, h) {
   const titleSz = csz(w, 0.055, 18, 30);
   const sectionGap = Math.max(22, Math.round(h * 0.04));
   let curY = pad + titleSz + 24;
-  
+
   const diffY = curY + 14;
   const diffH = btnH;
   curY = diffY + diffH + sectionGap;
-  
+
   const gyroY = curY + 14;
   const gyroH = btnH;
   curY = gyroY + gyroH;
-  
+
   const sliderY = curY + sectionGap + 14 + 16;
   const sliderH = Math.max(36, Math.round(h * 0.06));
   return { pad, btnW, btnH, btnGap, titleSz, diffY, diffH, gyroY, gyroH, sliderY, sliderH };
@@ -473,16 +486,16 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     const subSz = csz(w, 0.03, 11, 14);
     ctx.font = `700 ${subSz}px ${R.font}`;
     ctx.fillStyle = R.textHeader;
-    ctx.fillText("CORRIDA EM TRÊS VOLTAS", pad, h * 0.14 + titleSz * 2.4);
+    ctx.fillText(`${RIVAL_COUNT + 1} PILOTOS · ${TARGET_LAPS} VOLTAS`, pad, h * 0.14 + titleSz * 2.4);
     ctx.strokeStyle = R.textHeader;
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(pad, h * 0.14 + titleSz * 2.7);
     ctx.lineTo(w - pad, h * 0.14 + titleSz * 2.7);
     ctx.stroke();
-    
+
     const btnStartY = h * 0.42;
-    drawButton(ctx, pad, btnStartY, btnW, btnH, "INICIAR CORRIDA", blink);
+    drawRaceStartButton(ctx, pad, btnStartY, btnW, btnH);
     if (gameState && gameState.iosPermissionStatus === "prompt") {
       drawIOSPermissionButton(
         ctx,
@@ -499,9 +512,9 @@ function drawStartScreen(ctx, w, h, gameState, track) {
       : gameState?.gyroscopeWarning ? 20 : 0;
     drawControlHint(ctx, pad, btnStartY + btnH + gyroExtra + 18, true);
     const rkY = h * 0.63;
-    
+
     sectionHeader(ctx, pad, rkY, w - pad * 2, "RANKING");
-    
+
     const hdrBtnW = Math.min(72, Math.round(w * 0.14));
     const hdrBtnH = 20;
     const hdrBtnX = w - pad - hdrBtnW;
@@ -530,17 +543,15 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     ctx.fillText("TYPE Z", pad, h * 0.28 + titleSz * 1.1);
     const subSz = csz(w, 0.02, 10, 13);
     ctx.font = `700 ${subSz}px ${R.font}`;
-    ctx.fillText("CORRIDA EM TRÊS VOLTAS", pad, h * 0.28 + titleSz * 2.35);
-    
+    ctx.fillText(`${RIVAL_COUNT + 1} PILOTOS · ${TARGET_LAPS} VOLTAS`, pad, h * 0.28 + titleSz * 2.35);
+
     const btnStartY = h * 0.60;
-    drawButton(
+    drawRaceStartButton(
       ctx,
       pad,
       btnStartY,
       Math.min(leftW, btnW),
-      btnH,
-      "INICIAR CORRIDA",
-      blink,
+      btnH
     );
     if (gameState && gameState.iosPermissionStatus === "prompt") {
       drawIOSPermissionButton(
@@ -558,7 +569,7 @@ function drawStartScreen(ctx, w, h, gameState, track) {
       : gameState?.gyroscopeWarning ? 20 : 0;
     drawControlHint(ctx, pad, btnStartY + btnH + gyroExtra + 20, false);
     sectionHeader(ctx, rightX, pad + 8, rightW, "RANKING");
-    
+
     const hdrBtnW = Math.min(72, Math.round(w * 0.12));
     const hdrBtnH = 18;
     const hdrBtnX = rightX + rightW - hdrBtnW;
@@ -580,6 +591,8 @@ function drawGameOverScreen(ctx, w, h, gameState) {
   const fade = Math.min(1, age / 0.6);
   const blink = Math.sin(age * Math.PI * 1.4) > 0;
   const finalTime = (gameState && gameState.finalTime) || 0;
+  const finalPosition = gameState?.finalPosition || 1;
+  const place = `${finalPosition}º LUGAR`;
   const rankings = (gameState && gameState.rankings) || [];
   const phase = (gameState && gameState.rankingPhase) || "results";
   const hlIdx = gameState
@@ -601,7 +614,7 @@ function drawGameOverScreen(ctx, w, h, gameState) {
     ctx.font = `700 ${headSz}px ${R.font}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
-    ctx.fillText("RESULT", pad, h * 0.1);
+    ctx.fillText(place, pad, h * 0.1);
     sectionHeader(ctx, pad, h * 0.13, w - pad * 2, "TEMPO TOTAL");
     const timeSz = csz(w, 0.11, 36, 64);
     ctx.fillStyle = R.buttonBody;
@@ -646,7 +659,7 @@ function drawGameOverScreen(ctx, w, h, gameState) {
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillText("RACE", pad, h * 0.22);
-    ctx.fillText("RESULT", pad, h * 0.22 + headSz * 1.1);
+    ctx.fillText(place, pad, h * 0.22 + headSz * 1.1);
     sectionHeader(ctx, pad, h * 0.56, leftW, "TEMPO TOTAL");
     const timeSz = csz(leftW, 0.14, 32, 60);
     ctx.fillStyle = R.buttonBody;
@@ -754,8 +767,6 @@ function drawTrackPreviewScreen(ctx, w, h, track, gameState) {
   ctx.restore();
 }
 
-
-
 function drawLeaderboardScreen(ctx, w, h, gameState) {
   const isPortrait = h > w;
   const age = gameState ? gameState.screenAge || 0 : 0;
@@ -789,12 +800,10 @@ function drawLeaderboardScreen(ctx, w, h, gameState) {
   const prevBtnX = nextBtnX - (ctrlBtnW + gap);
   const ctrlBtnY = Math.round(lineY + 6);
 
-  
   const topY = pad + titleSz + ctrlBtnH + 18;
   const bottomH = 40;
   const availH = h - topY - bottomH - pad;
 
-  
   const minRowH = isPortrait ? 22 : 20;
   const maxRowH = isPortrait ? 44 : 40;
   const rowH = Math.max(minRowH, Math.min(maxRowH, Math.round(availH / 8)));
@@ -828,7 +837,7 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   ctx.fillRect(0, 0, w, h);
   const l = getSettingsLayout(w, h);
   const { pad, btnW, btnH, titleSz } = l;
-  
+
   ctx.fillStyle = R.textHeader;
   ctx.font = `700 ${titleSz}px ${R.font}`;
   ctx.textAlign = "left";
@@ -840,10 +849,10 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   ctx.moveTo(pad, pad + titleSz + 5);
   ctx.lineTo(isPortrait ? w - pad : Math.min(w - pad, pad + btnW + 4), pad + titleSz + 5);
   ctx.stroke();
-  
+
   sectionHeader(ctx, pad, pad + titleSz + 24, btnW, "DIFICULDADE");
   drawSegmentedSelector(ctx, pad, l.diffY, btnW, l.diffH, ["FÁCIL", "NORMAL", "DIFÍCIL"], difficultyIndex);
-  
+
   const sectionGap = Math.max(22, Math.round(h * 0.04));
   sectionHeader(ctx, pad, l.diffY + l.diffH + sectionGap * 0.6, btnW, "SENSOR DE MOVIMENTO");
   const gyroLabel = gyroActive ? "SENSOR ATIVO ✓" : "ATIVAR SENSOR DE MOVIMENTO";
@@ -851,7 +860,7 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   if (gameState && gameState.gyroscopeWarning) {
     drawGyroscopeWarning(ctx, pad, l.gyroY + btnH + 6, btnW);
   }
-  
+
   sectionHeader(ctx, pad, l.sliderY - 14 - sectionGap * 0.5, btnW, "SENSIBILIDADE DO GIRO");
   drawSlider(ctx, pad, l.sliderY, btnW, l.sliderH, gyroSensitivity, 8, 28, "ÂNGULO MÁX. DE INCLINAÇÃO", "°");
   bottomBar(ctx, w, h, [{ icon: "✕", label: "VOLTAR" }]);

@@ -10,25 +10,42 @@ import {
   OBSTACLE_RESET_TIME,
 } from "../constants/index.js";
 import { getPhysicsValue } from "../constants/physics-overrides.js";
-function wrapDelta(a, b, lapLength) {
-  let d = b - a;
-  while (d > lapLength / 2) d -= lapLength;
-  while (d < -lapLength / 2) d += lapLength;
-  return d;
-}
+import { wrapDelta } from "../utils/math.js";
+const RIVAL_GAP_TARGET = 80;
+const RIVAL_GAP_RANGE = 200;
+const RIVAL_CATCH_UP_SPEED = 3;
+const RIVAL_SPEED_ADVANTAGE = 3.5;
 function updateRivals(gameState, track, dt) {
   const { rivals, obstacles } = gameState;
   if (!rivals || !obstacles) return;
   const lapLength = track.lapLength;
+  const rivalMax = getPhysicsValue("RIVAL_SPEED_MAX", 18.0);
   if (gameState.collisionCooldown > 0) {
     gameState.collisionCooldown -= dt;
   }
-  const playerLapZNow = gameState.currentZ % lapLength;
   for (const rival of rivals) {
-    rival.currentZ = (rival.currentZ + rival.speed * dt) % lapLength;
+    const playerSpeed = gameState.speed || 0;
+    const gap = rival.raceDistance - gameState.currentZ;
+    const gapCorrection = Math.max(
+      -1,
+      Math.min(1, (gap - RIVAL_GAP_TARGET) / RIVAL_GAP_RANGE),
+    ) * RIVAL_CATCH_UP_SPEED;
+    // Rivals can match a boosting player, then ease off when they pull ahead.
+    const speedLimit = Math.max(rivalMax, playerSpeed + RIVAL_SPEED_ADVANTAGE);
+    const targetSpeed = Math.max(
+      0,
+      Math.min(speedLimit, playerSpeed + rival.paceOffset - gapCorrection),
+    );
+    rival.speed += (targetSpeed - rival.speed) * Math.min(1, dt * 0.3);
+    rival.raceDistance += rival.speed * dt;
+    rival.currentZ = rival.raceDistance % lapLength;
+    if (rival.currentZ < 0) rival.currentZ += lapLength;
     rival.lateralOffset =
-      Math.sin(rival.currentZ * 0.0015 + rival.id * 1.3) * RIVAL_LATERAL_SWAY;
+      rival.laneOffset +
+      Math.sin(rival.currentZ * 0.0015 + rival.id * 1.3) * RIVAL_LATERAL_SWAY * 0.25;
   }
+  gameState.racePosition =
+    1 + rivals.filter((rival) => rival.raceDistance > gameState.currentZ).length;
   for (const obs of obstacles) {
     if (obs.hitTimer > 0) {
       obs.hitTimer -= dt;
@@ -78,4 +95,4 @@ function updateRivals(gameState, track, dt) {
     }
   }
 }
-export { updateRivals, wrapDelta };
+export { updateRivals };

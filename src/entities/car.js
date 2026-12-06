@@ -24,15 +24,17 @@ function createCarStateFields() {
     lastModeToggleAt: 0,
     isOffTrack: false,
     offTrackDustTimer: 0,
+    curbHitTimer: 0,
+    wasOnCurb: false,
     isSpinning: false,
     spinRotation: 0,
     rescueInProgress: false,
     rescuePenaltySpeed: 0,
     centrifugalSlideTimer: 0,
-    
+
     isDrifting: false,
     driftTimer: 0,
-    
+
     brakeRamp: 0,
   };
 }

@@ -1,10 +1,5 @@
-import {
-  LATERAL_RENDER_SCALE,
-  HALF_RATIO,
-  Z_RESOLUTION,
-} from "../constants/index.js";
-import { wrapDelta } from "../systems/rival-physics.js";
-const SCALE_MIN = 0.12;
+import { Z_RESOLUTION } from "../constants/index.js";
+import { projectTrackPosition } from "./project-track-position.js";
 const SCALE_MAX = 1.0;
 const RIVAL_VISIBLE_DZ = 380;
 const RIVAL_VISIBLE_DZ_BEHIND = 300;
@@ -12,28 +7,22 @@ const RIVAL_FADE_RANGE_PX = 70;
 function drawRivals(ctx, gameState, track, metrics) {
   const rivals = gameState.rivals;
   if (!rivals || rivals.length === 0) return;
-  const { width } = metrics;
   const carY = metrics.carY;
-  const lapLength = track.lapLength;
   const cameraX = (
     gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ)
   ).x;
-  const playerLapZ = gameState.currentZ % lapLength;
   const visible = [];
   for (const rival of rivals) {
-    const dZ = wrapDelta(playerLapZ, rival.currentZ, lapLength);
+    const projected = projectTrackPosition(
+      gameState, track, metrics, cameraX, rival.currentZ, rival.lateralOffset,
+    );
+    const { x, y, perspective, dZ, trackPoint } = projected;
     if (dZ >= RIVAL_VISIBLE_DZ || dZ < -RIVAL_VISIBLE_DZ_BEHIND) continue;
-    const screenY = Math.round(carY - dZ);
-    const scale = Math.max(SCALE_MIN, Math.min(SCALE_MAX, screenY / carY));
-    const trackPt = track.getTrackPoint(rival.currentZ);
-    const screenX = Math.round(
-      width * HALF_RATIO +
-      (trackPt.x - cameraX) +
-      rival.lateralOffset * LATERAL_RENDER_SCALE);
-    const roadAngle = Math.atan2(trackPt.yaw ?? 0, Z_RESOLUTION);
+    const scale = Math.max(0.08, Math.min(SCALE_MAX, perspective));
+    const roadAngle = Math.atan2(trackPoint.yaw ?? 0, Z_RESOLUTION);
     const appearScreenY = carY - RIVAL_VISIBLE_DZ;
-    const alpha = Math.min(1, (screenY - appearScreenY) / RIVAL_FADE_RANGE_PX);
-    visible.push({ rival, screenX, screenY, scale, alpha, roadAngle });
+    const alpha = Math.min(1, (y - appearScreenY) / RIVAL_FADE_RANGE_PX);
+    visible.push({ rival, screenX: x, screenY: y, scale, alpha, roadAngle });
   }
   visible.sort((a, b) => a.screenY - b.screenY);
   for (const { rival, screenX, screenY, scale, alpha, roadAngle } of visible) {
@@ -67,50 +56,71 @@ function _drawRivalCar(
   ctx.globalAlpha = alpha;
   ctx.translate(x, y);
   ctx.rotate(roadAngle);
+  const bodyW = w * 0.46;
+  const bodyH = h * 0.86;
+  const noseY = -bodyH * 0.5;
+  const rearY = bodyH * 0.42;
+
   ctx.fillStyle = "rgba(0,0,0,0.28)";
   ctx.beginPath();
-  ctx.ellipse(0, h * 0.28, w * 0.46, 5 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, h * 0.3, w * 0.48, 5 * scale, 0, 0, Math.PI * 2);
   ctx.fill();
-  const bodyW = w * 0.72;
-  const bodyH = h * 0.88;
-  ctx.fillStyle = rival.livery.body;
-  ctx.beginPath();
-  ctx.roundRect(-bodyW / 2, -bodyH / 2, bodyW, bodyH, 4 * scale);
-  ctx.fill();
-  const stripeH = bodyH * 0.25;
+
+  const wingW = w * 0.94;
+  const wingH = h * 0.045;
   ctx.fillStyle = rival.livery.accent;
-  ctx.beginPath();
-  ctx.roundRect(-bodyW * 0.35, -stripeH / 2, bodyW * 0.7, stripeH, 2 * scale);
-  ctx.fill();
-  const wingW = w * 0.9;
-  const wingH = h * 0.07;
-  ctx.fillStyle = rival.livery.accent;
-  ctx.fillRect(-wingW / 2, -bodyH / 2 - wingH, wingW, wingH);
-  ctx.fillStyle = rival.livery.body;
-  ctx.fillRect((-wingW / 2) * 0.85, bodyH / 2, wingW * 0.85, wingH);
+  ctx.fillRect(-wingW / 2, noseY + h * 0.08, wingW, wingH);
+
   const wheelW = w * 0.2;
-  const wheelH = h * 0.22;
-  const wOffX = bodyW * 0.38;
-  const wOffYF = bodyH * 0.28;
-  const wOffYR = bodyH * 0.28;
-  ctx.fillStyle = "#1A1A1A";
-  for (const [wx, wy] of [
-    [-wOffX, -wOffYF],
-    [wOffX, -wOffYF],
-    [-wOffX, wOffYR],
-    [wOffX, wOffYR],
-  ]) {
-    ctx.beginPath();
-    ctx.roundRect(wx - wheelW / 2, wy - wheelH / 2, wheelW, wheelH, 2 * scale);
-    ctx.fill();
+  const wheelH = h * 0.17;
+  const wheelX = w * 0.34;
+  const wheelRows = [-bodyH * 0.13, bodyH * 0.25];
+  ctx.fillStyle = "#141418";
+  for (const wheelY of wheelRows) {
+    for (const side of [-1, 1]) {
+      ctx.fillRect(side * wheelX - wheelW / 2, wheelY - wheelH / 2, wheelW, wheelH);
+    }
   }
+
+  ctx.fillStyle = rival.livery.body;
+  ctx.beginPath();
+  ctx.moveTo(0, noseY);
+  ctx.lineTo(w * 0.13, noseY + bodyH * 0.22);
+  ctx.lineTo(w * 0.18, noseY + bodyH * 0.48);
+  ctx.lineTo(w * 0.34, noseY + bodyH * 0.59);
+  ctx.lineTo(w * 0.31, rearY - h * 0.02);
+  ctx.lineTo(w * 0.24, rearY + h * 0.035);
+  ctx.lineTo(-w * 0.24, rearY + h * 0.035);
+  ctx.lineTo(-w * 0.31, rearY - h * 0.02);
+  ctx.lineTo(-w * 0.34, noseY + bodyH * 0.59);
+  ctx.lineTo(-w * 0.18, noseY + bodyH * 0.48);
+  ctx.lineTo(-w * 0.13, noseY + bodyH * 0.22);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = rival.livery.accent;
+  ctx.beginPath();
+  ctx.moveTo(-w * 0.11, noseY + bodyH * 0.34);
+  ctx.lineTo(w * 0.11, noseY + bodyH * 0.34);
+  ctx.lineTo(w * 0.16, rearY - h * 0.08);
+  ctx.lineTo(-w * 0.16, rearY - h * 0.08);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = "rgba(180,220,255,0.75)";
+  ctx.beginPath();
+  ctx.ellipse(0, noseY + bodyH * 0.43, w * 0.065, h * 0.04, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = rival.livery.accent;
+  ctx.fillRect(-wingW * 0.42, rearY, wingW * 0.84, wingH);
   if (scale > 0.45) {
     const fontSize = Math.max(8, Math.round(10 * scale));
     ctx.fillStyle = "rgba(255,255,255,0.9)";
     ctx.font = `bold ${fontSize}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(rival.rank, 0, 0);
+    ctx.fillText(rival.number, 0, 0);
   }
   ctx.restore();
 }

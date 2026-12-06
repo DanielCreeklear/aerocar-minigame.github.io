@@ -4,13 +4,13 @@ const EFFECT_SPEED_MIN = 220;
 const EFFECT_SPEED_MAX = 375;
 const RAMP_UP_RATE = 0.04;
 const RAMP_DOWN_RATE = 0.17;
-const STREAK_COUNT = 150;
-const STREAK_MIN_LEN_RATIO = 0.02;
-const STREAK_MAX_LEN_RATIO = 0.09;
+const STREAK_COUNT = 48;
+const STREAK_MIN_LEN_RATIO = 0.015;
+const STREAK_MAX_LEN_RATIO = 0.06;
 const STREAK_BASE_VEL = 0.022;
 const WIND_VERTICAL_RATIO = 0.52;
 const WIND_TURBULENCE_RATIO = 0.32;
-const COLOR_NEAR_BASE = "rgba(220,235,255,"; 
+const COLOR_NEAR_BASE = "rgba(220,235,255,";
 const COLOR_FAR_BASE = "rgba(160,195,255,";
 
 const _alphaCache = (() => {
@@ -22,7 +22,8 @@ const _alphaCache = (() => {
 })();
 function _initStreak(streak, width, height, diag, stagger) {
   const spawnPad = diag * 0.18;
-  streak.x = (Math.random() - 0.5) * (width + spawnPad * 2);
+  const side = Math.random() < 0.5 ? -1 : 1;
+  streak.x = side * (width * (0.32 + Math.random() * 0.28));
   streak.y = stagger
     ? (Math.random() - 0.5) * (height + spawnPad * 2)
     : -height * 0.5 - Math.random() * spawnPad;
@@ -64,7 +65,7 @@ function drawWindStreaks(ctx, gameState, width, height, state, dt = 1 / 60, cach
   const diag = Math.hypot(width, height);
   const tp = gameState.currentTrackPoint;
   const targetAngle = Math.atan2(tp?.yaw ?? 0, Z_RESOLUTION);
-  
+
   const ANGLE_LERP = 0.08;
   state.smoothAngle += (targetAngle - state.smoothAngle) * Math.min(1, ANGLE_LERP * dt * 60);
   const windAngle = state.smoothAngle;
@@ -125,11 +126,11 @@ function _updateStreakPositions(
   }
 }
 function _renderStreakLines(ctx, state, velY, width, height) {
-  
+
   ctx.save();
   ctx.lineCap = "round";
   const streaks = state.streaks;
-  
+
   ctx.beginPath();
   for (let i = 0; i < STREAK_COUNT; i++) {
     const sk = streaks[i];
@@ -151,7 +152,7 @@ function _renderStreakLines(ctx, state, velY, width, height) {
     const colorBase = isNear ? COLOR_NEAR_BASE : COLOR_FAR_BASE;
     const ai = Math.round(alpha * (_alphaCache.length - 1));
     const alphaStr = _alphaCache[ai];
-    
+
     ctx.lineWidth = sk.width;
     ctx.strokeStyle = colorBase + alphaStr + ")";
     ctx.beginPath();
@@ -165,9 +166,9 @@ function _renderVignette(ctx, intensity, width, height, diag, caches = null) {
   const vigAlpha = (intensity - 0.25) * 0.18;
   const cx = width * 0.5;
   const cy = height * 0.5;
-  
+
   const key = `${Math.round(diag)}@${width}x${height}@${Math.round(vigAlpha * 1000)}`;
-  
+
   let vcache = null;
   if (caches && caches.windVignetteCache) vcache = caches.windVignetteCache;
   else {

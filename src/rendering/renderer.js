@@ -1,5 +1,5 @@
 import { drawTrack } from "./track-renderer.js";
-import { drawCar, computeCarDrawPosition, createTrailState } from "./car-renderer.js";
+import { drawCar, createTrailState } from "./car-renderer.js";
 import { createSkidLayer } from "./skid-layer.js";
 import { drawRivals } from "./rival-renderer.js";
 import { drawObstacles } from "./obstacle-renderer.js";
@@ -19,9 +19,6 @@ import {
   SCREENS,
   TRACK_WIDTH,
   getViewportProfile,
-  CAMERA_LOOKAHEAD_Z,
-  CAMERA_LOOKAHEAD_FACTOR,
-  CAMERA_LATERAL_VEL_LOOKAHEAD,
   CAMERA_LERP,
   ZOOM_BASE,
   ZOOM_MIN,
@@ -39,9 +36,6 @@ const CAMERA_SHAKE_SPEED_MIN = 325;
 const CAMERA_SHAKE_SPEED_MAX = 375;
 const CAMERA_SHAKE_MAX_PX = 2.8;
 
-
-const RAIN_FLASH_INTERVAL_MS = 1800;
-const RAIN_FLASH_DURATION_MS = 16;
 function getCameraShakeOffset(gameState, out) {
   const rawSpeed = gameState?.speed || 0;
   const speedKmh = rawSpeed * CAMERA_SHAKE_SPEED_KMH_SCALE;
@@ -54,11 +48,14 @@ function getCameraShakeOffset(gameState, out) {
   const amp = CAMERA_SHAKE_MAX_PX * t;
   const time = (gameState.currentTime || 0) * 0.028;
   out.x = (Math.sin(time * 1.7) * 0.82 + Math.sin(time * 3.9) * 0.18) * amp;
-  out.y = (Math.cos(time * 2.3 + 0.9) * 0.82 + Math.cos(time * 4.6) * 0.18) * amp * 0.72;
+  const speedShake = (Math.cos(time * 2.3 + 0.9) * 0.82 + Math.cos(time * 4.6) * 0.18) * amp * 0.72;
+  const curbShake = Math.sin((gameState.currentTime || 0) * 0.16) *
+    Math.min(1, (gameState.curbHitTimer || 0) / 8) * 1.2;
+  out.y = speedShake + curbShake;
   return out;
 }
 function buildRenderMetrics(width, height) {
-  
+
   const profile = getViewportProfile(width, height);
   if (!profile.isPortrait) {
     return {
@@ -95,14 +92,12 @@ class Renderer {
     this.canvas = canvas;
     this.ctx = ctx;
     this.hud = new HudRenderer();
-    
+
     this._cameraX = 0;
     this._worldZoom = ZOOM_BASE;
-    
+
     this._skidLayer = null;
-    
-    this._nextRainFlashAt = 0;
-    this._rainFlashActive = false;
+
     this._screenRenderers = {
       [SCREENS.PREVIEW]: (ctx, w, h, gs, track) =>
         drawTrackPreviewScreen(ctx, w, h, track, gs),
@@ -112,12 +107,9 @@ class Renderer {
         drawLeaderboardScreen(ctx, w, h, gs, track),
       [SCREENS.GAME_OVER]: (ctx, w, h, gs) => drawGameOverScreen(ctx, w, h, gs),
     };
-    
-    
-    
-    
+
     this._trailState = createTrailState();
-    
+
     this._renderCaches = {
       barrierCache: new Map(),
       boostGradCache: {},
@@ -136,7 +128,7 @@ class Renderer {
       }
       return;
     }
-    
+
     if (!this._metricsCache || this._metricsCache.w !== width || this._metricsCache.h !== height) {
       this._metricsCache = {
         w: width,
@@ -148,37 +140,28 @@ class Renderer {
     const { scale } = metrics;
     const logW = metrics.width;
     const logH = metrics.height;
-    
+
     if (!this._shake) this._shake = { x: 0, y: 0 };
     getCameraShakeOffset(gameState, this._shake);
     this._shake.x = Math.round(this._shake.x);
     this._shake.y = Math.round(this._shake.y);
-    ctx.imageSmoothingEnabled = false; 
-    
+    ctx.imageSmoothingEnabled = false;
+
     if (!this._skidLayer) {
       this._skidLayer = createSkidLayer();
     }
 
-    
-    
-    
-    
     const carTrackInfo = gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ);
-    const desiredCameraX =
-      carTrackInfo.x + (gameState.lateralVelocity || 0) * CAMERA_LATERAL_VEL_LOOKAHEAD;
+    const desiredCameraX = carTrackInfo.x;
     this._cameraX += (desiredCameraX - this._cameraX) * Math.min(1, CAMERA_LERP * dt);
     const roundedCameraX = Math.round(this._cameraX);
 
-    
     let targetZoom = ZOOM_BASE;
     if (gameState.aeroMode === AERO_MODES.Z) {
       targetZoom = ZOOM_BASE - (gameState.isBraking ? BRAKE_ZOOM_BONUS : 0);
       targetZoom = Math.max(ZOOM_MIN, targetZoom);
     }
     this._worldZoom += (targetZoom - this._worldZoom) * Math.min(1, ZOOM_LERP * dt);
-
-    
-    const carDrawPos = computeCarDrawPosition(gameState, metrics.width, metrics.height);
 
     const slipVal = gameState.currentSlip || 0;
     const latV = Math.abs(gameState.lateralVelocity || 0);
@@ -197,27 +180,24 @@ class Renderer {
     this._prevCarZ = gameState.currentZ;
     this._prevCarLat = gameState.lateralOffset || 0;
 
-    
     ctx.save();
     if (scale !== 1) ctx.scale(scale, scale);
     if (this._worldZoom !== ZOOM_BASE) {
-      
+
       ctx.translate(logW * 0.5, logH * 0.5);
       ctx.scale(this._worldZoom, this._worldZoom);
       ctx.translate(-logW * 0.5, -logH * 0.5);
     }
     ctx.translate(this._shake.x, this._shake.y);
 
-    
     drawTrack(ctx, gameState, track, metrics, roundedCameraX, this._renderCaches);
-    
+
     if (this._skidLayer) {
       this._skidLayer.drawTo(ctx, gameState, track, metrics, roundedCameraX);
     }
     drawObstacles(ctx, gameState, track, metrics);
     drawRivals(ctx, gameState, track, metrics);
-    
-    
+
     drawCar(ctx, gameState, track, metrics, this._trailState, this._renderCaches);
     ctx.restore();
     ctx.save();
@@ -225,30 +205,8 @@ class Renderer {
     this.hud.draw(ctx, gameState, logW, logH);
     if (telemetry) telemetry.drawHUD(ctx, logW, logH, metrics.isPortrait);
 
-    
-    const now = performance.now();
-    if (now >= this._nextRainFlashAt) {
-      this._rainFlashActive = true;
-      this._nextRainFlashAt = now + RAIN_FLASH_INTERVAL_MS + Math.random() * 1200;
-    }
-    if (this._rainFlashActive) {
-      
-      const count = 4 + Math.floor(Math.random() * 5);
-      for (let i = 0; i < count; i++) {
-        const fx = Math.random() * logW;
-        const fy = Math.random() * logH;
-        const fr = 2 + Math.random() * 5;
-        ctx.beginPath();
-        ctx.arc(fx, fy, fr, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255,255,255,0.55)";
-        ctx.fill();
-      }
-      this._rainFlashActive = false;
-    }
-
     ctx.restore();
 
-    
     if (gameState.isTutorial && stateManager) {
       stateManager.render(ctx, width, height);
     }

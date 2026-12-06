@@ -58,11 +58,11 @@ class Track {
     this.lapLength = 0;
     this.seed = TRACK_SEED;
     this.randomState = TRACK_SEED;
-    this.gridData = null; 
+    this.gridData = null;
     this.gridCols = 0;
     this.gridRows = 0;
     this.gridMinX = 0;
-    
+
     this._upcomingPool = [];
     this._upcomingResults = [];
   }
@@ -369,22 +369,10 @@ class Track {
   }
   markStartFinish() {
     if (this.trackData.length === 0) return;
-    const FINISH_LINE_LENGTH = 80;
-    const GRID_SPACING = 300;
-    const GRID_BOX_LENGTH = 50;
-    const NUM_GRID_ROWS = 6;
+    const FINISH_LINE_LENGTH = 20;
     for (const pt of this.trackData) {
       if (pt.z < FINISH_LINE_LENGTH) {
         pt.marker = "start-finish";
-      }
-    }
-    for (let i = 0; i < NUM_GRID_ROWS; i++) {
-      const gridZ = this.lapLength - (i + 1) * GRID_SPACING;
-      if (gridZ < FINISH_LINE_LENGTH) continue;
-      for (const pt of this.trackData) {
-        if (pt.z >= gridZ && pt.z < gridZ + GRID_BOX_LENGTH) {
-          pt.marker = `grid-${i + 1}`;
-        }
       }
     }
   }
@@ -410,7 +398,7 @@ class Track {
     const pts = this.trackData;
     if (pts.length === 0) return;
     const cs = TRACK_GRID_CELL_SIZE;
-    const margin = CURB_HALF + cs; 
+    const margin = CURB_HALF + cs;
     let minX = Infinity;
     let maxX = -Infinity;
     for (const pt of pts) {
@@ -421,7 +409,7 @@ class Track {
     const gridMaxX = maxX + margin;
     this.gridCols = Math.ceil((gridMaxX - this.gridMinX) / cs) + 1;
     this.gridRows = Math.ceil(this.lapLength / cs) + 1;
-    this.gridData = new Uint8Array(this.gridRows * this.gridCols); 
+    this.gridData = new Uint8Array(this.gridRows * this.gridCols);
     const cols = this.gridCols;
     const gMinX = this.gridMinX;
     for (const pt of pts) {
@@ -462,7 +450,7 @@ class Track {
     return this.gridData[row * this.gridCols + col];
   }
   _buildRacingLine() {
-    this.racingLine = []; 
+    this.racingLine = [];
     const count = this.trackData.length;
     this.racingLineData = new Float32Array(count);
     const offset = RACING_LINE_OFFSET_FACTOR * PHYSICS_TRACK_HALF;
@@ -485,9 +473,9 @@ class Track {
     }
   }
   _racingLineCurveProfile(t, sign, offset, edgePortion) {
-    const te = edgePortion; 
-    const tx = 1 - edgePortion; 
-    const ta = 0.5; 
+    const te = edgePortion;
+    const tx = 1 - edgePortion;
+    const ta = 0.5;
     if (t <= te) {
       const tn = te > 0 ? t / te : 1;
       return -sign * offset * smoothstep01(tn);
@@ -516,7 +504,7 @@ class Track {
     const b = this.racingLineData[nextIndex];
     return a + (b - a) * t;
   }
-  
+
   getTrackPoint(z, out) {
     const lap = this.lapLength || this.totalDistance;
     if (!lap || this.trackData.length === 0) {

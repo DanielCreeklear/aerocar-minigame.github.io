@@ -8,21 +8,17 @@ import {
   setCarBoost,
   setCarBrake,
 } from "../entities/car.js";
-import { updateCarPhysics } from "../systems/physics/index.js";
 import { EnergyManager } from "../systems/energy.js";
 import { GameLoop } from "./game-loop.js";
+import { RaceController } from "./race-controller.js";
 import { TelemetryManager } from "../telemetry/telemetry-manager.js";
 import {
   SCREENS,
   TARGET_LAPS,
+  RIVAL_COUNT,
   TOTAL_SEGMENTS,
   TRACK_SEED,
-  STEER_RATE,
-  LATERAL_RENDER_SCALE,
-  OFF_TRACK_RESCUE_SPEED_FACTOR,
-  OFF_TRACK_RESCUE_FLASH_DURATION,
 } from "../constants/index.js";
-import { clamp } from "../utils/math.js";
 import {
   isMobile,
   requiresOrientationPermission,
@@ -31,8 +27,6 @@ import {
 import { createRankingService } from "../ranking/index.js";
 import { createRivals } from "../entities/rival-car.js";
 import { createObstacles } from "../entities/obstacle.js";
-import { updateRivals } from "../systems/rival-physics.js";
-import { RIVAL_COUNT } from "../constants/index.js";
 import { StateManager } from "../menu/StateManager.js";
 import { TrackPreviewState } from "../menu/states/TrackPreviewState.js";
 import { StartMenuState } from "../menu/states/StartMenuState.js";
@@ -54,10 +48,15 @@ class Game {
     this.energyManager = new EnergyManager();
     this.gameLoop = new GameLoop();
     this.telemetry = new TelemetryManager();
-    
+    this.raceController = new RaceController({
+      track: this.track,
+      canvas: this.canvas,
+      energyManager: this.energyManager,
+      telemetry: this.telemetry,
+    });
+
     window.__AEROCAR_GAME__ = this;
-    
-    
+
     this._prevScreenBeforeSandbox = null;
     this.trackSeed = TRACK_SEED;
     this.totalSegments = TOTAL_SEGMENTS;
@@ -65,11 +64,9 @@ class Game {
     this._screenChangeTime = Date.now();
     this._gyroscopeWarning = false;
     this._iosPermissionStatus = requiresOrientationPermission ? "prompt" : null;
-    
-    
-    
+
     this._justGrantedGyroPermission = false;
-    
+
     try {
       this._settingsDifficulty = parseInt(localStorage.getItem("cfg_difficulty") ?? "1", 10);
       this._settingsGyroSensitivity = parseFloat(localStorage.getItem("cfg_gyro_sens") ?? "17");
@@ -245,7 +242,7 @@ class Game {
     this._handleViewportResize();
     this.reset(SCREENS.START);
     this._initStateManager();
-    
+
     try {
       const seen = localStorage.getItem('aerocar_tutorial_done');
       if (!seen) {
@@ -268,18 +265,18 @@ class Game {
         openSettings: () => this._setScreen(SCREENS.SETTINGS),
         openTutorial: () => this._setScreen(SCREENS.TUTORIAL),
         openPhysicsSandbox: () => {
-          
+
           try { this._prevScreenBeforeSandbox = this.gameState ? this.gameState.currentScreen : null; } catch (e) {}
           this._setScreen(SCREENS.PHYSICS_SANDBOX);
         },
         openLeaderboard: () => {
-          
+
           if (this.gameState) this.gameState.leaderboardPage = 0;
           this._setScreen(SCREENS.LEADERBOARD);
         },
       changeLeaderboardPage: (delta) => {
         if (!this.gameState) return;
-        
+
         const isPortrait = window.innerHeight > window.innerWidth;
         const h = window.innerHeight;
         const w = window.innerWidth;
@@ -301,9 +298,8 @@ class Game {
         this.gameState.leaderboardPage = next;
         },
         backToMenu: () => {
-          
+
           if (this.gameState && this.gameState.isTutorial) {
-            this.track.init(this.totalSegments, this.trackSeed);
             this.reset(SCREENS.START);
             return;
           }
@@ -313,22 +309,16 @@ class Game {
         },
         requestGyroPermission: () => this.input.requestOrientationPermission(),
         startRace: () => {
-          
-          
+
           try {
             if (!isMobile) {
               this._startRace();
               return;
             }
 
-            
-            
             if (requiresMotionPermission || requiresOrientationPermission) {
               if (this._iosPermissionStatus === "granted") {
-                
-                
-                
-                
+
                 if (this._justGrantedGyroPermission) {
                   this._justGrantedGyroPermission = false;
                   this._gyroscopeWarning = false;
@@ -339,31 +329,21 @@ class Game {
                 return;
               }
 
-              
-              
-              
-              
               try {
                 this.input.requestOrientationPermission();
               } catch (e) {
-                
+
                 this._gyroscopeWarning = true;
                 if (this.gameState) this.gameState.gyroscopeWarning = true;
               }
               return;
             }
 
-            
-            
-            
             if (this.input && this.input._gyroscopeActive) {
               this._startRace();
               return;
             }
 
-            
-            
-            
             if (this.input) {
               try {
                 if (requiresMotionPermission && this.input._bindDeviceMotionEvent)
@@ -375,7 +355,7 @@ class Game {
             this._gyroscopeWarning = true;
             if (this.gameState) this.gameState.gyroscopeWarning = true;
           } catch (err) {
-            
+
             this._gyroscopeWarning = true;
             if (this.gameState) this.gameState.gyroscopeWarning = true;
           }
@@ -390,7 +370,7 @@ class Game {
           this._settingsGyroSensitivity = value;
           if (this.gameState) this.gameState.settingsGyroSensitivity = value;
           this._saveSettings();
-          
+
           try { setPhysicsValue("STEER_MAX_TILT_DEG", value); } catch (_) {}
         },
         onGyroActivated: () => {
@@ -537,6 +517,8 @@ class Game {
       rankings: this.rankings,
       leaderboardPage: 0,
       newEntryIndex: -1,
+      racePosition: 1,
+      finalPosition: null,
       screenAge: 0,
       pendingName: "",
       gyroscopeWarning: this._gyroscopeWarning,
@@ -560,7 +542,7 @@ class Game {
     }
   }
   _applyDifficultyPreset(index) {
-    
+
     const presets = [
       { RIVAL_SPEED_MIN: 11.0, RIVAL_SPEED_MAX: 15.0, COLLISION_RIVAL_SPEED_FACTOR: 0.96, COLLISION_OBSTACLE_SPEED_FACTOR: 0.86 },
       { RIVAL_SPEED_MIN: 13.5, RIVAL_SPEED_MAX: 18.0, COLLISION_RIVAL_SPEED_FACTOR: 0.92, COLLISION_OBSTACLE_SPEED_FACTOR: 0.78 },
@@ -578,7 +560,7 @@ class Game {
   }
   _startRace() {
     if (this.gameState.currentScreen === SCREENS.START) {
-      
+
       this.gameState.rivals = createRivals(RIVAL_COUNT, this.track);
       this._setScreen(SCREENS.RACE);
       this.gameState.startTime = Date.now();
@@ -593,92 +575,10 @@ class Game {
     this.gameState.pendingName = this._nameInput
       ? this._nameInput.value.toUpperCase()
       : "";
-    
+
     this.stateManager?.update(dt);
     if (this.gameState.currentScreen !== SCREENS.RACE) return;
-    if (this.gameState.lastLapFlashTimer > 0) {
-      this.gameState.lastLapFlashTimer -= dt;
-    }
-    if (this.gameState.rescueFlashTimer > 0) {
-      this.gameState.rescueFlashTimer -= dt;
-    }
-    this.gameState.currentTime = Date.now() - this.gameState.startTime;
-    this.energyManager.update(this.gameState, dt);
-    
-    this.gameState.battery = this.energyManager.getCurrentCharge();
-    
-    
-    const currentTrackPoint = this.track.getTrackPoint(this.gameState.currentZ);
-    this.gameState.currentTrackPoint = currentTrackPoint;
-    this.gameState.currentCurvature = currentTrackPoint.rawCurve ?? currentTrackPoint.curve ?? 0;
-    this.gameState.isInModeXZone = currentTrackPoint.isModeXZone || false;
-    const CURVE_LOOKAHEAD = 400;
-    const upcomingFeatures = this.track.getUpcomingFeatures(
-      this.gameState.currentZ,
-      CURVE_LOOKAHEAD,
-    );
-    const nextCurveFeature = upcomingFeatures.find(
-      (f) => f.classification !== "straight",
-    );
-    this.gameState.upcomingCurvature = nextCurveFeature
-      ? nextCurveFeature.segment.curveStrength
-      : 0;
-    const lookaheadPoint = this.track.getTrackPoint(
-      this.gameState.currentZ + 300,
-    );
-    this.gameState.upcomingIsModeXZone = lookaheadPoint.isModeXZone || false;
-    {
-      const target = this.gameState.steerTarget || 0;
-      const current = this.gameState.steerInput || 0;
-      const dir = Math.sign(target - current);
-      this.gameState.steerInput = clamp(current + dir * STEER_RATE * dt, -1, 1);
-      
-      
-      
-      
-      
-      if (
-        target === 0 &&
-        current !== 0 &&
-        this.gameState.steerInput * current < 0
-      ) {
-        this.gameState.steerInput = 0;
-      }
-    }
-    const { lapCompleted, physicsTelemetry } = updateCarPhysics(
-      this.gameState,
-      this.track,
-      dt,
-      currentTrackPoint,
-    );
-    
-    
-    
-    this.gameState.currentTrackPoint = this.track.getTrackPoint(
-      this.gameState.currentZ,
-    );
-    this.gameState.currentCurvature =
-      this.gameState.currentTrackPoint.rawCurve ??
-      this.gameState.currentTrackPoint.curve ??
-      0;
-    this.telemetry.log(this.gameState, physicsTelemetry);
-    updateRivals(this.gameState, this.track, dt);
-    if (!this.gameState.rescueInProgress && !this.gameState.isTutorial) {
-      const offScreenThreshold = this.canvas.width / 2 / LATERAL_RENDER_SCALE;
-      if (Math.abs(this.gameState.lateralOffset || 0) >= offScreenThreshold) {
-        this.gameState.rescueInProgress = true;
-        this.gameState.rescuePenaltySpeed =
-          (this.gameState.speed || 0) * OFF_TRACK_RESCUE_SPEED_FACTOR;
-        this.gameState.carHeading = 0;
-        this.gameState.rescueFlashTimer = OFF_TRACK_RESCUE_FLASH_DURATION;
-      }
-    }
-
-    
-    
-    if (this.gameState.rescueInProgress) {
-      this.gameState.centrifugalDrift = 0;
-    }
+    const lapCompleted = this.raceController.update(this.gameState, dt);
     if (lapCompleted && !this.gameState.isTutorial) {
       const now = Date.now();
       const lapTime = now - this.gameState.lapStartTime;
@@ -690,6 +590,7 @@ class Game {
       this.gameState.lastLapFlashTimer = 3.0;
       this.gameState.lapCount += 1;
       if (this.gameState.lapCount >= this.gameState.targetLaps) {
+        this.gameState.finalPosition = this.gameState.racePosition;
         this._setScreen(SCREENS.GAME_OVER);
         this.gameState.finalTime = this.gameState.currentTime;
         this.gameState.speed = 0;
@@ -723,7 +624,7 @@ class Game {
       entryY = rkStart + 4 * (rowH + 4);
       entryW = rightW - 34;
     }
-    
+
     const fs = Math.max(16, Math.min(22, cw * 0.022));
     Object.assign(this._nameInput.style, {
       left: `${Math.round(entryX)}px`,
@@ -744,7 +645,7 @@ class Game {
       this._nameInput.blur();
       this._nameInput.readOnly = true;
     }
-    
+
     this.canvas.style.width = "";
     this.canvas.style.height = "";
   }

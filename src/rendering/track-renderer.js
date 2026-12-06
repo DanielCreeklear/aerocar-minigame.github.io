@@ -1,282 +1,120 @@
 import {
-  BORDER_WIDTH,
-  CURVE_STRIPE_LENGTH,
   HALF_RATIO,
-  LATERAL_RENDER_SCALE,
   RENDER_COLORS,
-  ROAD_SAMPLE_STEP,
-  TRACK_TYPES,
-  TRACK_WIDTH,
 } from "../constants/index.js";
-const AD_COLORS = ["#aa0018", "#1020a0", "#b07400", "#005828", "#5a606c"];
+import { HORIZON_RATIO, getRoadPerspective } from "./project-track-position.js";
 
+const BARRIER_WIDTH = 14;
+const GRAVEL_WIDTH = 22;
+const CURB_WIDTH = 18;
+const CURB_STRIPE_LENGTH = 72;
 
+function drawNightBackdrop(ctx, width, height) {
+  const horizonY = Math.round(height * HORIZON_RATIO);
+  const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+  sky.addColorStop(0, "#080d20");
+  sky.addColorStop(1, "#3a2450");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, width, horizonY);
+  ctx.fillStyle = "#31213f";
+  ctx.fillRect(0, horizonY, width, height - horizonY);
 
+  ctx.fillStyle = "#211833";
+  ctx.beginPath();
+  ctx.moveTo(0, horizonY);
+  ctx.quadraticCurveTo(width * 0.2, horizonY - height * 0.06, width * 0.38, horizonY - height * 0.015);
+  ctx.quadraticCurveTo(width * 0.56, horizonY - height * 0.08, width * 0.72, horizonY - height * 0.025);
+  ctx.quadraticCurveTo(width * 0.88, horizonY - height * 0.07, width, horizonY);
+  ctx.closePath();
+  ctx.fill();
 
-
-
-const BARRIER_W = 14; 
-const GRAVEL_W = 22; 
-const HAZARD_PERIOD = 24; 
-
-function _drawBarrierSlice(ctx, barrierInnerX, dir, sliceZ, y, step) {
-  const bx = dir > 0 ? barrierInnerX : barrierInnerX - BARRIER_W;
-  const gx = dir > 0 ? barrierInnerX - GRAVEL_W : barrierInnerX + BARRIER_W;
-
-  
-  ctx.fillStyle = "#8a9aac";
-  ctx.fillRect(gx, y, GRAVEL_W * dir, step);
-  
-  if ((y & 3) === 0) {
-    ctx.fillStyle = "rgba(0,0,0,0.22)";
-    for (let dx = 1; dx < GRAVEL_W - 1; dx += 4) {
-      ctx.fillRect(gx + dx * dir, y, 1, 1);
-    }
-    ctx.fillStyle = "rgba(255,255,255,0.12)";
-    for (let dx = 3; dx < GRAVEL_W - 1; dx += 6) {
-      ctx.fillRect(gx + dx * dir, y, 1, 1);
-    }
+  ctx.fillStyle = "rgba(253, 184, 11, 0.4)";
+  for (const position of [0.12, 0.27, 0.79, 0.91]) {
+    ctx.fillRect(Math.round(width * position), horizonY - 3, 2, 2);
   }
-  
-  const shadowW = Math.round(GRAVEL_W * 0.35);
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.fillRect(
-    dir > 0 ? barrierInnerX - shadowW : barrierInnerX,
-    y,
-    shadowW,
-    step,
-  );
-
-  
-  const beat = Math.floor(sliceZ / 6) % 3;
-  const concreteBase =
-    beat === 0 ? "#6a6a6a" : beat === 1 ? "#636363" : "#696969";
-  ctx.fillStyle = concreteBase;
-  ctx.fillRect(bx, y, BARRIER_W, step);
-
-  
-  const stripePhase = Math.floor(sliceZ / HAZARD_PERIOD) % 2;
-  if (stripePhase === 0) {
-    ctx.fillStyle = "rgba(253,184,11,0.80)";
-    ctx.fillRect(bx, y, BARRIER_W, 1);
-  }
-  
-  ctx.fillStyle = "rgba(255,255,255,0.18)";
-  ctx.fillRect(bx, y, 1, step);
+  ctx.fillStyle = "rgba(253, 184, 11, 0.65)";
+  ctx.fillRect(0, horizonY - 1, width, 1);
 }
 
+function drawBarrier(ctx, innerEdgeX, side, y, rowHeight, perspective, sliceZ, trackWidth) {
+  const barrierWidth = BARRIER_WIDTH * perspective;
+  const gravelWidth = GRAVEL_WIDTH * perspective;
+  const shadowWidth = Math.max(1, trackWidth * 0.07);
+  const barrierX = side < 0 ? innerEdgeX - barrierWidth : innerEdgeX;
+  const gravelX = side < 0
+    ? innerEdgeX - barrierWidth - gravelWidth
+    : innerEdgeX + barrierWidth;
+  const shadowX = side < 0 ? barrierX - shadowWidth : barrierX + barrierWidth;
 
-const _barrierCache = new Map();
-function _getBarrierCanvas(bcache, step, barrierShadowW, beat, stripePhase, dir, dots) {
-  const key = `${step}:${barrierShadowW}:${beat}:${stripePhase}:${dir}:${dots ? 1 : 0}`;
-  let c = bcache.get(key);
-  if (c) return c;
-  const margin = 2;
-  const width = GRAVEL_W + BARRIER_W + barrierShadowW + margin * 2;
-  let canvas;
-  if (typeof OffscreenCanvas !== "undefined") {
-    canvas = new OffscreenCanvas(width, step);
-  } else {
-    canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = step;
-  }
-  const cctx = canvas.getContext("2d");
-  
-  const bodyLocalX = dir > 0 ? GRAVEL_W + margin : margin;
-  const gravelLeftLocal = dir > 0 ? bodyLocalX - GRAVEL_W : bodyLocalX + BARRIER_W - GRAVEL_W;
-  const shadowLocalX = dir > 0 ? bodyLocalX - barrierShadowW : bodyLocalX + BARRIER_W;
-
-  
-  cctx.fillStyle = "#8a9aac";
-  cctx.fillRect(gravelLeftLocal, 0, GRAVEL_W, step);
-  if (dots) {
-    cctx.fillStyle = "rgba(0,0,0,0.22)";
-    for (let dx = 1; dx < GRAVEL_W - 1; dx += 4) {
-      cctx.fillRect(gravelLeftLocal + dx, 0, 1, 1);
-    }
-    cctx.fillStyle = "rgba(255,255,255,0.12)";
-    for (let dx = 3; dx < GRAVEL_W - 1; dx += 6) {
-      cctx.fillRect(gravelLeftLocal + dx, 0, 1, 1);
-    }
-  }
-
-  
-  cctx.fillStyle = "rgba(0,0,0,0.28)";
-  cctx.fillRect(shadowLocalX, 0, barrierShadowW, step);
-
-  
-  const concreteBase = beat === 0 ? "#6a6a6a" : beat === 1 ? "#636363" : "#696969";
-  cctx.fillStyle = concreteBase;
-  cctx.fillRect(bodyLocalX, 0, BARRIER_W, step);
-
-  
-  if (stripePhase === 0) {
-    cctx.fillStyle = "rgba(253,184,11,0.80)";
-    cctx.fillRect(bodyLocalX, 0, BARRIER_W, 1);
-  }
-  
-  cctx.fillStyle = "rgba(255,255,255,0.18)";
-  cctx.fillRect(bodyLocalX, 0, 1, step);
-
-  bcache.set(key, canvas);
-  return canvas;
-}
-
-function _drawBarrierCached(ctx, barrierInnerX, dir, sliceZ, y, step, metrics, caches = null) {
-  const beat = Math.floor(sliceZ / 6) % 3;
-  const stripePhase = Math.floor(sliceZ / HAZARD_PERIOD) % 2;
-  const dots = (y & 3) === 0;
-  const barrierShadowW = Math.round(metrics.trackWidth * 0.07);
-  
-  let bcache = _barrierCache;
-  if (caches && caches.barrierCache) bcache = caches.barrierCache;
-  const canvas = _getBarrierCanvas(bcache, step, barrierShadowW, beat, stripePhase, dir, dots);
-  
-  const margin = 2;
-  if (dir > 0) {
-    const localBodyOffset = GRAVEL_W + margin;
-    const drawX = Math.round(barrierInnerX - localBodyOffset);
-    ctx.drawImage(canvas, drawX, y);
-  } else {
-    const localBodyOffset = margin;
-    const bx = barrierInnerX - BARRIER_W; 
-    const drawX = Math.round(bx - localBodyOffset);
-    ctx.drawImage(canvas, drawX, y);
+  ctx.fillStyle = "#806b89";
+  ctx.fillRect(gravelX, y, gravelWidth, rowHeight);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.3)";
+  ctx.fillRect(shadowX, y, shadowWidth, rowHeight);
+  ctx.fillStyle = Math.floor(sliceZ / 6) % 2 === 0 ? "#6a6a6a" : "#626262";
+  ctx.fillRect(barrierX, y, barrierWidth, rowHeight);
+  if (Math.floor(sliceZ / 24) % 2 === 0) {
+    ctx.fillStyle = "#fdb80b";
+    ctx.fillRect(barrierX, y, barrierWidth, Math.max(1, rowHeight * 0.3));
   }
 }
 
-function drawTrack(ctx, gameState, track, metrics, cameraXOpt, caches = null) {
-  const { width, height } = metrics;
-  const carY = metrics.carY;
-  const halfRoad = metrics.trackWidth * HALF_RATIO;
-  const carTrackInfo =
-    gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ);
-  const cameraX = typeof cameraXOpt === 'number' ? cameraXOpt : carTrackInfo.x;
-  
-  const _scanInfo = {};
+function drawCurb(ctx, x, y, width, rowHeight, sliceZ, perspective) {
+  const stripe = Math.floor(sliceZ / CURB_STRIPE_LENGTH) % 2 === 0;
+  ctx.fillStyle = stripe ? RENDER_COLORS.red : RENDER_COLORS.white;
+  ctx.fillRect(x, y, width, rowHeight);
+  ctx.fillStyle = "rgba(0, 0, 0, 0.32)";
+  ctx.fillRect(x, y, Math.max(1, perspective), rowHeight);
+}
 
-  
-  ctx.fillStyle = RENDER_COLORS.grass;
-  ctx.fillRect(0, 0, width, height);
+function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
+  const { width, height, carY } = metrics;
+  const carTrackPoint = gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ);
+  const cameraX = typeof cameraXOpt === "number" ? cameraXOpt : carTrackPoint.x;
+  const horizonY = height * HORIZON_RATIO;
+  const scanInfo = {};
 
-  const runoffW = Math.max(6, Math.round(metrics.borderWidth * 0.8));
-  
-  const scanlineScroll = gameState.currentZ * 0.5;
-  
-  const barrierShadowW = Math.round(metrics.trackWidth * 0.07);
-  const trackWidth = metrics.trackWidth;
-  const rubberWConst = Math.round(trackWidth * 0.16);
+  drawNightBackdrop(ctx, width, height);
 
-  for (let y = 0; y < height; y += metrics.roadSampleStep) {
-    const sliceZ = gameState.currentZ + (carY - y);
-    const info = track.getTrackPoint(sliceZ, _scanInfo);
-
-    
-    const centerX = Math.round(width * HALF_RATIO + (info.x - cameraX));
+  for (let y = Math.ceil(horizonY / metrics.roadSampleStep) * metrics.roadSampleStep;
+    y < height;
+    y += metrics.roadSampleStep) {
+    const isForeground = y > carY;
+    // Rows below the car show the track that has just passed underneath it.
+    const sliceZ = gameState.currentZ + carY - y;
+    const info = track.getTrackPoint(sliceZ, scanInfo);
+    const perspective = getRoadPerspective(y, height, carY);
+    const centerX = width * HALF_RATIO + (info.x - cameraX) * perspective;
+    const roadWidth = metrics.trackWidth * perspective;
+    const halfRoad = roadWidth * HALF_RATIO;
+    const curbWidth = CURB_WIDTH * perspective;
+    const shoulderWidth = Math.max(1, metrics.borderWidth * 0.8 * perspective);
     const left = centerX - halfRoad;
     const right = centerX + halfRoad;
-    const bw = metrics.borderWidth;
-    const step = metrics.roadSampleStep;
+    const rowHeight = metrics.roadSampleStep;
 
-    
-    const grassBeat = Math.floor(sliceZ / 150) % 2 === 0;
-    if (!grassBeat) {
-      ctx.fillStyle = RENDER_COLORS.grassDark;
-      ctx.fillRect(0, y, width, step);
-    }
+    drawBarrier(ctx, left - curbWidth - shoulderWidth, -1, y, rowHeight, perspective, sliceZ, roadWidth);
+    drawBarrier(ctx, right + curbWidth + shoulderWidth, 1, y, rowHeight, perspective, sliceZ, roadWidth);
 
-    
-    const leftCurbOuter = left - bw;
-    const rightCurbOuter = right + bw;
-    _drawBarrierCached(ctx, leftCurbOuter - runoffW, -1, sliceZ, y, step, metrics, caches);
-    _drawBarrierCached(ctx, rightCurbOuter + runoffW, +1, sliceZ, y, step, metrics, caches);
-
-    
     ctx.fillStyle = RENDER_COLORS.runoff;
-    ctx.fillRect(leftCurbOuter - runoffW, y, runoffW, step);
-    ctx.fillRect(rightCurbOuter, y, runoffW, step);
-    
-    if (Math.floor((y + scanlineScroll * 0.3) / 5) % 2 === 0) {
-      ctx.fillStyle = "rgba(0,0,0,0.18)";
-      for (let dx = 2; dx < runoffW; dx += 5) {
-        ctx.fillRect(leftCurbOuter - runoffW + dx, y, 1, 1);
-        ctx.fillRect(rightCurbOuter + dx, y, 1, 1);
+    ctx.fillRect(left - curbWidth - shoulderWidth, y, shoulderWidth, rowHeight);
+    ctx.fillRect(right + curbWidth, y, shoulderWidth, rowHeight);
+
+    ctx.fillStyle = RENDER_COLORS.asphaltStraight;
+    ctx.fillRect(left, y, roadWidth, rowHeight);
+
+    drawCurb(ctx, left, y, curbWidth, rowHeight, sliceZ, perspective);
+    drawCurb(ctx, right - curbWidth, y, curbWidth, rowHeight, sliceZ, perspective);
+
+    if (!isForeground && info.marker === "start-finish") {
+      const cellWidth = roadWidth / 8;
+      for (let col = 0; col < 8; col++) {
+        ctx.fillStyle = (Math.floor(info.z / 10) + col) % 2 === 0
+          ? RENDER_COLORS.finishWhite
+          : RENDER_COLORS.finishBlack;
+        ctx.fillRect(left + col * cellWidth, y, cellWidth, rowHeight);
       }
-    }
-
-    
-    const isCurve = info.type === TRACK_TYPES.CURVE;
-    let stripeColor;
-    if (isCurve) {
-      const checker = Math.floor(sliceZ / CURVE_STRIPE_LENGTH) % 2 === 0;
-      stripeColor = checker ? RENDER_COLORS.red : RENDER_COLORS.white;
-    } else {
-      stripeColor = RENDER_COLORS.white;
-    }
-    ctx.fillStyle = stripeColor;
-    ctx.fillRect(left - bw, y, bw, step);
-    ctx.fillRect(right, y, bw, step);
-    
-    ctx.fillStyle = "rgba(0,0,0,0.65)";
-    ctx.fillRect(left - bw, y, 1, step);
-    ctx.fillRect(left - 1, y, 1, step);
-    ctx.fillRect(right, y, 1, step);
-    ctx.fillRect(right + bw - 1, y, 1, step);
-
-    
-    const asphaltColor = isCurve
-      ? RENDER_COLORS.asphaltCurve
-      : RENDER_COLORS.asphaltStraight;
-    ctx.fillStyle = asphaltColor;
-    ctx.fillRect(left, y, trackWidth, step);
-
-    
-    ctx.fillStyle = "rgba(0,0,0,0.20)";
-    ctx.fillRect(left, y, barrierShadowW, step);
-    ctx.fillRect(right - barrierShadowW, y, barrierShadowW, step);
-
-    
-    ctx.fillStyle = "rgba(0,0,0,0.14)";
-    ctx.fillRect(Math.round(centerX - rubberWConst / 2), y, rubberWConst, step);
-
-    
-    if (Math.floor((y + scanlineScroll) / 4) % 2 === 0) {
-      ctx.fillStyle = "rgba(255,255,255,0.04)";
-      ctx.fillRect(left, y, trackWidth, 1);
-    }
-    if (isCurve) {
-      const rlOffset = track.getRacingLineTarget(sliceZ);
-      const rlX = Math.round(centerX + rlOffset * LATERAL_RENDER_SCALE);
-      if (Math.floor(sliceZ / 60) % 3 !== 0) {
-        ctx.fillStyle = "rgba(255,255,255,0.15)";
-        ctx.fillRect(rlX - 2, y, 4, step);
-      }
-    }
-    if (info.isModeXZone) {
-      ctx.fillStyle = RENDER_COLORS.asphaltModeX;
-      ctx.fillRect(left, y, trackWidth, step);
-    }
-    if (info.marker === "start-finish") {
-      const checkRow = Math.floor(info.z / 10);
-      const numCols = 8;
-      const colW = Math.ceil(trackWidth / numCols);
-      for (let col = 0; col < numCols; col++) {
-        ctx.fillStyle =
-          (checkRow + col) % 2 === 0
-            ? RENDER_COLORS.finishWhite
-            : RENDER_COLORS.finishBlack;
-        ctx.fillRect(left + col * colW, y, colW, step);
-      }
-    }
-    if (info.marker && info.marker.startsWith("grid-")) {
-      const gridPos = parseInt(info.marker.slice(5), 10);
-      const isRight = gridPos % 2 === 1;
-      const boxW = Math.round(trackWidth * 0.32);
-      const boxX = isRight ? left + Math.round(trackWidth * 0.55) : left + Math.round(trackWidth * 0.13);
-      ctx.fillStyle = RENDER_COLORS.gridLine;
-      ctx.fillRect(boxX, y, boxW, step);
     }
   }
 }
+
 export { drawTrack };

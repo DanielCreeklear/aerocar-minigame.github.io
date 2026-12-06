@@ -16,6 +16,12 @@ export function getLapData(currentZ, lapLength) {
   if (lapZ < 0) lapZ += lapLength;
   return { lapZ };
 }
+export function wrapDelta(from, to, lapLength) {
+  let delta = to - from;
+  if (delta > lapLength / 2) delta -= lapLength;
+  if (delta < -lapLength / 2) delta += lapLength;
+  return delta;
+}
 export function formatTime(ms) {
   const minutes = Math.floor(ms / MS_PER_MINUTE);
   const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);

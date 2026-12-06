@@ -17,40 +17,36 @@ function drawLapPanel(ctx, gameState, width, height) {
 
   ctx.save();
 
-  
   ctx.fillStyle = R4_SHADOW;
   ctx.fillRect(x + 4, y + 4, panelW, panelH);
 
-  
   ctx.fillStyle = R4_BG;
   ctx.fillRect(x, y, panelW, panelH);
 
-  
   ctx.fillStyle = R4_ACCENT;
   ctx.fillRect(x, y, 3, panelH);
 
   const padX = x + 10;
   const right = x + panelW - 8;
 
-  
   const lapLabelSz = Math.max(8, Math.min(11, width * 0.018));
   ctx.font = `italic bold ${lapLabelSz}px ${R4_FONT}`;
   ctx.fillStyle = R4_ACCENT;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("LAP", padX, y + 6);
+  const lapNumber = `${gameState.lapCount + 1}/${gameState.targetLaps}`;
+  ctx.fillText(`LAP ${lapNumber}`, padX, y + 6);
 
   const lapCountSz = Math.max(14, Math.min(20, width * 0.033));
   ctx.font = `italic bold ${lapCountSz}px ${R4_FONT}`;
   ctx.fillStyle = "#FFFFFF";
   ctx.textAlign = "right";
-  ctx.fillText(
-    `${gameState.lapCount + 1}/${gameState.targetLaps}`,
-    right,
-    y + 5,
-  );
+  const fieldSize = (gameState.rivals?.length || 0) + 1;
+  const positionLabel = gameState.isTutorial
+    ? "TREINO"
+    : `POS ${gameState.racePosition || 1}/${fieldSize}`;
+  ctx.fillText(positionLabel, right, y + 5);
 
-  
   const timeSz = Math.max(18, Math.min(28, panelH * 0.32));
   ctx.font = `italic bold ${timeSz}px ${R4_MONO}`;
   ctx.fillStyle = "#FFFFFF";
@@ -62,7 +58,6 @@ function drawLapPanel(ctx, gameState, width, height) {
     y + 6 + lapLabelSz + 4,
   );
 
-  
   const divY = y + 6 + lapLabelSz + 4 + timeSz + 4;
   ctx.strokeStyle = "rgba(253,184,11,0.25)";
   ctx.lineWidth = 1;
@@ -71,7 +66,6 @@ function drawLapPanel(ctx, gameState, width, height) {
   ctx.lineTo(x + panelW - 6, divY);
   ctx.stroke();
 
-  
   const recLabelSz = Math.max(7, Math.min(9, width * 0.015));
   const recTimeSz = Math.max(10, Math.min(14, panelH * 0.15));
   const recY = divY + 3;
@@ -94,7 +88,6 @@ function drawLapPanel(ctx, gameState, width, height) {
   ctx.textAlign = "right";
   ctx.fillText(bestTxt, right, recY);
 
-  
   if (gameState.lastLapFlashTimer > 0 && gameState.lastLapTime != null) {
     const alpha = Math.min(1, gameState.lastLapFlashTimer / 2.0);
     const flashH = 20;

@@ -1,6 +1,6 @@
 # Apex Type Z — F1 2026 Minigame
 
-A browser-based, pseudo-3D racing minigame inspired by the 2026 Formula 1 technical regulations. Race through a procedurally generated circuit over 3 laps, managing your ERS battery and switching between two aerodynamic modes to set the fastest time.
+A browser-based, pseudo-3D arcade racer inspired by the 2026 Formula 1 technical regulations and Ridge Racer's head-to-head spirit. Start in a six-car pack, race three laps, manage ERS, and switch between two aerodynamic modes to beat five rivals and climb the leaderboard.
 
 ---
 
@@ -11,7 +11,8 @@ A browser-based, pseudo-3D racing minigame inspired by the 2026 Formula 1 techni
 - **Dual aerodynamic modes (X / Z)** — switchable mid-race with distinct physics profiles for each mode
 - **ERS energy system** — boost drains the battery; braking, coasting, and drifting regenerate it
 - **Full physics simulation** — longitudinal speed, lateral forces, slip, drift state, off-track penalties, and wall bouncing
-- **5 rival cars** — each with unique liveries and speeds, lateral sway, and collision detection
+- **5 rival cars** — start around the player, with distinct speeds, liveries, lateral movement, and collision detection
+- **Race position** — see your place during the race and at the finish
 - **Cone obstacles** — clusters on long straights with collision speed penalties
 - **Skid marks** — persistent skid layer rendered on a separate canvas, colour-coded by aero mode
 - **Global leaderboard** — race times saved to Firebase Firestore with a localStorage fallback
