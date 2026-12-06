@@ -46,18 +46,35 @@ function normalizeTiltMs2(raw) {
   );
 }
 const ORIENTATION_PROBE_TIMEOUT = 2000;
+const BOOST_KEYS = [ACTION_KEYS.SPACE, ACTION_KEYS.ENTER, ACTION_KEYS.ARROW_UP];
+const BRAKE_KEYS = [ACTION_KEYS.ARROW_DOWN, ACTION_KEYS.KEY_S];
+const LEFT_KEYS = [ACTION_KEYS.ARROW_LEFT, ACTION_KEYS.KEY_A];
+const RIGHT_KEYS = [ACTION_KEYS.ARROW_RIGHT, ACTION_KEYS.KEY_D];
+const CONTROL_KEYS = [...BOOST_KEYS, ...BRAKE_KEYS, ...LEFT_KEYS, ...RIGHT_KEYS];
+
+function hasPressedKey(pressedCodes, keys) {
+  return keys.some((code) => pressedCodes.has(code));
+}
+
 class InputController {
   constructor(canvas, handlers) {
     this.canvas = canvas;
     this.handlers = handlers;
     this.isKeyBraking = false;
     this.isKeyBoosting = false;
+    this._pointerBraking = false;
+    this._pointerBoosting = false;
+    this._pointerSteeringActive = false;
+    this._pointerSteer = 0;
+    this._pressedCodes = new Set();
     this._lastGyroSteer = null; 
     this._activePointers = new Map();
     this._iosPermissionRequested = false;
     this._orientationBound = false;
     this._motionBound = false;
     this._gyroscopeActive = false;
+    this._onKeyDown = this._onKeyDown.bind(this);
+    this._onKeyUp = this._onKeyUp.bind(this);
     this.bindEvents();
   }
   getCanvasCoords(clientX, clientY) {
@@ -128,7 +145,7 @@ class InputController {
       
       if (steerValue !== this._lastGyroSteer) {
         this._lastGyroSteer = steerValue;
-        this.handlers.onSteerChange(steerValue);
+        this._publishSteering();
       }
     });
   }
@@ -169,7 +186,7 @@ class InputController {
       
       if (steerValue !== this._lastGyroSteer) {
         this._lastGyroSteer = steerValue;
-        this.handlers.onSteerChange(steerValue);
+        this._publishSteering();
       }
     });
   }
@@ -211,8 +228,13 @@ class InputController {
     this._activePointers.clear();
     this.isKeyBraking = false;
     this.isKeyBoosting = false;
-    this.handlers.onBrakeChange(false);
-    this.handlers.onBoostChange(false);
+    this._pointerBraking = false;
+    this._pointerBoosting = false;
+    this._pointerSteeringActive = false;
+    this._pointerSteer = 0;
+    this._pressedCodes.clear();
+    this._publishHeldActions();
+    this._lastGyroSteer = null;
     this.handlers.onSteerChange(0);
   }
   bindEvents() {
@@ -220,13 +242,36 @@ class InputController {
     const evaluatePointerStates = () => {
       let hasBrake = false;
       let hasBoost = false;
-      for (const { x, y } of activePointers.values()) {
-        if (this.isInModeButton(x, y)) continue;
-        if (this.isInBoostZone(x)) hasBoost = true;
-        else if (this.isInBrakeZone(x)) hasBrake = true;
+      let steerValue = 0;
+      let steeringActive = false;
+      const dragThreshold = Math.max(12, this.canvas.width * 0.025);
+      const fullSteerDrag = Math.max(dragThreshold + 1, this.canvas.width * 0.14);
+      for (const pointer of activePointers.values()) {
+        const { x, startX, startY } = pointer;
+        if (this.isInModeButton(startX, startY)) continue;
+        if (this.isInBoostZone(startX)) {
+          hasBoost = true;
+        } else if (this.isInBrakeZone(startX)) {
+          hasBrake = true;
+        } else if (this.handlers.isRaceActive?.()) {
+          steeringActive = true;
+          const drag = x - startX;
+          if (Math.abs(drag) > dragThreshold) {
+          const dragStrength = Math.min(
+            1,
+            (Math.abs(drag) - dragThreshold) / (fullSteerDrag - dragThreshold),
+          );
+          const value = Math.sign(drag) * dragStrength;
+            if (Math.abs(value) > Math.abs(steerValue)) steerValue = value;
+          }
+        }
       }
-      this.handlers.onBrakeChange(hasBrake);
-      this.handlers.onBoostChange(hasBoost);
+      this._pointerBraking = hasBrake;
+      this._pointerBoosting = hasBoost;
+      this._pointerSteeringActive = steeringActive;
+      this._pointerSteer = steerValue;
+      this._publishHeldActions();
+      this._publishSteering();
     };
     this.canvas.addEventListener(
       "pointerdown",
@@ -237,14 +282,13 @@ class InputController {
           this.canvas.setPointerCapture(e.pointerId);
         } catch (_) {}
         const { x, y } = this.getCanvasCoords(e.clientX, e.clientY);
-        activePointers.set(e.pointerId, { x, y });
+        activePointers.set(e.pointerId, { x, y, startX: x, startY: y });
         if (this.isInModeButton(x, y)) {
           this.handlers.onModeToggle();
         } else if (
           !this.handlers.isRaceActive?.() ||
           (!this.isInBoostZone(x) && !this.isInBrakeZone(x))
         ) {
-          this.handlers.onScreenTap(x, y);
           this.handlers.onPointerDown?.(x, y);
         }
         evaluatePointerStates();
@@ -257,7 +301,12 @@ class InputController {
         if (!activePointers.has(e.pointerId)) return;
         e.preventDefault();
         const { x, y } = this.getCanvasCoords(e.clientX, e.clientY);
-        activePointers.set(e.pointerId, { x, y });
+        const pointer = activePointers.get(e.pointerId);
+        activePointers.set(e.pointerId, {
+          ...pointer,
+          x,
+          y,
+        });
         this.handlers.onPointerMove?.(x, y);
         evaluatePointerStates();
       },
@@ -283,85 +332,18 @@ class InputController {
     this.canvas.addEventListener("contextmenu", (e) => {
       e.preventDefault();
     });
-    window.addEventListener("keydown", (e) => {
-      if (PREVENT_DEFAULT_KEYS.includes(e.code)) e.preventDefault();
-      if (
-        e.code === ACTION_KEYS.SPACE ||
-        e.code === ACTION_KEYS.ENTER ||
-        e.code === ACTION_KEYS.ARROW_UP
-      ) {
-        if (!this.isKeyBoosting) {
-          this.isKeyBoosting = true;
-          this.handlers.onBoostChange(true);
-          this.handlers.onScreenTap(
-            this.canvas.width * 0.5,
-            this.canvas.height * 0.5,
-          );
-        }
-        return;
-      }
-      if (
-        (e.code === ACTION_KEYS.KEY_Z || e.code === ACTION_KEYS.KEY_X) &&
-        !e.repeat
-      ) {
-        this.handlers.onModeToggle();
-        return;
-      }
-      if (e.code === ACTION_KEYS.ARROW_DOWN || e.code === ACTION_KEYS.KEY_S) {
-        if (!this.isKeyBraking) {
-          this.isKeyBraking = true;
-          this.handlers.onBrakeChange(true);
-        }
-        return;
-      }
-      if (e.code === ACTION_KEYS.ARROW_LEFT || e.code === ACTION_KEYS.KEY_A) {
-        this.handlers.onSteerChange(-1);
-        return;
-      }
-      if (e.code === ACTION_KEYS.ARROW_RIGHT || e.code === ACTION_KEYS.KEY_D) {
-        this.handlers.onSteerChange(1);
-      }
-      if (e.code === ACTION_KEYS.KEY_T && !e.repeat) {
-        this.handlers.onTelemetryExport?.();
-      }
-      if (e.code === ACTION_KEYS.KEY_C && !e.repeat) {
-        this.handlers.onTelemetryExportCSV?.();
-      }
-      if (e.code === ACTION_KEYS.KEY_H && !e.repeat) {
-        this.handlers.onTelemetryHudToggle?.();
-      }
-      if ((e.key === "Escape" || e.key === "Esc") && !e.repeat) {
-        if (this.handlers.isRaceActive?.()) {
-          this.handlers.onBackToMenu?.();
-        }
-      }
-    });
-    window.addEventListener("keyup", (e) => {
-      if (e.code === ACTION_KEYS.ARROW_DOWN || e.code === ACTION_KEYS.KEY_S) {
-        this.isKeyBraking = false;
-        this.handlers.onBrakeChange(false);
-      }
-      if (e.code === ACTION_KEYS.SPACE || e.code === ACTION_KEYS.ARROW_UP) {
-        this.isKeyBoosting = false;
-        this.handlers.onBoostChange(false);
-      }
-      if (
-        e.code === ACTION_KEYS.ARROW_LEFT ||
-        e.code === ACTION_KEYS.KEY_A ||
-        e.code === ACTION_KEYS.ARROW_RIGHT ||
-        e.code === ACTION_KEYS.KEY_D
-      ) {
-        this.handlers.onSteerChange(0);
-      }
-    });
+    window.addEventListener("keydown", this._onKeyDown);
+    window.addEventListener("keyup", this._onKeyUp);
+    window.addEventListener("blur", this.resetInputState.bind(this));
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) this.resetInputState();
+      });
+    }
     if (!requiresMotionPermission && !requiresOrientationPermission) {
       if (isIOSWithoutPermission) {
         this.handlers.onGyroscopeUnavailable?.();
       } else if (isAndroid && browserSupportsDeviceOrientation) {
-        
-        
-        
-        
         this._bindDeviceOrientationEvent();
       } else if (browserSupportsDeviceMotion) {
         this._bindDeviceMotionEvent();
@@ -375,6 +357,68 @@ class InputController {
         history.pushState({ gameActive: true }, "");
       });
     }
+  }
+  _onKeyDown(e) {
+    if (PREVENT_DEFAULT_KEYS.includes(e.code)) e.preventDefault();
+    if (CONTROL_KEYS.includes(e.code)) {
+      const wasBoosting = this.isKeyBoosting;
+      this._pressedCodes.add(e.code);
+      this.isKeyBoosting = hasPressedKey(this._pressedCodes, BOOST_KEYS);
+      this.isKeyBraking = hasPressedKey(this._pressedCodes, BRAKE_KEYS);
+      this._publishHeldActions();
+      this._publishSteering();
+      if (this.isKeyBoosting && !wasBoosting) {
+        this.handlers.onScreenTap(
+          this.canvas.width * 0.5,
+          this.canvas.height * 0.5,
+        );
+      }
+    }
+    if (
+      (e.code === ACTION_KEYS.KEY_Z || e.code === ACTION_KEYS.KEY_X) &&
+      !e.repeat
+    ) {
+      this.handlers.onModeToggle();
+      return;
+    }
+    if (e.code === ACTION_KEYS.KEY_T && !e.repeat) {
+      this.handlers.onTelemetryExport?.();
+    }
+    if (e.code === ACTION_KEYS.KEY_C && !e.repeat) {
+      this.handlers.onTelemetryExportCSV?.();
+    }
+    if (e.code === ACTION_KEYS.KEY_H && !e.repeat) {
+      this.handlers.onTelemetryHudToggle?.();
+    }
+    if ((e.key === "Escape" || e.key === "Esc") && !e.repeat) {
+      if (this.handlers.isRaceActive?.()) {
+        this.handlers.onBackToMenu?.();
+      }
+    }
+  }
+  _onKeyUp(e) {
+    if (!CONTROL_KEYS.includes(e.code)) return;
+    this._pressedCodes.delete(e.code);
+    this.isKeyBoosting = hasPressedKey(this._pressedCodes, BOOST_KEYS);
+    this.isKeyBraking = hasPressedKey(this._pressedCodes, BRAKE_KEYS);
+    this._publishHeldActions();
+    this._publishSteering();
+  }
+  _publishHeldActions() {
+    this.handlers.onBoostChange(this.isKeyBoosting || this._pointerBoosting);
+    this.handlers.onBrakeChange(this.isKeyBraking || this._pointerBraking);
+  }
+  _publishSteering() {
+    const leftPressed = hasPressedKey(this._pressedCodes, LEFT_KEYS);
+    const rightPressed = hasPressedKey(this._pressedCodes, RIGHT_KEYS);
+    const hasSteeringKey = leftPressed || rightPressed;
+    const keySteer = Number(rightPressed) - Number(leftPressed);
+    const steer = hasSteeringKey
+      ? keySteer
+      : this._pointerSteeringActive
+        ? this._pointerSteer
+        : this._lastGyroSteer || 0;
+    this.handlers.onSteerChange(steer);
   }
 }
 export { InputController };

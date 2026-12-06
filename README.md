@@ -46,22 +46,22 @@ Entering a hairpin in Mode X will cause the car to lose grip and spin out. Switc
 
 | Key                | Action                               |
 | ------------------ | ------------------------------------ |
-| `↑` / `↑` (held)   | Accelerate / Boost (drains battery)  |
+| `↑` / `Space` / `Enter` (hold) | Start / ERS boost (drains battery) |
 | `↓`                | Brake (regenerates battery)          |
 | `←` / `→`          | Steer left / right                   |
 | `A` / `D`          | Steer left / right (alternative)     |
-| `S` / `W`          | Brake / Accelerate (alternative)     |
-| `X` / `T`          | Toggle Aero Mode (X ↔ Z)             |
-| `Space` / `Enter`  | Start / confirm                      |
+| `S`                | Brake (alternative)                  |
+| `X` / `Z`          | Toggle Aero Mode (X ↔ Z)             |
 
 ### Touch (Mobile)
 
 | Zone               | Action            |
 | ------------------ | ----------------- |
-| Tap left half      | Steer left        |
-| Tap right half     | Steer right       |
-| Tap bottom-center  | Toggle Aero Mode  |
-| Hold upper area    | Boost             |
+| Hold left area     | Brake / regenerate ERS |
+| Hold right area    | Boost / drain ERS  |
+| Drag center left / right | Steer |
+| Tap bottom-center  | Toggle Aero Mode   |
+| Tilt device        | Optional steering control |
 
 ### Device Tilt (Gyroscope)
 
@@ -87,7 +87,7 @@ Tilt left/right to steer. A ±3° dead zone prevents drift; full steering author
 ### Prerequisites
 
 - A modern browser (Chrome, Firefox, Edge, Safari)
-- [Node.js](https://nodejs.org/) — required for the Vite dev server; optional if using `http-server`
+- [Node.js 22](https://nodejs.org/) — required for the Vite dev server; optional if using `http-server`
 
 ### Run locally (no build)
 

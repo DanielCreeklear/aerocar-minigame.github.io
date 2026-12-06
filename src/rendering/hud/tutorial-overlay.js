@@ -3,8 +3,8 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   if (!step) return;
   const pad = Math.max(14, Math.round(w * 0.035));
   const panelW = Math.min(400, w - pad * 2);
-  const hasAction = step.autoAdvanceOnInput;
-  const baseH = hasAction ? 155 : 135;
+  const requiresConfirmation = step.requiresConfirmation;
+  const baseH = requiresConfirmation ? 155 : 135;
   const panelH = Math.min(baseH, h * 0.26);
   const x = Math.round((w - panelW) / 2);
   
@@ -13,24 +13,13 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   ctx.save();
 
   
-  ctx.shadowColor = "rgba(0,0,0,0.6)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 4;
-
-  
-  ctx.fillStyle = "rgba(10,10,20,0.88)";
-  roundRect(ctx, x, y, panelW, panelH, 14);
-  ctx.fill();
-
-  
-  ctx.shadowColor = "transparent";
-  ctx.shadowBlur = 0;
-  ctx.strokeStyle = "rgba(255,200,0,0.7)";
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(x + 14, y + 1);
-  ctx.lineTo(x + panelW - 14, y + 1);
-  ctx.stroke();
+  ctx.fillStyle = "rgba(10,16,24,0.96)";
+  ctx.fillRect(x, y, panelW, panelH);
+  ctx.strokeStyle = "rgba(255,200,0,0.75)";
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, panelW, panelH);
+  ctx.fillStyle = "#FDB80B";
+  ctx.fillRect(x, y, panelW, 3);
 
   
   ctx.fillStyle = "#FFD700";
@@ -54,35 +43,25 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   const skipH = 20;
   const skipX = x + panelW - skipW - 10;
   const skipY = y + 10;
-  ctx.fillStyle = "rgba(255,255,255,0.07)";
-  roundRect(ctx, skipX, skipY, skipW, skipH, 7);
-  ctx.fill();
+  ctx.fillStyle = "#252c33";
+  ctx.fillRect(skipX, skipY, skipW, skipH);
   ctx.strokeStyle = "rgba(255,255,255,0.15)";
   ctx.lineWidth = 1;
-  roundRect(ctx, skipX, skipY, skipW, skipH, 7);
-  ctx.stroke();
+  ctx.strokeRect(skipX, skipY, skipW, skipH);
   ctx.fillStyle = "rgba(255,255,255,0.55)";
   ctx.font = `600 10px 'Segoe UI', sans-serif`;
   ctx.textAlign = "center";
   ctx.fillText("PULAR", skipX + skipW / 2, skipY + skipH / 2 + 4);
 
   
-  if (hasAction) {
+  if (requiresConfirmation) {
     const btnW = Math.min(140, panelW * 0.42);
     const btnH = 32;
     const btnX = x + Math.round((panelW - btnW) / 2);
     const btnY = y + panelH - btnH - 10;
     
-    const g = ctx.createLinearGradient(btnX, btnY, btnX, btnY + btnH);
-    g.addColorStop(0, "#FFD700");
-    g.addColorStop(1, "#e6a800");
-    ctx.fillStyle = g;
-    roundRect(ctx, btnX, btnY, btnW, btnH, 10);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.25)";
-    ctx.lineWidth = 1;
-    roundRect(ctx, btnX, btnY, btnW, btnH, 10);
-    ctx.stroke();
+    ctx.fillStyle = "#FDB80B";
+    ctx.fillRect(btnX, btnY, btnW, btnH);
     ctx.fillStyle = "#1a1a1a";
     ctx.font = `700 ${Math.max(11, Math.min(14, w * 0.029))}px 'Barlow Condensed', monospace`;
     ctx.textAlign = "center";
@@ -99,7 +78,7 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
 
 
 export function getContinuarButtonRect(step, w, h) {
-  if (!step || !step.autoAdvanceOnInput) return null;
+  if (!step || !step.requiresConfirmation) return null;
   const pad = Math.max(14, Math.round(w * 0.035));
   const panelW = Math.min(400, w - pad * 2);
   const baseH = 155;
@@ -120,16 +99,6 @@ export function getSkipButtonRect(w, h) {
   const x = Math.round((w - panelW) / 2);
   const y = Math.round(h * 0.08);
   return { x: x + panelW - 58 - 10, y: y + 10, w: 58, h: 20 };
-}
-
-function roundRect(ctx, x, y, w, h, r) {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }
 
 function wrapText(ctx, text, x, y, maxWidth, lineHeight) {

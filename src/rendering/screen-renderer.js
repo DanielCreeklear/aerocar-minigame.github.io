@@ -1,18 +1,18 @@
 import { formatTime } from "../utils/math.js";
 const R = {
-  bg: "#FDB80B",
+  bg: "#121922",
   bgTop: "#1a1a2e",
   bgMid: "#16213e",
   buttonBody: "#2B2B2B",
-  buttonShadow: "#8E8E8E",
-  accent: "#E60000",
+  buttonShadow: "#070a0e",
+  accent: "#E85500",
   gold: "#FDB80B",
   steel: "#FFFFFF",
   steelDim: "rgba(255, 255, 255, 0.70)",
   text: "#FFFFFF",
   textDim: "rgba(255, 255, 255, 0.80)",
   textFaint: "rgba(255, 255, 255, 0.35)",
-  textHeader: "#000000",
+  textHeader: "#F5F1E8",
   barBg: "#1C1C1C",
   divider: "rgba(0, 0, 0, 0.25)",
   font: "monospace",
@@ -137,6 +137,16 @@ function topStripe(ctx, w, leftTxt, rightTxt) {
 }
 
 function drawRankList(ctx, x, y, w, rowH, rankings, slotCount, offset = 0) {
+  if (!(rankings || []).length && offset === 0) {
+    ctx.fillStyle = "rgba(0,0,0,0.12)";
+    ctx.fillRect(x, y, w, rowH);
+    ctx.fillStyle = R.textDim;
+    ctx.font = `500 ${Math.max(11, Math.min(14, rowH * 0.4))}px ${R.font}`;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Sem tempos ainda. Termine uma corrida.", x + 10, y + rowH * 0.5, w - 20);
+    return;
+  }
   for (let i = 0; i < slotCount; i++) {
     const ry = y + i * (rowH + 4);
     const entry = (rankings || [])[offset + i];
@@ -326,6 +336,22 @@ function drawGyroscopeWarning(ctx, x, y, w) {
   ctx.restore();
 }
 
+function drawControlHint(ctx, x, y, isPortrait) {
+  ctx.save();
+  ctx.font = `600 ${isPortrait ? 11 : 12}px ${R.font}`;
+  ctx.fillStyle = R.textDim;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  if (isPortrait) {
+    ctx.fillText("← → / A D  VIRAR", x, y);
+    ctx.fillText("↑ / ESPAÇO  BOOST    ↓ / S  FREAR", x, y + 17);
+    ctx.fillText("X / Z  TROCAR MODO", x, y + 34);
+  } else {
+    ctx.fillText("← → / A D  VIRAR     ↑ / ESPAÇO  BOOST     ↓ / S  FREAR     X / Z  MODO", x, y);
+  }
+  ctx.restore();
+}
+
 
 function drawSegmentedSelector(ctx, x, y, w, h, options, selectedIndex) {
   const shadow = 3;
@@ -447,7 +473,7 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     const subSz = csz(w, 0.03, 11, 14);
     ctx.font = `700 ${subSz}px ${R.font}`;
     ctx.fillStyle = R.textHeader;
-    ctx.fillText("TIME ATTACK", pad, h * 0.14 + titleSz * 2.4);
+    ctx.fillText("CORRIDA EM TRÊS VOLTAS", pad, h * 0.14 + titleSz * 2.4);
     ctx.strokeStyle = R.textHeader;
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -468,6 +494,10 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     } else if (gameState && gameState.gyroscopeWarning) {
       drawGyroscopeWarning(ctx, pad, btnStartY + btnH + btnGap + 4, btnW);
     }
+    const gyroExtra = gameState?.iosPermissionStatus === "prompt"
+      ? btnH + btnGap
+      : gameState?.gyroscopeWarning ? 20 : 0;
+    drawControlHint(ctx, pad, btnStartY + btnH + gyroExtra + 18, true);
     const rkY = h * 0.63;
     
     sectionHeader(ctx, pad, rkY, w - pad * 2, "RANKING");
@@ -500,7 +530,7 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     ctx.fillText("TYPE Z", pad, h * 0.28 + titleSz * 1.1);
     const subSz = csz(w, 0.02, 10, 13);
     ctx.font = `700 ${subSz}px ${R.font}`;
-    ctx.fillText("TIME ATTACK", pad, h * 0.28 + titleSz * 2.35);
+    ctx.fillText("CORRIDA EM TRÊS VOLTAS", pad, h * 0.28 + titleSz * 2.35);
     
     const btnStartY = h * 0.60;
     drawButton(
@@ -523,6 +553,10 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     } else if (gameState && gameState.gyroscopeWarning) {
       drawGyroscopeWarning(ctx, pad, btnStartY + btnH + btnGap, leftW);
     }
+    const gyroExtra = gameState?.iosPermissionStatus === "prompt"
+      ? btnH + btnGap
+      : gameState?.gyroscopeWarning ? 20 : 0;
+    drawControlHint(ctx, pad, btnStartY + btnH + gyroExtra + 20, false);
     sectionHeader(ctx, rightX, pad + 8, rightW, "RANKING");
     
     const hdrBtnW = Math.min(72, Math.round(w * 0.12));
@@ -535,7 +569,6 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     drawRankList(ctx, rightX, pad + 22, rightW, rowH, rankings, 5);
   }
   bottomBar(ctx, w, h, [
-    { icon: "○", label: "INICIAR" },
     { icon: "△", label: "CONFIG" },
     { icon: "◉", label: "TUTORIAL" },
   ]);
@@ -825,6 +858,7 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   ctx.restore();
 }
 export {
+  drawMinimap,
   drawStartScreen,
   drawLeaderboardScreen,
   drawGameOverScreen,

@@ -52,10 +52,9 @@ function getCameraShakeOffset(gameState, out) {
   }
   const t = Math.min(1, (speedKmh - CAMERA_SHAKE_SPEED_MIN) / (CAMERA_SHAKE_SPEED_MAX - CAMERA_SHAKE_SPEED_MIN));
   const amp = CAMERA_SHAKE_MAX_PX * t;
-  const jitter = amp * 0.1;
-  const time = performance.now() * 0.028;
-  out.x = Math.sin(time * 1.7) * amp + (Math.random() * 2 - 1) * jitter;
-  out.y = Math.cos(time * 2.3 + 0.9) * amp * 0.72 + (Math.random() * 2 - 1) * jitter * 0.8;
+  const time = (gameState.currentTime || 0) * 0.028;
+  out.x = (Math.sin(time * 1.7) * 0.82 + Math.sin(time * 3.9) * 0.18) * amp;
+  out.y = (Math.cos(time * 2.3 + 0.9) * 0.82 + Math.cos(time * 4.6) * 0.18) * amp * 0.72;
   return out;
 }
 function buildRenderMetrics(width, height) {

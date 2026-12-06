@@ -157,12 +157,10 @@ export class StartMenuState extends GameState {
     const footerSz = Math.max(12, Math.min(15, w * 0.032));
     ctx.font = `700 ${footerSz}px monospace`;
 
-    this._footerStartBtn = this._footerStartBtn || new Button();
     this._settingsBtn = this._settingsBtn || new Button();
     this._tutorialBtn = this._tutorialBtn || new Button();
 
     const footerActions = [
-      { icon: "○", label: "INICIAR", btn: this._footerStartBtn },
       { icon: "△", label: "CONFIG",  btn: this._settingsBtn },
       { icon: "◉", label: "TUTORIAL", btn: this._tutorialBtn },
     ];
@@ -184,11 +182,6 @@ export class StartMenuState extends GameState {
       return;
     }
     
-    if (this._footerStartBtn && this._footerStartBtn.isHit(x, y)) {
-      this._footerStartBtn.pressed = true;
-      requestAnimationFrame(() => this._deps.callbacks.startRace());
-      return;
-    }
     if (this._settingsBtn && this._settingsBtn.isHit(x, y)) {
       this._settingsBtn.pressed = true;
       requestAnimationFrame(() => this._deps.callbacks.openSettings());
@@ -237,7 +230,6 @@ export class StartMenuState extends GameState {
     this._gyroBtn.pressed = false;
     this._rankingBtn.pressed = false;
     if (this._tutorialBtn) this._tutorialBtn.pressed = false;
-    if (this._footerStartBtn) this._footerStartBtn.pressed = false;
     if (this._settingsBtn) this._settingsBtn.pressed = false;
   }
 

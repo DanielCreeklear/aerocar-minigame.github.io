@@ -34,7 +34,7 @@ class TelemetryManager {
     this._head = 0;
     this._count = 0;
     this._lastSampleMs = -Infinity;
-    this._hudVisible = true;
+    this._hudVisible = false;
   }
   reset() {
     if (!this._enabled) return;

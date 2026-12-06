@@ -5,16 +5,12 @@ export class TutorialManager {
     this.gameState = gameState;
     this.steps = TUTORIAL_STEPS;
     this.current = 0;
-    this.startTime = Date.now();
-    this.stepStartTime = Date.now();
-    
     this._batteryAtStepStart = typeof gameState?.battery === "number" ? gameState.battery : 100;
     this._flags = {
       boostUsed:          false,
       brakedForCurve:     false,
       usedModeZInCurve:   false,
       usedModeXOnStraight: false,
-      driftDetected:      false,
     };
     this.finished = false;
   }
@@ -31,8 +27,6 @@ export class TutorialManager {
   advance() {
     if (this.current < this.steps.length - 1) {
       this.current += 1;
-      this.stepStartTime = Date.now();
-      
       const gs = this.gameState;
       this._batteryAtStepStart = typeof gs?.battery === "number" ? gs.battery : 100;
       
@@ -48,11 +42,10 @@ export class TutorialManager {
   back() {
     if (this.current > 0) {
       this.current -= 1;
-      this.stepStartTime = Date.now();
     }
   }
 
-  update(dt) {
+  update() {
     const gs = this.gameState;
     if (!gs || this.finished) return;
 
@@ -97,33 +90,10 @@ export class TutorialManager {
         }
         break;
 
-      case "driftDetected":
-        if (!this._flags.driftDetected && gs.isDrifting) {
-          const elapsed = (Date.now() - this.stepStartTime) / 1000;
-          if (elapsed >= 0.3) this._flags.driftDetected = true;
-        }
-        break;
-    }
-
-    
-    
-    
-    if (step.autoAdvanceOnInput && gs.lastInputAt && gs.lastInputAt > this.stepStartTime) {
-      this.advance();
-      return;
     }
 
     if (step.conditionName && this._flags[step.conditionName]) {
       this.advance();
-      return;
-    }
-
-    
-    if (step.timeoutMs) {
-      const elapsed = Date.now() - this.stepStartTime;
-      if (elapsed >= step.timeoutMs) {
-        this.advance();
-      }
     }
   }
 }

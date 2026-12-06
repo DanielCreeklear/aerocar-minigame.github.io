@@ -3,30 +3,65 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Apex Type Z</title>
-    <meta name="description" content="Apex Type Z — Simule Modo X e Modo Z da F1 2026." />
-
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%230b1020'/><text x='6' y='22' font-size='14' fill='%23ff6a3d'>AC</text></svg>" />
-
+    <meta name="theme-color" content="#eeeae0" />
+    <title>Apex Type Z — jogo de corrida</title>
+    <meta name="description" content="Corra por três voltas, controle o ERS e alterne entre os modos aerodinâmicos X e Z." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23151a21'/><text x='7' y='23' font-size='19' font-family='sans-serif' font-weight='bold' fill='%23fdb80b'>A</text></svg>" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Inter:wght@300;400&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
   </head>
   <body>
-    <main class="hero" role="main">
-      <h1 class="brand">Apex Type Z</h1>
-      <p class="tag">Simule Modo X &amp; Modo Z da F1 2026.</p>
+    <header class="site-header">
+      <a class="wordmark" href="#inicio">Apex <span>Type Z</span></a>
+      <a class="header-link" href="#controles">Controles</a>
+    </header>
 
-      <div class="actions">
-        <a id="play-btn" class="btn primary" href="/play/" aria-label="Jogar Apex Type Z">Jogar</a>
-        <a id="spotify-link" class="btn ghost" href="https://open.spotify.com/episode/5SRXstwZdXWuUTi51n6bDD" target="_blank" rel="noopener">Ouvir podcast</a>
-      </div>
-      <!-- Spotify embed container: landing.js will lazy-load the iframe from data-src -->
-      <div id="spotify-embed" class="spotify-embed" data-src="https://open.spotify.com/embed/episode/5SRXstwZdXWuUTi51n6bDD" aria-label="Podcast do grupo - episódio"></div>
+    <main>
+      <section class="hero" id="inicio" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h1 id="hero-title">Apex Type Z</h1>
+          <p class="hero-description">Um jogo de corrida arcade em três voltas. Alterne entre velocidade e aderência, administre o ERS e tente superar seu melhor tempo.</p>
+          <div class="hero-actions">
+            <a id="play-btn" class="button button-primary" href="/play/">Jogar agora <span aria-hidden="true">→</span></a>
+            <a id="spotify-link" class="podcast-link" href="https://open.spotify.com/episode/5SRXstwZdXWuUTi51n6bDD" target="_blank" rel="noopener noreferrer">Ouvir o podcast do projeto</a>
+          </div>
+          <p class="hero-detail">Uma pista gerada a partir do mesmo traçado usado na corrida.</p>
+        </div>
+        <figure class="course-figure">
+          <canvas id="course-map" width="680" height="440" role="img" aria-label="Traçado do circuito principal do Apex Type Z">Mapa do circuito principal do Apex Type Z.</canvas>
+          <figcaption>Circuito principal</figcaption>
+        </figure>
+      </section>
 
-      <footer class="foot"><small>UFABC</small></footer>
+      <section class="info-section" id="controles" aria-labelledby="controls-title">
+        <div class="section-intro">
+          <h2 id="controls-title">Controles</h2>
+          <p>O carro acelera sozinho. Você decide quando frear, usar o boost e trocar de modo.</p>
+        </div>
+        <div class="controls-list">
+          <p><kbd>←</kbd> <kbd>→</kbd> ou <kbd>A</kbd> <kbd>D</kbd><span>Virar</span></p>
+          <p><kbd>↑</kbd> ou <kbd>Espaço</kbd><span>Segurar para usar o boost</span></p>
+          <p><kbd>↓</kbd> ou <kbd>S</kbd><span>Frear e recuperar energia</span></p>
+          <p><kbd>X</kbd> ou <kbd>Z</kbd><span>Alternar entre os modos aerodinâmicos</span></p>
+        </div>
+        <div class="mode-notes" aria-label="Modos aerodinâmicos">
+          <p><strong>X</strong><span>Menos arrasto e mais velocidade nas retas.</span></p>
+          <p><strong>Z</strong><span>Mais aderência para contornar curvas.</span></p>
+        </div>
+        <p class="mobile-note">No celular: segure a lateral esquerda para frear e a direita para usar o boost. Arraste no centro para virar; o sensor de movimento também pode ser ativado nas configurações.</p>
+      </section>
+
+      <section class="podcast-section" aria-labelledby="podcast-title">
+        <div class="podcast-copy">
+          <h2 id="podcast-title">Sobre o projeto</h2>
+          <p>Ouça o episódio do podcast em que o grupo apresenta o trabalho.</p>
+        </div>
+        <div id="spotify-embed" class="spotify-embed" data-src="https://open.spotify.com/embed/episode/5SRXstwZdXWuUTi51n6bDD" aria-label="Episódio do podcast do grupo"></div>
+      </section>
     </main>
 
+    <footer class="site-footer"><span>Apex Type Z</span><span>Projeto UFABC</span><a href="#inicio">Voltar ao início ↑</a></footer>
     <script type="module" src="./src/landing.js"></script>
   </body>
 </html>
