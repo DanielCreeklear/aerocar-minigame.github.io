@@ -199,7 +199,10 @@ function drawStartScreen(ctx, w, h, gameState, track) {
     drawRankList(ctx, rightX, pad + 22, rightW, rowH, rankings, 5);
 
     if (!compactLandscape) {
-      const mapY = pad + (rankings.length ? 230 : 122);
+      const rankRows = rankings.length ? 5 : 1;
+      const lastRankRowY = pad + 22 + (rankRows - 1) * (rowH + 4);
+      const rankBottom = lastRankRowY + rowH;
+      const mapY = Math.max(pad + (rankings.length ? 230 : 122), rankBottom + 24);
       const mapH = Math.max(120, h - mapY - 74);
       sectionHeader(ctx, rightX, mapY, rightW, "CIRCUITO");
       drawMinimap(ctx, rightX, mapY + 12, rightW, mapH, track);
