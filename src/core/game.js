@@ -135,6 +135,7 @@ class Game {
       onTelemetryHudToggle: () => this.telemetry.toggleHUD(),
       isRaceActive: () =>
         this.gameState.currentScreen === SCREENS.RACE && !this.gameState.isTutorial,
+      isTutorialActive: () => this.gameState.isTutorial,
       onBackToMenu: () => {
         if (this.gameState.currentScreen === SCREENS.RACE) {
           this._setScreen(SCREENS.START);

@@ -129,13 +129,16 @@ class InputController {
       "pointerdown",
       (e) => {
         e.preventDefault();
-        this.deviceSteering.requestPermission();
+        const tutorialActive = this.handlers.isTutorialActive?.() === true;
+        if (!tutorialActive) this.deviceSteering.requestPermission();
         try {
           this.canvas.setPointerCapture(e.pointerId);
         } catch (_) {}
         const { x, y } = this.getCanvasCoords(e.clientX, e.clientY);
         activePointers.set(e.pointerId, { x, y, startX: x, startY: y });
-        if (this.isInModeButton(x, y)) {
+        if (tutorialActive) {
+          this.handlers.onPointerDown?.(x, y);
+        } else if (this.isInModeButton(x, y)) {
           this.handlers.onModeToggle();
         } else if (
           !this.handlers.isRaceActive?.() ||
