@@ -3,7 +3,7 @@ export const VZ_ACCEL_MODE_Z = 0.2;
 export const VZ_DRAG_MODE_X = 0.996;
 export const VZ_DRAG_MODE_Z = 0.993;
 export const VZ_MAX_MODE_X = 23;
-export const VZ_MAX_MODE_Z = 19;
+export const VZ_MAX_MODE_Z = 18;
 export const MANUAL_BRAKE_DECEL = 0.985;
 export const MANUAL_BRAKE_DECEL_SOFT = 0.992;
 export const BRAKE_RAMP_RATE = 0.18;
@@ -23,9 +23,9 @@ export const MAX_STEER_HEADING = 0.16;
 
 export const HEADING_ALIGNMENT_RATE = 0.28;
 // The track curve value is yaw change per Z_RESOLUTION units.
-export const CENTRIFUGAL_FACTOR = 0.00016;
-export const CURVE_HEADING_ASSIST = 0.03;
-export const LATERAL_CENTERING_ASSIST = 0.00045;
+export const CENTRIFUGAL_FACTOR = 0.00052;
+export const CURVE_HEADING_ASSIST = 0.002;
+export const LATERAL_CENTERING_ASSIST = 0.00012;
 export const VISUAL_HEADING_LERP = 0.45;
 export const OVERSPEED_DRAG = 0.92;
 export const TRACK_GRID_CELL_SIZE = 10;

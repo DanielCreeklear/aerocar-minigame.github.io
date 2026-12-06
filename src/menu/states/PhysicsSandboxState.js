@@ -258,11 +258,11 @@ export default class PhysicsSandboxState extends GameState {
     return [
       { key: 'LATERAL_FRICTION_GRIP_X', label: 'Grip X', min: 0.1, max: 1.4, default: 0.82, step: 0.01 },
       { key: 'LATERAL_FRICTION_GRIP_Z', label: 'Grip Z', min: 0.1, max: 1.4, default: 0.97, step: 0.01 },
-      { key: 'CENTRIFUGAL_FACTOR', label: 'Corner Load', min: 0.00004, max: 0.00048, default: 0.00016, step: 0.00001 },
+      { key: 'CENTRIFUGAL_FACTOR', label: 'Corner Load', min: 0.00008, max: 0.00072, default: 0.00052, step: 0.00002 },
       { key: 'CENTRIFUGAL_DRIFT_BUILD_RATE', label: 'Drift Build', min: 0.1, max: 2.0, default: 1.2, step: 0.1 },
       { key: 'DRIFT_RECOVERY_RATE', label: 'Drift Recover', min: 0.01, max: 1.0, default: 0.15, step: 0.01 },
       { key: 'VZ_MAX_MODE_X', label: 'Max Speed X', min: 8, max: 40, default: 23, step: 0.5 },
-      { key: 'VZ_MAX_MODE_Z', label: 'Max Speed Z', min: 6, max: 32, default: 19, step: 0.5 },
+      { key: 'VZ_MAX_MODE_Z', label: 'Max Speed Z', min: 6, max: 32, default: 18, step: 0.5 },
       { key: 'VZ_ACCEL_MODE_X', label: 'Accel X', min: 0.05, max: 1.0, default: 0.25, step: 0.01 },
       { key: 'VZ_ACCEL_MODE_Z', label: 'Accel Z', min: 0.05, max: 1.0, default: 0.2, step: 0.01 },
       { key: 'OFF_TRACK_VZ_DRAG', label: 'OffTrack Drag', min: 0.8, max: 1.0, default: 0.96, step: 0.001 },
