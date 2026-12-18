@@ -313,11 +313,7 @@ export function createEffects3D(scene) {
         car.speed > 55 &&
         (car.aeroMode === "X" || car.isBoosting || car.slipstreamActive || car.speed > 68)
       ) {
-        const vortexColor = car.isBoosting
-          ? 0xffa832
-          : car.slipstreamActive
-            ? 0xffd24a
-            : 0xdbeeff;
+        const vortexColor = car.isBoosting ? 0xffa832 : car.slipstreamActive ? 0xffd24a : 0xdbeeff;
         for (const side of [-0.59, 0.59]) {
           vortices.spawn(
             car.x - fwdX * 2.15 + rightX * side,

@@ -296,8 +296,7 @@ function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynami
 
   const moveYaw = car.speed > 2 ? Math.atan2(car.vx, -car.vz) : car.yaw;
   car.slipAngle = clamp(wrapAngle(car.yaw - moveYaw), -0.5, 0.5);
-  car.isDrifting =
-    Math.abs(car.slipAngle) > 0.13 && car.speed > 24 && car.surfaceType !== "runoff";
+  car.isDrifting = Math.abs(car.slipAngle) > 0.13 && car.speed > 24 && car.surfaceType !== "runoff";
   if (car.isDrifting && !car.isBoosting && !car.isBraking) {
     car.ersEnergy = Math.min(1, car.ersEnergy + 0.03 * dt);
   }

@@ -208,7 +208,8 @@ export function updateChaseCamera(
 
   const apexPunch = (playerCar.apexXFlashTimer || 0) > 0.72 ? 2.4 : 0;
   const impactFov = hitIntensity > 0 ? -hitIntensity * 3.5 : 0;
-  const targetFov = 58 + speedRatio * 9.5 + (playerCar.isBoosting ? 5.0 : 0) + apexPunch + impactFov;
+  const targetFov =
+    58 + speedRatio * 9.5 + (playerCar.isBoosting ? 5.0 : 0) + apexPunch + impactFov;
   camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-7 * dt));
   if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
     camera.fov = camRig.currentFov;

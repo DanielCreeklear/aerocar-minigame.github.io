@@ -281,9 +281,23 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     // Closed lofted sidepod shoulder trim hugging flush along outer flank ahead of rear suspension
     const stripeStations = subdivideHullStations(
       [
-        { z: -0.22, halfW: 0.025, topY: 0.478, chineY: 0.445, bottomY: 0.415, offsetX: side * 0.49 },
+        {
+          z: -0.22,
+          halfW: 0.025,
+          topY: 0.478,
+          chineY: 0.445,
+          bottomY: 0.415,
+          offsetX: side * 0.49,
+        },
         { z: 0.3, halfW: 0.026, topY: 0.48, chineY: 0.448, bottomY: 0.418, offsetX: side * 0.545 },
-        { z: 0.85, halfW: 0.022, topY: 0.425, chineY: 0.398, bottomY: 0.372, offsetX: side * 0.465 },
+        {
+          z: 0.85,
+          halfW: 0.022,
+          topY: 0.425,
+          chineY: 0.398,
+          bottomY: 0.372,
+          offsetX: side * 0.465,
+        },
         { z: 1.18, halfW: 0.016, topY: 0.372, chineY: 0.35, bottomY: 0.33, offsetX: side * 0.37 },
       ],
       3,
@@ -401,7 +415,10 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   const exhaustRing = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.16, 14), mats.rim);
   exhaustRing.rotation.x = Math.PI / 2;
   exhaustRing.position.set(0, 0.365, 1.98);
-  const exhaustBore = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.17, 12), mats.carbon);
+  const exhaustBore = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.038, 0.038, 0.17, 12),
+    mats.carbon,
+  );
   exhaustBore.rotation.x = Math.PI / 2;
   exhaustBore.position.set(0, 0.365, 1.985);
   body.add(diffuserLip, exhaustRing, exhaustBore);
