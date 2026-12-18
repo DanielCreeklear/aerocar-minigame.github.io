@@ -21,8 +21,8 @@ export class TutorialState extends GameState {
     gs.isWaitingToStart = false;
     gs.isGameOver      = false;
     gs.isTutorial      = true;
-    gs.startTime       = Date.now();
-    gs.lapStartTime    = Date.now();
+    gs.currentTime     = 0;
+    gs.raceFrames      = 0;
     gs.lapCount        = 0;
     gs.currentZ        = 0;
     gs.speed           = 0;

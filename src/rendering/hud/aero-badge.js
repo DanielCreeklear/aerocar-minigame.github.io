@@ -4,7 +4,7 @@ function drawAeroBadge(ctx, gameState, width, height, touchReserve = 0) {
   const badgeW = Math.max(150, Math.min(178, width * 0.17));
   const badgeH = 38;
   const bottomMargin = Math.max(12, Math.min(20, height * 0.022));
-  const x = (width - badgeW) / 2;
+  const x = height < 520 && width >= 540 ? 14 : (width - badgeW) / 2;
   const y = height - badgeH - bottomMargin - touchReserve;
   const modeColor = isX ? HUD_COLORS.badgeModeXBorder : "#5CB8FF";
 

@@ -1,6 +1,6 @@
 const TARGET_FPS = 60;
 const MS_PER_FRAME_AT_TARGET = 1000 / TARGET_FPS;
-const MAX_DT = 4;
+const MAX_DT = 8;
 class GameLoop {
   constructor() {
     this.running = false;
@@ -38,4 +38,4 @@ class GameLoop {
     requestAnimationFrame(this._tick);
   }
 }
-export { GameLoop };
+export { GameLoop };

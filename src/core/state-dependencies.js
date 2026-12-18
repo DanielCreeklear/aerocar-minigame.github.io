@@ -1,3 +1,5 @@
+import { applyDifficulty } from "../systems/difficulty.js";
+import { loadCup } from "../systems/race-progress.js";
 import { SCREENS } from "../constants/index.js";
 import { setPhysicsValue } from "../constants/physics-overrides.js";
 
@@ -40,7 +42,7 @@ function createStateDependencies(game) {
         game.reset(SCREENS.START);
         game._startRace();
       },
-      focusNameInput: () => game._nameInput.focus(),
+      focusNameInput: () => game.nameInput.element.focus(),
       onRaceEnter: () => {},
       onRaceExit: () => {},
       openSettings: () => game._setScreen(SCREENS.SETTINGS),
@@ -64,8 +66,9 @@ function createStateDependencies(game) {
       startRace: () => game._startRace(),
       setDifficulty: (index) => {
         game._settingsDifficulty = index;
-        game._applyDifficultyPreset(index);
-        if (game.gameState) game.gameState.settingsDifficulty = index;
+        applyDifficulty(index);
+        game.gameState.settingsDifficulty = index;
+        game.gameState.cup = loadCup(index);
         game._saveSettings();
       },
       setGyroSensitivity: (value) => {

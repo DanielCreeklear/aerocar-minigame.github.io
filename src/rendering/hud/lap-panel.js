@@ -86,16 +86,16 @@ function drawLapPanel(ctx, gameState, width, height) {
   ctx.fillText(bestTxt, right, recY);
 
   const gapY = recY + recLabelSz + 2;
-  const gapLabel = gameState.racePosition === 1
-    ? "NA PONTA"
-    : `P${gameState.racePosition - 1} À FRENTE · ${(gameState.gapToAheadSeconds || 0).toFixed(1)} S`;
+  const gap = gameState.gapToAheadSeconds ?? gameState.gapBehind;
+  const label = gameState.inSlipstream ? "VÁCUO" : gameState.racePosition === 1 ? "ATRÁS" : "À FRENTE";
+  const gapLabel = gap == null ? "" : `#${gameState.rivalNumber}  ${label}  ${gap.toFixed(2)} s`;
   ctx.font = `italic bold ${Math.max(10, recLabelSz + 2)}px ${R4_FONT}`;
   ctx.fillStyle = R4_ACCENT;
   ctx.textAlign = "left";
-  ctx.fillText(gapLabel, padX, gapY);
+  ctx.fillText(gapLabel, padX, gapY, panelW - 16);
 
-  if (gameState.lastLapFlashTimer > 0 && gameState.lastLapTime != null) {
-    const alpha = Math.min(1, gameState.lastLapFlashTimer / 2.0);
+  if (gameState.lastLapFlashTimer > 0 && gameState.splitLabel) {
+    const alpha = Math.min(1, gameState.lastLapFlashTimer / 16);
     const flashH = 20;
     const flashY = y + panelH + 4;
     ctx.save();
@@ -111,9 +111,9 @@ function drawLapPanel(ctx, gameState, width, height) {
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
     ctx.fillText(
-      `VOLTA ${gameState.lapCount}:  ${formatTime(gameState.lastLapTime)}`,
+      gameState.splitLabel,
       x + 10,
-      flashY + flashH * 0.5,
+      flashY + flashH * 0.5, panelW - 16,
     );
     ctx.restore();
   }

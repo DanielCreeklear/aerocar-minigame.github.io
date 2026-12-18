@@ -2,7 +2,6 @@ import { HALF_RATIO, LATERAL_RENDER_SCALE, Z_RESOLUTION } from "../constants/ind
 import { CAMERA_DISTANCE, HORIZON_RATIO } from "./project-track-position.js";
 import { drawFormulaCar } from "./formula-car.js";
 
-const SPRITE_SLICES = 32;
 const SPRITE_CACHE_LIMIT = 24;
 const sprites = new Map();
 
@@ -30,52 +29,22 @@ function drawProjectedCar(ctx, options) {
     accentColor,
     number,
   );
-  const carScreenHeight = metrics.carHeight * 0.88;
-  const worldLength =
-    (carScreenHeight * CAMERA_DISTANCE) /
-    (metrics.carY - metrics.height * HORIZON_RATIO);
-  const cameraDistanceToCar = carZ - gameState.currentZ;
-
+  const distance = carZ - gameState.currentZ;
+  const scale = CAMERA_DISTANCE / (CAMERA_DISTANCE + distance);
+  const point = track.getTrackPoint(carZ);
+  const offset = point.x - cameraX - distance * cameraYaw / Z_RESOLUTION + lateralOffset * LATERAL_RENDER_SCALE;
+  const x = metrics.width * HALF_RATIO + offset * scale;
+  const horizon = metrics.height * HORIZON_RATIO;
+  const y = horizon + (metrics.carY - horizon) * scale;
+  // Keep the chassis rigid. Only the ground plane bends with the track.
+  const slope = (point.yaw - cameraYaw) / Z_RESOLUTION;
+  const angle = Math.atan2(CAMERA_DISTANCE * slope - offset * scale, metrics.carY - horizon);
   ctx.save();
   ctx.globalAlpha *= alpha;
-  for (let i = 0; i < SPRITE_SLICES; i += 1) {
-    const sourceY = (i / SPRITE_SLICES) * sprite.height;
-    const sourceHeight = sprite.height / SPRITE_SLICES + 1;
-    const localZ = worldLength * (0.5 - (i + 0.5) / SPRITE_SLICES);
-    const cameraZ = cameraDistanceToCar + localZ;
-    const trackZ = carZ + localZ;
-    const roadPoint = track.getTrackPoint(trackZ);
-    const perspective = CAMERA_DISTANCE / (CAMERA_DISTANCE + cameraZ);
-    const steerOffset = Math.tan(heading) * localZ;
-    const localX =
-      roadPoint.x -
-      cameraX -
-      cameraZ * (cameraYaw / Z_RESOLUTION) +
-      (lateralOffset + steerOffset) * LATERAL_RENDER_SCALE;
-    const centerX = metrics.width * HALF_RATIO + localX * perspective;
-    const screenY =
-      metrics.height * HORIZON_RATIO +
-      (metrics.carY - metrics.height * HORIZON_RATIO) * perspective;
-    const sliceDepth = worldLength / SPRITE_SLICES;
-    const yAhead = CAMERA_DISTANCE / (CAMERA_DISTANCE + cameraZ + sliceDepth / 2);
-    const yBehind = CAMERA_DISTANCE / (CAMERA_DISTANCE + cameraZ - sliceDepth / 2);
-    const sliceHeight =
-      (metrics.carY - metrics.height * HORIZON_RATIO) * (yBehind - yAhead);
-    const width = sprite.width * perspective;
-
-    if (!Number.isFinite(centerX + screenY + sliceHeight) || sliceHeight <= 0) continue;
-    ctx.drawImage(
-      sprite,
-      0,
-      sourceY,
-      sprite.width,
-      sourceHeight,
-      centerX - width * HALF_RATIO + screenOffsetX,
-      screenY - sliceHeight * HALF_RATIO + screenOffsetY,
-      width,
-      sliceHeight + 1,
-    );
-  }
+  ctx.translate(x + screenOffsetX, y + screenOffsetY);
+  ctx.rotate(heading + Math.max(-0.52, Math.min(0.52, angle)));
+  ctx.scale(scale, scale * (0.76 + 0.24 * scale));
+  ctx.drawImage(sprite, -sprite.width / 2, -sprite.height / 2);
   ctx.restore();
 }
 

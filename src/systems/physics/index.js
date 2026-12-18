@@ -4,7 +4,7 @@ import { computeForwardVelocity } from "./longitudinal.js";
 import { integrateLateralState } from "./lateral.js";
 import { buildPhysicsTelemetry } from "./telemetry.js";
 import {
-  SPIN_ANGULAR_VELOCITY,
+  SPIN_ANGULAR_VELOCITY, CURB_HALF, PHYSICS_TRACK_HALF, SURFACE_TYPES,
   VISUAL_HEADING_LERP,
   MAX_DRIFT_VISUAL_ANGLE,
   DRIFT_ANGLE_LERP,
@@ -51,8 +51,9 @@ function updateCarPhysics(gameState, track, dt = 1, sampledTrackPoint = null) {
     Math.abs(curvature) < CURVATURE_DEADZONE ? 0 : curvature;
   const strategy = getAeroStrategy(gameState.aeroMode);
   const vz = computeForwardVelocity(gameState, dt, strategy);
-  const worldX = currentTrackInfo.x + (gameState.lateralOffset || 0);
-  const surfaceType = track.getSurfaceType(worldX, lapZ);
+  const offset = Math.abs(gameState.lateralOffset);
+  const surfaceType = offset > CURB_HALF ? SURFACE_TYPES.GRASS
+    : offset > PHYSICS_TRACK_HALF ? SURFACE_TYPES.CURB : SURFACE_TYPES.TRACK;
   const lateralResult = integrateLateralState(
     gameState,
     effectiveCurvature,

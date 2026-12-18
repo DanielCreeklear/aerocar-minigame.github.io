@@ -54,14 +54,15 @@ class RankingNameInput {
       fontSize: `${layout.fontSize}px`,
       display: "block",
     });
-    this.element.value = "";
+
     this.element.readOnly = false;
-    setTimeout(() => this.element.focus(), 80);
+
   }
 
   hide() {
     this.element.style.display = "none";
     this.element.blur();
+    this.element.value = "";
     this.element.readOnly = true;
   }
 

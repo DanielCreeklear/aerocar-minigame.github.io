@@ -10,6 +10,28 @@ import {
   sectionHeader,
 } from "./components.js";
 
+function drawFinish(ctx, x, y, width, rowH, state) {
+  const rows = state.classification;
+  const step = 4 * (rowH + 4) / rows.length;
+  ctx.save();
+  ctx.textBaseline = "middle";
+  ctx.font = "700 " + Math.min(18, step * 0.75) + "px " + R.font;
+  rows.forEach((car, i) => {
+    const line = y + step * (i + 0.5);
+    const gap = car.finishTime != null
+      ? ((car.finishTime - state.finalTime) / 1000).toFixed(2) + " s"
+      : "~ +" + ((state.currentZ - car.raceDistance) / (60 * Math.max(car.speed, 8))).toFixed(2) + " s";
+    ctx.fillStyle = car.number ? R.textHeader : R.gold;
+    ctx.textAlign = "left";
+    ctx.fillText((i + 1) + "   " + (car.number ? "#" + car.number : "VOCÊ"), x, line);
+    ctx.textAlign = "center";
+    ctx.fillText(state.cup.points[car.number] + " pts", x + width * 0.46, line, width * 0.24);
+    ctx.textAlign = "right";
+    ctx.fillText(car.number ? gap : formatTime(state.finalTime), x + width, line, width * 0.39);
+  });
+  ctx.restore();
+}
+
 function drawGameOverScreen(ctx, w, h, gameState) {
   const isPortrait = h > w;
   const age = gameState ? gameState.screenAge || 0 : 0;
@@ -42,18 +64,18 @@ function drawGameOverScreen(ctx, w, h, gameState) {
     ctx.fillText(place, pad, h * 0.1);
     sectionHeader(ctx, pad, h * 0.13, w - pad * 2, "TEMPO TOTAL");
     const timeSz = csz(w, 0.11, 36, 64);
-    ctx.fillStyle = R.buttonBody;
+    ctx.fillStyle = R.gold;
     ctx.font = `700 ${timeSz}px ${R.font}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillText(formatTime(finalTime), pad, h * 0.13 + 14 + timeSz);
     const rkY = h * 0.36;
-    sectionHeader(ctx, pad, rkY, w - pad * 2, "RANKING");
+    sectionHeader(ctx, pad, rkY, w - pad * 2, isEntering ? "CHEGADA" : "RANKING");
     const rkAvail = h - 40 - (rkY + 14) - 8;
     const rowH = Math.max(24, Math.min(34, rkAvail / 5 - 4));
     const rkStart = rkY + 14;
     if (isEntering) {
-      drawRankList(ctx, pad, rkStart, w - pad * 2, rowH, rankings, 4);
+      drawFinish(ctx, pad, rkStart, w - pad * 2, rowH, gameState);
       drawNewEntryRow(
         ctx,
         pad,
@@ -87,17 +109,17 @@ function drawGameOverScreen(ctx, w, h, gameState) {
     ctx.fillText(place, pad, h * 0.22 + headSz * 1.1);
     sectionHeader(ctx, pad, h * 0.56, leftW, "TEMPO TOTAL");
     const timeSz = csz(leftW, 0.14, 32, 60);
-    ctx.fillStyle = R.buttonBody;
+    ctx.fillStyle = R.gold;
     ctx.font = `700 ${timeSz}px ${R.font}`;
     ctx.textAlign = "left";
     ctx.textBaseline = "alphabetic";
     ctx.fillText(formatTime(finalTime), pad, h * 0.56 + 14 + timeSz);
-    sectionHeader(ctx, rightX, pad + 8, rightW, "RANKING");
+    sectionHeader(ctx, rightX, pad + 8, rightW, isEntering ? "CHEGADA" : "RANKING");
     const rkAvail = h - 40 - (pad + 22) - 8;
     const rowH = Math.max(24, Math.min(42, rkAvail / 5 - 4));
     const rkStart = pad + 22;
     if (isEntering) {
-      drawRankList(ctx, rightX, rkStart, rightW, rowH, rankings, 4);
+      drawFinish(ctx, rightX, rkStart, rightW, rowH, gameState);
       drawNewEntryRow(
         ctx,
         rightX,
@@ -112,6 +134,14 @@ function drawGameOverScreen(ctx, w, h, gameState) {
       drawResultRows(ctx, rightX, rkStart, rightW, rowH, rankings, 5, hlIdx);
     }
   }
+  const cup = gameState.cup;
+  const title = cup.round === 3 ? "FINAL" : cup.round + "/3";
+  ctx.fillStyle = R.gold;
+  ctx.font = "700 " + Math.min(18, h * 0.036) + "px " + R.font;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText("COPA " + title + "   " + gameState.cupPlace + "º   " + cup.points[0] + " PTS",
+    pad, isPortrait ? h * 0.31 : h - 59, isPortrait ? w - pad * 2 : w / 2 - pad - 18);
   bottomBar(ctx, w, h, []);
   const footerY = h - 20;
   ctx.font = `700 ${Math.max(11, Math.min(14, w * 0.03))}px ${R.font}`;
@@ -121,7 +151,7 @@ function drawGameOverScreen(ctx, w, h, gameState) {
   ctx.fillText(isEntering ? "↵ SALVAR NOME" : "RESULTADO SALVO", 20, footerY);
   ctx.fillStyle = R.gold;
   ctx.textAlign = "right";
-  ctx.fillText("↻ REVANCHE", w - 20, footerY);
+  ctx.fillText(cup.round === 3 ? "NOVA COPA" : "REVANCHE  ›", w - 20, footerY);
   ctx.restore();
 }
 

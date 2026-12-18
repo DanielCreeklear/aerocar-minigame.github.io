@@ -1,3 +1,4 @@
+import { beginRace, recordProgress, loadCup, finishRound } from "../systems/race-progress.js";
 import { resizeCanvas } from "../utils/canvas.js";
 import { Track } from "../entities/track.js";
 import { InputController } from "../systems/input.js";
@@ -22,7 +23,6 @@ import {
 import { isMobile, requiresOrientationPermission } from "../utils/platform.js";
 import { createRankingService } from "../ranking/index.js";
 import { createRivals } from "../entities/rival-car.js";
-import { createObstacles } from "../entities/obstacle.js";
 import { StateManager } from "../menu/StateManager.js";
 import { TrackPreviewState } from "../menu/states/TrackPreviewState.js";
 import { StartMenuState } from "../menu/states/StartMenuState.js";
@@ -32,7 +32,7 @@ import { RaceState } from "../menu/states/RaceState.js";
 import { GameOverState } from "../menu/states/GameOverState.js";
 import { SettingsState } from "../menu/states/SettingsState.js";
 import PhysicsSandboxState from "../menu/states/PhysicsSandboxState.js";
-import { setPhysicsValue } from "../constants/physics-overrides.js";
+import { applyDifficulty } from "../systems/difficulty.js";
 import { createStateDependencies } from "./state-dependencies.js";
 import { RankingNameInput } from "../ui/ranking-name-input.js";
 const ORIENTATION_POLL_INTERVAL = 50;
@@ -59,7 +59,6 @@ class Game {
     this.telemetry = new TelemetryManager();
     this.raceController = new RaceController({
       track: this.track,
-      canvas: this.canvas,
       energyManager: this.energyManager,
       telemetry: this.telemetry,
     });
@@ -83,7 +82,7 @@ class Game {
       this._settingsGyroSensitivity = 17;
       this._settingsGyroActive = false;
     }
-    this._applyDifficultyPreset(this._settingsDifficulty);
+    applyDifficulty(this._settingsDifficulty);
     this.rankingService = createRankingService();
     this.rankings = [];
     this.rankingService
@@ -155,6 +154,7 @@ class Game {
     });
     this._handleViewportResize = this._handleViewportResize.bind(this);
     window.addEventListener("resize", this._handleViewportResize);
+    new ResizeObserver(this._handleViewportResize).observe(this.canvas);
     window.addEventListener("orientationchange", () => {
       const deadline = Date.now() + ORIENTATION_POLL_MAX_MS;
       const poll = () => {
@@ -241,13 +241,11 @@ class Game {
       lapCount: 0,
       targetLaps: TARGET_LAPS,
       totalSegments: this.track.segments.length || this.totalSegments,
-      startTime: Date.now(),
       currentTime: 0,
       finalTime: 0,
       bestLapTime: Infinity,
       lastLapTime: null,
       lastLapFlashTimer: 0,
-      lapStartTime: Date.now(),
       rankingPhase: null,
       rankings: this.rankings,
       leaderboardPage: 0,
@@ -258,11 +256,12 @@ class Game {
       pendingName: "",
       gyroscopeWarning: this._gyroscopeWarning,
       iosPermissionStatus: this._iosPermissionStatus,
+      cup: loadCup(this._settingsDifficulty),
       settingsDifficulty: this._settingsDifficulty ?? 1,
       settingsGyroSensitivity: this._settingsGyroSensitivity ?? 17,
       settingsGyroActive: this._settingsGyroActive ?? false,
-      rivals: createRivals(RIVAL_COUNT, this.track),
-      obstacles: createObstacles(this.track),
+      rivals: [],
+      obstacles: [],
       collisionCooldown: 0,
     };
     this.energyManager.reset();
@@ -276,16 +275,6 @@ class Game {
       this._setScreen(SCREENS.START);
     }
   }
-  _applyDifficultyPreset(index) {
-
-    const presets = [
-      { RIVAL_SPEED_MIN: 11.0, RIVAL_SPEED_MAX: 15.0, COLLISION_RIVAL_SPEED_FACTOR: 0.96, COLLISION_OBSTACLE_SPEED_FACTOR: 0.86 },
-      { RIVAL_SPEED_MIN: 15.5, RIVAL_SPEED_MAX: 20.0, COLLISION_RIVAL_SPEED_FACTOR: 0.92, COLLISION_OBSTACLE_SPEED_FACTOR: 0.78 },
-      { RIVAL_SPEED_MIN: 17.0, RIVAL_SPEED_MAX: 22.0, COLLISION_RIVAL_SPEED_FACTOR: 0.86, COLLISION_OBSTACLE_SPEED_FACTOR: 0.68 },
-    ];
-    const p = presets[index] ?? presets[1];
-    for (const [key, val] of Object.entries(p)) setPhysicsValue(key, val);
-  }
   _saveSettings() {
     try {
       localStorage.setItem("cfg_difficulty", String(this._settingsDifficulty));
@@ -296,10 +285,9 @@ class Game {
   _startRace() {
     if (this.gameState.currentScreen === SCREENS.START) {
 
-      this.gameState.rivals = createRivals(RIVAL_COUNT, this.track);
+      this.gameState.rivals = createRivals(RIVAL_COUNT, this.track, this.gameState.cup.round);
       this._setScreen(SCREENS.RACE);
-      this.gameState.startTime = Date.now();
-      this.gameState.lapStartTime = Date.now();
+      beginRace(this.gameState);
     }
   }
   handleScreenTap(x, y) {
@@ -312,20 +300,15 @@ class Game {
     this.stateManager?.update(dt);
     if (this.gameState.currentScreen !== SCREENS.RACE) return;
     const lapCompleted = this.raceController.update(this.gameState, dt);
-    if (lapCompleted && !this.gameState.isTutorial) {
-      const now = Date.now();
-      const lapTime = now - this.gameState.lapStartTime;
-      this.gameState.lapStartTime = now;
-      if (lapTime < this.gameState.bestLapTime) {
-        this.gameState.bestLapTime = lapTime;
-      }
-      this.gameState.lastLapTime = lapTime;
-      this.gameState.lastLapFlashTimer = 3.0;
+    if (this.gameState.isTutorial) return;
+    recordProgress(this.gameState, this.track.lapLength, lapCompleted);
+    if (lapCompleted) {
       this.gameState.lapCount += 1;
       if (this.gameState.lapCount >= this.gameState.targetLaps) {
         this.gameState.finalPosition = this.gameState.racePosition;
         this._setScreen(SCREENS.GAME_OVER);
         this.gameState.finalTime = this.gameState.currentTime;
+        finishRound(this.gameState);
         this.gameState.speed = 0;
         this.gameState.rankingPhase = "entering";
         this._showNameInput();
@@ -339,6 +322,7 @@ class Game {
     this.nameInput.hide();
     this.canvas.style.width = "";
     this.canvas.style.height = "";
+    resizeCanvas(this.canvas);
   }
   _saveRankingEntry(name) {
     this.gameState.rankingPhase = "results";
@@ -354,8 +338,14 @@ class Game {
       });
   }
   start() {
+    let frames = 0;
     this.gameLoop.start((dt) => {
-      this.update(dt);
+      // Integrate in 60 Hz steps even when the display renders at 30 or 120 Hz.
+      frames += dt;
+      while (frames >= 1) {
+        this.update(1);
+        frames -= 1;
+      }
       this.renderer.draw(
         this.gameState,
         this.track,

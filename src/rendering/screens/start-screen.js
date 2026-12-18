@@ -93,7 +93,7 @@ function drawStartScreen(ctx, w, h, state, track) {
   ctx.fillText("APEX TYPE Z", pad, top * 0.57, available * 0.59);
   ctx.textAlign = "right";
   ctx.font = `bold ${csz(w, 0.018, 12, 21)}px Arial`;
-  ctx.fillText("CORRIDA / 01", w - pad, top * 0.61, available * 0.36);
+  ctx.fillText("COPA AURORA   /   " + ((state.cup?.round ?? 0) + 1) + " DE 3", w - pad, top * 0.61, available * 0.36);
 
   const size = Math.min(artW, artH * 2.1);
   const cx = artX + artW / 2;

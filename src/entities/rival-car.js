@@ -11,19 +11,21 @@ const RIVAL_LIVERIES = [
   { body: "#FF8000", accent: "#1A1A1A" },
   { body: "#00665E", accent: "#E8E8E8" },
 ];
-const GRID_GAP = 86;
+const GRID_GAP = 122;
 const GRID_LANE = 68;
 
-function createRivals(count = RIVAL_COUNT, track) {
+function createRivals(count = RIVAL_COUNT, track, round = 0) {
   const rivals = [];
   const lapLength = track.lapLength;
   const speedMin = getPhysicsValue("RIVAL_SPEED_MIN", RIVAL_SPEED_MIN);
   const speedMax = getPhysicsValue("RIVAL_SPEED_MAX", RIVAL_SPEED_MAX);
   const speedRange = speedMax - speedMin;
   for (let i = 0; i < count; i++) {
-    const startOffset = GRID_GAP - i * GRID_GAP;
+    const startOffset = (2 - i) * GRID_GAP;
     const startZ = (lapLength + startOffset) % lapLength;
-    const paceFraction = 0.81 - i * 0.065;
+    // A different rival attacks from further back in each round.
+    const rank = (i - round + count) % count;
+    const paceFraction = 0.84 - rank * 0.105;
     const pace = speedMin + speedRange * paceFraction;
     const laneOffset = i % 2 === 0 ? -GRID_LANE : GRID_LANE;
     rivals.push({

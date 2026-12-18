@@ -28,12 +28,13 @@ function computeForwardVelocity(gameState, dt, strategy) {
     const accel = strategy.name === 'X' ? accelX ?? strategy.accel : accelZ ?? strategy.accel;
     const drag = strategy.name === 'X' ? dragX ?? strategy.drag : dragZ ?? strategy.drag;
     const speedRatio = maxVz > 0 ? vz / maxVz : 0;
+    if (gameState.inSlipstream && !gameState.isOffTrack) vz += 0.042 * dt;
     const accelTaper = Math.max(0, 1 - speedRatio * speedRatio);
     vz = Math.max(0, vz + accel * accelFactor * accelTaper * dt);
     vz *= Math.pow(drag, dt);
   }
   const battery = gameState.battery || 0;
-  if (!gameState.isBraking && gameState.isBoosting && battery > 0) {
+  if (!gameState.isOffTrack && !gameState.isBraking && gameState.isBoosting && battery > 0) {
     const slip = Math.max(0, gameState.currentSlip || 0);
     const slipPenalty = clamp(slip * boostSlipFactor, 0, 1 - boostMin);
     const maxVz = strategy.name === 'X' ? (maxX ?? strategy.maxVz) : (maxZ ?? strategy.maxVz);

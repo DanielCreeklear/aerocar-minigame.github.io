@@ -1,4 +1,4 @@
-import { drawTrack } from "./track-renderer.js";
+import { drawTrack, drawDuskBackdrop } from "./track-renderer.js";
 import { drawCar, createTrailState } from "./car-renderer.js";
 import { createSkidLayer } from "./skid-layer.js";
 import { drawRivals } from "./rival-renderer.js";
@@ -62,8 +62,8 @@ function buildRenderMetrics(width, height) {
       isPortrait: false,
       carY: height * CAR_Y_RATIO,
       borderWidth: BORDER_WIDTH,
-      carHeight: CAR_HEIGHT,
-      carWidth: CAR_WIDTH,
+      carHeight: Math.min(CAR_HEIGHT, height * 0.19),
+      carWidth: Math.min(CAR_WIDTH, height * 0.092),
       trackWidth: TRACK_WIDTH,
     };
   }
@@ -176,13 +176,15 @@ class Renderer {
 
     ctx.save();
     if (scale !== 1) ctx.scale(scale, scale);
+    drawDuskBackdrop(ctx, logW, logH);
     if (this._worldZoom !== ZOOM_BASE) {
 
       ctx.translate(logW * 0.5, logH * 0.5);
       ctx.scale(this._worldZoom, this._worldZoom);
       ctx.translate(-logW * 0.5, -logH * 0.5);
     }
-    ctx.translate(this._shake.x, this._shake.y);
+    const follow = Math.max(0, Math.min(0.76, 1 - (logW / 2 - 165) / 315));
+    ctx.translate(this._shake.x - follow * gameState.lateralOffset * 2.3, this._shake.y);
 
     drawTrack(ctx, gameState, track, metrics, roundedCameraX, this._renderCaches);
 
@@ -206,6 +208,9 @@ class Renderer {
     }
   }
   resetHud() {
+    this._prevCarZ = undefined;
+    this._skidLayer = null;
+    this._trailState = createTrailState();
     this.hud.reset();
   }
 }

@@ -8,6 +8,7 @@ import {
 import {
   HORIZON_RATIO,
   MAX_PROJECTION_DISTANCE,
+  projectTrackPosition,
   getCameraSpaceX,
   getDistanceAtScreenY,
   getRoadPerspective,
@@ -164,7 +165,7 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
   const scanInfo = {};
   const farthestDistance = Math.min(track.lapLength * 0.42, MAX_PROJECTION_DISTANCE);
 
-  drawDuskBackdrop(ctx, width, height);
+
 
   for (let y = Math.ceil(horizonY); y < height; y += 1) {
     const isForeground = y > carY;
@@ -233,6 +234,40 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
       }
     }
   }
+  drawSectorPosts(ctx, gameState, track, metrics, cameraX);
 }
 
-export { drawTrack };
+// Paired lights mark each timing line. Their spacing tightens on approach.
+function drawSectorPosts(ctx, state, track, metrics, cameraX) {
+  const colors = ["#ffb910", "#85dedb", "#ff644a"];
+  for (let sector = 0; sector < 3; sector++) {
+    const line = sector * track.lapLength / 3;
+    for (const distance of [0, 140, 360, 660]) {
+      const z = (line - distance + track.lapLength) % track.lapLength;
+      const { x, y, dZ, perspective } = projectTrackPosition(state, track, metrics, cameraX, z);
+      if (dZ < -100 || dZ > 3000) continue;
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(x + side * (metrics.trackWidth / 2 + 99) * perspective, y);
+        ctx.scale(side * perspective, perspective);
+        const height = distance ? 68 : 155;
+        ctx.fillStyle = "#171723";
+        ctx.fillRect(-6, -height, 14, height);
+        ctx.fillStyle = colors[sector];
+        ctx.fillRect(-5, -height, 4, height * 0.8);
+        if (!distance) {
+          ctx.fillRect(0, -height, 72, 38);
+          ctx.scale(side, 1);
+          ctx.fillStyle = "#191624";
+          ctx.font = "italic 900 26px monospace";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(sector ? "S" + (sector + 1) : "LAP", side * 36, -135);
+        }
+        ctx.restore();
+      }
+    }
+  }
+}
+
+export { drawTrack, drawDuskBackdrop };

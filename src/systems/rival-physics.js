@@ -1,31 +1,32 @@
 import {
-  COLLISION_OBSTACLE_LATERAL,
-  COLLISION_OBSTACLE_SPEED_FACTOR,
-  COLLISION_OBSTACLE_Z,
   COLLISION_COOLDOWN,
   COLLISION_RIVAL_LATERAL,
   COLLISION_RIVAL_SPEED_FACTOR,
   COLLISION_RIVAL_Z,
-  OBSTACLE_RESET_TIME,
 } from "../constants/index.js";
 import { getPhysicsValue } from "../constants/physics-overrides.js";
 import { clamp, wrapDelta } from "../utils/math.js";
 
 const CONTACT_SPEED_LOSS = 0.12;
-const CONTACT_PUSH = 18;
+const CONTACT_PUSH = 5;
 function advanceRivals(rivals, dt, track, player) {
   const { lapLength } = track;
   for (const rival of rivals) {
-    const lookAhead = rival.currentZ + rival.speed * (12 + rival.id);
+    const lookAhead = rival.currentZ + rival.speed * (10 + rival.id * 2);
     const bend = Math.abs(track.getTrackPoint(lookAhead).rawCurve);
-    const cornerSpeed = 20 - Math.max(0, bend - 4) * 0.86 + rival.id * 0.25;
-    const targetSpeed = Math.min(rival.pace, cornerSpeed);
-    const rate = rival.speed > targetSpeed ? 0.26 : 0.21;
+    const lap = Math.floor(rival.raceDistance / lapLength);
+    const mistake = lap === rival.id % 3 && bend > 9 && rival.currentZ < lapLength * 0.56;
+    const cornerSpeed = 20.6 - Math.max(0, bend - 4) * 0.79 + rival.id * 0.12;
+    const targetSpeed = Math.min(rival.pace, bend > 0 ? cornerSpeed : rival.pace) - (mistake ? 1.25 : 0);
+    const rate = rival.speed > targetSpeed ? 0.27 : 0.215;
     rival.speed += clamp(targetSpeed - rival.speed, -rate * dt, rate * dt);
 
     const line = track.getRacingLineTarget(lookAhead);
-    let target = line * 0.65 + rival.laneOffset * 0.55;
+    let target = line * 0.66 + rival.laneOffset * 0.48;
     const gap = wrapDelta(rival.currentZ, player.currentZ % lapLength, lapLength);
+    if (gap < -90 && gap > -430 && bend < 4) {
+      target += clamp(player.lateralOffset - target, -20, 20);
+    }
     if (gap > 0 && gap < 320 && Math.abs(target - player.lateralOffset) < 32) {
       const side = player.lateralOffset > 55 ? -1 : player.lateralOffset < -55 ? 1
         : Math.sign(rival.lateralOffset - player.lateralOffset) || 1;
@@ -34,6 +35,9 @@ function advanceRivals(rivals, dt, track, player) {
     const step = Math.min(1.6, rival.speed * 0.095) * dt;
     rival.lateralOffset += clamp(target - rival.lateralOffset, -step, step);
     rival.raceDistance += rival.speed * dt;
+    if (rival.finishTime == null && rival.raceDistance >= player.targetLaps * lapLength) {
+      rival.finishTime = player.currentTime;
+    }
     rival.currentZ = ((rival.raceDistance % lapLength) + lapLength) % lapLength;
   }
 }
@@ -50,12 +54,12 @@ function resolvePlayerContacts(gameState, rivals, lapLength) {
 
     const longitudinalOverlap = 1 - Math.abs(dz) / COLLISION_RIVAL_Z;
     const lateralOverlap = 1 - Math.abs(dx) / COLLISION_RIVAL_LATERAL;
-    const overlap = Math.min(longitudinalOverlap, lateralOverlap);
+    const overlap = Math.max(0.25, Math.min(longitudinalOverlap, lateralOverlap));
     const side = dx === 0 ? (rival.id % 2 ? -1 : 1) : -Math.sign(dx);
 
     gameState.speed = (gameState.speed || 0) * (1 - CONTACT_SPEED_LOSS * overlap);
     gameState.collisionKick = (gameState.collisionKick || 0) + side * CONTACT_PUSH * overlap;
-    rival.lateralOffset = clamp(rival.lateralOffset - side * 8 * overlap, -100, 100);
+    rival.lateralOffset = clamp(rival.lateralOffset - side * (COLLISION_RIVAL_LATERAL - Math.abs(dx)), -100, 100);
     rival.speed *= factor;
     gameState.collisionCooldown = COLLISION_COOLDOWN;
     gameState.collisionFlashTimer = 10;
@@ -81,44 +85,22 @@ function separateRivals(rivals, lapLength) {
   }
 }
 
-function updateObstacles(obstacles, gameState, lapLength, dt) {
-  for (const obstacle of obstacles) {
-    obstacle.hitTimer = Math.max(0, (obstacle.hitTimer || 0) - dt);
-    if (obstacle.hitTimer > 0) continue;
-
-    const dz = wrapDelta(gameState.currentZ % lapLength, obstacle.lapZ, lapLength);
-    const dx = obstacle.lateralOffset - (gameState.lateralOffset || 0);
-    if (Math.abs(dz) >= COLLISION_OBSTACLE_Z || Math.abs(dx) >= COLLISION_OBSTACLE_LATERAL) continue;
-
-    gameState.speed = (gameState.speed || 0) * getPhysicsValue(
-      "COLLISION_OBSTACLE_SPEED_FACTOR",
-      COLLISION_OBSTACLE_SPEED_FACTOR,
-    );
-    gameState.collisionKick = (gameState.collisionKick || 0) - Math.sign(dx || 1) * 8;
-    gameState.collisionCooldown = COLLISION_COOLDOWN;
-    gameState.collisionFlashTimer = 10;
-    obstacle.hitTimer = OBSTACLE_RESET_TIME;
-    return;
-  }
-}
-
 function updateRaceOrder(gameState, rivals) {
   const playerDistance = gameState.currentZ;
-  const ahead = rivals
-    .filter((rival) => rival.raceDistance > playerDistance)
-    .sort((a, b) => a.raceDistance - b.raceDistance)[0];
-
-  gameState.racePosition = 1 + rivals.filter(
-    (rival) => rival.raceDistance > playerDistance,
-  ).length;
-  gameState.gapToAheadSeconds = ahead
-    ? (ahead.raceDistance - playerDistance) / Math.max(gameState.speed || 0, 1) / 60
-    : null;
+  const order = [...rivals].sort((a, b) => b.raceDistance - a.raceDistance);
+  const ahead = order.filter(r => r.raceDistance > playerDistance);
+  const front = ahead.at(-1);
+  const behind = order[ahead.length];
+  gameState.racePosition = 1 + ahead.length;
+  gameState.gapToAheadSeconds = front ? (front.raceDistance - playerDistance) / Math.max(8, front.speed) / 60 : null;
+  gameState.gapBehind = behind ? (playerDistance - behind.raceDistance) / Math.max(8, behind.speed) / 60 : null;
+  gameState.rivalNumber = front?.number ?? behind?.number;
+  gameState.inSlipstream = ahead.some(r => r.raceDistance - playerDistance < 460 &&
+    r.raceDistance - playerDistance > 75 && Math.abs(r.lateralOffset - gameState.lateralOffset) < 24);
 }
 
 function updateRivals(gameState, track, dt) {
   const rivals = gameState.rivals || [];
-  const obstacles = gameState.obstacles || [];
   if (!track.lapLength) return;
 
   gameState.collisionCooldown = Math.max(0, (gameState.collisionCooldown || 0) - dt);
@@ -127,12 +109,7 @@ function updateRivals(gameState, track, dt) {
   updateRaceOrder(gameState, rivals);
 
   if (gameState.collisionCooldown === 0) {
-    const hitRival = resolvePlayerContacts(gameState, rivals, track.lapLength);
-    if (!hitRival) updateObstacles(obstacles, gameState, track.lapLength, dt);
-  } else {
-    for (const obstacle of obstacles) {
-      obstacle.hitTimer = Math.max(0, (obstacle.hitTimer || 0) - dt);
-    }
+    resolvePlayerContacts(gameState, rivals, track.lapLength);
   }
 }
 

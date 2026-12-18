@@ -15,8 +15,6 @@ import {
   CURB_VZ_DRAG,
   CURB_GRIP_FACTOR,
   CURB_HALF,
-  SPIN_TRIGGER_SPEED,
-  SPIN_EXIT_SPEED,
   SURFACE_TYPES,
   CENTRIFUGAL_FACTOR,
   CENTRIFUGAL_SLIDE_CURVE_THRESHOLD,
@@ -26,8 +24,6 @@ import {
   CENTRIFUGAL_DRIFT_BUILD_RATE,
   UNDERSTEER_FACTOR,
 
-  DRIFT_HEADING_AID,
-  DRIFT_VX_REDUCTION,
   DRIFT_ERS_MIN_SLIP,
   DRIFT_REWARD_DELAY_S,
   MAX_OVERDRIVE_FACTOR,
@@ -58,31 +54,20 @@ function updateHeadingAndLateral(
 
   const usedOverDrive = Math.min(overDriveFactor, MAX_OVERDRIVE_FACTOR);
   const usf = understeerFactor ?? getPhysicsValue("UNDERSTEER_FACTOR", UNDERSTEER_FACTOR);
-  const driftIntensity = overDriveFactor;
-
-  const steerEffectiveness = clamp(
-    1 - usedOverDrive * usf * (1 + driftIntensity * getPhysicsValue("DRIFT_VX_REDUCTION", DRIFT_VX_REDUCTION)),
-    0,
-    1,
-  );
-
-
-  const alignmentRate = HEADING_ALIGNMENT_RATE * (1 + driftIntensity * (DRIFT_HEADING_AID || 0));
-  theta += (targetTheta - theta) * Math.min(1, alignmentRate * dt);
+  const steerEffectiveness = 1 / (1 + usedOverDrive * usf);
+  theta += (targetTheta - theta) * (1 - Math.pow(1 - HEADING_ALIGNMENT_RATE, dt));
   gameState.carHeading = clamp(theta, -Math.PI / 2, Math.PI / 2);
   let drift = gameState.centrifugalDrift || 0;
 
-  if (gripRatio <= 1) {
-    const recoveryRate = getPhysicsValue("DRIFT_RECOVERY_RATE", DRIFT_RECOVERY_RATE);
-    drift *= Math.pow(clamp(recoveryRate, 0.001, 1), dt);
-  } else {
-    const excessLoad = Math.sign(vxDemand) * Math.max(0, Math.abs(vxDemand) - safeBaseGrip);
-    const buildRate =
-      getPhysicsValue("CENTRIFUGAL_DRIFT_BUILD_RATE", CENTRIFUGAL_DRIFT_BUILD_RATE) *
-      Math.max(0.08, overDriveFactor) * dt;
-    const rawDelta = excessLoad - drift;
-    drift += Math.sign(rawDelta) * Math.min(Math.abs(rawDelta), buildRate);
-  }
+  // Steering must follow the road even below the grip limit. Excess load
+  // opens the line progressively, and braking restores lateral authority.
+  const turn = Math.min(Math.abs(vxDemand), safeBaseGrip);
+  const excess = Math.max(0, Math.abs(vxDemand) - safeBaseGrip);
+  const demand = Math.sign(curvature) * (turn * 0.64 + excess * 0.93);
+  const rate = Math.abs(demand) > Math.abs(drift)
+    ? getPhysicsValue("CENTRIFUGAL_DRIFT_BUILD_RATE", CENTRIFUGAL_DRIFT_BUILD_RATE)
+    : 1 - getPhysicsValue("DRIFT_RECOVERY_RATE", DRIFT_RECOVERY_RATE);
+  drift += (demand - drift) * (1 - Math.pow(1 - clamp(rate, 0, 1), dt));
   gameState.centrifugalDrift = drift;
   const vx = vz * Math.sin(theta) * steerEffectiveness - drift;
   const x = (gameState.lateralOffset || 0) + vx * dt;
@@ -108,15 +93,10 @@ function applyOffTrackPenalties(gameState, x, vz, surfaceType, dt, curvature) {
   let nextVz = vz;
   if (isOffTrack) {
     gameState.wasOnCurb = false;
-    nextVz *= Math.pow(OFF_TRACK_VZ_DRAG, dt);
-    nextVz = Math.min(nextVz, OFF_TRACK_MAX_SPEED);
+    const depth = clamp((Math.abs(x) - CURB_HALF) / 15, 0, 1);
+    const cap = OFF_TRACK_MAX_SPEED - 3 * depth;
+    nextVz = Math.min(vz, Math.max(cap, vz * Math.pow(OFF_TRACK_VZ_DRAG, dt)));
     gameState.offTrackDustTimer = OFF_TRACK_DUST_FRAMES;
-    if (vz > SPIN_TRIGGER_SPEED) {
-      gameState.isSpinning = true;
-    }
-    if (gameState.isSpinning && vz < SPIN_EXIT_SPEED) {
-      gameState.isSpinning = false;
-    }
     if (Math.abs(curvature) >= CENTRIFUGAL_SLIDE_CURVE_THRESHOLD) {
       gameState.centrifugalSlideTimer = CENTRIFUGAL_SLIDE_DURATION;
     }
@@ -173,11 +153,10 @@ function integrateLateralState(
     offTrack ? 0 : strategy.aeroGripFactor,
     offTrack ? 0 : strategy.understeerFactor,
   );
-  // Only the runoff pulls the car back toward the nearest white line.
-  if (offTrack && !gameState.rescueInProgress) {
-    const recovery = -Math.sign(rawX) * clamp(Math.abs(rawX) - CURB_HALF + 0.5, 0, 1.1);
-    rawVx += recovery;
-    rawX += recovery * dt;
+  // A brief excursion is recoverable by steering. Prolonged runoff costs speed.
+  gameState.runoffFrames = offTrack ? (gameState.runoffFrames || 0) + dt : 0;
+  if (gameState.runoffFrames > 48 && !gameState.steerInput) {
+    rawX -= Math.sign(rawX) * 0.85 * dt;
   }
   const contactKick = gameState.collisionKick || 0;
   if (contactKick) {
@@ -194,7 +173,13 @@ function integrateLateralState(
     curvature,
   );
 
-  const nextVz = vzAfterOffTrack;
+  // Sliding front tyres stay hot into the exit. Braking before turn-in
+  // avoids that scrub and leaves full traction for acceleration.
+  const entering = Math.abs(curvature) > Math.abs(gameState.previousCurvature || 0);
+  const overload = Math.max(0, diag.gripRatio - 2.05);
+  const heat = entering && !gameState.isBraking ? overload * 0.38 : 0;
+  gameState.scrub = clamp((gameState.scrub || 0) + (heat - 0.009) * dt, 0, 1);
+  const nextVz = vzAfterOffTrack * Math.pow(1 - gameState.scrub * 0.025, dt);
   const wall = CURB_HALF + OFF_TRACK_MAX_OFFSET_MARGIN;
   let x = rawX;
   if (x > wall) {

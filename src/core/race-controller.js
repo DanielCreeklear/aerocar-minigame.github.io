@@ -1,7 +1,4 @@
 import {
-  LATERAL_RENDER_SCALE,
-  OFF_TRACK_RESCUE_FLASH_DURATION,
-  OFF_TRACK_RESCUE_SPEED_FACTOR,
   STEER_RATE,
 } from "../constants/index.js";
 import { clamp } from "../utils/math.js";
@@ -12,16 +9,16 @@ const CURVE_LOOKAHEAD = 2200;
 const MODE_LOOKAHEAD = 300;
 
 class RaceController {
-  constructor({ track, canvas, energyManager, telemetry }) {
+  constructor({ track, energyManager, telemetry }) {
     this.track = track;
-    this.canvas = canvas;
     this.energyManager = energyManager;
     this.telemetry = telemetry;
   }
 
   update(gameState, dt) {
     this.updateTimers(gameState, dt);
-    gameState.currentTime = Date.now() - gameState.startTime;
+    gameState.raceFrames = (gameState.raceFrames || 0) + dt;
+    gameState.currentTime = Math.round(gameState.raceFrames * 1000 / 60);
     this.energyManager.update(gameState, dt);
     gameState.battery = this.energyManager.getCurrentCharge();
 
@@ -50,7 +47,7 @@ class RaceController {
       gameState.currentTrackPoint.rawCurve ?? gameState.currentTrackPoint.curve ?? 0;
     this.telemetry.log(gameState, physicsTelemetry);
     updateRivals(gameState, this.track, dt);
-    this.startRescueIfNeeded(gameState);
+
     if (gameState.rescueInProgress) gameState.centrifugalDrift = 0;
 
     return lapCompleted;
@@ -76,19 +73,6 @@ class RaceController {
       (feature) =>
         feature.distanceAhead > 0 && feature.classification !== "straight",
     ) || null;
-  }
-
-  startRescueIfNeeded(gameState) {
-    if (gameState.rescueInProgress || gameState.isTutorial) return;
-
-    const limit = this.canvas.width / 2 / LATERAL_RENDER_SCALE;
-    if (Math.abs(gameState.lateralOffset || 0) < limit) return;
-
-    gameState.rescueInProgress = true;
-    gameState.rescuePenaltySpeed =
-      (gameState.speed || 0) * OFF_TRACK_RESCUE_SPEED_FACTOR;
-    gameState.carHeading = 0;
-    gameState.rescueFlashTimer = OFF_TRACK_RESCUE_FLASH_DURATION;
   }
 }
 

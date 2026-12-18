@@ -1,8 +1,11 @@
 import { UI_FONT } from "../constants/index.js";
 export function resizeCanvas(canvas) {
   const bounds = canvas.getBoundingClientRect();
-  canvas.width = Math.round(bounds.width);
-  canvas.height = Math.round(bounds.height);
+  const width = Math.round(bounds.width);
+  const height = Math.round(bounds.height);
+  if (!width || !height) return;
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
 }
 export function drawRoundedRect(ctx, x, y, width, height, radius) {
   const r = Math.max(0, Math.min(radius, width / 2, height / 2));
@@ -24,4 +27,4 @@ export function responsiveSize(width, spec) {
 export function responsiveFont(width, spec, weight = "") {
   const weightPrefix = weight ? `${weight} ` : "";
   return `${weightPrefix}${responsiveSize(width, spec)}px ${UI_FONT.family}`;
-}
+}
