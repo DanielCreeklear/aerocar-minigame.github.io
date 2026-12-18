@@ -6,6 +6,7 @@ import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
 import { createRenderer3D } from "./rendering/renderer-3d.js";
 import {
+  EASY_BRAKE_ASSIST_MARGIN,
   applyCornerBrakeAssist,
   getBrakeWarning,
   getUpcomingCurveSamples,
@@ -205,7 +206,7 @@ export function mountPrototypeApp(canvas) {
               getUpcomingCurveSamples(track, player.s),
               player.speed,
               player.aeroMode,
-              32,
+              EASY_BRAKE_ASSIST_MARGIN,
             )
           : null;
       brakeAssistHold = warning ? 0.4 : Math.max(0, brakeAssistHold - dt);

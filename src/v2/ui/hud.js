@@ -1,6 +1,10 @@
 import { formatTime, hexToCss, wrapDelta } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
-import { getBrakeWarning, getUpcomingCurveSamples } from "../simulation/curve-warning.js";
+import {
+  EASY_BRAKE_ASSIST_MARGIN,
+  getBrakeWarning,
+  getUpcomingCurveSamples,
+} from "../simulation/curve-warning.js";
 import { createCalloutScheduler } from "./callout-scheduler.js";
 import { createTrackMinimap } from "./minimap.js";
 
@@ -18,7 +22,7 @@ function pad2(n) {
 
 function renderBrakeWarning(el, direction) {
   const label = document.createElement("span");
-  label.textContent = "FREIO";
+  label.textContent = "AUTO-FREIO";
 
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   arrow.setAttribute("class", "curve-arrow");
@@ -31,7 +35,7 @@ function renderBrakeWarning(el, direction) {
   el.replaceChildren(...(direction === "right" ? [label, arrow] : [arrow, label]));
   el.setAttribute(
     "aria-label",
-    `Freio na curva à ${direction === "right" ? "direita" : "esquerda"}`,
+    `Frenagem assistida na curva à ${direction === "right" ? "direita" : "esquerda"}`,
   );
   el.dataset.direction = direction;
 }
@@ -331,7 +335,7 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
       return;
     }
     const samples = getUpcomingCurveSamples(race.track, p.s);
-    const warning = getBrakeWarning(samples, p.speed, p.aeroMode, curveHoldTimer > 0 ? 22 : 8);
+    const warning = getBrakeWarning(samples, p.speed, p.aeroMode, EASY_BRAKE_ASSIST_MARGIN);
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
     const detected = warning !== null;
     const visible = curveShownFor > 0;

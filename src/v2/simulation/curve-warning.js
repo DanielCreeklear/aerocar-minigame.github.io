@@ -4,6 +4,7 @@ import { sampleTrackAtS } from "../tracks/geometry.js";
 const MIN_SPEED = 22;
 const MIN_SPEED_EXCESS = 3.5;
 const LOOKAHEAD_DISTANCES = [14, 22, 32, 46, 64, 86, 112, 140];
+export const EASY_BRAKE_ASSIST_MARGIN = 32;
 
 export function getUpcomingCurveSamples(track, s) {
   return LOOKAHEAD_DISTANCES.map((distance) => ({

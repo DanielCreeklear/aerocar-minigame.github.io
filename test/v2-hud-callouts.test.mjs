@@ -1,7 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCalloutScheduler } from "../src/v2/ui/callout-scheduler.js";
-import { applyCornerBrakeAssist, getBrakeWarning } from "../src/v2/simulation/curve-warning.js";
+import {
+  applyCornerBrakeAssist,
+  EASY_BRAKE_ASSIST_MARGIN,
+  getBrakeWarning,
+} from "../src/v2/simulation/curve-warning.js";
 
 const DT = 1 / 60;
 
@@ -73,6 +77,14 @@ test("brake warning appears only inside the stopping-distance window", () => {
 
   const distantCurve = getBrakeWarning([{ ...sample, distance: 120 }], 70, "Z");
   assert.equal(distantCurve, null);
+});
+
+test("easy-mode brake warning appears when the automatic assist starts", () => {
+  const sample = { curvature: 0.018, distance: 80 };
+  const assistWarning = getBrakeWarning([sample], 70, "Z", EASY_BRAKE_ASSIST_MARGIN);
+  assert.ok(assistWarning);
+  assert.ok(assistWarning.brakingMargin > 8);
+  assert.equal(getBrakeWarning([sample], 70, "Z", 8), null);
 });
 
 test("easy corner assist brakes only when needed and preserves manual braking", () => {
