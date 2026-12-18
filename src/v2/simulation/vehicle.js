@@ -67,6 +67,9 @@ export function createVehicleState({
     slipstreamActive: false,
     wallHitTimer: 0,
     carHitTimer: 0,
+    hitRollImpulse: 0,
+    hitPitchImpulse: 0,
+    hitSide: 0,
     lap: 0,
     checkpointMask: 0,
     lapStartTime: 0,
@@ -91,6 +94,8 @@ function snapshotPreviousPose(car) {
 function decayTransientTimers(car, dt) {
   car.wallHitTimer = Math.max(0, car.wallHitTimer - dt);
   car.carHitTimer = Math.max(0, car.carHitTimer - dt);
+  car.hitRollImpulse *= Math.exp(-9.5 * dt);
+  car.hitPitchImpulse *= Math.exp(-10.5 * dt);
   car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);
   car.apexXFlashTimer = Math.max(0, car.apexXFlashTimer - dt);
 }
@@ -139,6 +144,10 @@ function resolveBarrierBoundary(car, proj) {
     car.vz = sample.tangent.z * slideForward - sample.right.z * outwardSign * bounceInward;
     if (outwardSpeed > 4.5) {
       car.wallHitTimer = 0.35;
+      const severity = clamp(outwardSpeed / 22, 0.25, 1.0);
+      car.hitRollImpulse = outwardSign * severity * 0.055;
+      car.hitPitchImpulse = -severity * 0.028;
+      car.hitSide = outwardSign;
     }
   } else {
     // Scraping parallel to the barrier keeps forward slide with noticeable friction.

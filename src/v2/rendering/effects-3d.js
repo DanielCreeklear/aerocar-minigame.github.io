@@ -1,9 +1,10 @@
 import * as THREE from "three";
 
 const MAX_PUFFS = 72;
-const MAX_SPARKS = 44;
+const MAX_SPARKS = 84;
 const MAX_SKIDS = 180;
-const MAX_VORTICES = 48;
+const MAX_VORTICES = 72;
+const MAX_SPEED_STREAKS = 42;
 
 function createRadialPuffTexture() {
   const canvas = document.createElement("canvas");
@@ -16,6 +17,33 @@ function createRadialPuffTexture() {
   grad.addColorStop(1, "rgba(255, 255, 255, 0)");
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(canvas);
+}
+
+function createWingVortexTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+
+  const horiz = ctx.createLinearGradient(0, 0, 64, 0);
+  horiz.addColorStop(0.0, "rgba(255, 255, 255, 0)");
+  horiz.addColorStop(0.32, "rgba(255, 255, 255, 0.35)");
+  horiz.addColorStop(0.5, "rgba(255, 255, 255, 0.95)");
+  horiz.addColorStop(0.68, "rgba(255, 255, 255, 0.35)");
+  horiz.addColorStop(1.0, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = horiz;
+  ctx.fillRect(0, 0, 64, 128);
+
+  ctx.globalCompositeOperation = "destination-in";
+  const vert = ctx.createLinearGradient(0, 0, 0, 128);
+  vert.addColorStop(0.0, "rgba(255, 255, 255, 0)");
+  vert.addColorStop(0.18, "rgba(255, 255, 255, 0.95)");
+  vert.addColorStop(0.65, "rgba(255, 255, 255, 0.5)");
+  vert.addColorStop(1.0, "rgba(255, 255, 255, 0)");
+  ctx.fillStyle = vert;
+  ctx.fillRect(0, 0, 64, 128);
+
   return new THREE.CanvasTexture(canvas);
 }
 
@@ -120,30 +148,50 @@ export function createEffects3D(scene) {
   const puffs = createParticlePool(scene, MAX_PUFFS, new THREE.PlaneGeometry(0.9, 0.9), puffMat);
 
   const sparkMat = new THREE.MeshBasicMaterial({
-    color: 0xffd24a,
+    color: 0xffe066,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.98,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
   const sparks = createParticlePool(
     scene,
     MAX_SPARKS,
-    new THREE.PlaneGeometry(0.08, 0.45),
+    new THREE.PlaneGeometry(0.1, 0.58),
     sparkMat,
   );
 
+  const vortexTex = createWingVortexTexture();
   const vortexMat = new THREE.MeshBasicMaterial({
-    color: 0xf3eedc,
+    map: vortexTex,
+    color: 0xe6f2ff,
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.42,
+    blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const vortices = createParticlePool(
     scene,
     MAX_VORTICES,
-    new THREE.PlaneGeometry(0.022, 1.15),
+    new THREE.PlaneGeometry(0.13, 2.3),
     vortexMat,
+  );
+
+  const streakMat = new THREE.MeshBasicMaterial({
+    map: vortexTex,
+    color: 0xf4f8ff,
+    transparent: true,
+    opacity: 0.32,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const speedStreaks = createParticlePool(
+    scene,
+    MAX_SPEED_STREAKS,
+    new THREE.PlaneGeometry(0.055, 3.6),
+    streakMat,
   );
 
   const skids = createPersistentSkidPool(scene);
@@ -208,55 +256,99 @@ export function createEffects3D(scene) {
 
       // Titanium skid block sparks under rear floor at high downforce load / kerbs
       const highLoadSparks =
-        (car.speed > 68 && car.aeroMode === "Z") || (car.kerbIntensity > 0.35 && car.speed > 35);
-      if (highLoadSparks && Math.random() < 0.45) {
-        sparks.spawn(
-          car.x - fwdX * 1.85 + (Math.random() - 0.5) * 0.4,
-          car.y + 0.14,
-          car.z - fwdZ * 1.85 + (Math.random() - 0.5) * 0.4,
-          -fwdX * 5 + (Math.random() - 0.5) * 3,
-          1.2 + Math.random() * 1.8,
-          -fwdZ * 5 + (Math.random() - 0.5) * 3,
-          0xffb808,
-          0.65,
-          0.18,
-        );
-      }
-
-      if (car.wallHitTimer > 0.25 || car.carHitTimer > 0.18) {
-        for (let k = 0; k < 2; k++) {
+        (car.speed > 65 && car.aeroMode === "Z") || (car.kerbIntensity > 0.3 && car.speed > 32);
+      if (highLoadSparks && Math.random() < 0.72) {
+        const sparkBurst = car.isPlayer ? 2 : 1;
+        for (let s = 0; s < sparkBurst; s++) {
           sparks.spawn(
-            car.x + (Math.random() - 0.5) * 1.0,
-            car.y + 0.4,
-            car.z + (Math.random() - 0.5) * 1.0,
-            (Math.random() - 0.5) * 12,
-            2.8 + Math.random() * 4.2,
-            (Math.random() - 0.5) * 12,
-            0xffb900,
-            0.85,
+            car.x - fwdX * 1.9 + (Math.random() - 0.5) * 0.55,
+            car.y + 0.14,
+            car.z - fwdZ * 1.9 + (Math.random() - 0.5) * 0.55,
+            -fwdX * (6 + Math.random() * 4) + (Math.random() - 0.5) * 4,
+            1.4 + Math.random() * 2.2,
+            -fwdZ * (6 + Math.random() * 4) + (Math.random() - 0.5) * 4,
+            0xffc428,
+            0.82,
             0.22,
           );
         }
       }
 
-      // Rear wingtip aero vortices above 230 km/h in Mode X / ERS or slipstream
+      // Fiery ERS afterburner tailpipe embers
+      if (car.isBoosting && car.speed > 8 && Math.random() < 0.85) {
+        sparks.spawn(
+          car.x - fwdX * 2.18 + (Math.random() - 0.5) * 0.12,
+          car.y + 0.38,
+          car.z - fwdZ * 2.18 + (Math.random() - 0.5) * 0.12,
+          -fwdX * (11 + Math.random() * 5) + (Math.random() - 0.5) * 1.8,
+          0.35 + (Math.random() - 0.5) * 0.9,
+          -fwdZ * (11 + Math.random() * 5) + (Math.random() - 0.5) * 1.8,
+          Math.random() > 0.4 ? 0xff9b26 : 0xfff0a8,
+          0.72,
+          0.16,
+        );
+      }
+
+      // Impact spark shower when brushing barriers or bumping rivals
+      if (car.wallHitTimer > 0.18 || car.carHitTimer > 0.12) {
+        const hitSide = car.hitSide || (Math.random() > 0.5 ? 1 : -1);
+        for (let k = 0; k < 5; k++) {
+          sparks.spawn(
+            car.x + rightX * (hitSide * 0.8) + (Math.random() - 0.5) * 0.7,
+            car.y + 0.38 + Math.random() * 0.2,
+            car.z + rightZ * (hitSide * 0.8) + (Math.random() - 0.5) * 0.7,
+            -fwdX * (4 + Math.random() * 6) - rightX * hitSide * (3 + Math.random() * 4),
+            2.4 + Math.random() * 4.2,
+            -fwdZ * (4 + Math.random() * 6) - rightZ * hitSide * (3 + Math.random() * 4),
+            Math.random() > 0.3 ? 0xffb808 : 0xfff2b0,
+            1.1,
+            0.26,
+          );
+        }
+      }
+
+      // Silky Gaussian-feathered wingtip condensation ribbons + peripheral 3D wind streaks
       if (
         car.isPlayer &&
-        car.speed > 62 &&
-        (car.aeroMode === "X" || car.isBoosting || car.slipstreamActive)
+        car.speed > 55 &&
+        (car.aeroMode === "X" || car.isBoosting || car.slipstreamActive || car.speed > 68)
       ) {
-        const vortexColor = car.slipstreamActive ? 0xffb808 : 0xf3eedc;
-        for (const side of [-0.64, 0.64]) {
+        const vortexColor = car.isBoosting
+          ? 0xffa832
+          : car.slipstreamActive
+            ? 0xffd24a
+            : 0xdbeeff;
+        for (const side of [-0.59, 0.59]) {
           vortices.spawn(
-            car.x - fwdX * 2.18 + rightX * side,
-            car.y + 0.96,
-            car.z - fwdZ * 2.18 + rightZ * side,
-            -fwdX * 14,
-            0,
-            -fwdZ * 14,
+            car.x - fwdX * 2.15 + rightX * side,
+            car.y + 0.94,
+            car.z - fwdZ * 2.15 + rightZ * side,
+            -fwdX * 16 - rightX * side * 0.28,
+            0.24,
+            -fwdZ * 16 - rightZ * side * 0.28,
             vortexColor,
-            1.0,
-            0.08,
+            car.isBoosting ? 1.25 : 1.0,
+            0.13,
+            car.yaw,
+          );
+        }
+      }
+
+      if (car.isPlayer && (car.speed > 62 || car.isBoosting)) {
+        const streakCount = car.isBoosting ? 2 : 1;
+        for (let i = 0; i < streakCount; i++) {
+          const lat = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 3.8);
+          const elev = 0.6 + Math.random() * 2.4;
+          speedStreaks.spawn(
+            car.x + fwdX * (10 + Math.random() * 8) + rightX * lat,
+            car.y + elev,
+            car.z + fwdZ * (10 + Math.random() * 8) + rightZ * lat,
+            -fwdX * 28,
+            0,
+            -fwdZ * 28,
+            car.isBoosting ? 0xffcf70 : 0xdbeeff,
+            car.isBoosting ? 1.25 : 0.9,
+            0.18,
             car.yaw,
           );
         }
@@ -307,6 +399,7 @@ export function createEffects3D(scene) {
     stepPool(puffs, dt, camQuat, 1.5, true, false);
     stepPool(sparks, dt, camQuat, 9.5, false, false);
     stepPool(vortices, dt, camQuat, 0, false, true);
+    stepPool(speedStreaks, dt, camQuat, 0, false, true);
   }
 
   return { update };

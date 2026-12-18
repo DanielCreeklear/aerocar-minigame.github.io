@@ -188,21 +188,27 @@ export function updateChaseCamera(
   const kerbShake =
     playerCar.kerbIntensity > 0 ? Math.sin(elapsedTime * 24) * 0.012 * playerCar.kerbIntensity : 0;
   const hitIntensity = Math.max(playerCar.wallHitTimer || 0, playerCar.carHitTimer || 0);
-  const hitShakeY = hitIntensity > 0 ? Math.sin(elapsedTime * 42) * 0.1 * hitIntensity : 0;
-  const hitShakeX = hitIntensity > 0 ? Math.sin(elapsedTime * 54) * 0.07 * hitIntensity : 0;
+  const hitSideKick = (playerCar.hitRollImpulse || 0) * 4.8;
+  const hitBackKick = Math.abs(playerCar.hitPitchImpulse || 0) * 8.5 + hitIntensity * 0.22;
+  const hitBounceY = hitIntensity > 0 ? Math.sin(elapsedTime * 36) * 0.08 * hitIntensity : 0;
 
   camera.position.copy(camRig.currentPos);
-  camera.position.x += camRightX * hitShakeX;
-  camera.position.z += camRightZ * hitShakeX;
-  camera.position.y += kerbShake + hitShakeY;
+  camera.position.x += camRightX * hitSideKick - Math.sin(camRig.smoothCamYaw) * hitBackKick;
+  camera.position.z += camRightZ * hitSideKick + Math.cos(camRig.smoothCamYaw) * hitBackKick;
+  camera.position.y += kerbShake + hitBounceY;
   camera.lookAt(camRig.currentLookAt);
 
-  const targetRoll = clamp(playerCar.roll * 0.18, -0.018, 0.018);
-  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-8 * dt));
+  const targetRoll = clamp(
+    playerCar.roll * 0.14 + (playerCar.hitRollImpulse || 0) * 0.55,
+    -0.028,
+    0.028,
+  );
+  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-9 * dt));
   camera.rotateZ(camRig.currentRoll);
 
-  const apexPunch = (playerCar.apexXFlashTimer || 0) > 0.72 ? 2.0 : 0;
-  const targetFov = 58 + speedRatio * 9 + (playerCar.isBoosting ? 4.2 : 0) + apexPunch;
+  const apexPunch = (playerCar.apexXFlashTimer || 0) > 0.72 ? 2.4 : 0;
+  const impactFov = hitIntensity > 0 ? -hitIntensity * 3.5 : 0;
+  const targetFov = 58 + speedRatio * 9.5 + (playerCar.isBoosting ? 5.0 : 0) + apexPunch + impactFov;
   camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-7 * dt));
   if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
     camera.fov = camRig.currentFov;

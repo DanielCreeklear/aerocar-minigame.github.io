@@ -271,12 +271,12 @@ body {
   visibility: hidden;
   transform: translateY(-6px) scale(0.92);
   transition:
-    opacity 0.24s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0.24s ease,
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease;
+    opacity 0.32s ease,
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.32s ease,
+    background-color 0.25s ease,
+    border-color 0.25s ease,
+    color 0.25s ease;
   will-change: opacity, transform;
 }
 
@@ -336,9 +336,9 @@ body {
   visibility: hidden;
   transform: translate(-50%, -8px) scale(0.92);
   transition:
-    opacity 0.22s ease,
-    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0.22s ease;
+    opacity 0.35s ease,
+    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.35s ease;
   will-change: opacity, transform;
 }
 

@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCalloutScheduler } from "../src/v2/ui/callout-scheduler.js";
+
+const DT = 1 / 60;
+
+function run(scheduler, seconds, perFrame = () => {}) {
+  const frames = Math.round(seconds / DT);
+  const timeline = [];
+  for (let i = 0; i < frames; i++) {
+    perFrame(i * DT);
+    timeline.push(scheduler.step(DT));
+  }
+  return timeline;
+}
+
+function visibleSeconds(timeline, kind) {
+  return timeline.filter((k) => k === kind).length * DT;
+}
+
+test("one-frame events still stay on screen for their full duration", () => {
+  const s = createCalloutScheduler();
+  s.trigger("apex");
+  const timeline = run(s, 3);
+  assert.ok(visibleSeconds(timeline, "apex") >= 1.9, "APEX X must be readable (~2s)");
+});
+
+test("flickering state does not blink: debounced, held, then cooled down", () => {
+  const s = createCalloutScheduler();
+  // Slipstream drops out briefly every 0.6s (drafting in and out behind a rival)
+  const timeline = run(s, 6, (t) => s.setState("slipstream", t % 0.6 < 0.5));
+  let transitions = 0;
+  for (let i = 1; i < timeline.length; i++) {
+    if (timeline[i] !== timeline[i - 1]) transitions += 1;
+  }
+  assert.ok(timeline.includes("slipstream"), "sustained slipstream should be announced");
+  assert.ok(transitions <= 2, `expected at most 2 show/hide transitions, got ${transitions}`);
+});
+
+test("a non-critical callout is not replaced before the minimum swap time", () => {
+  const s = createCalloutScheduler();
+  s.trigger("split");
+  run(s, 0.3);
+  s.trigger("apex");
+  const t1 = run(s, 0.5);
+  assert.ok(t1.every((k) => k === "split"), "split must not be cut off after only 0.3s");
+  const t2 = run(s, 2.5);
+  assert.ok(t2.includes("apex"), "queued apex shows once split has been readable");
+});
+
+test("critical off-track warning preempts lower-priority callouts", () => {
+  const s = createCalloutScheduler();
+  s.trigger("nearMiss");
+  run(s, 0.2);
+  const timeline = run(s, 1, () => s.setState("offTrack", true));
+  assert.equal(timeline[timeline.length - 1], "offTrack");
+});

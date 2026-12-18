@@ -1,5 +1,6 @@
 import { formatTime, wrapDelta } from "../../utils/math.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
+import { createCalloutScheduler } from "./callout-scheduler.js";
 import { createTrackMinimap } from "./minimap.js";
 
 const ERS_SEGMENTS = 10;
@@ -81,22 +82,22 @@ export function createHud({ track, onRematch, onEventSound }) {
   let lastRank = null;
   let lastGear = 1;
   let lastLapAnnounced = 0;
-  let finalLapTimer = 0;
   let gearPopTimer = 0;
   let posDrumTimer = 0;
   let deltaBannerText = "";
   let deltaBannerLost = false;
-  let deltaTimer = 0;
   let apexSoundPlayed = false;
   let debugVisible = false;
   let curveHoldTimer = 0;
+  let curveShownFor = 0;
   let lastCurveSeverity = "mild";
   let lastCurveLabel = "";
-  let driftAccum = 0;
-  let driftHoldTimer = 0;
-  let offTrackAccum = 0;
-  let slipstreamAccum = 0;
-  let overtakeAccum = 0;
+  let pendingRank = null;
+  let pendingRankTimer = 0;
+  let prevApexTimer = 0;
+  let prevNearMissTimer = 0;
+  let lastSplitRef = null;
+  const callouts = createCalloutScheduler();
 
   function onRematchClick() {
     showingResults = false;
@@ -167,16 +168,32 @@ export function createHud({ track, onRematch, onEventSound }) {
   }
 
   function updateRankAndEvents(race, p, rank, dt) {
-    if (lastRank !== null && rank !== lastRank && race.elapsedTime > 0.5) {
-      deltaBannerLost = rank > lastRank;
-      deltaBannerText = `${deltaBannerLost ? "▼" : "▲"} P${rank}`;
-      deltaTimer = 1.6;
-      if (!deltaBannerLost) {
-        posDrumTimer = 0.22;
-        onEventSound?.("overtake");
+    // Only announce a position change once it has been stable for a moment (no flicker when side-by-side).
+    if (lastRank === null || race.elapsedTime <= 0.5) {
+      lastRank = rank;
+      pendingRank = null;
+    } else if (rank !== lastRank) {
+      if (pendingRank !== rank) {
+        pendingRank = rank;
+        pendingRankTimer = 0;
       }
+      pendingRankTimer += dt;
+      if (pendingRankTimer >= 0.45) {
+        deltaBannerLost = rank > lastRank;
+        deltaBannerText = `${deltaBannerLost ? "▼" : "▲"} P${rank}`;
+        posDeltaEl.textContent = deltaBannerText;
+        posDeltaEl.classList.toggle("lost", deltaBannerLost);
+        callouts.trigger("delta");
+        if (!deltaBannerLost) {
+          posDrumTimer = 0.22;
+          onEventSound?.("overtake");
+        }
+        lastRank = rank;
+        pendingRank = null;
+      }
+    } else {
+      pendingRank = null;
     }
-    lastRank = rank;
 
     if (p.gear !== lastGear && p.speed > 5) {
       gearPopTimer = 0.12;
@@ -185,17 +202,12 @@ export function createHud({ track, onRematch, onEventSound }) {
 
     if (p.lap === race.totalLaps && lastLapAnnounced < race.totalLaps) {
       lastLapAnnounced = race.totalLaps;
-      finalLapTimer = 2.2;
+      callouts.trigger("finalLap");
       onEventSound?.("final_lap");
     }
 
-    deltaTimer = Math.max(0, deltaTimer - dt);
     gearPopTimer = Math.max(0, gearPopTimer - dt);
     posDrumTimer = Math.max(0, posDrumTimer - dt);
-    finalLapTimer = Math.max(0, finalLapTimer - dt);
-
-    posDeltaEl.textContent = deltaBannerText;
-    posDeltaEl.classList.toggle("lost", deltaBannerLost);
   }
 
   function updateTimingAndSpeed(race, p, rank, totalCars, nowMs) {
@@ -242,8 +254,11 @@ export function createHud({ track, onRematch, onEventSound }) {
       }
     }
 
+    const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
     const absCurv = Math.abs(peakCurv);
-    if (absCurv >= 0.0062 && p.speed >= 22) {
+    const detected = absCurv >= 0.0062 && p.speed >= 22;
+    const visible = curveShownFor > 0;
+    if (detected) {
       const isRight = peakCurv > 0;
       const arrow = isRight ? "▶" : "◀";
       let severity = "mild";
@@ -255,14 +270,26 @@ export function createHud({ track, onRematch, onEventSound }) {
         severity = "medium";
         label = `${arrow}${arrow}`;
       }
-      lastCurveSeverity = severity;
-      lastCurveLabel = label;
-      curveHoldTimer = 0.36;
+      // While visible, only escalate severity so the label doesn't jitter between levels.
+      const escalate = SEVERITY_RANK[severity] > SEVERITY_RANK[lastCurveSeverity];
+      if (!visible || escalate || curveShownFor >= 1.6) {
+        lastCurveSeverity = severity;
+        lastCurveLabel = label;
+      }
+      curveHoldTimer = Math.max(curveHoldTimer, 0.7);
     } else {
       curveHoldTimer = Math.max(0, curveHoldTimer - dt);
     }
 
-    const showCurve = curveHoldTimer > 0 && p.speed >= 14;
+    // Minimum on-screen time (1.3s) once the warning appears, then fade out smoothly.
+    const CURVE_MIN_VISIBLE = 1.3;
+    let showCurve = false;
+    if (curveHoldTimer > 0 || (curveShownFor > 0 && curveShownFor < CURVE_MIN_VISIBLE)) {
+      curveShownFor += dt;
+      showCurve = true;
+    } else {
+      curveShownFor = 0;
+    }
     if (lastCurveLabel && curveWarnEl.textContent !== lastCurveLabel) {
       curveWarnEl.textContent = lastCurveLabel;
     }
@@ -296,53 +323,48 @@ export function createHud({ track, onRematch, onEventSound }) {
       apexSoundPlayed = false;
     }
 
-    // Debounce noisy per-frame states so callouts glide in smoothly instead of flickering.
-    const offTrack = p.surfaceType === "runoff";
-    offTrackAccum = offTrack ? offTrackAccum + dt : 0;
-    driftAccum = p.isDrifting ? driftAccum + dt : 0;
-    if (driftAccum >= 0.22) {
-      driftHoldTimer = 0.65;
-    } else {
-      driftHoldTimer = Math.max(0, driftHoldTimer - dt);
-    }
-    slipstreamAccum = p.slipstreamActive ? slipstreamAccum + dt : 0;
-    overtakeAccum = p.overtakeReady && !p.isBoosting ? overtakeAccum + dt : 0;
+    // Edge-triggered events feed the scheduler once; it guarantees a readable on-screen time.
+    if (p.apexXFlashTimer > 0 && prevApexTimer <= 0) callouts.trigger("apex");
+    prevApexTimer = p.apexXFlashTimer;
+    const nearMiss = p.nearMissTimer || 0;
+    if (nearMiss > prevNearMissTimer + 0.05) callouts.trigger("nearMiss");
+    prevNearMissTimer = nearMiss;
 
-    const showSplit = Boolean(race.sectorBannerTimer > 0 && race.lastSectorSplit);
-    if (splitEl && showSplit) {
+    if (race.lastSectorSplit && race.lastSectorSplit !== lastSplitRef && race.sectorBannerTimer > 0) {
+      lastSplitRef = race.lastSectorSplit;
       const sp = race.lastSectorSplit;
-      splitEl.classList.remove("purple", "gold", "red");
-      splitEl.classList.add(sp.badge);
-      splitEl.textContent = `S${sp.sector}  ${formatSectorDelta(sp.time, sp.delta)}`;
+      if (splitEl) {
+        splitEl.classList.remove("purple", "gold", "red");
+        splitEl.classList.add(sp.badge);
+        splitEl.textContent = `S${sp.sector}  ${formatSectorDelta(sp.time, sp.delta)}`;
+      }
+      callouts.trigger("split");
     }
+
+    // Level-triggered states are debounced, held, and cooled down by the scheduler.
+    const offTrack = p.surfaceType === "runoff";
+    callouts.setState("offTrack", offTrack);
+    callouts.setState("drift", Boolean(p.isDrifting));
+    callouts.setState("overtake", p.overtakeReady && !p.isBoosting);
+    callouts.setState("slipstream", p.slipstreamActive);
 
     surfaceWarnEl.textContent = "FORA DA PISTA";
 
-    // Single-slot priority feed: show at most ONE center callout at a time for a calm, uncluttered HUD.
-    let activeTag = null;
-    if (finalLapTimer > 0) activeTag = finalLapEl;
-    else if (offTrackAccum >= 0.18) activeTag = surfaceWarnEl;
-    else if (p.apexXFlashTimer > 0) activeTag = apexXEl;
-    else if (deltaTimer > 0) activeTag = posDeltaEl;
-    else if ((p.nearMissTimer || 0) > 0) activeTag = nearMissEl;
-    else if (showSplit) activeTag = splitEl;
-    else if (driftHoldTimer > 0) activeTag = driftEl;
-    else if (overtakeAccum >= 0.3) activeTag = overtakeEl;
-    else if (slipstreamAccum >= 0.25) activeTag = slipstreamEl;
-
-    const allTags = [
-      finalLapEl,
-      surfaceWarnEl,
-      apexXEl,
-      posDeltaEl,
-      nearMissEl,
-      splitEl,
-      driftEl,
-      overtakeEl,
-      slipstreamEl,
-    ];
-    for (const tag of allTags) {
-      tag?.classList.toggle("visible", tag === activeTag);
+    // Single-slot feed: at most ONE center callout at a time, each kept long enough to read.
+    const activeKind = callouts.step(dt);
+    const tagByKind = {
+      finalLap: finalLapEl,
+      offTrack: surfaceWarnEl,
+      apex: apexXEl,
+      delta: posDeltaEl,
+      nearMiss: nearMissEl,
+      split: splitEl,
+      drift: driftEl,
+      overtake: overtakeEl,
+      slipstream: slipstreamEl,
+    };
+    for (const [kind, tag] of Object.entries(tagByKind)) {
+      tag?.classList.toggle("visible", kind === activeKind);
     }
 
     const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
@@ -411,17 +433,18 @@ export function createHud({ track, onRematch, onEventSound }) {
     lastRank = null;
     lastGear = 1;
     lastLapAnnounced = 0;
-    finalLapTimer = 0;
     gearPopTimer = 0;
     posDrumTimer = 0;
-    deltaTimer = 0;
     apexSoundPlayed = false;
     curveHoldTimer = 0;
-    driftAccum = 0;
-    driftHoldTimer = 0;
-    offTrackAccum = 0;
-    slipstreamAccum = 0;
-    overtakeAccum = 0;
+    curveShownFor = 0;
+    lastCurveSeverity = "mild";
+    pendingRank = null;
+    pendingRankTimer = 0;
+    prevApexTimer = 0;
+    prevNearMissTimer = 0;
+    lastSplitRef = null;
+    callouts.reset();
   }
 
   function toggleDebug() {

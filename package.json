@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "format": "prettier --write \".\"",
     "format:check": "prettier --check \".\"",
-    "test": "node --test test/race.test.mjs test/v2-simulation.test.mjs test/v2-architecture.test.mjs"
+    "test": "node --test test/race.test.mjs test/v2-simulation.test.mjs test/v2-architecture.test.mjs test/v2-hud-callouts.test.mjs"
   },
   "devDependencies": {
     "@semantic-release/commit-analyzer": "^13.0.1",
