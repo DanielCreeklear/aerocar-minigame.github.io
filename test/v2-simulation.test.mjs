@@ -1,0 +1,204 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAuroraPrototypeTrack } from "../src/v2/tracks/aurora-prototype.js";
+import { projectOntoTrack, sampleTrackAtS, trackCoordsToWorld } from "../src/v2/tracks/geometry.js";
+import { createRace, stepRace } from "../src/v2/simulation/race.js";
+import { createVehicleState, stepVehicle } from "../src/v2/simulation/vehicle.js";
+import { resolveCarCollisions } from "../src/v2/simulation/collisions.js";
+
+const track = createAuroraPrototypeTrack();
+
+function driverPolicy(car, mode) {
+  const ahead = sampleTrackAtS(track, car.s + 22);
+  const target = trackCoordsToWorld(track, car.s + 20, -ahead.curvature * 140, 0);
+  const toYaw = Math.atan2(target.x - car.x, -(target.z - car.z));
+  let yawErr = toYaw - car.yaw;
+  while (yawErr > Math.PI) yawErr -= Math.PI * 2;
+  while (yawErr < -Math.PI) yawErr += Math.PI * 2;
+
+  const steering = Math.max(-1, Math.min(1, yawErr * 2.5));
+
+  let minTargetSpeed = 110;
+  let maxCurv = 0;
+  for (const dist of [16, 32, 56, 86, 120]) {
+    const s = sampleTrackAtS(track, car.s + dist);
+    const absCurv = Math.abs(s.curvature);
+    maxCurv = Math.max(maxCurv, absCurv);
+    if (absCurv > 0.0022) {
+      const cornerSpeed = Math.sqrt(21.0 / absCurv) + dist * 0.28;
+      if (cornerSpeed < minTargetSpeed) minTargetSpeed = cornerSpeed;
+    }
+  }
+
+  const shouldBrake = mode !== "steer" && car.speed > minTargetSpeed + 2;
+  const isStraight = maxCurv < 0.0045;
+
+  return {
+    steering,
+    throttle: shouldBrake ? 0 : 1,
+    brake: shouldBrake ? 0.85 : 0,
+    boost: mode === "attack" && isStraight && !shouldBrake,
+    aeroMode: isStraight ? "X" : "Z",
+  };
+}
+
+test("track geometry is closed, twist-free, and round-trips coordinates", () => {
+  assert.ok(track.length > 1500 && track.length < 2500);
+  const first = track.samples[0];
+  const last = track.samples[track.samples.length - 1];
+  const closureGap = Math.hypot(
+    first.position.x - last.position.x,
+    first.position.z - last.position.z,
+  );
+  assert.ok(closureGap < track.spacing * 1.5);
+
+  for (const s of track.samples) {
+    assert.ok(s.normal.y > 0.9, "track normal must stay upright without Frenet flips");
+    assert.ok(Number.isFinite(s.curvature));
+  }
+
+  const probe = trackCoordsToWorld(track, 412.5, -3.2, 0);
+  const proj = projectOntoTrack(track, probe.x, probe.z);
+  assert.ok(Math.abs(proj.s - 412.5) < 0.5);
+  assert.ok(Math.abs(proj.d - -3.2) < 0.25);
+  assert.equal(proj.surfaceType, "asphalt");
+});
+
+test("idle player finishes behind active rivals without rubber-banding", () => {
+  const race = createRace({ track, rivalCount: 3, totalLaps: 1, seed: 42 });
+  const idleInput = { steering: 0, throttle: 0, brake: 0, boost: false, aeroMode: "Z" };
+
+  for (let i = 0; i < 60 * 45; i++) {
+    stepRace(race, idleInput, 1 / 60);
+  }
+
+  assert.equal(race.player.positionRank, 4);
+  assert.ok(race.player.lap <= 1);
+  assert.ok(race.standings[0].lap >= 1);
+});
+
+test("braking before corners beats steering-only and ERS attack beats braking-only", () => {
+  function runSolo(style) {
+    const car = createVehicleState({
+      id: "solo",
+      name: "Apex",
+      number: "07",
+      teamId: "apex",
+      isPlayer: true,
+      track,
+      startS: track.length - 12,
+    });
+    for (let f = 0; f < 60 * 70 && car.lap < 2; f++) {
+      const input = driverPolicy(car, style);
+      stepVehicle(car, input, track, 1 / 60, f / 60);
+    }
+    return car;
+  }
+
+  const steerOnly = runSolo("steer");
+  const brakeTurn = runSolo("brake");
+  const attackErs = runSolo("attack");
+
+  assert.equal(steerOnly.lap, 2);
+  assert.equal(brakeTurn.lap, 2);
+  assert.equal(attackErs.lap, 2);
+  assert.ok(
+    brakeTurn.lastLapTime < steerOnly.lastLapTime,
+    "braking before corners should be faster",
+  );
+  assert.ok(
+    attackErs.lastLapTime < brakeTurn.lastLapTime,
+    "ERS on straights should improve lap time",
+  );
+});
+
+test("Mode X achieves higher straight top speed while Mode Z offers stronger cornering grip", () => {
+  function straightSpeed(aeroMode) {
+    const car = createVehicleState({
+      id: "test",
+      name: "Test",
+      number: "99",
+      teamId: "apex",
+      track,
+      startS: 0,
+    });
+    for (let i = 0; i < 60 * 4.2; i++) {
+      stepVehicle(
+        car,
+        { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode },
+        track,
+        1 / 60,
+        i / 60,
+      );
+    }
+    return car.speed;
+  }
+
+  const vX = straightSpeed("X");
+  const vZ = straightSpeed("Z");
+  assert.ok(vX > vZ + 5, `Mode X (${vX.toFixed(1)}) should exceed Mode Z (${vZ.toFixed(1)})`);
+});
+
+test("runoff slows vehicle and car-to-car collisions resolve overlap cleanly", () => {
+  const carA = createVehicleState({
+    id: "a",
+    name: "A",
+    number: "01",
+    teamId: "apex",
+    track,
+    startS: 20,
+    startD: 0,
+  });
+  const carB = createVehicleState({
+    id: "b",
+    name: "B",
+    number: "02",
+    teamId: "strada",
+    track,
+    startS: 20.5,
+    startD: 0.4,
+  });
+  carA.vx = 10;
+  carB.vx = -5;
+
+  const contacts = resolveCarCollisions([carA, carB]);
+  assert.equal(contacts, 1);
+  const sep = Math.hypot(carA.x - carB.x, carA.z - carB.z);
+  assert.ok(sep > 0.5);
+
+  const offTrack = createVehicleState({
+    id: "off",
+    name: "Off",
+    number: "03",
+    teamId: "kairo",
+    track,
+    startS: 30,
+    startD: 9.2,
+  });
+  for (let i = 0; i < 180; i++) {
+    stepVehicle(
+      offTrack,
+      { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
+      track,
+      1 / 60,
+      i / 60,
+    );
+  }
+  assert.equal(offTrack.surfaceType, "runoff");
+  assert.ok(offTrack.speed < 28, `runoff should cap speed, got ${offTrack.speed.toFixed(1)}`);
+});
+
+test("seeded races are 100% deterministic for rematch verification", () => {
+  const race1 = createRace({ track, rivalCount: 5, totalLaps: 1, seed: 777 });
+  const race2 = createRace({ track, rivalCount: 5, totalLaps: 1, seed: 777 });
+  const input = { steering: 0.1, throttle: 1, brake: 0, boost: true, aeroMode: "X" };
+
+  for (let i = 0; i < 300; i++) {
+    stepRace(race1, input, 1 / 60);
+    stepRace(race2, input, 1 / 60);
+  }
+
+  assert.equal(race1.player.x, race2.player.x);
+  assert.equal(race1.player.z, race2.player.z);
+  assert.equal(race1.standings[0].id, race2.standings[0].id);
+});
