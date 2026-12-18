@@ -36,12 +36,15 @@ function writeJson(storage, key, value) {
   }
 }
 
+const VALID_TOUCH_MODES = new Set(["auto", "on", "off"]);
+
 export function sanitizeSettings(raw) {
   const obj = raw && typeof raw === "object" ? raw : {};
   return {
     teamId: VALID_TEAM_IDS.has(obj.teamId) ? obj.teamId : "apex",
     muted: typeof obj.muted === "boolean" ? obj.muted : false,
     cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",
+    touchControls: VALID_TOUCH_MODES.has(obj.touchControls) ? obj.touchControls : "auto",
   };
 }
 

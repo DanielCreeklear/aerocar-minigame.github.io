@@ -95,11 +95,15 @@ test("RaceSession manages menu -> countdown -> racing -> rematch transitions cle
 });
 
 test("Settings and Records repositories validate corrupted/NaN inputs and expose write failures", () => {
-  assert.deepEqual(sanitizeSettings({ teamId: "unknown", muted: "yes", cameraMode: 123 }), {
-    teamId: "apex",
-    muted: false,
-    cameraMode: "chase",
-  });
+  assert.deepEqual(
+    sanitizeSettings({ teamId: "unknown", muted: "yes", cameraMode: 123, touchControls: "bad" }),
+    {
+      teamId: "apex",
+      muted: false,
+      cameraMode: "chase",
+      touchControls: "auto",
+    },
+  );
 
   assert.deepEqual(sanitizeRecords({ bestLapSeconds: NaN, racesCompleted: -4, wins: "bad" }), {
     bestLapSeconds: null,

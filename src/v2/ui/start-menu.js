@@ -12,6 +12,7 @@ export function createStartMenu({
   onSelectTeam,
   onToggleMute,
   onToggleCamera,
+  onCycleTouchControls,
 }) {
   const rootEl = document.getElementById("start-overlay");
   const showcaseEl = document.getElementById("menu-showcase");
@@ -64,17 +65,53 @@ export function createStartMenu({
     subpanelEl?.classList.add("hidden");
   }
 
+  function formatTeamSpecHtml(team) {
+    const p = team.personality;
+    const velPct = Math.round(((p.topSpeedBias - 0.99) / 0.03) * 55 + 45);
+    const brakePct = Math.round(((p.brakingSkill - 0.9) / 0.14) * 60 + 38);
+    const aggPct = Math.round(p.aggression * 100);
+    const stratLabels = {
+      attack: "ATAQUE EM RETA",
+      exit_boost: "SAÍDA DE CURVA",
+      balanced: "EQUILIBRADO",
+    };
+    const strat = stratLabels[p.ersStrategy] || "EQUILIBRADO";
+    const bars = [
+      ["VELOCIDADE", velPct],
+      ["FRENAGEM", brakePct],
+      ["AGRESSIVIDADE", aggPct],
+    ]
+      .map(
+        ([lbl, pct]) => `<div class="rrt4-detail-stat">
+          <div class="rrt4-detail-stat-head"><span>${lbl}</span><span>${Math.min(100, Math.max(20, pct))}%</span></div>
+          <div class="rrt4-spec-track"><div class="rrt4-spec-fill" style="width:${Math.min(100, Math.max(20, pct))}%"></div></div>
+        </div>`,
+      )
+      .join("");
+    return `<aside class="rrt4-detail-card">
+      <div class="rrt4-detail-stripe" style="background:${hexToCss(team.primary)}"></div>
+      <div class="rrt4-detail-kicker">ESCUDERIA SELECIONADA</div>
+      <div class="rrt4-detail-title">#${team.number} ${team.name.toUpperCase()}</div>
+      <div class="rrt4-detail-sub">ESTRATÉGIA ERS · ${strat}</div>
+      <div class="rrt4-detail-stats">${bars}</div>
+    </aside>`;
+  }
+
   function renderTeamSubpanel() {
     subTitleEl.textContent = "* EQUIPE / ESCUDERIA";
-    subBodyEl.innerHTML = `<div class="rrt4-team-grid">
-      ${TEAMS.map((t) => {
-        const selected = t.id === activeTeamId ? " selected" : "";
-        return `<button class="rrt4-opt-btn${selected}" data-pick-team="${t.id}" type="button">
-          <span class="rrt4-opt-swatch" style="background:${hexToCss(t.primary)}"></span>
-          <span>#${t.number} ${t.name.toUpperCase()}</span>
-          <span class="rrt4-opt-box"></span>
-        </button>`;
-      }).join("")}
+    const activeTeam = TEAMS.find((t) => t.id === activeTeamId) ?? TEAMS[0];
+    subBodyEl.innerHTML = `<div class="rrt4-sub-split">
+      <div class="rrt4-team-grid">
+        ${TEAMS.map((t) => {
+          const selected = t.id === activeTeamId ? " selected" : "";
+          return `<button class="rrt4-opt-btn${selected}" data-pick-team="${t.id}" type="button">
+            <span class="rrt4-opt-swatch" style="background:${hexToCss(t.primary)}"></span>
+            <span>#${t.number} ${t.name.toUpperCase()}</span>
+            <span class="rrt4-opt-box"></span>
+          </button>`;
+        }).join("")}
+      </div>
+      ${formatTeamSpecHtml(activeTeam)}
     </div>`;
   }
 
@@ -109,7 +146,9 @@ export function createStartMenu({
 
   function renderSettingsSubpanel() {
     subTitleEl.textContent = "* CONFIG";
-    subBodyEl.innerHTML = `
+    const touchLabels = { auto: "AUTOMÁTICO", on: "SEMPRE LIGADO", off: "DESLIGADO" };
+    const touchMode = currentSettings.touchControls || "auto";
+    subBodyEl.innerHTML = `<div class="rrt4-sub-split">
       <div class="rrt4-settings-stack">
         <button id="sub-toggle-mute" class="rrt4-opt-btn${!currentSettings.muted ? " selected" : ""}" type="button">
           <span>ÁUDIO DO MOTOR: ${currentSettings.muted ? "DESLIGADO" : "LIGADO"}</span>
@@ -119,12 +158,27 @@ export function createStartMenu({
           <span>CÂMERA PADRÃO: ${currentSettings.cameraMode === "hood" ? "CAPÔ / T-CAM" : "PERSEGUIÇÃO"}</span>
           <span class="rrt4-opt-box"></span>
         </button>
+        <button id="sub-toggle-touch" class="rrt4-opt-btn${touchMode !== "off" ? " selected" : ""}" type="button">
+          <span>CONTROLES TOUCH: ${touchLabels[touchMode] || "AUTOMÁTICO"}</span>
+          <span class="rrt4-opt-box"></span>
+        </button>
         <a class="rrt4-opt-btn" href="../play/">
           <span>ABRIR VERSÃO CLÁSSICA 2D</span>
           <span class="rrt4-opt-box"></span>
         </a>
       </div>
-    `;
+      <aside class="rrt4-detail-card">
+        <div class="rrt4-detail-stripe" style="background:var(--rrt4-gold)"></div>
+        <div class="rrt4-detail-kicker">REGRAS F1 2026 · ARCADE</div>
+        <div class="rrt4-detail-title">GUIA RÁPIDO</div>
+        <div class="rrt4-guide-list">
+          <div><strong>AERO X / Z:</strong> X acelera nas retas; frear fecha automaticamente para Z nas curvas.</div>
+          <div><strong>APEX X:</strong> Trocar de Z → X saindo da curva dá bônus de +ERS.</div>
+          <div><strong>OVERTAKE:</strong> A menos de 1.0s do rival libera potência elétrica máxima.</div>
+          <div><strong>MOBILE:</strong> Deslize ou toque no pad esquerdo para esterçar suave.</div>
+        </div>
+      </aside>
+    </div>`;
   }
 
   function openSubpanel(kind) {
@@ -151,6 +205,12 @@ export function createStartMenu({
     }
     if (e.target.closest("#sub-toggle-cam")) {
       currentSettings.cameraMode = onToggleCamera?.() ?? currentSettings.cameraMode;
+      renderSettingsSubpanel();
+      return;
+    }
+    if (e.target.closest("#sub-toggle-touch")) {
+      currentSettings.touchControls =
+        onCycleTouchControls?.() ?? currentSettings.touchControls ?? "auto";
       renderSettingsSubpanel();
     }
   }

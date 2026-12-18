@@ -35,6 +35,7 @@ export function createRaceOverlays({
 
   function getTouchElements() {
     return {
+      steerPad: document.getElementById("touch-steer-pad"),
       leftBtn: document.getElementById("btn-left"),
       rightBtn: document.getElementById("btn-right"),
       brakeBtn: document.getElementById("btn-brake"),
