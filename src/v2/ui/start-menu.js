@@ -13,6 +13,7 @@ export function createStartMenu({
   onToggleMute,
   onToggleCamera,
   onCycleTouchControls,
+  onToggleSteeringMode,
   onToggleDifficulty,
 }) {
   const rootEl = document.getElementById("start-overlay");
@@ -149,6 +150,7 @@ export function createStartMenu({
     subTitleEl.textContent = "* CONFIG";
     const touchLabels = { auto: "AUTOMÁTICO", on: "SEMPRE LIGADO", off: "DESLIGADO" };
     const touchMode = currentSettings.touchControls || "auto";
+    const steeringMode = currentSettings.steeringMode || "tilt";
     const isEasy = (currentSettings.difficulty || "easy") === "easy";
     subBodyEl.innerHTML = `<div class="rrt4-sub-split">
       <div class="rrt4-settings-stack">
@@ -168,6 +170,10 @@ export function createStartMenu({
           <span>CONTROLES TOUCH: ${touchLabels[touchMode] || "AUTOMÁTICO"}</span>
           <span class="rrt4-opt-box"></span>
         </button>
+        <button id="sub-toggle-steering" class="rrt4-opt-btn${steeringMode === "tilt" ? " selected" : ""}" type="button">
+          <span>DIREÇÃO MOBILE: ${steeringMode === "tilt" ? "INCLINAÇÃO" : "TOQUE"}</span>
+          <span class="rrt4-opt-box"></span>
+        </button>
         <a class="rrt4-opt-btn" href="../play/">
           <span>ABRIR VERSÃO CLÁSSICA 2D</span>
           <span class="rrt4-opt-box"></span>
@@ -181,7 +187,7 @@ export function createStartMenu({
           <div><strong>AERO X / Z:</strong> X acelera nas retas; frear fecha automaticamente para Z nas curvas.</div>
           <div><strong>APEX X:</strong> Trocar de Z → X saindo da curva dá bônus de +ERS.</div>
           <div><strong>OVERTAKE:</strong> A menos de 1.0s do rival libera potência elétrica máxima.</div>
-          <div><strong>MOBILE:</strong> Deslize ou toque no pad esquerdo para esterçar suave.</div>
+          <div><strong>MOBILE:</strong> Incline o aparelho para esterçar; toque/deslize se o sensor não estiver disponível.</div>
         </div>
       </aside>
     </div>`;
@@ -222,6 +228,12 @@ export function createStartMenu({
     if (e.target.closest("#sub-toggle-touch")) {
       currentSettings.touchControls =
         onCycleTouchControls?.() ?? currentSettings.touchControls ?? "auto";
+      renderSettingsSubpanel();
+      return;
+    }
+    if (e.target.closest("#sub-toggle-steering")) {
+      currentSettings.steeringMode =
+        onToggleSteeringMode?.() ?? currentSettings.steeringMode ?? "tilt";
       renderSettingsSubpanel();
     }
   }

@@ -811,6 +811,10 @@ body[data-touch-controls="off"] .touch-controls {
   display: none !important;
 }
 
+body[data-steering-mode="tilt"][data-gyro-active="true"] .touch-steer-pad {
+  display: none;
+}
+
 /* ==================== RRT4 START SCREEN (exact 2D homage) ==================== */
 
 .rrt4-start {

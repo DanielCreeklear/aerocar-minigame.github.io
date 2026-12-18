@@ -20,6 +20,7 @@ export function mountPrototypeApp(canvas) {
   const recordsRepo = createRecordsRepository();
   const rankingRepo = new LocalStorageRankingRepository();
   const settings = settingsRepo.load().data;
+  let inputController = null;
 
   const track = createTrack(RACE_DEFAULTS.trackId);
   const session = createRaceSession({
@@ -44,6 +45,7 @@ export function mountPrototypeApp(canvas) {
 
   function startRace() {
     audio.unlock();
+    if (settings.steeringMode === "tilt") inputController?.requestGyroPermission();
     session.startCountdown();
   }
 
@@ -99,6 +101,14 @@ export function mountPrototypeApp(canvas) {
     return next;
   }
 
+  function handleToggleSteeringMode() {
+    settings.steeringMode = settings.steeringMode === "tilt" ? "touch" : "tilt";
+    settingsRepo.save({ steeringMode: settings.steeringMode });
+    inputController?.setSteeringMode(settings.steeringMode);
+    if (settings.steeringMode === "tilt") inputController?.requestGyroPermission();
+    return settings.steeringMode;
+  }
+
   function handleToggleDifficulty() {
     const next = settings.difficulty === "pro" ? "easy" : "pro";
     settings.difficulty = next;
@@ -123,10 +133,12 @@ export function mountPrototypeApp(canvas) {
     onToggleMute: handleMuteToggle,
     onToggleCamera: handleCameraToggle,
     onCycleTouchControls: handleCycleTouchControls,
+    onToggleSteeringMode: handleToggleSteeringMode,
     onToggleDifficulty: handleToggleDifficulty,
   });
 
-  const input = createInputController({
+  inputController = createInputController({
+    initialSteeringMode: settings.steeringMode,
     onReset: () => {
       if (session.getPhase() !== "menu") startRace();
     },
@@ -140,6 +152,7 @@ export function mountPrototypeApp(canvas) {
     },
   });
 
+  const input = inputController;
   input.attachTouchControls(overlays.getTouchElements());
 
   // Centralize UI/renderer reactions to lifecycle phase and team changes.

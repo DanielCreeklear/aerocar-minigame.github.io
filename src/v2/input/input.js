@@ -1,3 +1,5 @@
+import { DeviceSteering } from "../../systems/device-steering.js";
+
 export function createInputController({
   onReset,
   onToggleCamera,
@@ -6,6 +8,7 @@ export function createInputController({
   onToggleDebug,
   onUserGesture,
   onStartMenuConfirm,
+  initialSteeringMode = "tilt",
 } = {}) {
   const keys = new Set();
   const touchState = {
@@ -14,9 +17,36 @@ export function createInputController({
     dragSteer: null,
     brake: false,
     boost: false,
+    deviceSteer: 0,
   };
   const cleanupFns = [];
   let aeroMode = "Z";
+  let steeringMode = initialSteeringMode;
+  let gyroPermissionGranted = false;
+
+  function syncSteeringMode() {
+    const body = globalThis.document?.body;
+    if (!body) return;
+    body.dataset.steeringMode = steeringMode;
+    body.dataset.gyroActive = String(deviceSteering.active || gyroPermissionGranted);
+  }
+
+  const deviceSteering = new DeviceSteering({
+    onChange: (value) => {
+      touchState.deviceSteer = value;
+      syncSteeringMode();
+    },
+    onUnavailable: () => {
+      gyroPermissionGranted = false;
+      syncSteeringMode();
+    },
+    onPermissionChange: (status) => {
+      gyroPermissionGranted = status === "granted";
+      syncSteeringMode();
+    },
+  });
+  deviceSteering.bindAvailableSensor();
+  syncSteeringMode();
 
   function toggleAero() {
     aeroMode = aeroMode === "X" ? "Z" : "X";
@@ -29,6 +59,8 @@ export function createInputController({
     touchState.dragSteer = null;
     touchState.brake = false;
     touchState.boost = false;
+    touchState.deviceSteer = 0;
+    deviceSteering.reset();
   }
 
   function onKeyDown(e) {
@@ -87,7 +119,11 @@ export function createInputController({
       el.classList.add("active");
     };
     const onUp = (ev) => {
-      if (activePointerId !== null && ev.pointerId !== undefined && ev.pointerId !== activePointerId) {
+      if (
+        activePointerId !== null &&
+        ev.pointerId !== undefined &&
+        ev.pointerId !== activePointerId
+      ) {
         return;
       }
       ev.preventDefault?.();
@@ -146,7 +182,10 @@ export function createInputController({
     };
 
     const onUp = (ev) => {
-      if (steerPointerId === null || (ev.pointerId !== undefined && ev.pointerId !== steerPointerId)) {
+      if (
+        steerPointerId === null ||
+        (ev.pointerId !== undefined && ev.pointerId !== steerPointerId)
+      ) {
         return;
       }
       steerPointerId = null;
@@ -178,6 +217,15 @@ export function createInputController({
       aeroBtn.addEventListener("pointerdown", onAero);
       cleanupFns.push(() => aeroBtn.removeEventListener("pointerdown", onAero));
     }
+    syncSteeringMode();
+  }
+
+  function setSteeringMode(mode) {
+    if (mode !== "tilt" && mode !== "touch") {
+      throw new TypeError(`Unsupported steering mode: ${mode}`);
+    }
+    steeringMode = mode;
+    syncSteeringMode();
   }
 
   function read() {
@@ -187,9 +235,9 @@ export function createInputController({
     const steering =
       digitalSteering !== 0
         ? digitalSteering
-        : touchState.dragSteer !== null
-          ? touchState.dragSteer
-          : 0;
+        : steeringMode === "tilt" && deviceSteering.active
+          ? touchState.deviceSteer
+          : (touchState.dragSteer ?? 0);
     const brake = keys.has("ArrowDown") || keys.has("KeyS") || touchState.brake ? 1 : 0;
     // F1 2026 rule + mobile ergonomics: braking automatically closes active aero to Mode Z (High Downforce).
     if (brake > 0 && aeroMode === "X") {
@@ -215,11 +263,14 @@ export function createInputController({
     releaseAllInputs();
     for (const fn of cleanupFns) fn();
     cleanupFns.length = 0;
+    deviceSteering.destroy();
   }
 
   return {
     read,
     attachTouchControls,
+    setSteeringMode,
+    requestGyroPermission: () => deviceSteering.requestPermission(),
     resetAero,
     releaseAllInputs,
     destroy,

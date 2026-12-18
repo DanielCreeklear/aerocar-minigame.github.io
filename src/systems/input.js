@@ -253,5 +253,8 @@ class InputController {
         : this.deviceSteering.lastValue || 0;
     this.handlers.onSteerChange(steer);
   }
+  destroy() {
+    this.deviceSteering.destroy();
+  }
 }
 export { InputController };

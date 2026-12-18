@@ -102,9 +102,12 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
       muted: false,
       cameraMode: "chase",
       touchControls: "auto",
+      steeringMode: "tilt",
       difficulty: "easy",
     },
   );
+  assert.equal(sanitizeSettings({ steeringMode: "touch" }).steeringMode, "touch");
+  assert.equal(sanitizeSettings({ steeringMode: "unsupported" }).steeringMode, "tilt");
 
   assert.deepEqual(sanitizeRecords({ bestLapSeconds: NaN, racesCompleted: -4, wins: "bad" }), {
     bestLapSeconds: null,

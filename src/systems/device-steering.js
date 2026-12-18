@@ -27,6 +27,7 @@ class DeviceSteering {
     this.motionBound = false;
     this.active = false;
     this.permissionPromise = null;
+    this.sensorCleanups = [];
   }
 
   bindAvailableSensor() {
@@ -96,14 +97,8 @@ class DeviceSteering {
   }
 
   _watchSensor(eventName, readSteering) {
-    const probeTimer = setTimeout(() => {
-      if (!this.active) {
-        if (eventName === "deviceorientation") this.orientationBound = false;
-        else this.motionBound = false;
-      }
-    }, PROBE_TIMEOUT);
-
-    window.addEventListener(eventName, (event) => {
+    let probeTimer;
+    const listener = (event) => {
       if (!this.active) {
         clearTimeout(probeTimer);
         this.active = true;
@@ -111,8 +106,30 @@ class DeviceSteering {
       const value = readSteering(event);
       if (value === null || value === this.lastValue) return;
       this.lastValue = value;
-      this.onChange();
-    });
+      this.onChange(value);
+    };
+    const removeListener = () => {
+      clearTimeout(probeTimer);
+      window.removeEventListener(eventName, listener);
+    };
+    probeTimer = setTimeout(() => {
+      if (!this.active) {
+        removeListener();
+        if (eventName === "deviceorientation") this.orientationBound = false;
+        else this.motionBound = false;
+        this.onUnavailable?.();
+      }
+    }, PROBE_TIMEOUT);
+
+    window.addEventListener(eventName, listener);
+    this.sensorCleanups.push(removeListener);
+  }
+
+  destroy() {
+    for (const cleanup of this.sensorCleanups) cleanup();
+    this.sensorCleanups.length = 0;
+    this.active = false;
+    this.lastValue = null;
   }
 }
 
