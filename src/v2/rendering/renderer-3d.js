@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { wrapAngle } from "../../utils/math.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera-3d.js";
 import { createCircuitMesh } from "./circuit-3d.js";
@@ -15,6 +16,22 @@ function bakeSunsetEnvironment(renderer) {
   return envRT;
 }
 
+function createInterpolatedPose(car, alpha) {
+  if (alpha >= 0.999 || car.prevX === undefined) return car;
+  return {
+    ...car,
+    x: car.prevX + (car.x - car.prevX) * alpha,
+    y: car.prevY + (car.y - car.prevY) * alpha,
+    z: car.prevZ + (car.z - car.prevZ) * alpha,
+    yaw: (car.prevYaw ?? car.yaw) + wrapAngle(car.yaw - (car.prevYaw ?? car.yaw)) * alpha,
+    pitch: (car.prevPitch ?? car.pitch) + (car.pitch - (car.prevPitch ?? car.pitch)) * alpha,
+    roll: (car.prevRoll ?? car.roll) + (car.roll - (car.prevRoll ?? car.roll)) * alpha,
+    wheelSpin:
+      (car.prevWheelSpin ?? car.wheelSpin) +
+      wrapAngle(car.wheelSpin - (car.prevWheelSpin ?? car.wheelSpin)) * alpha,
+  };
+}
+
 export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -24,12 +41,12 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.06;
 
   const scene = new THREE.Scene();
   const envRT = bakeSunsetEnvironment(renderer);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.72;
+  scene.environmentIntensity = 0.65;
 
   createEnvironment(scene);
   const { group: circuitGroup, startLights } = createCircuitMesh(track);
@@ -102,27 +119,50 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     }
   }
 
+  function updateTunnelExposure(currSurface, dt) {
+    // RRT4 Signature: brief eye-adaptation exposure spike exiting the dark tunnel into sunset light
+    if (lastPlayerSurface === "tunnel" && currSurface !== "tunnel") {
+      tunnelFlashTimer = 0.58;
+    }
+    lastPlayerSurface = currSurface;
+    if (tunnelFlashTimer > 0) {
+      tunnelFlashTimer = Math.max(0, tunnelFlashTimer - dt);
+      const t = tunnelFlashTimer / 0.58;
+      renderer.toneMappingExposure = 1.06 + 0.5 * Math.sin(t * Math.PI * 0.85);
+    } else if (currSurface === "tunnel") {
+      renderer.toneMappingExposure += (0.86 - renderer.toneMappingExposure) * Math.min(1, 6 * dt);
+    } else {
+      renderer.toneMappingExposure += (1.06 - renderer.toneMappingExposure) * Math.min(1, 8 * dt);
+    }
+  }
+
   function render(
     race,
     dt,
     countdownState = { phase: "racing", litCount: 0, isGo: true },
     showcaseRect = null,
+    alpha = 1,
   ) {
     const isMenu = countdownState.phase === "menu";
     const isCountdown = countdownState.phase === "countdown";
+    const blend = isMenu || isCountdown ? 1 : alpha;
+    let interpolatedPlayer = race.player;
 
     for (const car of race.cars) {
       const rig = carRigs.get(car.id);
       if (!rig) continue;
       rig.root.visible = !isMenu || car.isPlayer;
       if (!rig.root.visible) continue;
-      const sample = sampleTrackAtS(race.track, car.s);
+      const pose = createInterpolatedPose(car, blend);
+      if (car.isPlayer) interpolatedPlayer = pose;
+      const sample = sampleTrackAtS(race.track, pose.s);
       updateFormulaCarVisual(
         rig,
-        car,
+        pose,
         sample,
         isMenu || isCountdown ? performance.now() * 0.001 : race.elapsedTime,
         isCountdown,
+        dt,
       );
     }
 
@@ -135,27 +175,13 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
       }
     }
 
-    // RRT4 Signature: brief eye-adaptation exposure spike exiting the dark tunnel into sunset light
-    const currSurf = race.player.trackSurface;
-    if (lastPlayerSurface === "tunnel" && currSurf !== "tunnel") {
-      tunnelFlashTimer = 0.58;
-    }
-    lastPlayerSurface = currSurf;
-    if (tunnelFlashTimer > 0) {
-      tunnelFlashTimer = Math.max(0, tunnelFlashTimer - dt);
-      const t = tunnelFlashTimer / 0.58;
-      renderer.toneMappingExposure = 1.05 + 0.54 * Math.sin(t * Math.PI * 0.85);
-    } else if (currSurf === "tunnel") {
-      renderer.toneMappingExposure += (0.88 - renderer.toneMappingExposure) * Math.min(1, 6 * dt);
-    } else {
-      renderer.toneMappingExposure += (1.05 - renderer.toneMappingExposure) * Math.min(1, 8 * dt);
-    }
+    updateTunnelExposure(race.player.trackSurface, dt);
 
     effects.update(isMenu ? [] : race.cars, dt, camRig.camera);
     updateStartLights(countdownState.litCount, countdownState.isGo);
     updateChaseCamera(
       camRig,
-      race.player,
+      interpolatedPlayer,
       race.track,
       dt,
       race.elapsedTime,

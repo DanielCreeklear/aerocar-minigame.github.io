@@ -1,10 +1,6 @@
-import { formatTime } from "../../utils/math.js";
+import { formatTime, hexToCss } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
 import { createTrackMinimap } from "./minimap.js";
-
-function hexCss(num) {
-  return `#${num.toString(16).padStart(6, "0")}`;
-}
 
 export function createStartMenu({
   track,
@@ -74,7 +70,7 @@ export function createStartMenu({
       ${TEAMS.map((t) => {
         const selected = t.id === activeTeamId ? " selected" : "";
         return `<button class="rrt4-opt-btn${selected}" data-pick-team="${t.id}" type="button">
-          <span class="rrt4-opt-swatch" style="background:${hexCss(t.primary)}"></span>
+          <span class="rrt4-opt-swatch" style="background:${hexToCss(t.primary)}"></span>
           <span>#${t.number} ${t.name.toUpperCase()}</span>
           <span class="rrt4-opt-box"></span>
         </button>`;

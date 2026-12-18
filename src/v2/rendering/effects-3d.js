@@ -75,11 +75,11 @@ function createParticlePool(scene, count, geometry, material) {
 }
 
 function createPersistentSkidPool(scene) {
-  const geo = new THREE.PlaneGeometry(0.3, 1.45);
+  const geo = new THREE.PlaneGeometry(0.22, 1.05);
   const mat = new THREE.MeshBasicMaterial({
-    color: 0x101116,
+    color: 0x14151b,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.24,
     depthWrite: false,
   });
   const mesh = new THREE.InstancedMesh(geo, mat, MAX_SKIDS);
@@ -99,7 +99,7 @@ function createPersistentSkidPool(scene) {
     stamp(x, y, z, yaw) {
       const idx = cursor;
       cursor = (cursor + 1) % MAX_SKIDS;
-      dummy.position.set(x, y + 0.025, z);
+      dummy.position.set(x, y + 0.028, z);
       dummy.rotation.order = "YXZ";
       dummy.rotation.set(-Math.PI / 2, -yaw, 0);
       dummy.scale.set(1, 1, 1);
@@ -135,14 +135,14 @@ export function createEffects3D(scene) {
   const vortexMat = new THREE.MeshBasicMaterial({
     color: 0xf3eedc,
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.14,
     depthWrite: false,
     side: THREE.DoubleSide,
   });
   const vortices = createParticlePool(
     scene,
     MAX_VORTICES,
-    new THREE.PlaneGeometry(0.06, 1.8),
+    new THREE.PlaneGeometry(0.022, 1.15),
     vortexMat,
   );
 
@@ -170,25 +170,33 @@ export function createEffects3D(scene) {
             0.52,
           );
         }
-      } else if (Math.abs(car.slipAngle) > 0.13 && car.speed > 18) {
-        for (const side of [-0.9, 0.9]) {
-          const wx = car.x - fwdX * 1.55 + rightX * side;
-          const wz = car.z - fwdZ * 1.55 + rightZ * side;
-          puffs.spawn(
-            wx,
-            car.y + 0.22,
-            wz,
-            (Math.random() - 0.5) * 1.6,
-            0.6 + Math.random() * 0.7,
-            (Math.random() - 0.5) * 1.6,
-            0xe0dcd0,
-            1.1,
-            0.38,
-          );
-          skids.stamp(wx, car.y, wz, car.yaw);
+      } else if (Math.abs(car.slipAngle) > 0.26 && car.speed > 26) {
+        if (car.isPlayer && Math.random() < 0.7) {
+          for (const side of [-0.82, 0.82]) {
+            const wx = car.x - fwdX * 1.55 + rightX * side;
+            const wz = car.z - fwdZ * 1.55 + rightZ * side;
+            puffs.spawn(
+              wx,
+              car.y + 0.22,
+              wz,
+              (Math.random() - 0.5) * 1.2,
+              0.45 + Math.random() * 0.5,
+              (Math.random() - 0.5) * 1.2,
+              0xd0d4de,
+              0.75,
+              0.28,
+            );
+            skids.stamp(wx, car.y, wz, car.yaw);
+          }
         }
-      } else if (car.isBraking && car.speed > 26 && car.brakeHeat > 0.55) {
-        for (const side of [-0.9, 0.9]) {
+      } else if (
+        car.isPlayer &&
+        car.isBraking &&
+        car.speed > 38 &&
+        car.brakeHeat > 0.78 &&
+        Math.random() < 0.55
+      ) {
+        for (const side of [-0.82, 0.82]) {
           skids.stamp(
             car.x - fwdX * 1.45 + rightX * side,
             car.y,
@@ -238,17 +246,17 @@ export function createEffects3D(scene) {
         (car.aeroMode === "X" || car.isBoosting || car.slipstreamActive)
       ) {
         const vortexColor = car.slipstreamActive ? 0xffb808 : 0xf3eedc;
-        for (const side of [-0.62, 0.62]) {
+        for (const side of [-0.64, 0.64]) {
           vortices.spawn(
-            car.x - fwdX * 2.1 + rightX * side,
-            car.y + 0.88,
-            car.z - fwdZ * 2.1 + rightZ * side,
+            car.x - fwdX * 2.18 + rightX * side,
+            car.y + 0.96,
+            car.z - fwdZ * 2.18 + rightZ * side,
             -fwdX * 14,
             0,
             -fwdZ * 14,
             vortexColor,
             1.0,
-            0.14,
+            0.08,
             car.yaw,
           );
         }

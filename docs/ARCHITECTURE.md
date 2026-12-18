@@ -33,14 +33,16 @@ Configurados em `vite.config.js` com base `/aerocar-minigame.github.io/` para pu
 
 Construída com separação rígida entre **simulação determinística** (testável em Node headless sem navegador) e **camada de apresentação**:
 
-- `src/v2/config/palette.js` — Paleta RRT4 e definição das 6 equipes (cores + personalidade da IA).
-- `src/v2/tracks/` — `geometry.js` (spline Catmull-Rom reamostrada por comprimento de arco $s$, frames _twist-free_ com banking, projeção em $O(1)$) e `aurora-prototype.js` (pontos de controle e setores do Circuito Aurora).
-- `src/v2/simulation/` — `vehicle.js` (física simcade 60 Hz, círculo de tração, Modo X/Z, ERS, colisão com barreira), `collisions.js` (colisão carro-carro por dois círculos) e `race.js` (PRNG determinístico com seed, vácuo, classificação e gaps).
+- `src/v2/config/` — `palette.js` (paleta RRT4 e 6 equipes com personalidade) e `rules.js` (parâmetros centralizados de veículo, regras F1 2026 e defaults de corrida).
+- `src/v2/tracks/` — `index.js` (catálogo `TRACK_CATALOG` e `createTrack`), `geometry.js` (spline Catmull-Rom reamostrada por comprimento de arco $s$, frames _twist-free_ com banking, projeção em $O(1)$) e `aurora-prototype.js` (pontos de controle e setores do Circuito Aurora).
+- `src/v2/simulation/` — `powertrain.js` (regras MGU-K / ERS / marchas F1 2026), `vehicle.js` (física simcade 60 Hz, círculo de tração, Modo X/Z, colisão com barreira), `collisions.js` (colisão carro-carro por dois círculos), `ghost.js` (gravação e interpolação da melhor volta) e `race.js` (PRNG determinístico, eventos por tick, vácuo, classificação e splits de setor).
+- `src/v2/game/` — `game-loop.js` (fixed timestep 60 Hz com interpolação `alpha`) e `session.js` (máquina de estados `menu -> countdown -> racing -> paused -> finished` com `subscribe` de eventos).
 - `src/v2/ai/driver.js` — Pilotos rivais baseados em _lookahead_ de curvatura, linha de corrida, desvio/ultrapassagem e estratégia de aero/ERS.
 - `src/v2/input/input.js` — Normalização única de teclado e toque em `InputCommand`.
-- `src/v2/rendering/` — `renderer-3d.js`, `environment-3d.js`, `circuit-3d.js`, `formula-car-3d.js`, `camera-3d.js`, `effects-3d.js`.
-- `src/v2/audio/engine-audio.js` — Síntese Web Audio de motor e pneus.
-- `src/v2/ui/hud.js` — Sincronização do estado da corrida com o DOM do protótipo.
+- `src/v2/storage/repositories.js` — Repositórios de preferências e recordes locais com sanitização.
+- `src/v2/rendering/` — `renderer-3d.js`, `environment-3d.js`, `circuit-3d.js`, `track-ribbons.js`, `car-geometry.js`, `formula-car-3d.js`, `camera-3d.js`, `effects-3d.js`.
+- `src/v2/audio/` — `engine-audio.js` (orquestrador Web Audio + AudioWorklet), `combustion-worklet.js` (DSP de combustão/escapamento) e `audio-sfx.js` (efeitos sonoros one-shot).
+- `src/v2/ui/` — `hud.js`, `start-menu.js`, `minimap.js` e `overlays.js` (modais de pausa/resultado e botões de ação desacoplados do `main.js`).
 
 ### Regra de Ouro dos Módulos v2
 
@@ -53,6 +55,6 @@ Construída com separação rígida entre **simulação determinística** (test�
 ```bash
 npm run dev           # Servidor Vite local com HMR
 npm run build         # Build de produção em dist/
-npm test              # Suíte Node Test Runner (test/race.test.mjs e test/v2-simulation.test.mjs)
+npm test              # Suíte Node Test Runner (race, v2-simulation e v2-architecture)
 npm run format:check  # Validação Prettier
 ```

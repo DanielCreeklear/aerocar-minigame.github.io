@@ -7,10 +7,10 @@ export function createSunsetSkyDome() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(RRT4_PALETTE.DEEP_BLUE) },
-      midColor: { value: new THREE.Color(RRT4_PALETTE.DARK_WINE) },
-      horizonColor: { value: new THREE.Color(RRT4_PALETTE.SUNSET_ORANGE) },
-      sunDir: { value: new THREE.Vector3(0.55, 0.16, -0.82).normalize() },
+      topColor: { value: new THREE.Color(0x102854) },
+      midColor: { value: new THREE.Color(0x2c5c9e) },
+      horizonColor: { value: new THREE.Color(0xe3a857) },
+      sunDir: { value: new THREE.Vector3(0.62, 0.11, -0.78).normalize() },
     },
     vertexShader: `
       varying vec3 vWorldDir;
@@ -27,11 +27,11 @@ export function createSunsetSkyDome() {
       varying vec3 vWorldDir;
       void main() {
         float h = clamp(vWorldDir.y, 0.0, 1.0);
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.24, h));
-        col = mix(col, topColor, smoothstep(0.24, 0.78, h));
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.18, h));
+        col = mix(col, topColor, smoothstep(0.18, 0.72, h));
         float sunAmt = max(dot(normalize(vWorldDir), sunDir), 0.0);
-        col += vec3(1.0, 0.72, 0.32) * pow(sunAmt, 42.0) * 0.9;
-        col += vec3(1.0, 0.88, 0.55) * smoothstep(0.9985, 0.9994, sunAmt);
+        col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.62;
+        col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9990, 0.9996, sunAmt) * 0.85;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -41,9 +41,9 @@ export function createSunsetSkyDome() {
 }
 
 function createCoastalMountainRange() {
-  const segs = 144;
+  const segs = 88;
   const innerR = 760;
-  const outerR = 1120;
+  const outerR = 1140;
   const positions = [];
   const indices = [];
 
@@ -53,13 +53,12 @@ function createCoastalMountainRange() {
     const sin = Math.sin(angle);
 
     const ridge =
-      42 +
-      Math.sin(angle * 3.0 + 0.4) * 32 +
-      Math.cos(angle * 7.0 - 1.1) * 18 +
-      Math.sin(angle * 13.0 + 2.2) * 9;
-    // Lower the mountain ridge toward the eastern ocean bay (+X) so the sea horizon opens up
-    const bayMask = Math.max(0.18, 1.0 - Math.max(0, cos) * 0.78);
-    const height = Math.max(8, ridge * bayMask);
+      52 +
+      Math.sin(angle * 3.0 + 0.4) * 38 +
+      Math.cos(angle * 7.0 - 1.1) * 24 +
+      Math.abs(Math.sin(angle * 11.0 + 1.8)) * 18;
+    const bayMask = Math.max(0.16, 1.0 - Math.max(0, cos) * 0.82);
+    const height = Math.max(10, ridge * bayMask);
 
     positions.push(150 + cos * innerR, -6, -35 + sin * innerR);
     positions.push(150 + cos * outerR, height, -35 + sin * outerR);
@@ -76,9 +75,10 @@ function createCoastalMountainRange() {
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x2a2338,
-    roughness: 0.96,
-    metalness: 0.05,
+    color: 0x263554,
+    roughness: 0.88,
+    metalness: 0.06,
+    flatShading: true,
     side: THREE.DoubleSide,
   });
   return new THREE.Mesh(geo, mat);
@@ -89,12 +89,12 @@ function createWindowStripTexture() {
   canvas.width = 128;
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#232533";
+  ctx.fillStyle = "#2b3044";
   ctx.fillRect(0, 0, 128, 128);
   for (let y = 10; y < 118; y += 16) {
     for (let x = 8; x < 120; x += 18) {
-      const lit = (x * 7 + y * 13) % 5 !== 0;
-      ctx.fillStyle = lit ? "#ffae52" : "#171822";
+      const lit = (x * 7 + y * 13) % 4 !== 0;
+      ctx.fillStyle = lit ? "#ffc066" : "#1d2233";
       ctx.fillRect(x, y, 10, 8);
     }
   }
@@ -110,13 +110,14 @@ function createHarborSilhouette() {
   const blockMat = new THREE.MeshStandardMaterial({
     map: winTex,
     emissiveMap: winTex,
-    emissive: 0xff9f45,
-    emissiveIntensity: 0.7,
-    roughness: 0.82,
+    emissive: 0xffa64d,
+    emissiveIntensity: 0.78,
+    roughness: 0.78,
   });
   const craneMat = new THREE.MeshStandardMaterial({
     color: RRT4_PALETTE.GOLD,
-    roughness: 0.55,
+    roughness: 0.42,
+    metalness: 0.25,
   });
   const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
@@ -148,52 +149,220 @@ function createHarborSilhouette() {
   return group;
 }
 
+function createTerrainTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#2b4939";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Organic painterly coastal grass tufts without tiled horizontal bands
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 42; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 18 + rand() * 34;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, i % 2 === 0 ? "rgba(33, 58, 45, 0.34)" : "rgba(62, 98, 72, 0.28)");
+    g.addColorStop(1, "rgba(43, 73, 57, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 1800; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    ctx.fillStyle = rand() > 0.5 ? "rgba(22, 42, 32, 0.24)" : "rgba(78, 114, 84, 0.16)";
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(22, 22);
+  return tex;
+}
+
+function createInfieldTerrainKnolls() {
+  const group = new THREE.Group();
+  const knollMat = new THREE.MeshStandardMaterial({
+    color: 0x2b4939,
+    roughness: 0.92,
+    flatShading: true,
+  });
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0x4b5362,
+    roughness: 0.88,
+    flatShading: true,
+  });
+
+  const knolls = [
+    { x: 38, z: -45, rx: 46, ry: 8.5, rz: 38 },
+    { x: 74, z: 58, rx: 38, ry: 6.5, rz: 30 },
+    { x: -128, z: 68, rx: 52, ry: 11.0, rz: 44 },
+    { x: -135, z: -155, rx: 44, ry: 9.2, rz: 52 },
+    { x: 185, z: -225, rx: 55, ry: 12.0, rz: 42 },
+  ];
+  for (const k of knolls) {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 7), knollMat);
+    hill.position.set(k.x, k.ry * 0.4 - 0.5, k.z);
+    hill.scale.set(k.rx, k.ry, k.rz);
+    hill.rotation.y = k.x * 0.03;
+    group.add(hill);
+  }
+
+  const rocks = [
+    { x: -58, z: -115, r: 9.5 },
+    { x: 28, z: 128, r: 11.0 },
+    { x: -112, z: 215, r: 12.5 },
+  ];
+  for (const r of rocks) {
+    const outcrop = new THREE.Mesh(new THREE.DodecahedronGeometry(r.r, 0), rockMat);
+    outcrop.position.set(r.x, r.r * 0.28 - 0.4, r.z);
+    outcrop.scale.set(1.4, 0.52, 1.1);
+    outcrop.rotation.y = r.z * 0.04;
+    group.add(outcrop);
+  }
+  return group;
+}
+
+function createCoastalTrees() {
+  const groveCenters = [
+    { angle: 2.05, count: 8 },
+    { angle: 2.75, count: 10 },
+    { angle: 3.45, count: 9 },
+    { angle: 4.18, count: 10 },
+    { angle: 4.92, count: 7 },
+  ];
+  const spots = [];
+  let sSeed = 77;
+  const nextRand = () => {
+    sSeed = (sSeed * 1664525 + 1013904223) >>> 0;
+    return sSeed / 4294967296;
+  };
+  for (const g of groveCenters) {
+    for (let k = 0; k < g.count; k++) {
+      const a = g.angle + (nextRand() - 0.5) * 0.42;
+      const r = 308 + nextRand() * 48;
+      spots.push({
+        x: 150 + Math.cos(a) * r,
+        z: -35 + Math.sin(a) * r,
+        s: 0.78 + nextRand() * 0.62,
+        yaw: nextRand() * Math.PI * 2,
+        lean: (nextRand() - 0.5) * 0.08,
+      });
+    }
+  }
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b312d, roughness: 0.92 });
+  const darkCanopyMat = new THREE.MeshStandardMaterial({
+    color: 0x1e4234,
+    roughness: 0.84,
+    flatShading: true,
+  });
+  const litCanopyMat = new THREE.MeshStandardMaterial({
+    color: 0x2c5942,
+    roughness: 0.78,
+    flatShading: true,
+  });
+
+  const trunks = new THREE.InstancedMesh(
+    new THREE.CylinderGeometry(0.2, 0.42, 4.8, 5),
+    trunkMat,
+    spots.length,
+  );
+  const lowerCanopies = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(2.7, 5.0, 7),
+    darkCanopyMat,
+    spots.length,
+  );
+  const upperCanopies = new THREE.InstancedMesh(
+    new THREE.ConeGeometry(1.9, 4.1, 7),
+    litCanopyMat,
+    spots.length,
+  );
+  const dummy = new THREE.Object3D();
+
+  for (let i = 0; i < spots.length; i++) {
+    const sp = spots[i];
+    dummy.rotation.set(sp.lean, sp.yaw, sp.lean * 0.7);
+    dummy.position.set(sp.x, 2.0 * sp.s, sp.z);
+    dummy.scale.set(sp.s, sp.s, sp.s);
+    dummy.updateMatrix();
+    trunks.setMatrixAt(i, dummy.matrix);
+
+    dummy.position.set(sp.x, 5.1 * sp.s, sp.z);
+    dummy.scale.set(sp.s, sp.s, sp.s);
+    dummy.updateMatrix();
+    lowerCanopies.setMatrixAt(i, dummy.matrix);
+
+    dummy.rotation.set(sp.lean, sp.yaw + 0.65, sp.lean * 0.7);
+    dummy.position.set(sp.x, 7.6 * sp.s, sp.z);
+    dummy.scale.set(sp.s, sp.s, sp.s);
+    dummy.updateMatrix();
+    upperCanopies.setMatrixAt(i, dummy.matrix);
+  }
+  const group = new THREE.Group();
+  group.add(trunks, lowerCanopies, upperCanopies);
+  return group;
+}
+
 export function createEnvironment(scene) {
-  scene.fog = new THREE.FogExp2(0x7c4a4c, 0.0011);
+  scene.fog = new THREE.FogExp2(0x4b6a94, 0.00038);
 
   const sky = createSunsetSkyDome();
   scene.add(sky);
 
-  const hemi = new THREE.HemisphereLight(0xed8956, 0x202c46, 0.95);
+  // RRT4 Crisp Dusk fill: cool steel-blue skylight + deep indigo ground shadow bounce
+  const hemi = new THREE.HemisphereLight(0xcde2ff, 0x243456, 1.28);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight(0xffcf88, 2.25);
-  sun.position.set(220, 95, -340);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.near = 20;
-  sun.shadow.camera.far = 900;
-  sun.shadow.camera.left = -260;
-  sun.shadow.camera.right = 260;
-  sun.shadow.camera.top = 260;
-  sun.shadow.camera.bottom = -260;
-  scene.add(sun);
+  // Clean warm-white late-afternoon key light preserves asphalt graphite & vivid car liveries
+  const keySun = new THREE.DirectionalLight(0xfff1d6, 2.85);
+  keySun.position.set(-220, 145, 190);
+  keySun.castShadow = true;
+  keySun.shadow.mapSize.set(1024, 1024);
+  keySun.shadow.camera.near = 20;
+  keySun.shadow.camera.far = 900;
+  keySun.shadow.camera.left = -260;
+  keySun.shadow.camera.right = 260;
+  keySun.shadow.camera.top = 260;
+  keySun.shadow.camera.bottom = -260;
+  scene.add(keySun);
+
+  // Subtle cool horizon rim separation (no peach/orange flood)
+  const sunsetRim = new THREE.DirectionalLight(0x88b4ed, 0.85);
+  sunsetRim.position.set(220, 80, -340);
+  scene.add(sunsetRim);
 
   const sea = new THREE.Mesh(
     new THREE.PlaneGeometry(4500, 4500),
     new THREE.MeshStandardMaterial({
-      color: RRT4_PALETTE.WATER,
-      roughness: 0.18,
-      metalness: 0.65,
+      color: 0x143b6b,
+      roughness: 0.24,
+      metalness: 0.48,
     }),
   );
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -2.2;
   scene.add(sea);
 
-  // Sunset sun-glitter reflection strip across the bay
   const glitterCanvas = document.createElement("canvas");
   glitterCanvas.width = 64;
   glitterCanvas.height = 256;
   const gCtx = glitterCanvas.getContext("2d");
   const gGrad = gCtx.createLinearGradient(0, 0, 0, 256);
-  gGrad.addColorStop(0, "rgba(255, 195, 110, 0.35)");
-  gGrad.addColorStop(0.5, "rgba(237, 137, 86, 0.16)");
-  gGrad.addColorStop(1, "rgba(237, 137, 86, 0)");
+  gGrad.addColorStop(0, "rgba(255, 210, 125, 0.42)");
+  gGrad.addColorStop(0.5, "rgba(255, 158, 86, 0.2)");
+  gGrad.addColorStop(1, "rgba(255, 158, 86, 0)");
   gCtx.fillStyle = gGrad;
   gCtx.fillRect(0, 0, 64, 256);
   const sunGlitter = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 1400),
+    new THREE.PlaneGeometry(210, 1450),
     new THREE.MeshBasicMaterial({
       map: new THREE.CanvasTexture(glitterCanvas),
       transparent: true,
@@ -210,8 +379,8 @@ export function createEnvironment(scene) {
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(370, 56),
     new THREE.MeshStandardMaterial({
-      color: RRT4_PALETTE.GRASS,
-      roughness: 0.95,
+      map: createTerrainTexture(),
+      roughness: 0.94,
     }),
   );
   ground.rotation.x = -Math.PI / 2;
@@ -219,12 +388,22 @@ export function createEnvironment(scene) {
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Concrete coastal seawall framing the island edge
+  const seawallCap = new THREE.Mesh(
+    new THREE.RingGeometry(365, 372, 56),
+    new THREE.MeshStandardMaterial({
+      color: 0x767a88,
+      roughness: 0.8,
+    }),
+  );
+  seawallCap.rotation.x = -Math.PI / 2;
+  seawallCap.position.set(150, -0.24, -35);
+  scene.add(seawallCap);
+
   const seawall = new THREE.Mesh(
     new THREE.CylinderGeometry(369, 374, 2.8, 56, 1, true),
     new THREE.MeshStandardMaterial({
-      color: 0x45464e,
-      roughness: 0.88,
+      color: 0x5c606e,
+      roughness: 0.85,
       side: THREE.DoubleSide,
     }),
   );
@@ -233,4 +412,6 @@ export function createEnvironment(scene) {
 
   scene.add(createCoastalMountainRange());
   scene.add(createHarborSilhouette());
+  scene.add(createInfieldTerrainKnolls());
+  scene.add(createCoastalTrees());
 }

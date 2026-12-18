@@ -22,6 +22,17 @@ export function wrapDelta(from, to, lapLength) {
   if (delta < -lapLength / 2) delta += lapLength;
   return delta;
 }
+/** Wraps an angle in radians into [-PI, PI]. */
+export function wrapAngle(rad) {
+  let a = rad;
+  while (a > Math.PI) a -= Math.PI * 2;
+  while (a < -Math.PI) a += Math.PI * 2;
+  return a;
+}
+/** Formats a 24-bit integer color (0xRRGGBB) as a CSS hex string. */
+export function hexToCss(hexNum) {
+  return `#${hexNum.toString(16).padStart(6, "0")}`;
+}
 export function formatTime(ms) {
   const minutes = Math.floor(ms / MS_PER_MINUTE);
   const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);

@@ -1,3 +1,5 @@
+import { wrapAngle } from "../../utils/math.js";
+
 export function createGhostTracker() {
   let currentSamples = [];
   let bestSamples = [];
@@ -52,9 +54,7 @@ export function createGhostTracker() {
     const span = Math.max(1e-4, b.t - a.t);
     const alpha = Math.max(0, Math.min(1, (lapTime - a.t) / span));
 
-    let dyaw = b.yaw - a.yaw;
-    while (dyaw > Math.PI) dyaw -= Math.PI * 2;
-    while (dyaw < -Math.PI) dyaw += Math.PI * 2;
+    const dyaw = wrapAngle(b.yaw - a.yaw);
 
     return {
       x: a.x + (b.x - a.x) * alpha,

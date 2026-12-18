@@ -52,8 +52,11 @@ function computeOvertakeOffset(car, allCars, track) {
 export function computeRivalInput(car, allCars, track, rng) {
   const { minTargetSpeed, maxAbsCurv } = findLookaheadTarget(car, track);
   const immediateSample = sampleTrackAtS(track, car.s + 24);
+  const straightWeight = clamp(1 - Math.abs(immediateSample.curvature) / 0.0045, 0, 1);
+  const preferredStraightD = (car.laneBias ?? 0) * straightWeight;
   const racingLineD =
-    clamp(-immediateSample.curvature * 180, -4.2, 4.2) * (car.personality?.precision ?? 0.9);
+    clamp(-immediateSample.curvature * 180, -4.2, 4.2) * (car.personality?.precision ?? 0.9) +
+    preferredStraightD;
 
   const { desiredOffset, blockedAhead } = computeOvertakeOffset(car, allCars, track);
   const targetD = blockedAhead ? desiredOffset : racingLineD + desiredOffset * 0.3;

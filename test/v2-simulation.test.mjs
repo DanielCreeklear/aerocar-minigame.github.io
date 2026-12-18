@@ -275,3 +275,18 @@ test("GhostTracker records best lap and APEX X triggers on corner-exit Z->X swit
   assert.ok(car.apexXFlashTimer > 0.5);
   assert.ok(car.ersEnergy > 0.52);
 });
+
+test("stepRace emits per-tick events including lap completion and sector splits", () => {
+  const race = createRace({ track, rivalCount: 1, totalLaps: 1, seed: 42 });
+  const collected = [];
+  for (let f = 0; f < 60 * 45 && !race.player.finished; f++) {
+    const input = driverPolicy(race.player, "attack");
+    stepRace(race, input, 1 / 60);
+    if (race.events.length > 0) {
+      collected.push(...race.events.map((e) => ({ ...e })));
+    }
+  }
+  assert.ok(collected.some((e) => e.type === "sector_split"));
+  assert.ok(collected.some((e) => e.type === "lap_completed" && e.isPlayer));
+  assert.ok(collected.some((e) => e.type === "car_finished" && e.isPlayer));
+});

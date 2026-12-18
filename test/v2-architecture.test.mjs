@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameLoop } from "../src/v2/game/game-loop.js";
 import { createRaceSession } from "../src/v2/game/session.js";
-import { createAuroraPrototypeTrack } from "../src/v2/tracks/aurora-prototype.js";
+import { createTrack, listTrackDefinitions } from "../src/v2/tracks/index.js";
 import {
   createRecordsRepository,
   createSettingsRepository,
@@ -50,10 +50,14 @@ test("GameLoop prevents duplicate start and steps deterministically across frame
 });
 
 test("RaceSession manages menu -> countdown -> racing -> rematch transitions cleanly", () => {
-  const track = createAuroraPrototypeTrack();
+  const catalog = listTrackDefinitions();
+  assert.ok(catalog.some((t) => t.id === "aurora-prototype"));
+  const track = createTrack("aurora-prototype");
   const storage = createMemoryStorage();
   const recordsRepo = createRecordsRepository(storage);
   const session = createRaceSession({ track, rivalCount: 2, totalLaps: 1, recordsRepo });
+  const observed = [];
+  const unsubscribe = session.subscribe((ev) => observed.push(ev));
 
   assert.equal(session.getPhase(), "menu");
   session.selectTeam("vector");
@@ -84,6 +88,10 @@ test("RaceSession manages menu -> countdown -> racing -> rematch transitions cle
   session.returnToMenu();
   assert.equal(session.getPhase(), "menu");
   assert.equal(session.getRace().elapsedTime, 0);
+
+  unsubscribe();
+  assert.ok(observed.some((e) => e.type === "team_selected" && e.teamId === "vector"));
+  assert.ok(observed.some((e) => e.type === "phase_changed" && e.phase === "racing"));
 });
 
 test("Settings and Records repositories validate corrupted/NaN inputs and expose write failures", () => {
@@ -97,6 +105,12 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
     bestLapSeconds: null,
     racesCompleted: 0,
     wins: 0,
+  });
+
+  assert.deepEqual(sanitizeRecords({ bestLapSeconds: 31.2, racesCompleted: 2, wins: 99 }), {
+    bestLapSeconds: 31.2,
+    racesCompleted: 2,
+    wins: 2,
   });
 
   const corruptStorage = createMemoryStorage(false);

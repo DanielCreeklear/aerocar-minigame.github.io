@@ -2,46 +2,98 @@ import * as THREE from "three";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
-function createAsphaltTexture() {
-  const canvas = document.createElement("canvas");
-  canvas.width = 256;
-  canvas.height = 256;
-  const ctx = canvas.getContext("2d");
+function createAsphaltMaps() {
+  const size = 512;
+  const albedo = document.createElement("canvas");
+  albedo.width = size;
+  albedo.height = size;
+  const ctx = albedo.getContext("2d");
 
-  ctx.fillStyle = "#2b2c33";
-  ctx.fillRect(0, 0, 256, 256);
+  const rough = document.createElement("canvas");
+  rough.width = size;
+  rough.height = size;
+  const rCtx = rough.getContext("2d");
 
-  const rubberLeft = ctx.createLinearGradient(52, 0, 108, 0);
-  rubberLeft.addColorStop(0, "rgba(18, 19, 24, 0)");
-  rubberLeft.addColorStop(0.5, "rgba(18, 19, 24, 0.28)");
-  rubberLeft.addColorStop(1, "rgba(18, 19, 24, 0)");
-  ctx.fillStyle = rubberLeft;
-  ctx.fillRect(52, 0, 56, 256);
+  // Deep motorsport slate-charcoal tarmac so track pops cleanly against concrete aprons
+  ctx.fillStyle = "#1d222b";
+  ctx.fillRect(0, 0, size, size);
 
-  const rubberRight = ctx.createLinearGradient(148, 0, 204, 0);
-  rubberRight.addColorStop(0, "rgba(18, 19, 24, 0)");
-  rubberRight.addColorStop(0.5, "rgba(18, 19, 24, 0.28)");
-  rubberRight.addColorStop(1, "rgba(18, 19, 24, 0)");
-  ctx.fillStyle = rubberRight;
-  ctx.fillRect(148, 0, 56, 256);
+  // Roughness base: matte mineral asphalt (225/255 ~ 0.88 roughness)
+  rCtx.fillStyle = "rgb(224, 224, 224)";
+  rCtx.fillRect(0, 0, size, size);
 
-  for (let i = 0; i < 4500; i++) {
-    const x = (i * 73) % 256;
-    const y = (i * 137) % 256;
-    const shade = (i % 3 === 0 ? 50 : 33) + (i % 7);
-    ctx.fillStyle = `rgb(${shade}, ${shade + 1}, ${shade + 4})`;
-    ctx.fillRect(x, y, 2, 2);
+  // Subtle paving machine pass variation
+  const laneGrad = ctx.createLinearGradient(0, 0, size, 0);
+  laneGrad.addColorStop(0.0, "#1b2029");
+  laneGrad.addColorStop(0.32, "#1f242e");
+  laneGrad.addColorStop(0.335, "#191d26");
+  laneGrad.addColorStop(0.345, "#1f242e");
+  laneGrad.addColorStop(0.66, "#1f242e");
+  laneGrad.addColorStop(0.67, "#191d26");
+  laneGrad.addColorStop(0.68, "#1e232c");
+  laneGrad.addColorStop(1.0, "#1b2029");
+  ctx.fillStyle = laneGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Graduated rubbered-in racing groove (darker matte-sheen path, no discrete highway stripes)
+  for (const cx of [168, 344]) {
+    const groove = ctx.createLinearGradient(cx - 72, 0, cx + 72, 0);
+    groove.addColorStop(0, "rgba(10, 12, 17, 0)");
+    groove.addColorStop(0.5, "rgba(10, 12, 17, 0.3)");
+    groove.addColorStop(1, "rgba(10, 12, 17, 0)");
+    ctx.fillStyle = groove;
+    ctx.fillRect(cx - 72, 0, 144, size);
+
+    const rGroove = rCtx.createLinearGradient(cx - 72, 0, cx + 72, 0);
+    rGroove.addColorStop(0, "rgba(155, 155, 155, 0)");
+    rGroove.addColorStop(0.5, "rgba(155, 155, 155, 0.72)");
+    rGroove.addColorStop(1, "rgba(155, 155, 155, 0)");
+    rCtx.fillStyle = rGroove;
+    rCtx.fillRect(cx - 72, 0, 144, size);
   }
 
-  ctx.fillStyle = "#f3eedc";
-  ctx.fillRect(5, 0, 6, 256);
-  ctx.fillRect(245, 0, 6, 256);
+  // Ultra-fine 1px low-contrast mineral aggregate (1-2% luminance delta so bilinear filtering stays silky)
+  let seed = 4099;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 14000; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    const shade = 26 + Math.floor(rand() * 10);
+    ctx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade + 9}, 0.28)`;
+    ctx.fillRect(x, y, 1, 1);
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  return tex;
+    const rVal = 205 + Math.floor(rand() * 32);
+    rCtx.fillStyle = `rgba(${rVal}, ${rVal}, ${rVal}, 0.25)`;
+    rCtx.fillRect(x, y, 1, 1);
+  }
+
+  // Hairline transverse tarmac paving seams for natural speed cadence across full width
+  ctx.fillStyle = "rgba(16, 18, 24, 0.18)";
+  ctx.fillRect(0, 128, size, 1.5);
+  ctx.fillRect(0, 384, size, 1.5);
+
+  // Crisp FIA circuit white edge boundary lines only (zero centerline)
+  ctx.fillStyle = "#f2ede0";
+  ctx.fillRect(8, 0, 10, size);
+  ctx.fillRect(size - 18, 0, 10, size);
+  rCtx.fillStyle = "rgb(190, 190, 190)";
+  rCtx.fillRect(8, 0, 10, size);
+  rCtx.fillRect(size - 18, 0, 10, size);
+
+  const map = new THREE.CanvasTexture(albedo);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+
+  const roughnessMap = new THREE.CanvasTexture(rough);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.anisotropy = 8;
+
+  return { map, roughnessMap };
 }
 
 function createKerbTexture() {
@@ -80,6 +132,33 @@ function createCheckeredTexture() {
   return tex;
 }
 
+function createGravelTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#5c6574";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Smooth brushed concrete runoff apron contrasting clearly against dark slate asphalt
+  let seed = 8821;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 2400; i++) {
+    const shade = 86 + Math.floor(rand() * 12);
+    ctx.fillStyle = `rgba(${shade}, ${shade + 6}, ${shade + 14}, 0.24)`;
+    ctx.fillRect(rand() * 256, rand() * 256, 1, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function createBarrierTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -88,9 +167,9 @@ function createBarrierTexture() {
 
   const sponsors = [
     { label: "SECTOR 26", bg: "#25252b", fg: "#ffb808", bar: "#e52222" },
-    { label: "STRADA", bg: "#d8d3c4", fg: "#1d1e24", bar: "#ffb808" },
+    { label: "STRADA", bg: "#cfc9b8", fg: "#1d1e24", bar: "#ffb808" },
     { label: "VECTOR", bg: "#204080", fg: "#f3eedc", bar: "#e52222" },
-    { label: "SOLARE", bg: "#ffb808", fg: "#1d1e24", bar: "#e52222" },
+    { label: "SOLARE", bg: "#e6a808", fg: "#1d1e24", bar: "#e52222" },
     { label: "ARDENT", bg: "#25252b", fg: "#ed8956", bar: "#f3eedc" },
     { label: "KAIRO", bg: "#17675e", fg: "#f3eedc", bar: "#ffb808" },
   ];
@@ -105,12 +184,16 @@ function createBarrierTexture() {
     const x = i * blockW;
     ctx.fillStyle = sp.bg;
     ctx.fillRect(x, 0, blockW, 64);
+    // Steel guardrail top cap & dark seam divider
+    ctx.fillStyle = "#181920";
+    ctx.fillRect(x, 0, blockW, 12);
     ctx.fillStyle = sp.bar;
-    ctx.fillRect(x, 0, blockW, 8);
+    ctx.fillRect(x, 12, blockW, 5);
     ctx.fillStyle = "#18181d";
     ctx.fillRect(x, 54, blockW, 10);
+    ctx.fillRect(x, 0, 4, 64);
     ctx.fillStyle = sp.fg;
-    ctx.fillText(sp.label, x + blockW * 0.5, 32);
+    ctx.fillText(sp.label, x + blockW * 0.5, 34);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -183,7 +266,7 @@ function buildWallGeometry(samples, sideSign, height = 1.2) {
     const s = samples[i % n];
     const half = s.width * 0.5;
     const offset = sideSign < 0 ? -(half + 1.4 + s.runoffLeft) : half + 1.4 + s.runoffRight;
-    const uCoord = i * (samples[1].s - samples[0].s) * 0.015;
+    const uCoord = (sideSign > 0 ? -1 : 1) * i * (samples[1].s - samples[0].s) * 0.015;
 
     const bx = s.position.x + s.right.x * offset;
     const by = s.position.y + s.right.y * offset - 0.1;
@@ -247,10 +330,12 @@ function addStartGridBoxes(group, track) {
 }
 
 export function addTrackSurfaceRibbons(group, track) {
+  const asphaltMaps = createAsphaltMaps();
   const asphaltMat = new THREE.MeshStandardMaterial({
-    map: createAsphaltTexture(),
-    roughness: 0.84,
-    metalness: 0.06,
+    map: asphaltMaps.map,
+    roughnessMap: asphaltMaps.roughnessMap,
+    roughness: 0.92,
+    metalness: 0.04,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -292,13 +377,18 @@ export function addTrackSurfaceRibbons(group, track) {
     ),
   );
 
-  const runoffMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.RUNOFF, roughness: 0.95 });
+  const runoffMat = new THREE.MeshStandardMaterial({
+    map: createGravelTexture(),
+    roughness: 0.94,
+  });
   const runoffL = new THREE.Mesh(
     buildRibbonGeometry(
       track.samples,
       (s) => -(s.width * 0.5 + 1.4 + s.runoffLeft),
       (s) => -s.width * 0.5,
       -0.01,
+      1.5,
+      0.16,
     ),
     runoffMat,
   );
@@ -308,6 +398,8 @@ export function addTrackSurfaceRibbons(group, track) {
       (s) => s.width * 0.5,
       (s) => s.width * 0.5 + 1.4 + s.runoffRight,
       -0.01,
+      1.5,
+      0.16,
     ),
     runoffMat,
   );

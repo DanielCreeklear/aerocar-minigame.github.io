@@ -1,27 +1,33 @@
 import { LocalStorageRankingRepository } from "../ranking/LocalStorageRankingRepository.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
+import { RACE_DEFAULTS } from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
 import { createRenderer3D } from "./rendering/renderer-3d.js";
 import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
-import { createAuroraPrototypeTrack } from "./tracks/aurora-prototype.js";
+import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
+import { createRaceOverlays } from "./ui/overlays.js";
 import { createStartMenu } from "./ui/start-menu.js";
 
+/**
+ * Composition root for the SECTOR 26 3D prototype.
+ * Wires storage, track catalog, deterministic race session, renderer, audio, input, and UI.
+ */
 export function mountPrototypeApp(canvas) {
   const settingsRepo = createSettingsRepository();
   const recordsRepo = createRecordsRepository();
   const rankingRepo = new LocalStorageRankingRepository();
   const settings = settingsRepo.load().data;
 
-  const track = createAuroraPrototypeTrack();
+  const track = createTrack(RACE_DEFAULTS.trackId);
   const session = createRaceSession({
     track,
     initialTeamId: settings.teamId,
-    rivalCount: 5,
-    totalLaps: 3,
-    seed: 42,
+    rivalCount: RACE_DEFAULTS.rivalCount,
+    totalLaps: RACE_DEFAULTS.totalLaps,
+    seed: RACE_DEFAULTS.seed,
     recordsRepo,
   });
 
@@ -35,37 +41,13 @@ export function mountPrototypeApp(canvas) {
     onEventSound: (kind) => audio.playChime(kind),
   });
 
-  const pauseOverlay = document.getElementById("pause-overlay");
-  const resultsOverlay = document.getElementById("results-overlay");
-  const pauseBtn = document.getElementById("btn-pause");
-  const resumeBtn = document.getElementById("btn-resume");
-  const camBtn = document.getElementById("btn-cam");
-  const resetBtn = document.getElementById("btn-reset");
-  const muteBtn = document.getElementById("btn-mute");
-  const backMenuBtn = document.getElementById("btn-back-menu");
-  const resultsMenuBtn = document.getElementById("btn-results-menu");
-
-  if (muteBtn) muteBtn.textContent = settings.muted ? "SOM: OFF [M]" : "SOM: ON [M]";
-
   function startRace() {
     audio.unlock();
-    startMenu.hide();
-    pauseOverlay?.classList.add("hidden");
-    resultsOverlay?.classList.add("hidden");
-    const nextRace = session.startCountdown();
-    renderer.syncCars(nextRace.cars);
-    input.resetAero();
-    hud.resetTrackers();
+    session.startCountdown();
   }
 
   function returnToMenu() {
-    pauseOverlay?.classList.add("hidden");
-    resultsOverlay?.classList.add("hidden");
-    input.releaseAllInputs();
     session.returnToMenu();
-    renderer.syncCars(session.getRace().cars);
-    hud.resetTrackers();
-    startMenu.show();
   }
 
   function handlePauseToggle() {
@@ -73,16 +55,14 @@ export function mountPrototypeApp(canvas) {
       if (startMenu.isSubpanelOpen()) startMenu.closeSubpanel();
       return;
     }
-    const paused = session.togglePause();
-    pauseOverlay?.classList.toggle("hidden", !paused);
-    if (paused) input.releaseAllInputs();
+    session.togglePause();
   }
 
   function handleMuteToggle() {
     audio.unlock();
     const muted = audio.toggleMute();
     settingsRepo.save({ muted });
-    if (muteBtn) muteBtn.textContent = muted ? "SOM: OFF [M]" : "SOM: ON [M]";
+    overlays.setMuted(muted);
     return muted;
   }
 
@@ -92,6 +72,15 @@ export function mountPrototypeApp(canvas) {
     return cameraMode;
   }
 
+  const overlays = createRaceOverlays({
+    initialMuted: settings.muted,
+    onTogglePause: handlePauseToggle,
+    onToggleCamera: handleCameraToggle,
+    onRestartRace: startRace,
+    onToggleMute: handleMuteToggle,
+    onReturnToMenu: returnToMenu,
+  });
+
   const startMenu = createStartMenu({
     track,
     initialTeamId: session.getTeamId(),
@@ -100,9 +89,8 @@ export function mountPrototypeApp(canvas) {
     rankingRepo,
     onStartRace: startRace,
     onSelectTeam: (teamId) => {
-      const nextRace = session.selectTeam(teamId);
       settingsRepo.save({ teamId });
-      renderer.syncCars(nextRace.cars);
+      session.selectTeam(teamId);
     },
     onToggleMute: handleMuteToggle,
     onToggleCamera: handleCameraToggle,
@@ -122,31 +110,45 @@ export function mountPrototypeApp(canvas) {
     },
   });
 
-  input.attachTouchControls({
-    leftBtn: document.getElementById("btn-left"),
-    rightBtn: document.getElementById("btn-right"),
-    brakeBtn: document.getElementById("btn-brake"),
-    boostBtn: document.getElementById("btn-boost"),
-    aeroBtn: document.getElementById("btn-aero"),
-  });
+  input.attachTouchControls(overlays.getTouchElements());
 
-  pauseBtn?.addEventListener("click", handlePauseToggle);
-  resumeBtn?.addEventListener("click", handlePauseToggle);
-  camBtn?.addEventListener("click", handleCameraToggle);
-  resetBtn?.addEventListener("click", startRace);
-  muteBtn?.addEventListener("click", handleMuteToggle);
-  backMenuBtn?.addEventListener("click", returnToMenu);
-  resultsMenuBtn?.addEventListener("click", returnToMenu);
+  // Centralize UI/renderer reactions to lifecycle phase and team changes.
+  const unsubscribeSession = session.subscribe((event) => {
+    if (event.type === "team_selected") {
+      renderer.syncCars(session.getRace().cars);
+      return;
+    }
+    if (event.type !== "phase_changed") return;
+
+    if (event.phase === "countdown") {
+      startMenu.hide();
+      overlays.hideRaceModals();
+      renderer.syncCars(session.getRace().cars);
+      input.resetAero();
+      hud.resetTrackers();
+    } else if (event.phase === "menu") {
+      overlays.hideRaceModals();
+      input.releaseAllInputs();
+      renderer.syncCars(session.getRace().cars);
+      hud.resetTrackers();
+      startMenu.show();
+    } else if (event.phase === "paused") {
+      overlays.setPaused(true);
+      input.releaseAllInputs();
+    } else if (event.phase === "racing" && event.prevPhase === "paused") {
+      overlays.setPaused(false);
+    }
+  });
 
   const loop = createGameLoop({
     onFixedUpdate: (dt) => session.stepFixed(input.read(), dt),
-    onRender: ({ rawDt, fps }) => {
+    onRender: ({ rawDt, fps, alpha }) => {
       const race = session.getRace();
       const countdown = session.getCountdownView();
       const showcaseRect = startMenu.getShowcaseRect();
-      renderer.render(race, rawDt, countdown, showcaseRect);
+      renderer.render(race, rawDt, countdown, showcaseRect, alpha);
       startMenu.drawMinimap(race.cars);
-      audio.update(race.player);
+      audio.update(race.player, countdown);
       hud.update(
         race,
         `${fps} FPS · ${renderer.getDrawCalls()} DC`,
@@ -161,18 +163,13 @@ export function mountPrototypeApp(canvas) {
 
   return function destroy() {
     loop.stop();
+    unsubscribeSession();
+    overlays.destroy();
     input.destroy();
     hud.destroy();
     startMenu.destroy();
     audio.destroy();
     renderer.dispose();
-    pauseBtn?.removeEventListener("click", handlePauseToggle);
-    resumeBtn?.removeEventListener("click", handlePauseToggle);
-    camBtn?.removeEventListener("click", handleCameraToggle);
-    resetBtn?.removeEventListener("click", startRace);
-    muteBtn?.removeEventListener("click", handleMuteToggle);
-    backMenuBtn?.removeEventListener("click", returnToMenu);
-    resultsMenuBtn?.removeEventListener("click", returnToMenu);
   };
 }
 

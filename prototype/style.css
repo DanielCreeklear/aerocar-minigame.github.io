@@ -44,37 +44,19 @@ body {
 }
 
 .grip-vignette {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  box-shadow: inset 0 0 70px rgba(229, 34, 34, 0.72);
-  transition: opacity 0.14s ease-out;
-  z-index: 2;
+  display: none;
 }
 
 .grip-vignette.active {
-  opacity: 1;
+  display: none;
 }
 
 .speed-lines {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: repeating-conic-gradient(
-    from 0deg,
-    rgba(243, 238, 220, 0.14) 0deg 1.2deg,
-    transparent 1.2deg 9deg
-  );
-  mask-image: radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.95) 100%);
-  -webkit-mask-image: radial-gradient(circle, transparent 58%, rgba(0, 0, 0, 0.95) 100%);
-  transition: opacity 0.12s ease-out;
-  z-index: 2;
+  display: none;
 }
 
 .speed-lines.active {
-  opacity: 1;
+  display: none;
 }
 
 /* ==================== RACE HUD ==================== */
@@ -110,38 +92,44 @@ body {
 }
 
 .hud-block {
-  background: rgba(26, 26, 30, 0.86);
-  border-left: 4px solid var(--rrt4-gold);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
-  padding: 7px 14px;
+  background: linear-gradient(90deg, rgba(12, 16, 26, 0.42) 0%, transparent 100%);
+  border-left: 3px solid var(--rrt4-gold);
+  padding: 4px 16px 4px 10px;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
 }
 
 .hud-block.right {
+  background: linear-gradient(270deg, rgba(12, 16, 26, 0.42) 0%, transparent 100%);
   border-left: none;
-  border-right: 4px solid var(--rrt4-gold);
+  border-right: 3px solid var(--rrt4-gold);
+  padding: 4px 10px 4px 16px;
   text-align: right;
 }
 
 .pos-row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 7px;
 }
 
 .pos-num {
-  font-size: 40px;
+  font-size: 38px;
   font-weight: 700;
   font-style: italic;
-  line-height: 0.9;
-  color: var(--rrt4-gold);
+  line-height: 0.92;
+  background: var(--rrt4-gold);
+  color: var(--rrt4-ink);
+  padding: 2px 10px 2px 7px;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
   display: inline-block;
   transition: transform 0.11s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
 
 .pos-num.drum {
-  transform: translateY(-4px) scale(1.24);
-  color: #ffffff;
+  transform: translateY(-4px) scale(1.2);
+  background: #ffffff;
+  color: var(--rrt4-ink);
 }
 
 .pos-total {
@@ -157,11 +145,11 @@ body {
 }
 
 .ers-panel {
-  background: rgba(26, 26, 30, 0.86);
+  background: linear-gradient(90deg, rgba(12, 16, 26, 0.36) 0%, transparent 100%);
   border-left: 3px solid var(--rrt4-gold);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
-  padding: 5px 8px;
-  width: 148px;
+  padding: 4px 12px 4px 10px;
+  width: 152px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
 }
 
 .ers-segments {
@@ -219,9 +207,9 @@ body {
 }
 
 .minimap-canvas {
-  background: rgba(26, 26, 30, 0.78);
-  border-right: 3px solid var(--rrt4-gold);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+  background: transparent;
+  border-right: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
 }
 
 .hud-mid-top {
@@ -238,17 +226,17 @@ body {
 .sector-bar {
   display: flex;
   align-items: stretch;
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
 }
 
 .sector-pill {
-  background: rgba(26, 26, 30, 0.88);
+  background: transparent;
   border-bottom: 2px solid var(--rrt4-gold);
-  padding: 4px 12px;
+  padding: 3px 10px;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.16em;
   white-space: nowrap;
+  text-shadow: 0 2px 5px rgba(0, 0, 0, 0.95);
 }
 
 .pause-btn {
@@ -339,13 +327,14 @@ body {
 
 .prox-indicator {
   position: fixed;
-  background: rgba(229, 34, 34, 0.92);
-  color: var(--rrt4-ivory);
-  padding: 4px 10px;
-  font-size: 13px;
+  background: rgba(16, 18, 24, 0.55);
+  color: var(--rrt4-gold);
+  padding: 2px 8px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
+  font-style: italic;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
   opacity: 0;
   transition: opacity 0.12s;
 }
@@ -381,16 +370,16 @@ body {
 }
 
 .aero-panel {
-  background: rgba(26, 26, 30, 0.88);
-  border-left: 4px solid var(--rrt4-green);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
-  padding: 8px 14px;
+  background: linear-gradient(90deg, rgba(12, 16, 26, 0.36) 0%, transparent 100%);
+  border-left: 3px solid var(--rrt4-green);
+  padding: 4px 16px 4px 10px;
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.1em;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.95);
 }
 
 .aero-panel.mode-x {
@@ -400,7 +389,8 @@ body {
 .aero-badge {
   background: var(--rrt4-green);
   color: var(--rrt4-ivory);
-  padding: 2px 10px;
+  padding: 2px 12px;
+  font-style: italic;
 }
 
 .aero-badge.mode-x {
@@ -408,12 +398,12 @@ body {
 }
 
 .speed-panel {
-  background: rgba(26, 26, 30, 0.88);
-  border-right: 4px solid var(--rrt4-gold);
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.5);
-  padding: 7px 14px 8px;
-  min-width: 164px;
+  background: linear-gradient(270deg, rgba(12, 16, 26, 0.4) 0%, transparent 100%);
+  border-right: 3px solid var(--rrt4-gold);
+  padding: 4px 10px 4px 18px;
+  min-width: 170px;
   font-variant-numeric: tabular-nums;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
 }
 
 .shift-leds {

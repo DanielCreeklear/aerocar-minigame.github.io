@@ -50,7 +50,7 @@ export const TEAMS = [
     id: "vector",
     name: "Vector",
     number: "02",
-    primary: 0x204080,
+    primary: 0x2856a8,
     secondary: 0xe52222,
     accent: 0xf3eedc,
     helmet: 0xe52222,
