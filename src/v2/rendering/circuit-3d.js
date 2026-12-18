@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
+import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 import { addTrackSurfaceRibbons } from "./track-ribbons.js";
 
 function createCanvasLabelTexture(
@@ -535,6 +536,9 @@ export function createCircuitMesh(track) {
   addBridgeAndTunnelStructures(group, track);
   addSectorPortals(group, track);
   addTracksideFurniture(group, track);
+
+  mergeStaticMeshesByMaterial(group);
+  freezeStaticTransforms(group);
 
   return { group, startLights };
 }

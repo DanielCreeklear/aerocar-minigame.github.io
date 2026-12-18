@@ -1,5 +1,6 @@
 const DEFAULT_FIXED_DT = 1 / 60;
 const MAX_FRAME_DT = 0.1;
+const MAX_SUBSTEPS = 3;
 
 export function createGameLoop({
   fixedDt = DEFAULT_FIXED_DT,
@@ -27,9 +28,14 @@ export function createGameLoop({
     lastTime = timestamp;
     accumulator += rawDt;
 
-    while (accumulator >= fixedDt) {
+    let substeps = 0;
+    while (accumulator >= fixedDt && substeps < MAX_SUBSTEPS) {
       onFixedUpdate?.(fixedDt);
       accumulator -= fixedDt;
+      substeps += 1;
+    }
+    if (substeps === MAX_SUBSTEPS && accumulator >= fixedDt) {
+      accumulator = 0;
     }
 
     fpsFrames += 1;

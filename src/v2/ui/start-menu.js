@@ -13,6 +13,7 @@ export function createStartMenu({
   onToggleMute,
   onToggleCamera,
   onCycleTouchControls,
+  onToggleDifficulty,
 }) {
   const rootEl = document.getElementById("start-overlay");
   const showcaseEl = document.getElementById("menu-showcase");
@@ -148,6 +149,7 @@ export function createStartMenu({
     subTitleEl.textContent = "* CONFIG";
     const touchLabels = { auto: "AUTOMÁTICO", on: "SEMPRE LIGADO", off: "DESLIGADO" };
     const touchMode = currentSettings.touchControls || "auto";
+    const isEasy = (currentSettings.difficulty || "easy") === "easy";
     subBodyEl.innerHTML = `<div class="rrt4-sub-split">
       <div class="rrt4-settings-stack">
         <button id="sub-toggle-mute" class="rrt4-opt-btn${!currentSettings.muted ? " selected" : ""}" type="button">
@@ -156,6 +158,10 @@ export function createStartMenu({
         </button>
         <button id="sub-toggle-cam" class="rrt4-opt-btn${currentSettings.cameraMode === "chase" ? " selected" : ""}" type="button">
           <span>CÂMERA PADRÃO: ${currentSettings.cameraMode === "hood" ? "CAPÔ / T-CAM" : "PERSEGUIÇÃO"}</span>
+          <span class="rrt4-opt-box"></span>
+        </button>
+        <button id="sub-toggle-difficulty" class="rrt4-opt-btn${isEasy ? " selected" : ""}" type="button">
+          <span>ASSIST. DE CURVA: ${isEasy ? "FÁCIL (COM SETAS)" : "PRO (SEM SETAS)"}</span>
           <span class="rrt4-opt-box"></span>
         </button>
         <button id="sub-toggle-touch" class="rrt4-opt-btn${touchMode !== "off" ? " selected" : ""}" type="button">
@@ -205,6 +211,11 @@ export function createStartMenu({
     }
     if (e.target.closest("#sub-toggle-cam")) {
       currentSettings.cameraMode = onToggleCamera?.() ?? currentSettings.cameraMode;
+      renderSettingsSubpanel();
+      return;
+    }
+    if (e.target.closest("#sub-toggle-difficulty")) {
+      currentSettings.difficulty = onToggleDifficulty?.() ?? currentSettings.difficulty;
       renderSettingsSubpanel();
       return;
     }

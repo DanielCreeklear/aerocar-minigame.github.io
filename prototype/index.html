@@ -37,6 +37,19 @@
             <div id="hud-ers-segments" class="ers-segments"></div>
             <div id="hud-ers-tag" class="ers-tag">ERS 100%</div>
           </div>
+
+          <div id="hud-overtake-box" class="f1-drs-box" aria-live="off">
+            <span class="f1-drs-dot"></span>
+            <span id="hud-overtake-label" class="f1-drs-label">OVERTAKE</span>
+          </div>
+
+          <div id="hud-tv-feed" class="f1-tv-feed" aria-live="off">
+            <div id="hud-tv-tab" class="f1-tv-tab">
+              <span class="f1-tv-stripe"></span>
+              <span id="hud-tv-tag" class="f1-tv-tag">RACE</span>
+              <span id="hud-tv-msg" class="f1-tv-msg"></span>
+            </div>
+          </div>
         </div>
 
         <div class="hud-top-right">
@@ -44,7 +57,13 @@
             <div id="hud-lap" class="lap-label">LAP 1/3</div>
             <div id="hud-time" class="time-main">00:00.000</div>
             <div id="hud-best" class="time-best">BEST --:--.---</div>
+            <div id="hud-sector-blocks" class="f1-sector-blocks">
+              <span id="hud-sec-1" class="f1-sec-pip">S1</span>
+              <span id="hud-sec-2" class="f1-sec-pip">S2</span>
+              <span id="hud-sec-3" class="f1-sec-pip">S3</span>
+            </div>
           </div>
+          <div id="hud-sector-split" class="f1-split-tab">S1 00.000</div>
           <canvas id="hud-minimap" class="minimap-canvas" width="92" height="92"></canvas>
         </div>
       </div>
@@ -56,17 +75,6 @@
         </div>
         <div id="hud-curve-warn" class="curve-warn" aria-live="off"></div>
         <div id="hud-debug" class="debug-pill hidden">60 FPS · 0 DC</div>
-        <div class="status-pills">
-          <div id="hud-sector-split" class="status-tag split">S1 00.000</div>
-          <div id="hud-final-lap" class="status-tag red">FINAL LAP</div>
-          <div id="hud-apex-x" class="status-tag gold">APEX X · +ERS</div>
-          <div id="hud-drift" class="status-tag cyan">DRIFT · +ERS</div>
-          <div id="hud-near-miss" class="status-tag gold">NEAR MISS</div>
-          <div id="hud-overtake" class="status-tag gold">OVERTAKE READY</div>
-          <div id="hud-slipstream" class="status-tag ivory">SLIPSTREAM</div>
-          <div id="hud-surface-warn" class="status-tag red">FORA DA PISTA</div>
-          <div id="hud-pos-delta" class="status-tag delta">▲ P3</div>
-        </div>
       </div>
 
       <div class="proximity-ring">

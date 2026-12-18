@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { RRT4_PALETTE } from "../config/palette.js";
+import { freezeStaticTransforms } from "./mesh-optimizer.js";
 
 export function createSunsetSkyDome() {
   const skyGeo = new THREE.SphereGeometry(2200, 32, 20);
@@ -321,18 +322,19 @@ export function createEnvironment(scene) {
   const hemi = new THREE.HemisphereLight(0xcde2ff, 0x243456, 1.28);
   scene.add(hemi);
 
-  // Clean warm-white late-afternoon key light preserves asphalt graphite & vivid car liveries
+  // Clean warm-white late-afternoon key light with focused shadow frustum around active car
   const keySun = new THREE.DirectionalLight(0xfff1d6, 2.85);
   keySun.position.set(-220, 145, 190);
   keySun.castShadow = true;
-  keySun.shadow.mapSize.set(1024, 1024);
+  keySun.shadow.mapSize.set(768, 768);
   keySun.shadow.camera.near = 20;
-  keySun.shadow.camera.far = 900;
-  keySun.shadow.camera.left = -260;
-  keySun.shadow.camera.right = 260;
-  keySun.shadow.camera.top = 260;
-  keySun.shadow.camera.bottom = -260;
+  keySun.shadow.camera.far = 520;
+  keySun.shadow.camera.left = -64;
+  keySun.shadow.camera.right = 64;
+  keySun.shadow.camera.top = 64;
+  keySun.shadow.camera.bottom = -64;
   scene.add(keySun);
+  scene.add(keySun.target);
 
   // Subtle cool horizon rim separation (no peach/orange flood)
   const sunsetRim = new THREE.DirectionalLight(0x88b4ed, 0.85);
@@ -349,10 +351,8 @@ export function createEnvironment(scene) {
   );
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -2.2;
-  scene.add(sea);
 
   const glitterCanvas = document.createElement("canvas");
-  glitterCanvas.width = 64;
   glitterCanvas.height = 256;
   const gCtx = glitterCanvas.getContext("2d");
   const gGrad = gCtx.createLinearGradient(0, 0, 0, 256);
@@ -374,7 +374,6 @@ export function createEnvironment(scene) {
   sunGlitter.rotation.y = -0.58;
   sunGlitter.rotation.x = -Math.PI / 2;
   sunGlitter.position.set(360, -2.14, -460);
-  scene.add(sunGlitter);
 
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(370, 56),
@@ -386,7 +385,6 @@ export function createEnvironment(scene) {
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(150, -0.35, -35);
   ground.receiveShadow = true;
-  scene.add(ground);
 
   const seawallCap = new THREE.Mesh(
     new THREE.RingGeometry(365, 372, 56),
@@ -397,7 +395,6 @@ export function createEnvironment(scene) {
   );
   seawallCap.rotation.x = -Math.PI / 2;
   seawallCap.position.set(150, -0.24, -35);
-  scene.add(seawallCap);
 
   const seawall = new THREE.Mesh(
     new THREE.CylinderGeometry(369, 374, 2.8, 56, 1, true),
@@ -408,10 +405,21 @@ export function createEnvironment(scene) {
     }),
   );
   seawall.position.set(150, -1.65, -35);
-  scene.add(seawall);
 
-  scene.add(createCoastalMountainRange());
-  scene.add(createHarborSilhouette());
-  scene.add(createInfieldTerrainKnolls());
-  scene.add(createCoastalTrees());
+  const staticEnv = new THREE.Group();
+  staticEnv.add(
+    sea,
+    sunGlitter,
+    ground,
+    seawallCap,
+    seawall,
+    createCoastalMountainRange(),
+    createHarborSilhouette(),
+    createInfieldTerrainKnolls(),
+    createCoastalTrees(),
+  );
+  freezeStaticTransforms(staticEnv);
+  scene.add(staticEnv);
+
+  return { keySun };
 }

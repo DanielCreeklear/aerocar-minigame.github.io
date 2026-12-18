@@ -102,6 +102,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
       muted: false,
       cameraMode: "chase",
       touchControls: "auto",
+      difficulty: "easy",
     },
   );
 

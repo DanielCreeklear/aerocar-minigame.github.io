@@ -52,6 +52,7 @@ function createParticlePool(scene, count, geometry, material) {
   mesh.frustumCulled = false;
 
   const items = Array.from({ length: count }, () => ({
+    alive: false,
     life: 0,
     maxLife: 1,
     x: 0,
@@ -67,6 +68,7 @@ function createParticlePool(scene, count, geometry, material) {
   const dummy = new THREE.Object3D();
   const color = new THREE.Color();
   let cursor = 0;
+  let colorDirty = false;
 
   for (let i = 0; i < count; i++) {
     dummy.position.set(0, -100, 0);
@@ -82,10 +84,16 @@ function createParticlePool(scene, count, geometry, material) {
     items,
     dummy,
     color,
+    hasPendingColors: () => {
+      if (!colorDirty) return false;
+      colorDirty = false;
+      return true;
+    },
     spawn(x, y, z, vx, vy, vz, hexColor, scale, maxLife, yaw = 0) {
       const idx = cursor;
       cursor = (cursor + 1) % count;
       const p = items[idx];
+      p.alive = true;
       p.x = x;
       p.y = y;
       p.z = z;
@@ -97,7 +105,7 @@ function createParticlePool(scene, count, geometry, material) {
       p.life = maxLife;
       p.maxLife = maxLife;
       mesh.setColorAt(idx, color.setHex(hexColor));
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      colorDirty = true;
     },
   };
 }
@@ -354,17 +362,26 @@ export function createEffects3D(scene) {
 
   function stepPool(pool, dt, cameraQuat, gravity, growWithAge, alignGround = false) {
     const { items, dummy, mesh } = pool;
+    let changed = false;
+    if (pool.hasPendingColors() && mesh.instanceColor) {
+      mesh.instanceColor.needsUpdate = true;
+    }
+
     for (let i = 0; i < items.length; i++) {
       const p = items[i];
+      if (!p.alive) continue;
+
+      p.life -= dt;
       if (p.life <= 0) {
+        p.alive = false;
         dummy.position.set(0, -100, 0);
         dummy.scale.set(0.001, 0.001, 0.001);
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
+        changed = true;
         continue;
       }
 
-      p.life -= dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
@@ -385,8 +402,11 @@ export function createEffects3D(scene) {
       dummy.scale.set(scale, scale, scale);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
+      changed = true;
     }
-    mesh.instanceMatrix.needsUpdate = true;
+    if (changed) {
+      mesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   function update(cars, dt, camera) {

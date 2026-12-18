@@ -37,6 +37,7 @@ export function mountPrototypeApp(canvas) {
   const audio = createEngineAudio({ initialMuted: settings.muted });
   const hud = createHud({
     track,
+    initialDifficulty: settings.difficulty,
     onRematch: () => startRace(),
     onEventSound: (kind) => audio.playChime(kind),
   });
@@ -98,6 +99,14 @@ export function mountPrototypeApp(canvas) {
     return next;
   }
 
+  function handleToggleDifficulty() {
+    const next = settings.difficulty === "pro" ? "easy" : "pro";
+    settings.difficulty = next;
+    settingsRepo.save({ difficulty: next });
+    hud.setDifficulty(next);
+    return next;
+  }
+
   applyTouchMode(touchMode);
 
   const startMenu = createStartMenu({
@@ -114,6 +123,7 @@ export function mountPrototypeApp(canvas) {
     onToggleMute: handleMuteToggle,
     onToggleCamera: handleCameraToggle,
     onCycleTouchControls: handleCycleTouchControls,
+    onToggleDifficulty: handleToggleDifficulty,
   });
 
   const input = createInputController({

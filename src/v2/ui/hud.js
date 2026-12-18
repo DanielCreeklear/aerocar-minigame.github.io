@@ -1,4 +1,5 @@
-import { formatTime, wrapDelta } from "../../utils/math.js";
+import { formatTime, hexToCss, wrapDelta } from "../../utils/math.js";
+import { TEAMS } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { createCalloutScheduler } from "./callout-scheduler.js";
 import { createTrackMinimap } from "./minimap.js";
@@ -35,7 +36,7 @@ function formatSectorDelta(seconds, delta) {
   return `${sStr}  ${sign}${Math.abs(delta).toFixed(2)}s`;
 }
 
-export function createHud({ track, onRematch, onEventSound }) {
+export function createHud({ track, initialDifficulty = "easy", onRematch, onEventSound }) {
   const hudRoot = document.getElementById("race-hud");
   const posEl = document.getElementById("hud-pos");
   const totalEl = document.getElementById("hud-total");
@@ -54,15 +55,17 @@ export function createHud({ track, onRematch, onEventSound }) {
   const sectorEl = document.getElementById("hud-sector");
   const curveWarnEl = document.getElementById("hud-curve-warn");
   const debugEl = document.getElementById("hud-debug");
+  const overtakeBoxEl = document.getElementById("hud-overtake-box");
+  const overtakeLabelEl = document.getElementById("hud-overtake-label");
+  const tvTabEl = document.getElementById("hud-tv-tab");
+  const tvTagEl = document.getElementById("hud-tv-tag");
+  const tvMsgEl = document.getElementById("hud-tv-msg");
+  const secPipEls = [
+    document.getElementById("hud-sec-1"),
+    document.getElementById("hud-sec-2"),
+    document.getElementById("hud-sec-3"),
+  ];
   const splitEl = document.getElementById("hud-sector-split");
-  const finalLapEl = document.getElementById("hud-final-lap");
-  const apexXEl = document.getElementById("hud-apex-x");
-  const driftEl = document.getElementById("hud-drift");
-  const nearMissEl = document.getElementById("hud-near-miss");
-  const overtakeEl = document.getElementById("hud-overtake");
-  const slipstreamEl = document.getElementById("hud-slipstream");
-  const surfaceWarnEl = document.getElementById("hud-surface-warn");
-  const posDeltaEl = document.getElementById("hud-pos-delta");
   const gripVignetteEl = document.getElementById("grip-vignette");
   const speedLinesEl = document.getElementById("speed-lines");
   const proxLeftEl = document.getElementById("prox-left");
@@ -77,14 +80,49 @@ export function createHud({ track, onRematch, onEventSound }) {
 
   const ersNodes = createSegmentPool(ersSegmentsEl, ERS_SEGMENTS, "ers-seg");
   const shiftNodes = createSegmentPool(shiftLedsEl, SHIFT_LEDS, "shift-led");
+  const ersClasses = new Array(ersNodes.length).fill("");
+  const shiftClasses = new Array(shiftNodes.length).fill("");
+  const cache = {
+    inMenu: null,
+    pos: "",
+    total: "",
+    gap: "",
+    lap: "",
+    time: "",
+    best: "",
+    speed: "",
+    gear: "",
+    ersTag: "",
+    aero: "",
+    sector: "",
+    perf: "",
+    debugVisible: null,
+    proxMask: -1,
+    overtakeKey: "",
+    splitVisible: null,
+    tvColor: "",
+    tvKey: "",
+    vignette: null,
+    speedLines: null,
+    minimapTimer: 0.05,
+  };
+
+  function setText(el, key, value) {
+    if (!el || cache[key] === value) return;
+    cache[key] = value;
+    el.textContent = value;
+  }
 
   let showingResults = false;
+  let difficulty = initialDifficulty === "pro" ? "pro" : "easy";
   let lastRank = null;
   let lastGear = 1;
   let lastLapAnnounced = 0;
+  let lastSectorLap = 0;
   let gearPopTimer = 0;
   let posDrumTimer = 0;
-  let deltaBannerText = "";
+  let deltaBannerTag = "";
+  let deltaBannerMsg = "";
   let deltaBannerLost = false;
   let apexSoundPlayed = false;
   let debugVisible = false;
@@ -97,6 +135,7 @@ export function createHud({ track, onRematch, onEventSound }) {
   let prevApexTimer = 0;
   let prevNearMissTimer = 0;
   let lastSplitRef = null;
+  let splitBannerTimer = 0;
   const callouts = createCalloutScheduler();
 
   function onRematchClick() {
@@ -127,6 +166,9 @@ export function createHud({ track, onRematch, onEventSound }) {
       }
     }
 
+    const mask = (nearLeft ? 1 : 0) | (nearRight ? 2 : 0) | (nearRear ? 4 : 0);
+    if (mask === cache.proxMask) return;
+    cache.proxMask = mask;
     proxLeftEl.classList.toggle("visible", nearLeft);
     proxRightEl.classList.toggle("visible", nearRight);
     proxRearEl.classList.toggle("visible", nearRear);
@@ -139,31 +181,45 @@ export function createHud({ track, onRematch, onEventSound }) {
     const blink = Math.floor(nowMs / 100) % 2 === 0;
 
     for (let i = 0; i < ersNodes.length; i++) {
-      const node = ersNodes[i];
-      node.className = "ers-seg";
-      if (i >= filled) continue;
-      if (car.isHarvesting) node.classList.add("regen");
-      else if (car.isBoosting && i === filled - 1 && blink) node.classList.add("pulse");
-      else if (low) node.classList.add("low");
-      else node.classList.add("on");
+      let nextClass = "ers-seg";
+      if (i < filled) {
+        if (car.isHarvesting) nextClass = "ers-seg regen";
+        else if (car.isBoosting && i === filled - 1 && blink) nextClass = "ers-seg pulse";
+        else if (low) nextClass = "ers-seg low";
+        else nextClass = "ers-seg on";
+      }
+      if (ersClasses[i] !== nextClass) {
+        ersClasses[i] = nextClass;
+        ersNodes[i].className = nextClass;
+      }
     }
 
-    if (car.isHarvesting) ersTagEl.textContent = "ERS REGEN";
-    else if (car.isBoosting) ersTagEl.textContent = car.overtakeReady ? "OVERTAKE!" : "ERS BOOST";
-    else if (car.overtakeReady) ersTagEl.textContent = `OVERTAKE · ${pct}%`;
-    else ersTagEl.textContent = `ERS ${pct}%`;
+    const nextTag = car.isHarvesting
+      ? "ERS REGEN"
+      : car.isBoosting
+        ? car.overtakeReady
+          ? "OVERTAKE!"
+          : "ERS BOOST"
+        : car.overtakeReady
+          ? `OVERTAKE · ${pct}%`
+          : `ERS ${pct}%`;
+    setText(ersTagEl, "ersTag", nextTag);
   }
 
   function updateShiftLeds(rpmRatio, nowMs) {
     const lit = Math.round(((rpmRatio - 0.18) / 0.82) * SHIFT_LEDS);
     const redlineFlash = rpmRatio > 0.91 && Math.floor(nowMs / 70) % 2 === 0;
     for (let i = 0; i < shiftNodes.length; i++) {
-      const node = shiftNodes[i];
-      node.className = "shift-led";
-      if (i >= lit && !redlineFlash) continue;
-      if (i >= 8) node.classList.add("red");
-      else if (i >= 4) node.classList.add("gold");
-      else node.classList.add("ivory");
+      let nextClass = "shift-led";
+      if (i < lit || redlineFlash) {
+        if (i >= 8) nextClass = "shift-led red";
+        else if (i >= 4) nextClass = "shift-led gold";
+        else nextClass = "shift-led ivory";
+      }
+      if (shiftClasses[i] !== nextClass) {
+        shiftClasses[i] = nextClass;
+        shiftNodes[i].className = nextClass;
+      }
     }
   }
 
@@ -180,9 +236,8 @@ export function createHud({ track, onRematch, onEventSound }) {
       pendingRankTimer += dt;
       if (pendingRankTimer >= 0.45) {
         deltaBannerLost = rank > lastRank;
-        deltaBannerText = `${deltaBannerLost ? "▼" : "▲"} P${rank}`;
-        posDeltaEl.textContent = deltaBannerText;
-        posDeltaEl.classList.toggle("lost", deltaBannerLost);
+        deltaBannerTag = `${deltaBannerLost ? "▼" : "▲"} P${rank}`;
+        deltaBannerMsg = deltaBannerLost ? "POSIÇÃO PERDIDA" : "ULTRAPASSAGEM";
         callouts.trigger("delta");
         if (!deltaBannerLost) {
           posDrumTimer = 0.22;
@@ -212,29 +267,34 @@ export function createHud({ track, onRematch, onEventSound }) {
 
   function updateTimingAndSpeed(race, p, rank, totalCars, nowMs) {
     const displayLap = Math.max(1, Math.min(p.lap || 1, race.totalLaps));
-    posEl.textContent = pad2(rank);
+    setText(posEl, "pos", pad2(rank));
     posEl.classList.toggle("drum", posDrumTimer > 0);
-    totalEl.textContent = `/ ${pad2(totalCars)}`;
+    setText(totalEl, "total", `/ ${pad2(totalCars)}`);
 
+    let nextGap;
     if (rank === 1) {
       const second = race.standings[1];
-      gapEl.textContent = second ? `LÍDER · -${second.gapAhead.toFixed(2)}s` : "LÍDER";
+      nextGap = second ? `LÍDER · -${second.gapAhead.toFixed(2)}s` : "LÍDER";
     } else {
       const ahead = race.standings[rank - 2];
-      gapEl.textContent = ahead
+      nextGap = ahead
         ? `#${ahead.number} ${ahead.name.toUpperCase()} · +${p.gapAhead.toFixed(2)}s`
         : `+${p.gapAhead.toFixed(2)}s`;
     }
+    setText(gapEl, "gap", nextGap);
 
-    lapEl.textContent = `LAP ${displayLap}/${race.totalLaps}`;
+    setText(lapEl, "lap", `LAP ${displayLap}/${race.totalLaps}`);
     const currentLapMs = Math.max(0, (race.elapsedTime - p.lapStartTime) * 1000);
-    timeEl.textContent = formatTime(currentLapMs);
-    bestEl.textContent =
-      p.bestLapTime !== null ? `BEST ${formatTime(p.bestLapTime * 1000)}` : "BEST --:--.---";
+    setText(timeEl, "time", formatTime(currentLapMs));
+    setText(
+      bestEl,
+      "best",
+      p.bestLapTime !== null ? `BEST ${formatTime(p.bestLapTime * 1000)}` : "BEST --:--.---",
+    );
 
     const kmh = Math.round(p.speed * 3.6);
-    speedEl.textContent = String(kmh).padStart(3, "0");
-    gearEl.textContent = String(p.gear);
+    setText(speedEl, "speed", String(kmh).padStart(3, "0"));
+    setText(gearEl, "gear", String(p.gear));
     gearEl.classList.toggle("pop", gearPopTimer > 0);
 
     updateShiftLeds(p.rpmRatio, nowMs);
@@ -244,6 +304,12 @@ export function createHud({ track, onRematch, onEventSound }) {
 
   function updateCurveIndicator(race, p, dt) {
     if (!curveWarnEl) return;
+    if (difficulty !== "easy") {
+      curveHoldTimer = 0;
+      curveShownFor = 0;
+      curveWarnEl.classList.remove("visible", "medium", "hard");
+      return;
+    }
     const speedScale = Math.max(0.75, Math.min(1.45, p.speed / 60));
     const distances = [36, 68, 104, 138];
     let peakCurv = 0;
@@ -300,20 +366,27 @@ export function createHud({ track, onRematch, onEventSound }) {
 
   function updateBannersAndWarnings(race, p, kmh, perfInfo, dt) {
     const isModeX = p.aeroMode === "X";
-    aeroEl.textContent = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
-    aeroEl.classList.toggle("mode-x", isModeX);
-    aeroPanelEl?.classList.toggle("mode-x", isModeX);
-    if (aeroBtnEl) {
-      aeroBtnEl.textContent = `AERO ${p.aeroMode}`;
-      aeroBtnEl.classList.toggle("mode-x", isModeX);
+    const nextAero = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
+    if (cache.aero !== nextAero) {
+      cache.aero = nextAero;
+      aeroEl.textContent = nextAero;
+      aeroEl.classList.toggle("mode-x", isModeX);
+      aeroPanelEl?.classList.toggle("mode-x", isModeX);
+      if (aeroBtnEl) {
+        aeroBtnEl.textContent = `AERO ${p.aeroMode}`;
+        aeroBtnEl.classList.toggle("mode-x", isModeX);
+      }
     }
 
     const displaySector = p.lap === 0 ? 1 : p.sector;
-    sectorEl.textContent = SECTOR_NAMES[displaySector] || "AURORA";
+    setText(sectorEl, "sector", SECTOR_NAMES[displaySector] || "AURORA");
     updateCurveIndicator(race, p, dt);
     if (debugEl) {
-      debugEl.classList.toggle("hidden", !debugVisible);
-      debugEl.textContent = perfInfo;
+      if (cache.debugVisible !== debugVisible) {
+        cache.debugVisible = debugVisible;
+        debugEl.classList.toggle("hidden", !debugVisible);
+      }
+      if (debugVisible) setText(debugEl, "perf", perfInfo);
     }
 
     if (p.apexXFlashTimer > 0 && !apexSoundPlayed) {
@@ -323,62 +396,130 @@ export function createHud({ track, onRematch, onEventSound }) {
       apexSoundPlayed = false;
     }
 
-    // Edge-triggered events feed the scheduler once; it guarantees a readable on-screen time.
+    // F1 TV style DRS/Overtake green box under ERS bar
+    if (overtakeBoxEl && overtakeLabelEl) {
+      const overtakeActive = Boolean(p.overtakeReady && p.isBoosting);
+      const oKey = `${p.overtakeReady ? 1 : 0}:${overtakeActive ? 1 : 0}`;
+      if (cache.overtakeKey !== oKey) {
+        cache.overtakeKey = oKey;
+        overtakeBoxEl.classList.toggle("ready", Boolean(p.overtakeReady));
+        overtakeBoxEl.classList.toggle("active", overtakeActive);
+        overtakeLabelEl.textContent = overtakeActive ? "OVERTAKE · ATIVO" : "OVERTAKE · PRONTO";
+      }
+    }
+
+    // F1 TV style sector pips + slide-in split tab under the lap timer
+    const currLap = p.lap || 1;
+    if (currLap !== lastSectorLap) {
+      lastSectorLap = currLap;
+      if (currLap > 1) {
+        for (const pip of secPipEls) pip?.classList.remove("purple", "green", "yellow");
+      }
+    }
+
+    if (
+      race.lastSectorSplit &&
+      race.lastSectorSplit !== lastSplitRef &&
+      race.sectorBannerTimer > 0
+    ) {
+      lastSplitRef = race.lastSectorSplit;
+      const sp = race.lastSectorSplit;
+      const f1Tone = sp.badge === "purple" ? "purple" : sp.badge === "gold" ? "green" : "yellow";
+      const pip = secPipEls[sp.sector - 1];
+      if (pip) {
+        pip.classList.remove("purple", "green", "yellow");
+        pip.classList.add(f1Tone);
+      }
+      if (splitEl) {
+        splitEl.classList.remove("purple", "green", "yellow");
+        splitEl.classList.add(f1Tone);
+        splitEl.textContent = `S${sp.sector}  ${formatSectorDelta(sp.time, sp.delta)}`;
+        splitBannerTimer = 2.6;
+      }
+    } else {
+      splitBannerTimer = Math.max(0, splitBannerTimer - dt);
+    }
+    const showSplit = splitBannerTimer > 0;
+    if (cache.splitVisible !== showSplit) {
+      cache.splitVisible = showSplit;
+      splitEl?.classList.toggle("visible", showSplit);
+    }
+
+    // Edge-triggered events feed the lateral F1 TV broadcast tab
     if (p.apexXFlashTimer > 0 && prevApexTimer <= 0) callouts.trigger("apex");
     prevApexTimer = p.apexXFlashTimer;
     const nearMiss = p.nearMissTimer || 0;
     if (nearMiss > prevNearMissTimer + 0.05) callouts.trigger("nearMiss");
     prevNearMissTimer = nearMiss;
 
-    if (race.lastSectorSplit && race.lastSectorSplit !== lastSplitRef && race.sectorBannerTimer > 0) {
-      lastSplitRef = race.lastSectorSplit;
-      const sp = race.lastSectorSplit;
-      if (splitEl) {
-        splitEl.classList.remove("purple", "gold", "red");
-        splitEl.classList.add(sp.badge);
-        splitEl.textContent = `S${sp.sector}  ${formatSectorDelta(sp.time, sp.delta)}`;
-      }
-      callouts.trigger("split");
-    }
-
-    // Level-triggered states are debounced, held, and cooled down by the scheduler.
     const offTrack = p.surfaceType === "runoff";
     callouts.setState("offTrack", offTrack);
     callouts.setState("drift", Boolean(p.isDrifting));
-    callouts.setState("overtake", p.overtakeReady && !p.isBoosting);
     callouts.setState("slipstream", p.slipstreamActive);
 
-    surfaceWarnEl.textContent = "FORA DA PISTA";
-
-    // Single-slot feed: at most ONE center callout at a time, each kept long enough to read.
     const activeKind = callouts.step(dt);
-    const tagByKind = {
-      finalLap: finalLapEl,
-      offTrack: surfaceWarnEl,
-      apex: apexXEl,
-      delta: posDeltaEl,
-      nearMiss: nearMissEl,
-      split: splitEl,
-      drift: driftEl,
-      overtake: overtakeEl,
-      slipstream: slipstreamEl,
-    };
-    for (const [kind, tag] of Object.entries(tagByKind)) {
-      tag?.classList.toggle("visible", kind === activeKind);
+    if (tvTabEl && tvTagEl && tvMsgEl) {
+      if (cache.tvColor !== p.teamId) {
+        cache.tvColor = p.teamId;
+        const team = TEAMS.find((t) => t.id === p.teamId);
+        const teamColor = team ? hexToCss(team.primary) : "#ffb808";
+        tvTabEl.style.setProperty("--team-color", teamColor);
+      }
+
+      if (activeKind) {
+        const meta = {
+          finalLap: { tag: "VOLTA FINAL", msg: "ÚLTIMA VOLTA", tone: "red" },
+          offTrack: { tag: "PISTA", msg: "FORA DA PISTA", tone: "red" },
+          apex: { tag: "APEX X", msg: "+ERS NA SAÍDA", tone: "gold" },
+          delta: {
+            tag: deltaBannerTag || "POS",
+            msg: deltaBannerMsg || "POSIÇÃO",
+            tone: deltaBannerLost ? "red" : "team",
+          },
+          nearMiss: { tag: "DUELO", msg: "PASSAGEM RENTE", tone: "gold" },
+          drift: { tag: "DRIFT", msg: "+ERS REGEN", tone: "cyan" },
+          slipstream: { tag: "VÁCUO", msg: "SLIPSTREAM ATIVO", tone: "team" },
+        }[activeKind];
+
+        if (meta) {
+          const tvKey = `${activeKind}:${meta.tag}:${meta.msg}:${meta.tone}`;
+          if (cache.tvKey !== tvKey) {
+            cache.tvKey = tvKey;
+            tvTagEl.textContent = meta.tag;
+            tvMsgEl.textContent = meta.msg;
+            tvTabEl.className = `f1-tv-tab visible tone-${meta.tone}`;
+          }
+        }
+      } else if (cache.tvKey !== "") {
+        cache.tvKey = "";
+        tvTabEl.classList.remove("visible");
+      }
     }
 
     const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
-    gripVignetteEl.classList.toggle("active", offTrack || hitActive);
-    speedLinesEl?.classList.toggle("active", p.isBoosting || kmh > 265);
+    const showVignette = offTrack || hitActive;
+    if (cache.vignette !== showVignette) {
+      cache.vignette = showVignette;
+      gripVignetteEl.classList.toggle("active", showVignette);
+    }
+    const showSpeedLines = p.isBoosting || kmh > 265;
+    if (cache.speedLines !== showSpeedLines) {
+      cache.speedLines = showSpeedLines;
+      speedLinesEl?.classList.toggle("active", showSpeedLines);
+    }
   }
 
   function update(race, perfInfo, dt = 1 / 60, countdown = null, saveResult = null) {
     const inMenu = countdown?.phase === "menu";
-    hudRoot?.classList.toggle("hidden", inMenu);
-    if (inMenu) {
-      speedLinesEl?.classList.remove("active");
-      return;
+    if (cache.inMenu !== inMenu) {
+      cache.inMenu = inMenu;
+      hudRoot?.classList.toggle("hidden", inMenu);
+      if (inMenu) {
+        cache.speedLines = false;
+        speedLinesEl?.classList.remove("active");
+      }
     }
+    if (inMenu) return;
 
     const p = race.player;
     const totalCars = race.cars.length;
@@ -389,7 +530,12 @@ export function createHud({ track, onRematch, onEventSound }) {
     const kmh = updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
     updateBannersAndWarnings(race, p, kmh, perfInfo, dt);
     updateProximity(race);
-    minimap.draw(race.cars);
+
+    cache.minimapTimer += dt;
+    if (cache.minimapTimer >= 0.05) {
+      cache.minimapTimer = 0;
+      minimap.draw(race.cars);
+    }
 
     if (p.finished && !showingResults) {
       showingResults = true;
@@ -433,6 +579,7 @@ export function createHud({ track, onRematch, onEventSound }) {
     lastRank = null;
     lastGear = 1;
     lastLapAnnounced = 0;
+    lastSectorLap = 0;
     gearPopTimer = 0;
     posDrumTimer = 0;
     apexSoundPlayed = false;
@@ -444,7 +591,20 @@ export function createHud({ track, onRematch, onEventSound }) {
     prevApexTimer = 0;
     prevNearMissTimer = 0;
     lastSplitRef = null;
+    splitBannerTimer = 0;
+    cache.splitVisible = false;
+    cache.tvKey = "";
+    cache.overtakeKey = "";
+    cache.minimapTimer = 0.05;
+    splitEl?.classList.remove("visible", "purple", "green", "yellow");
+    tvTabEl?.classList.remove("visible");
+    overtakeBoxEl?.classList.remove("ready", "active");
+    for (const pip of secPipEls) pip?.classList.remove("purple", "green", "yellow");
     callouts.reset();
+  }
+
+  function setDifficulty(next) {
+    difficulty = next === "pro" ? "pro" : "easy";
   }
 
   function toggleDebug() {
@@ -456,5 +616,5 @@ export function createHud({ track, onRematch, onEventSound }) {
     rematchBtn?.removeEventListener("click", onRematchClick);
   }
 
-  return { update, resetTrackers, toggleDebug, destroy };
+  return { update, resetTrackers, setDifficulty, toggleDebug, destroy };
 }

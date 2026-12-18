@@ -209,7 +209,6 @@ body {
 .minimap-canvas {
   background: transparent;
   border-right: none;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.85));
 }
 
 .hud-mid-top {
@@ -307,89 +306,213 @@ body {
   }
 }
 
+.f1-drs-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 3px 10px;
+  background: rgba(16, 18, 24, 0.72);
+  border-left: 3px solid #22c55e;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #bbf7d0;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-16px);
+  transition:
+    opacity 0.25s ease,
+    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.25s ease,
+    background-color 0.2s ease;
+}
+
+.f1-drs-box.ready {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+  background: rgba(20, 83, 45, 0.88);
+  color: #ecfdf5;
+}
+
+.f1-drs-box.active {
+  background: #16a34a;
+  color: #ffffff;
+  border-left-color: #ffffff;
+  box-shadow: 0 0 14px rgba(22, 163, 74, 0.55);
+}
+
+.f1-drs-dot {
+  width: 7px;
+  height: 7px;
+  background: #4ade80;
+  border-radius: 50%;
+}
+
+.f1-drs-box.active .f1-drs-dot {
+  background: #ffffff;
+}
+
+.f1-tv-feed {
+  min-height: 28px;
+  pointer-events: none;
+}
+
+.f1-tv-tab {
+  --team-color: var(--rrt4-gold);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(14, 16, 22, 0.88);
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
+  padding: 4px 12px 4px 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-28px);
+  transition:
+    opacity 0.28s ease,
+    transform 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.28s ease;
+}
+
+.f1-tv-tab.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+}
+
+.f1-tv-stripe {
+  width: 4px;
+  align-self: stretch;
+  background: var(--team-color);
+  flex-shrink: 0;
+}
+
+.f1-tv-tag {
+  padding: 1px 6px;
+  font-size: 12px;
+  font-style: italic;
+  background: var(--team-color);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.f1-tv-msg {
+  color: var(--rrt4-ivory);
+}
+
+.f1-tv-tab.tone-gold .f1-tv-stripe,
+.f1-tv-tab.tone-gold .f1-tv-tag {
+  background: var(--rrt4-gold);
+  color: var(--rrt4-ink);
+  text-shadow: none;
+}
+
+.f1-tv-tab.tone-red .f1-tv-stripe,
+.f1-tv-tab.tone-red .f1-tv-tag {
+  background: var(--rrt4-red);
+  color: #ffffff;
+}
+
+.f1-tv-tab.tone-cyan .f1-tv-stripe,
+.f1-tv-tab.tone-cyan .f1-tv-tag {
+  background: var(--rrt4-cyan);
+  color: var(--rrt4-ink);
+  text-shadow: none;
+}
+
+.f1-sector-blocks {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.f1-sec-pip {
+  width: 28px;
+  padding: 1px 0;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  background: rgba(54, 56, 66, 0.72);
+  color: rgba(243, 238, 220, 0.65);
+  border-bottom: 2px solid rgba(255, 255, 255, 0.15);
+  transition:
+    background-color 0.25s ease,
+    color 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.f1-sec-pip.purple {
+  background: #7c3aed;
+  color: #ffffff;
+  border-bottom-color: #c4b5fd;
+}
+
+.f1-sec-pip.green {
+  background: #16a34a;
+  color: #ffffff;
+  border-bottom-color: #86efac;
+}
+
+.f1-sec-pip.yellow {
+  background: #ca8a04;
+  color: #111827;
+  border-bottom-color: #fde047;
+}
+
+.f1-split-tab {
+  padding: 3px 10px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.1em;
+  background: rgba(14, 16, 22, 0.88);
+  border-right: 4px solid #ca8a04;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(26px);
+  transition:
+    opacity 0.28s ease,
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.28s ease;
+}
+
+.f1-split-tab.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+}
+
+.f1-split-tab.purple {
+  border-right-color: #9333ea;
+  color: #e9d5ff;
+}
+
+.f1-split-tab.green {
+  border-right-color: #22c55e;
+  color: #bbf7d0;
+}
+
+.f1-split-tab.yellow {
+  border-right-color: #eab308;
+  color: #fef08a;
+}
+
 .debug-pill {
   background: rgba(26, 26, 30, 0.9);
   padding: 2px 8px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
-}
-
-.status-pills {
-  position: relative;
-  height: 28px;
-  min-width: 240px;
-  pointer-events: none;
-}
-
-.status-tag {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  white-space: nowrap;
-  padding: 3px 12px;
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
-  opacity: 0;
-  visibility: hidden;
-  transform: translate(-50%, -8px) scale(0.92);
-  transition:
-    opacity 0.35s ease,
-    transform 0.45s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0.35s ease;
-  will-change: opacity, transform;
-}
-
-.status-tag.visible {
-  opacity: 1;
-  visibility: visible;
-  transform: translate(-50%, 0) scale(1);
-}
-
-.status-tag.gold {
-  background: var(--rrt4-gold);
-  color: var(--rrt4-ink);
-}
-
-.status-tag.ivory {
-  background: var(--rrt4-ivory);
-  color: var(--rrt4-ink);
-}
-
-.status-tag.red {
-  background: var(--rrt4-red);
-  color: var(--rrt4-ivory);
-}
-
-.status-tag.cyan {
-  background: var(--rrt4-cyan);
-  color: var(--rrt4-ink);
-}
-
-.status-tag.delta {
-  background: var(--rrt4-green);
-  color: var(--rrt4-ivory);
-}
-
-.status-tag.delta.lost {
-  background: var(--rrt4-red);
-}
-
-.status-tag.split.purple {
-  background: #7c3aed;
-  color: #ffffff;
-}
-
-.status-tag.split.gold {
-  background: var(--rrt4-gold);
-  color: var(--rrt4-ink);
-}
-
-.status-tag.split.red {
-  background: var(--rrt4-red);
-  color: var(--rrt4-ivory);
 }
 
 .proximity-ring {
@@ -601,7 +724,15 @@ body {
 
 @media (max-width: 640px) {
   .hud-mid-top {
-    top: max(154px, calc(env(safe-area-inset-top) + 144px));
+    top: max(182px, calc(env(safe-area-inset-top) + 170px));
+  }
+  .f1-tv-tab {
+    font-size: 12px;
+    padding: 3px 9px 3px 0;
+  }
+  .f1-sec-pip {
+    width: 24px;
+    font-size: 10px;
   }
   .minimap-canvas {
     width: 72px;

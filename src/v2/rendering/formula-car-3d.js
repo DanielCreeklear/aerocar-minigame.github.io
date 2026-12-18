@@ -9,6 +9,7 @@ import {
   createStrutMesh,
   subdivideHullStations,
 } from "./car-geometry.js";
+import { mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 
 let sharedBlobTex = null;
 let sharedHaloTex = null;
@@ -183,6 +184,7 @@ function createWheelAssembly(radius, width, mats, side = 1, ghostMode = false) {
   }
 
   steerPivot.add(spinGroup);
+  mergeStaticMeshesByMaterial(spinGroup);
   return { steerPivot, spinGroup };
 }
 
@@ -458,7 +460,16 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   driver.add(helmet, visor);
   body.add(driver);
 
-  return { body, driver, tCamLedMat, exhaustMat, exhaustCoreMat, exhaustGlow };
+  return {
+    body,
+    driver,
+    tCamLed,
+    tCamLedMat,
+    exhaustMat,
+    exhaustCoreMat,
+    exhaustGlow,
+    exhaustCore,
+  };
 }
 
 function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
@@ -641,11 +652,16 @@ export function createFormulaCarMesh(
   const sprungGroup = new THREE.Group();
   root.add(sprungGroup);
 
-  const { body, driver, tCamLedMat, exhaustMat, exhaustCoreMat, exhaustGlow } = buildBodyAssembly(
-    mats,
-    isPlayer,
-    ghostMode,
-  );
+  const {
+    body,
+    driver,
+    tCamLed,
+    tCamLedMat,
+    exhaustMat,
+    exhaustCoreMat,
+    exhaustGlow,
+    exhaustCore,
+  } = buildBodyAssembly(mats, isPlayer, ghostMode);
   const aero = buildWingsAndSuspension(mats, isPlayer, ghostMode);
   sprungGroup.add(
     body,
@@ -655,6 +671,19 @@ export function createFormulaCarMesh(
     aero.rearLight,
     aero.lightHalo,
   );
+
+  mergeStaticMeshesByMaterial(sprungGroup, {
+    exclude: new Set([
+      driver,
+      tCamLed,
+      exhaustGlow,
+      exhaustCore,
+      aero.fwFlap,
+      aero.rwFlap,
+      aero.rearLight,
+      aero.lightHalo,
+    ]),
+  });
 
   const frontLeft = createWheelAssembly(0.34, 0.33, mats, -1, ghostMode);
   frontLeft.steerPivot.position.set(-0.81, 0.34, -1.48);

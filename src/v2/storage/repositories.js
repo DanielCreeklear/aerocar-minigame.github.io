@@ -45,6 +45,7 @@ export function sanitizeSettings(raw) {
     muted: typeof obj.muted === "boolean" ? obj.muted : false,
     cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",
     touchControls: VALID_TOUCH_MODES.has(obj.touchControls) ? obj.touchControls : "auto",
+    difficulty: obj.difficulty === "pro" ? "pro" : "easy",
   };
 }
 

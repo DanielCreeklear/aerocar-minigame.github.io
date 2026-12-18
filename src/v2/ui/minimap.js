@@ -51,7 +51,11 @@ export function createTrackMinimap(canvas, track) {
     }
     ctx.closePath();
 
-    ctx.strokeStyle = "rgba(243, 238, 220, 0.35)";
+    ctx.strokeStyle = "rgba(12, 14, 20, 0.52)";
+    ctx.lineWidth = 7;
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(243, 238, 220, 0.42)";
     ctx.lineWidth = 4;
     ctx.stroke();
 
