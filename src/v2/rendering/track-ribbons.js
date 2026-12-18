@@ -8,32 +8,43 @@ function createAsphaltTexture() {
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#363945";
+  ctx.fillStyle = "#292e38";
   ctx.fillRect(0, 0, 256, 256);
 
-  const rubberLeft = ctx.createLinearGradient(52, 0, 108, 0);
-  rubberLeft.addColorStop(0, "rgba(22, 24, 32, 0)");
-  rubberLeft.addColorStop(0.5, "rgba(22, 24, 32, 0.34)");
-  rubberLeft.addColorStop(1, "rgba(22, 24, 32, 0)");
+  const rubberLeft = ctx.createLinearGradient(50, 0, 108, 0);
+  rubberLeft.addColorStop(0, "rgba(15, 18, 25, 0)");
+  rubberLeft.addColorStop(0.5, "rgba(15, 18, 25, 0.24)");
+  rubberLeft.addColorStop(1, "rgba(15, 18, 25, 0)");
   ctx.fillStyle = rubberLeft;
-  ctx.fillRect(52, 0, 56, 256);
+  ctx.fillRect(50, 0, 58, 256);
 
-  const rubberRight = ctx.createLinearGradient(148, 0, 204, 0);
-  rubberRight.addColorStop(0, "rgba(22, 24, 32, 0)");
-  rubberRight.addColorStop(0.5, "rgba(22, 24, 32, 0.34)");
-  rubberRight.addColorStop(1, "rgba(22, 24, 32, 0)");
+  const rubberRight = ctx.createLinearGradient(148, 0, 206, 0);
+  rubberRight.addColorStop(0, "rgba(15, 18, 25, 0)");
+  rubberRight.addColorStop(0.5, "rgba(15, 18, 25, 0.24)");
+  rubberRight.addColorStop(1, "rgba(15, 18, 25, 0)");
   ctx.fillStyle = rubberRight;
-  ctx.fillRect(148, 0, 56, 256);
+  ctx.fillRect(148, 0, 58, 256);
 
-  for (let i = 0; i < 4500; i++) {
-    const x = (i * 73) % 256;
-    const y = (i * 137) % 256;
-    const shade = (i % 3 === 0 ? 64 : 44) + (i % 8);
-    ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 6})`;
-    ctx.fillRect(x, y, 2, 2);
+  // Stochastic mineral aggregate grain instead of synthetic modulo tiling
+  let seed = 4099;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 6500; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const shade = 34 + Math.floor(rand() * 28);
+    ctx.fillStyle = `rgb(${shade}, ${shade + 4}, ${shade + 11})`;
+    ctx.fillRect(x, y, 1.5, 1.5);
   }
 
-  ctx.fillStyle = "#f7f3e4";
+  // Subtle dashed centerline for peripheral speed perception + crisp ivory edge lines
+  ctx.fillStyle = "rgba(140, 152, 174, 0.24)";
+  ctx.fillRect(126, 20, 4, 72);
+  ctx.fillRect(126, 148, 4, 72);
+
+  ctx.fillStyle = "#f4efe0";
   ctx.fillRect(5, 0, 6, 256);
   ctx.fillRect(245, 0, 6, 256);
 
@@ -80,6 +91,37 @@ function createCheckeredTexture() {
   return tex;
 }
 
+function createGravelTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#525866";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Cool coastal concrete / crushed-basalt runoff apron (distinct from warm muddy gravel)
+  let seed = 8821;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 4200; i++) {
+    const shade = 72 + Math.floor(rand() * 28);
+    ctx.fillStyle = `rgb(${shade}, ${shade + 5}, ${shade + 12})`;
+    ctx.fillRect(rand() * 256, rand() * 256, 2, 2);
+  }
+
+  ctx.fillStyle = "rgba(28, 32, 42, 0.24)";
+  ctx.fillRect(0, 127, 256, 2);
+  ctx.fillRect(127, 0, 2, 256);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function createBarrierTexture() {
   const canvas = document.createElement("canvas");
   canvas.width = 1024;
@@ -88,9 +130,9 @@ function createBarrierTexture() {
 
   const sponsors = [
     { label: "SECTOR 26", bg: "#25252b", fg: "#ffb808", bar: "#e52222" },
-    { label: "STRADA", bg: "#d8d3c4", fg: "#1d1e24", bar: "#ffb808" },
+    { label: "STRADA", bg: "#cfc9b8", fg: "#1d1e24", bar: "#ffb808" },
     { label: "VECTOR", bg: "#204080", fg: "#f3eedc", bar: "#e52222" },
-    { label: "SOLARE", bg: "#ffb808", fg: "#1d1e24", bar: "#e52222" },
+    { label: "SOLARE", bg: "#e6a808", fg: "#1d1e24", bar: "#e52222" },
     { label: "ARDENT", bg: "#25252b", fg: "#ed8956", bar: "#f3eedc" },
     { label: "KAIRO", bg: "#17675e", fg: "#f3eedc", bar: "#ffb808" },
   ];
@@ -105,12 +147,16 @@ function createBarrierTexture() {
     const x = i * blockW;
     ctx.fillStyle = sp.bg;
     ctx.fillRect(x, 0, blockW, 64);
+    // Steel guardrail top cap & dark seam divider
+    ctx.fillStyle = "#181920";
+    ctx.fillRect(x, 0, blockW, 12);
     ctx.fillStyle = sp.bar;
-    ctx.fillRect(x, 0, blockW, 8);
+    ctx.fillRect(x, 12, blockW, 5);
     ctx.fillStyle = "#18181d";
     ctx.fillRect(x, 54, blockW, 10);
+    ctx.fillRect(x, 0, 4, 64);
     ctx.fillStyle = sp.fg;
-    ctx.fillText(sp.label, x + blockW * 0.5, 32);
+    ctx.fillText(sp.label, x + blockW * 0.5, 34);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -292,13 +338,18 @@ export function addTrackSurfaceRibbons(group, track) {
     ),
   );
 
-  const runoffMat = new THREE.MeshStandardMaterial({ color: 0x7d6c5d, roughness: 0.9 });
+  const runoffMat = new THREE.MeshStandardMaterial({
+    map: createGravelTexture(),
+    roughness: 0.94,
+  });
   const runoffL = new THREE.Mesh(
     buildRibbonGeometry(
       track.samples,
       (s) => -(s.width * 0.5 + 1.4 + s.runoffLeft),
       (s) => -s.width * 0.5,
       -0.01,
+      1.5,
+      0.16,
     ),
     runoffMat,
   );
@@ -308,6 +359,8 @@ export function addTrackSurfaceRibbons(group, track) {
       (s) => s.width * 0.5,
       (s) => s.width * 0.5 + 1.4 + s.runoffRight,
       -0.01,
+      1.5,
+      0.16,
     ),
     runoffMat,
   );

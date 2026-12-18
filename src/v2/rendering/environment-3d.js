@@ -7,10 +7,10 @@ export function createSunsetSkyDome() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(0x23468c) },
-      midColor: { value: new THREE.Color(0x8a436e) },
-      horizonColor: { value: new THREE.Color(0xff9e44) },
-      sunDir: { value: new THREE.Vector3(0.55, 0.16, -0.82).normalize() },
+      topColor: { value: new THREE.Color(0x102854) },
+      midColor: { value: new THREE.Color(0x2c5c9e) },
+      horizonColor: { value: new THREE.Color(0xe3a857) },
+      sunDir: { value: new THREE.Vector3(0.62, 0.11, -0.78).normalize() },
     },
     vertexShader: `
       varying vec3 vWorldDir;
@@ -27,11 +27,11 @@ export function createSunsetSkyDome() {
       varying vec3 vWorldDir;
       void main() {
         float h = clamp(vWorldDir.y, 0.0, 1.0);
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
-        col = mix(col, topColor, smoothstep(0.26, 0.78, h));
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.18, h));
+        col = mix(col, topColor, smoothstep(0.18, 0.72, h));
         float sunAmt = max(dot(normalize(vWorldDir), sunDir), 0.0);
-        col += vec3(1.0, 0.78, 0.36) * pow(sunAmt, 36.0) * 0.95;
-        col += vec3(1.0, 0.92, 0.65) * smoothstep(0.9985, 0.9994, sunAmt);
+        col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.62;
+        col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9990, 0.9996, sunAmt) * 0.85;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -75,9 +75,9 @@ function createCoastalMountainRange() {
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x3f365e,
-    roughness: 0.86,
-    metalness: 0.08,
+    color: 0x263554,
+    roughness: 0.88,
+    metalness: 0.06,
     flatShading: true,
     side: THREE.DoubleSide,
   });
@@ -149,62 +149,159 @@ function createHarborSilhouette() {
   return group;
 }
 
-function createCoastalTrees() {
-  const spots = [];
-  for (let i = 0; i < 48; i++) {
-    const angle = (i / 48) * Math.PI * 2;
-    if (Math.cos(angle) > 0.35) continue; // keep eastern bridge bay open
-    const r = 336 + ((i * 37) % 24);
-    spots.push({
-      x: 150 + Math.cos(angle) * r,
-      z: -35 + Math.sin(angle) * r,
-      s: 0.85 + (i % 4) * 0.28,
-      yaw: (i * 1.1) % (Math.PI * 2),
-    });
+function createTerrainTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#2b4939";
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Organic painterly coastal grass tufts without tiled horizontal bands
+  let seed = 1337;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 42; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    const r = 18 + rand() * 34;
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r);
+    g.addColorStop(0, i % 2 === 0 ? "rgba(33, 58, 45, 0.34)" : "rgba(62, 98, 72, 0.28)");
+    g.addColorStop(1, "rgba(43, 73, 57, 0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
   }
-  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b382e, roughness: 0.92 });
-  const lowerCanopyMat = new THREE.MeshStandardMaterial({
-    color: 0x2b5a42,
-    roughness: 0.82,
+  for (let i = 0; i < 1800; i++) {
+    const x = rand() * 256;
+    const y = rand() * 256;
+    ctx.fillStyle = rand() > 0.5 ? "rgba(22, 42, 32, 0.24)" : "rgba(78, 114, 84, 0.16)";
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(22, 22);
+  return tex;
+}
+
+function createInfieldTerrainKnolls() {
+  const group = new THREE.Group();
+  const knollMat = new THREE.MeshStandardMaterial({
+    color: 0x2b4939,
+    roughness: 0.92,
     flatShading: true,
   });
-  const upperCanopyMat = new THREE.MeshStandardMaterial({
-    color: 0x43764d,
+  const rockMat = new THREE.MeshStandardMaterial({
+    color: 0x4b5362,
+    roughness: 0.88,
+    flatShading: true,
+  });
+
+  const knolls = [
+    { x: 38, z: -45, rx: 46, ry: 8.5, rz: 38 },
+    { x: 74, z: 58, rx: 38, ry: 6.5, rz: 30 },
+    { x: -128, z: 68, rx: 52, ry: 11.0, rz: 44 },
+    { x: -135, z: -155, rx: 44, ry: 9.2, rz: 52 },
+    { x: 185, z: -225, rx: 55, ry: 12.0, rz: 42 },
+  ];
+  for (const k of knolls) {
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 7), knollMat);
+    hill.position.set(k.x, k.ry * 0.4 - 0.5, k.z);
+    hill.scale.set(k.rx, k.ry, k.rz);
+    hill.rotation.y = k.x * 0.03;
+    group.add(hill);
+  }
+
+  const rocks = [
+    { x: -58, z: -115, r: 9.5 },
+    { x: 28, z: 128, r: 11.0 },
+    { x: -112, z: 215, r: 12.5 },
+  ];
+  for (const r of rocks) {
+    const outcrop = new THREE.Mesh(new THREE.DodecahedronGeometry(r.r, 0), rockMat);
+    outcrop.position.set(r.x, r.r * 0.28 - 0.4, r.z);
+    outcrop.scale.set(1.4, 0.52, 1.1);
+    outcrop.rotation.y = r.z * 0.04;
+    group.add(outcrop);
+  }
+  return group;
+}
+
+function createCoastalTrees() {
+  const groveCenters = [
+    { angle: 2.05, count: 8 },
+    { angle: 2.75, count: 10 },
+    { angle: 3.45, count: 9 },
+    { angle: 4.18, count: 10 },
+    { angle: 4.92, count: 7 },
+  ];
+  const spots = [];
+  let sSeed = 77;
+  const nextRand = () => {
+    sSeed = (sSeed * 1664525 + 1013904223) >>> 0;
+    return sSeed / 4294967296;
+  };
+  for (const g of groveCenters) {
+    for (let k = 0; k < g.count; k++) {
+      const a = g.angle + (nextRand() - 0.5) * 0.42;
+      const r = 308 + nextRand() * 48;
+      spots.push({
+        x: 150 + Math.cos(a) * r,
+        z: -35 + Math.sin(a) * r,
+        s: 0.78 + nextRand() * 0.62,
+        yaw: nextRand() * Math.PI * 2,
+        lean: (nextRand() - 0.5) * 0.08,
+      });
+    }
+  }
+
+  const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b312d, roughness: 0.92 });
+  const darkCanopyMat = new THREE.MeshStandardMaterial({
+    color: 0x1e4234,
+    roughness: 0.84,
+    flatShading: true,
+  });
+  const litCanopyMat = new THREE.MeshStandardMaterial({
+    color: 0x2c5942,
     roughness: 0.78,
     flatShading: true,
   });
+
   const trunks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.28, 0.48, 4.6, 5),
+    new THREE.CylinderGeometry(0.2, 0.42, 4.8, 5),
     trunkMat,
     spots.length,
   );
   const lowerCanopies = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(2.65, 4.6, 6),
-    lowerCanopyMat,
+    new THREE.ConeGeometry(2.7, 5.0, 7),
+    darkCanopyMat,
     spots.length,
   );
   const upperCanopies = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(1.85, 3.8, 6),
-    upperCanopyMat,
+    new THREE.ConeGeometry(1.9, 4.1, 7),
+    litCanopyMat,
     spots.length,
   );
   const dummy = new THREE.Object3D();
 
   for (let i = 0; i < spots.length; i++) {
     const sp = spots[i];
-    dummy.rotation.set(0.02, sp.yaw, 0.03);
-    dummy.position.set(sp.x, 1.9 * sp.s, sp.z);
+    dummy.rotation.set(sp.lean, sp.yaw, sp.lean * 0.7);
+    dummy.position.set(sp.x, 2.0 * sp.s, sp.z);
     dummy.scale.set(sp.s, sp.s, sp.s);
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(sp.x, 4.9 * sp.s, sp.z);
+    dummy.position.set(sp.x, 5.1 * sp.s, sp.z);
     dummy.scale.set(sp.s, sp.s, sp.s);
     dummy.updateMatrix();
     lowerCanopies.setMatrixAt(i, dummy.matrix);
 
-    dummy.rotation.set(0.02, sp.yaw + 0.5, 0.03);
-    dummy.position.set(sp.x, 7.1 * sp.s, sp.z);
+    dummy.rotation.set(sp.lean, sp.yaw + 0.65, sp.lean * 0.7);
+    dummy.position.set(sp.x, 7.6 * sp.s, sp.z);
     dummy.scale.set(sp.s, sp.s, sp.s);
     dummy.updateMatrix();
     upperCanopies.setMatrixAt(i, dummy.matrix);
@@ -215,17 +312,17 @@ function createCoastalTrees() {
 }
 
 export function createEnvironment(scene) {
-  scene.fog = new THREE.FogExp2(0xb26d5c, 0.00068);
+  scene.fog = new THREE.FogExp2(0x4b6a94, 0.00038);
 
   const sky = createSunsetSkyDome();
   scene.add(sky);
 
-  // Bright RRT4 twilight fill: warm golden sky light + cool cobalt-indigo bounce
-  const hemi = new THREE.HemisphereLight(0xffbe88, 0x3e5999, 1.55);
+  // RRT4 Crisp Dusk fill: cool steel-blue skylight + deep indigo ground shadow bounce
+  const hemi = new THREE.HemisphereLight(0xcde2ff, 0x243456, 1.28);
   scene.add(hemi);
 
-  // Key sunlight angled from rear-left-high so the player's car back, wings, and sidepods catch crisp highlights
-  const keySun = new THREE.DirectionalLight(0xffe1a8, 2.75);
+  // Clean warm-white late-afternoon key light preserves asphalt graphite & vivid car liveries
+  const keySun = new THREE.DirectionalLight(0xfff1d6, 2.85);
   keySun.position.set(-220, 145, 190);
   keySun.castShadow = true;
   keySun.shadow.mapSize.set(1024, 1024);
@@ -237,17 +334,17 @@ export function createEnvironment(scene) {
   keySun.shadow.camera.bottom = -260;
   scene.add(keySun);
 
-  // Sunset rim light from the horizon direction (-Z/+X) for dramatic edge separation
-  const sunsetRim = new THREE.DirectionalLight(0xff9c52, 1.35);
+  // Subtle cool horizon rim separation (no peach/orange flood)
+  const sunsetRim = new THREE.DirectionalLight(0x88b4ed, 0.85);
   sunsetRim.position.set(220, 80, -340);
   scene.add(sunsetRim);
 
   const sea = new THREE.Mesh(
     new THREE.PlaneGeometry(4500, 4500),
     new THREE.MeshStandardMaterial({
-      color: 0x1e5288,
-      roughness: 0.18,
-      metalness: 0.62,
+      color: 0x143b6b,
+      roughness: 0.24,
+      metalness: 0.48,
     }),
   );
   sea.rotation.x = -Math.PI / 2;
@@ -282,14 +379,25 @@ export function createEnvironment(scene) {
   const ground = new THREE.Mesh(
     new THREE.CircleGeometry(370, 56),
     new THREE.MeshStandardMaterial({
-      color: 0x456b4c,
-      roughness: 0.92,
+      map: createTerrainTexture(),
+      roughness: 0.94,
     }),
   );
   ground.rotation.x = -Math.PI / 2;
   ground.position.set(150, -0.35, -35);
   ground.receiveShadow = true;
   scene.add(ground);
+
+  const seawallCap = new THREE.Mesh(
+    new THREE.RingGeometry(365, 372, 56),
+    new THREE.MeshStandardMaterial({
+      color: 0x767a88,
+      roughness: 0.8,
+    }),
+  );
+  seawallCap.rotation.x = -Math.PI / 2;
+  seawallCap.position.set(150, -0.24, -35);
+  scene.add(seawallCap);
 
   const seawall = new THREE.Mesh(
     new THREE.CylinderGeometry(369, 374, 2.8, 56, 1, true),
@@ -304,5 +412,6 @@ export function createEnvironment(scene) {
 
   scene.add(createCoastalMountainRange());
   scene.add(createHarborSilhouette());
+  scene.add(createInfieldTerrainKnolls());
   scene.add(createCoastalTrees());
 }
