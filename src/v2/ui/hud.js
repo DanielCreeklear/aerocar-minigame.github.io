@@ -89,6 +89,14 @@ export function createHud({ track, onRematch, onEventSound }) {
   let deltaTimer = 0;
   let apexSoundPlayed = false;
   let debugVisible = false;
+  let curveHoldTimer = 0;
+  let lastCurveSeverity = "mild";
+  let lastCurveLabel = "";
+  let driftAccum = 0;
+  let driftHoldTimer = 0;
+  let offTrackAccum = 0;
+  let slipstreamAccum = 0;
+  let overtakeAccum = 0;
 
   function onRematchClick() {
     showingResults = false;
@@ -141,6 +149,7 @@ export function createHud({ track, onRematch, onEventSound }) {
 
     if (car.isHarvesting) ersTagEl.textContent = "ERS REGEN";
     else if (car.isBoosting) ersTagEl.textContent = car.overtakeReady ? "OVERTAKE!" : "ERS BOOST";
+    else if (car.overtakeReady) ersTagEl.textContent = `OVERTAKE · ${pct}%`;
     else ersTagEl.textContent = `ERS ${pct}%`;
   }
 
@@ -187,7 +196,6 @@ export function createHud({ track, onRematch, onEventSound }) {
 
     posDeltaEl.textContent = deltaBannerText;
     posDeltaEl.classList.toggle("lost", deltaBannerLost);
-    posDeltaEl.classList.toggle("visible", deltaTimer > 0);
   }
 
   function updateTimingAndSpeed(race, p, rank, totalCars, nowMs) {
@@ -222,10 +230,10 @@ export function createHud({ track, onRematch, onEventSound }) {
     return kmh;
   }
 
-  function updateCurveIndicator(race, p) {
+  function updateCurveIndicator(race, p, dt) {
     if (!curveWarnEl) return;
-    const speedScale = Math.max(0.75, Math.min(1.5, p.speed / 60));
-    const distances = [32, 62, 96, 132];
+    const speedScale = Math.max(0.75, Math.min(1.45, p.speed / 60));
+    const distances = [36, 68, 104, 138];
     let peakCurv = 0;
     for (const d of distances) {
       const sample = sampleTrackAtS(race.track, p.s + d * speedScale);
@@ -235,26 +243,35 @@ export function createHud({ track, onRematch, onEventSound }) {
     }
 
     const absCurv = Math.abs(peakCurv);
-    curveWarnEl.className = "curve-warn";
-    if (absCurv < 0.0042 || p.speed < 18) return;
-
-    const isRight = peakCurv > 0;
-    const arrow = isRight ? "▶" : "◀";
-    let severity = "mild";
-    let label = arrow;
-    if (absCurv >= 0.0115) {
-      severity = "hard";
-      label = isRight ? `FREIO ${arrow}${arrow}${arrow}` : `${arrow}${arrow}${arrow} FREIO`;
-    } else if (absCurv >= 0.0074) {
-      severity = "medium";
-      label = `${arrow}${arrow}`;
+    if (absCurv >= 0.0062 && p.speed >= 22) {
+      const isRight = peakCurv > 0;
+      const arrow = isRight ? "▶" : "◀";
+      let severity = "mild";
+      let label = arrow;
+      if (absCurv >= 0.0115) {
+        severity = "hard";
+        label = isRight ? `FREIO ${arrow}${arrow}${arrow}` : `${arrow}${arrow}${arrow} FREIO`;
+      } else if (absCurv >= 0.008) {
+        severity = "medium";
+        label = `${arrow}${arrow}`;
+      }
+      lastCurveSeverity = severity;
+      lastCurveLabel = label;
+      curveHoldTimer = 0.36;
+    } else {
+      curveHoldTimer = Math.max(0, curveHoldTimer - dt);
     }
 
-    curveWarnEl.textContent = label;
-    curveWarnEl.classList.add("visible", severity);
+    const showCurve = curveHoldTimer > 0 && p.speed >= 14;
+    if (lastCurveLabel && curveWarnEl.textContent !== lastCurveLabel) {
+      curveWarnEl.textContent = lastCurveLabel;
+    }
+    curveWarnEl.classList.toggle("visible", showCurve);
+    curveWarnEl.classList.toggle("medium", lastCurveSeverity === "medium");
+    curveWarnEl.classList.toggle("hard", lastCurveSeverity === "hard");
   }
 
-  function updateBannersAndWarnings(race, p, kmh, perfInfo) {
+  function updateBannersAndWarnings(race, p, kmh, perfInfo, dt) {
     const isModeX = p.aeroMode === "X";
     aeroEl.textContent = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
     aeroEl.classList.toggle("mode-x", isModeX);
@@ -266,20 +283,10 @@ export function createHud({ track, onRematch, onEventSound }) {
 
     const displaySector = p.lap === 0 ? 1 : p.sector;
     sectorEl.textContent = SECTOR_NAMES[displaySector] || "AURORA";
-    updateCurveIndicator(race, p);
+    updateCurveIndicator(race, p, dt);
     if (debugEl) {
       debugEl.classList.toggle("hidden", !debugVisible);
       debugEl.textContent = perfInfo;
-    }
-
-    if (splitEl) {
-      const showSplit = race.sectorBannerTimer > 0 && race.lastSectorSplit;
-      splitEl.className = "status-tag split";
-      if (showSplit) {
-        const sp = race.lastSectorSplit;
-        splitEl.classList.add("visible", sp.badge);
-        splitEl.textContent = `S${sp.sector}  ${formatSectorDelta(sp.time, sp.delta)}`;
-      }
     }
 
     if (p.apexXFlashTimer > 0 && !apexSoundPlayed) {
@@ -289,17 +296,56 @@ export function createHud({ track, onRematch, onEventSound }) {
       apexSoundPlayed = false;
     }
 
-    finalLapEl?.classList.toggle("visible", finalLapTimer > 0);
-    apexXEl?.classList.toggle("visible", p.apexXFlashTimer > 0);
-    driftEl?.classList.toggle("visible", Boolean(p.isDrifting));
-    nearMissEl?.classList.toggle("visible", (p.nearMissTimer || 0) > 0);
-    overtakeEl?.classList.toggle("visible", p.overtakeReady && !p.isBoosting);
-    slipstreamEl.classList.toggle("visible", p.slipstreamActive);
-
+    // Debounce noisy per-frame states so callouts glide in smoothly instead of flickering.
     const offTrack = p.surfaceType === "runoff";
-    const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
+    offTrackAccum = offTrack ? offTrackAccum + dt : 0;
+    driftAccum = p.isDrifting ? driftAccum + dt : 0;
+    if (driftAccum >= 0.22) {
+      driftHoldTimer = 0.65;
+    } else {
+      driftHoldTimer = Math.max(0, driftHoldTimer - dt);
+    }
+    slipstreamAccum = p.slipstreamActive ? slipstreamAccum + dt : 0;
+    overtakeAccum = p.overtakeReady && !p.isBoosting ? overtakeAccum + dt : 0;
+
+    const showSplit = Boolean(race.sectorBannerTimer > 0 && race.lastSectorSplit);
+    if (splitEl && showSplit) {
+      const sp = race.lastSectorSplit;
+      splitEl.classList.remove("purple", "gold", "red");
+      splitEl.classList.add(sp.badge);
+      splitEl.textContent = `S${sp.sector}  ${formatSectorDelta(sp.time, sp.delta)}`;
+    }
+
     surfaceWarnEl.textContent = "FORA DA PISTA";
-    surfaceWarnEl.classList.toggle("visible", offTrack);
+
+    // Single-slot priority feed: show at most ONE center callout at a time for a calm, uncluttered HUD.
+    let activeTag = null;
+    if (finalLapTimer > 0) activeTag = finalLapEl;
+    else if (offTrackAccum >= 0.18) activeTag = surfaceWarnEl;
+    else if (p.apexXFlashTimer > 0) activeTag = apexXEl;
+    else if (deltaTimer > 0) activeTag = posDeltaEl;
+    else if ((p.nearMissTimer || 0) > 0) activeTag = nearMissEl;
+    else if (showSplit) activeTag = splitEl;
+    else if (driftHoldTimer > 0) activeTag = driftEl;
+    else if (overtakeAccum >= 0.3) activeTag = overtakeEl;
+    else if (slipstreamAccum >= 0.25) activeTag = slipstreamEl;
+
+    const allTags = [
+      finalLapEl,
+      surfaceWarnEl,
+      apexXEl,
+      posDeltaEl,
+      nearMissEl,
+      splitEl,
+      driftEl,
+      overtakeEl,
+      slipstreamEl,
+    ];
+    for (const tag of allTags) {
+      tag?.classList.toggle("visible", tag === activeTag);
+    }
+
+    const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
     gripVignetteEl.classList.toggle("active", offTrack || hitActive);
     speedLinesEl?.classList.toggle("active", p.isBoosting || kmh > 265);
   }
@@ -319,7 +365,7 @@ export function createHud({ track, onRematch, onEventSound }) {
 
     updateRankAndEvents(race, p, rank, dt);
     const kmh = updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
-    updateBannersAndWarnings(race, p, kmh, perfInfo);
+    updateBannersAndWarnings(race, p, kmh, perfInfo, dt);
     updateProximity(race);
     minimap.draw(race.cars);
 
@@ -370,6 +416,12 @@ export function createHud({ track, onRematch, onEventSound }) {
     posDrumTimer = 0;
     deltaTimer = 0;
     apexSoundPlayed = false;
+    curveHoldTimer = 0;
+    driftAccum = 0;
+    driftHoldTimer = 0;
+    offTrackAccum = 0;
+    slipstreamAccum = 0;
+    overtakeAccum = 0;
   }
 
   function toggleDebug() {

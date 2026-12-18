@@ -253,24 +253,37 @@ body {
 }
 
 .curve-warn {
-  display: none;
   margin-top: 2px;
+  min-height: 30px;
   padding: 2px 14px;
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 700;
   font-style: italic;
   letter-spacing: 0.14em;
-  line-height: 1.1;
+  line-height: 1.15;
   background: rgba(16, 18, 24, 0.72);
   border-left: 4px solid var(--rrt4-ivory);
   border-right: 4px solid var(--rrt4-ivory);
   color: var(--rrt4-ivory);
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95);
   box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.92);
+  transition:
+    opacity 0.24s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.24s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+  will-change: opacity, transform;
 }
 
 .curve-warn.visible {
-  display: block;
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0) scale(1);
 }
 
 .curve-warn.medium {
@@ -282,15 +295,15 @@ body {
   background: rgba(229, 34, 34, 0.9);
   color: #ffffff;
   border-color: var(--rrt4-gold);
-  animation: curve-pulse 0.42s ease-in-out infinite alternate;
+  animation: curve-pulse 0.55s ease-in-out infinite alternate;
 }
 
 @keyframes curve-pulse {
   from {
-    transform: scale(1);
+    transform: translateY(0) scale(1);
   }
   to {
-    transform: scale(1.07);
+    transform: translateY(0) scale(1.05);
   }
 }
 
@@ -303,23 +316,36 @@ body {
 }
 
 .status-pills {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  justify-content: center;
+  position: relative;
+  height: 28px;
+  min-width: 240px;
+  pointer-events: none;
 }
 
 .status-tag {
-  padding: 2px 10px;
+  position: absolute;
+  left: 50%;
+  top: 0;
+  white-space: nowrap;
+  padding: 3px 12px;
   font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.12em;
   box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -8px) scale(0.92);
+  transition:
+    opacity 0.22s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.22s ease;
+  will-change: opacity, transform;
 }
 
 .status-tag.visible {
-  display: block;
+  opacity: 1;
+  visibility: visible;
+  transform: translate(-50%, 0) scale(1);
 }
 
 .status-tag.gold {
