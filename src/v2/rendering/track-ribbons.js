@@ -14,33 +14,33 @@ function createAsphaltMaps() {
   rough.height = size;
   const rCtx = rough.getContext("2d");
 
-  // Uniform clean F1 circuit tarmac (zero highway centerline, zero coarse TV-static specks)
-  ctx.fillStyle = "#2b303a";
+  // Deep motorsport slate-charcoal tarmac so track pops cleanly against concrete aprons
+  ctx.fillStyle = "#1d222b";
   ctx.fillRect(0, 0, size, size);
 
   // Roughness base: matte mineral asphalt (225/255 ~ 0.88 roughness)
   rCtx.fillStyle = "rgb(224, 224, 224)";
   rCtx.fillRect(0, 0, size, size);
 
-  // Continuous paving lane longitudinal subtle bands (paving machine pass width)
+  // Subtle paving machine pass variation
   const laneGrad = ctx.createLinearGradient(0, 0, size, 0);
-  laneGrad.addColorStop(0.0, "#292d37");
-  laneGrad.addColorStop(0.32, "#2c313b");
-  laneGrad.addColorStop(0.335, "#252932");
-  laneGrad.addColorStop(0.345, "#2c313b");
-  laneGrad.addColorStop(0.66, "#2c313b");
-  laneGrad.addColorStop(0.67, "#252932");
-  laneGrad.addColorStop(0.68, "#2b303a");
-  laneGrad.addColorStop(1.0, "#292d37");
+  laneGrad.addColorStop(0.0, "#1b2029");
+  laneGrad.addColorStop(0.32, "#1f242e");
+  laneGrad.addColorStop(0.335, "#191d26");
+  laneGrad.addColorStop(0.345, "#1f242e");
+  laneGrad.addColorStop(0.66, "#1f242e");
+  laneGrad.addColorStop(0.67, "#191d26");
+  laneGrad.addColorStop(0.68, "#1e232c");
+  laneGrad.addColorStop(1.0, "#1b2029");
   ctx.fillStyle = laneGrad;
   ctx.fillRect(0, 0, size, size);
 
   // Graduated rubbered-in racing groove (darker matte-sheen path, no discrete highway stripes)
   for (const cx of [168, 344]) {
     const groove = ctx.createLinearGradient(cx - 72, 0, cx + 72, 0);
-    groove.addColorStop(0, "rgba(18, 21, 28, 0)");
-    groove.addColorStop(0.5, "rgba(18, 21, 28, 0.22)");
-    groove.addColorStop(1, "rgba(18, 21, 28, 0)");
+    groove.addColorStop(0, "rgba(10, 12, 17, 0)");
+    groove.addColorStop(0.5, "rgba(10, 12, 17, 0.3)");
+    groove.addColorStop(1, "rgba(10, 12, 17, 0)");
     ctx.fillStyle = groove;
     ctx.fillRect(cx - 72, 0, 144, size);
 
@@ -61,8 +61,8 @@ function createAsphaltMaps() {
   for (let i = 0; i < 14000; i++) {
     const x = rand() * size;
     const y = rand() * size;
-    const shade = 40 + Math.floor(rand() * 10);
-    ctx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade + 10}, 0.28)`;
+    const shade = 26 + Math.floor(rand() * 10);
+    ctx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade + 9}, 0.28)`;
     ctx.fillRect(x, y, 1, 1);
 
     const rVal = 205 + Math.floor(rand() * 32);
@@ -137,17 +137,17 @@ function createGravelTexture() {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#4d5563";
+  ctx.fillStyle = "#5c6574";
   ctx.fillRect(0, 0, 256, 256);
 
-  // Smooth brushed concrete runoff apron without high-contrast polka dots or grid crosses
+  // Smooth brushed concrete runoff apron contrasting clearly against dark slate asphalt
   let seed = 8821;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
   for (let i = 0; i < 2400; i++) {
-    const shade = 75 + Math.floor(rand() * 10);
+    const shade = 86 + Math.floor(rand() * 12);
     ctx.fillStyle = `rgba(${shade}, ${shade + 6}, ${shade + 14}, 0.24)`;
     ctx.fillRect(rand() * 256, rand() * 256, 1, 2);
   }

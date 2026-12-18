@@ -42,6 +42,36 @@ function addInstancedCollection(group, geometry, material, transforms) {
   group.add(mesh);
 }
 
+function createCrowdTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#262934";
+  ctx.fillRect(0, 0, 256, 128);
+
+  const colors = ["#e52222", "#ffb808", "#f3eedc", "#3b65b0", "#ed8956", "#3d4252"];
+  let seed = 5501;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let row = 8; row < 120; row += 10) {
+    ctx.fillStyle = "#1a1c24";
+    ctx.fillRect(0, row + 6, 256, 3);
+    for (let col = 6; col < 252; col += 7) {
+      if (col % 64 < 6) continue; // concrete stair aisle
+      ctx.fillStyle = colors[Math.floor(rand() * colors.length)];
+      ctx.fillRect(col, row, 4, 5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(3, 1);
+  return tex;
+}
+
 function addStartGantryAndGrandstand(group, track) {
   const start = sampleTrackAtS(track, 0);
   const yaw = Math.atan2(start.tangent.x, -start.tangent.z);
@@ -83,42 +113,116 @@ function addStartGantryAndGrandstand(group, track) {
   }
   group.add(gantry);
 
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x333540, roughness: 0.78 });
-  const tierSeatMat = new THREE.MeshStandardMaterial({
-    color: RRT4_PALETTE.RACING_RED,
-    roughness: 0.68,
+  // Sloped stadium grandstands with crowd texture, press glass box, and truss roof ribs
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x2c303b, roughness: 0.78 });
+  const crowdMat = new THREE.MeshStandardMaterial({ map: createCrowdTexture(), roughness: 0.82 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x628ec4,
+    roughness: 0.15,
+    metalness: 0.7,
   });
   const roofMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.45 });
+  const fasciaMat = new THREE.MeshBasicMaterial({
+    map: createCanvasLabelTexture(
+      "AURORA COAST CIRCUIT · GRANDSTAND",
+      "#f3eedc",
+      "#ffb808",
+      24,
+      512,
+    ),
+  });
+
   for (const offsetS of [-45, 35, 115]) {
     const s = sampleTrackAtS(track, offsetS);
     const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
     const stand = new THREE.Group();
-    stand.position.set(s.position.x - s.right.x * 19, s.position.y, s.position.z - s.right.z * 19);
+    stand.position.set(
+      s.position.x - s.right.x * 19.5,
+      s.position.y,
+      s.position.z - s.right.z * 19.5,
+    );
     stand.rotation.y = -syaw;
 
-    const baseWall = new THREE.Mesh(new THREE.BoxGeometry(10, 1.5, 54), darkMat);
-    baseWall.position.set(0, 0.75, 0);
-    stand.add(baseWall);
+    const baseWall = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.4, 54), standMat);
+    baseWall.position.set(0.4, 0.7, 0);
+    const slopedBowl = new THREE.Mesh(new THREE.PlaneGeometry(52, 8.6), crowdMat);
+    slopedBowl.rotation.order = "YXZ";
+    slopedBowl.rotation.y = Math.PI / 2;
+    slopedBowl.rotation.x = -0.95;
+    slopedBowl.position.set(-0.2, 3.3, 0);
 
-    for (let t = 0; t < 4; t++) {
-      const tier = new THREE.Mesh(
-        new THREE.BoxGeometry(2.3, 1.1 + t * 1.1, 52),
-        t % 2 === 0 ? standMat : tierSeatMat,
-      );
-      tier.position.set(3.2 - t * 2.1, 1.5 + t * 0.55, 0);
-      stand.add(tier);
-    }
-
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.35, 54), roofMat);
-    roof.position.set(0.8, 7.6, 0);
+    const pressBox = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 48), glassMat);
+    pressBox.position.set(-3.4, 6.0, 0);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.28, 54), roofMat);
+    roof.position.set(0.9, 7.65, 0);
     roof.rotation.z = -0.14;
-    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.8, 0.4), darkMat);
-    postL.position.set(-4.2, 4.0, -24);
-    const postR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.8, 0.4), darkMat);
-    postR.position.set(-4.2, 4.0, 24);
-    stand.add(roof, postL, postR);
+    const fascia = new THREE.Mesh(new THREE.PlaneGeometry(52, 0.85), fasciaMat);
+    fascia.rotation.y = Math.PI / 2;
+    fascia.position.set(6.45, 6.82, 0);
+
+    stand.add(baseWall, slopedBowl, pressBox, roof, fascia);
+    for (const pz of [-24, -8, 8, 24]) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.22, 0.35), darkMat);
+      rib.position.set(0.8, 7.42, pz);
+      rib.rotation.z = -0.14;
+      const rearCol = new THREE.Mesh(new THREE.BoxGeometry(0.42, 7.4, 0.42), darkMat);
+      rearCol.position.set(-4.3, 3.7, pz);
+      stand.add(rib, rearCol);
+    }
     group.add(stand);
   }
+
+  // Opposite-side Pit Lane Garages + Race Control Tower for authentic circuit symmetry
+  const pitMat = new THREE.MeshStandardMaterial({ color: 0x353946, roughness: 0.72 });
+  const doorMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.55 });
+  const pitFascia = new THREE.MeshBasicMaterial({
+    map: createCanvasLabelTexture("PIT COMPLEX · SECTOR 26", "#ffb808", "#e52222", 26, 512),
+  });
+  for (const pitS of [-32, 32]) {
+    const ps = sampleTrackAtS(track, pitS);
+    const pyaw = Math.atan2(ps.tangent.x, -ps.tangent.z);
+    const pit = new THREE.Group();
+    pit.position.set(
+      ps.position.x + ps.right.x * 19,
+      ps.position.y,
+      ps.position.z + ps.right.z * 19,
+    );
+    pit.rotation.y = -pyaw;
+
+    const mainHall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.6, 52), pitMat);
+    mainHall.position.set(0, 2.3, 0);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 52), roofMat);
+    canopy.position.set(-4.4, 4.2, 0);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(50, 0.8), pitFascia);
+    sign.rotation.y = -Math.PI / 2;
+    sign.position.set(-6.52, 4.2, 0);
+    pit.add(mainHall, canopy, sign);
+
+    for (let bay = -20; bay <= 20; bay += 10) {
+      const door = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.9, 6.4), doorMat);
+      door.position.set(-4.3, 1.45, bay);
+      pit.add(door);
+    }
+    group.add(pit);
+  }
+
+  const tcS = sampleTrackAtS(track, 6);
+  const tcYaw = Math.atan2(tcS.tangent.x, -tcS.tangent.z);
+  const tower = new THREE.Group();
+  tower.position.set(
+    tcS.position.x + tcS.right.x * 18.5,
+    tcS.position.y,
+    tcS.position.z + tcS.right.z * 18.5,
+  );
+  tower.rotation.y = -tcYaw;
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 13.5, 3.4), darkMat);
+  shaft.position.set(0, 6.75, 0);
+  const pod = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 5.6), glassMat);
+  pod.position.set(0, 12.2, 0);
+  const podCap = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.4, 6.0), goldMat);
+  podCap.position.set(0, 13.6, 0);
+  tower.add(shaft, pod, podCap);
+  group.add(tower);
 
   return startLights;
 }
@@ -249,24 +353,76 @@ function findBrakingApexes(samples) {
   return apexes;
 }
 
+function addSectorPortals(group, track) {
+  const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.55 });
+  const sectorGates = [
+    { sector: 2, label: "S2 · SUNSET BRIDGE", bar: "#ffb808" },
+    { sector: 3, label: "S3 · HARBOR DISTRICT", bar: "#e52222" },
+  ];
+
+  for (const gate of sectorGates) {
+    const sample = track.samples.find((s) => s.sector === gate.sector);
+    if (!sample) continue;
+    const yaw = Math.atan2(sample.tangent.x, -sample.tangent.z);
+    const portal = new THREE.Group();
+    portal.position.set(sample.position.x, sample.position.y, sample.position.z);
+    portal.rotation.y = -yaw;
+
+    const span = sample.width + 3.2;
+    const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 0.45), darkMat);
+    mastL.position.set(-span * 0.5, 2.7, 0);
+    const mastR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 0.45), darkMat);
+    mastR.position.set(span * 0.5, 2.7, 0);
+    const signBoard = new THREE.Mesh(
+      new THREE.BoxGeometry(span + 0.6, 0.95, 0.35),
+      new THREE.MeshBasicMaterial({
+        map: createCanvasLabelTexture(gate.label, "#f3eedc", gate.bar, 32, 512),
+      }),
+    );
+    signBoard.position.set(0, 5.35, 0);
+    portal.add(mastL, mastR, signBoard);
+    group.add(portal);
+  }
+}
+
 function addTracksideFurniture(group, track) {
-  const postTransforms = [];
+  const mastTransforms = [];
+  const armTransforms = [];
+  const lampTransforms = [];
   const chevronR = [];
   const chevronL = [];
 
   for (let i = 0; i < track.samples.length; i++) {
     const s = track.samples[i];
     const yaw = Math.atan2(s.tangent.x, -s.tangent.z);
-    if (i % 12 === 0) {
+    if (i % 14 === 0 && s.surface !== "tunnel") {
       for (const side of [-1, 1]) {
         const offset =
           side < 0
-            ? -(s.width * 0.5 + 1.4 + s.runoffLeft + 0.6)
-            : s.width * 0.5 + 1.4 + s.runoffRight + 0.6;
-        postTransforms.push({
-          x: s.position.x + s.right.x * offset,
-          y: s.position.y + 1.6,
-          z: s.position.z + s.right.z * offset,
+            ? -(s.width * 0.5 + 1.4 + s.runoffLeft + 0.75)
+            : s.width * 0.5 + 1.4 + s.runoffRight + 0.75;
+        const baseX = s.position.x + s.right.x * offset;
+        const baseY = s.position.y;
+        const baseZ = s.position.z + s.right.z * offset;
+        const inward = -side;
+
+        mastTransforms.push({
+          x: baseX,
+          y: baseY + 2.4,
+          z: baseZ,
+          ry: -yaw,
+        });
+        armTransforms.push({
+          x: baseX + s.right.x * (inward * 0.85),
+          y: baseY + 4.85,
+          z: baseZ + s.right.z * (inward * 0.85),
+          ry: -yaw,
+          rz: side * 0.16,
+        });
+        lampTransforms.push({
+          x: baseX + s.right.x * (inward * 1.55),
+          y: baseY + 4.92,
+          z: baseZ + s.right.z * (inward * 1.55),
           ry: -yaw,
         });
       }
@@ -288,14 +444,22 @@ function addTracksideFurniture(group, track) {
     }
   }
 
-  addInstancedCollection(
-    group,
-    new THREE.BoxGeometry(0.22, 3.2, 0.22),
-    new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.5 }),
-    postTransforms,
-  );
+  const poleMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.GRAPHITE,
+    roughness: 0.45,
+    metalness: 0.4,
+  });
+  const lampMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.IVORY,
+    emissive: 0xffc878,
+    emissiveIntensity: 1.55,
+  });
+  addInstancedCollection(group, new THREE.BoxGeometry(0.18, 4.8, 0.18), poleMat, mastTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(1.85, 0.14, 0.14), poleMat, armTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(0.62, 0.1, 0.34), lampMat, lampTransforms);
 
   const boardGeo = new THREE.BoxGeometry(2.0, 1.0, 0.15);
+  const boardPostGeo = new THREE.BoxGeometry(0.12, 1.8, 0.12);
   const boardMats = {
     150: new THREE.MeshBasicMaterial({ map: createCanvasLabelTexture("150") }),
     100: new THREE.MeshBasicMaterial({ map: createCanvasLabelTexture("100") }),
@@ -309,13 +473,16 @@ function addTracksideFurniture(group, track) {
       const s = sampleTrackAtS(track, apexS - dist);
       const board = new THREE.Mesh(boardGeo, boardMats[dist]);
       const sideOffset = entrySide * (s.width * 0.5 + 1.4 + s.runoffRight + 0.5);
-      board.position.set(
-        s.position.x + s.right.x * sideOffset,
-        s.position.y + 1.8,
-        s.position.z + s.right.z * sideOffset,
-      );
-      board.rotation.y = -Math.atan2(s.tangent.x, -s.tangent.z);
-      group.add(board);
+      const bx = s.position.x + s.right.x * sideOffset;
+      const bz = s.position.z + s.right.z * sideOffset;
+      const bYaw = -Math.atan2(s.tangent.x, -s.tangent.z);
+      board.position.set(bx, s.position.y + 1.85, bz);
+      board.rotation.y = bYaw;
+
+      const post = new THREE.Mesh(boardPostGeo, poleMat);
+      post.position.set(bx, s.position.y + 0.9, bz);
+      post.rotation.y = bYaw;
+      group.add(board, post);
     }
     for (let dBack = 12; dBack <= 115; dBack += 4) {
       const s = sampleTrackAtS(track, apexS - dBack);
@@ -366,6 +533,7 @@ export function createCircuitMesh(track) {
   addTrackSurfaceRibbons(group, track);
   const startLights = addStartGantryAndGrandstand(group, track);
   addBridgeAndTunnelStructures(group, track);
+  addSectorPortals(group, track);
   addTracksideFurniture(group, track);
 
   return { group, startLights };

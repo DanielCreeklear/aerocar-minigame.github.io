@@ -147,19 +147,20 @@ export function createRace({
     const team = rivalTeams[slot];
     const startS = track.length - 18 - (totalCars - 1 - slot) * 9;
     const startD = slot % 2 === 0 ? -2.4 : 2.4;
-    cars.push(
-      createVehicleState({
-        id: `rival-${team.id}`,
-        name: team.name,
-        number: team.number,
-        teamId: team.id,
-        isPlayer: false,
-        track,
-        startS,
-        startD,
-        personality: team.personality,
-      }),
-    );
+    const laneSign = slot % 2 === 0 ? -1 : 1;
+    const car = createVehicleState({
+      id: `rival-${team.id}`,
+      name: team.name,
+      number: team.number,
+      teamId: team.id,
+      isPlayer: false,
+      track,
+      startS,
+      startD,
+      personality: team.personality,
+    });
+    car.laneBias = laneSign * (2.2 + (slot % 3) * 0.55);
+    cars.push(car);
   }
 
   const playerStartS = track.length - 18;
