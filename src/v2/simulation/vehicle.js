@@ -39,6 +39,10 @@ export function createVehicleState({
     y: spawn.y,
     z: spawn.z,
     yaw: spawn.yaw,
+    prevX: spawn.x,
+    prevY: spawn.y,
+    prevZ: spawn.z,
+    prevYaw: spawn.yaw,
     vx: 0,
     vz: 0,
     speed: 0,
@@ -48,6 +52,9 @@ export function createVehicleState({
     pitch: 0,
     roll: 0,
     wheelSpin: 0,
+    prevPitch: 0,
+    prevRoll: 0,
+    prevWheelSpin: 0,
     gear: 1,
     rpmRatio: 0.2,
     downshiftPopTimer: 0,
@@ -177,6 +184,14 @@ function updateLapProgress(car, track, newS, raceTime) {
 }
 
 export function stepVehicle(car, input, track, dt, raceTime) {
+  car.prevX = car.x;
+  car.prevY = car.y;
+  car.prevZ = car.z;
+  car.prevYaw = car.yaw;
+  car.prevPitch = car.pitch;
+  car.prevRoll = car.roll;
+  car.prevWheelSpin = car.wheelSpin;
+
   car.wallHitTimer = Math.max(0, car.wallHitTimer - dt);
   car.carHitTimer = Math.max(0, car.carHitTimer - dt);
   car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);

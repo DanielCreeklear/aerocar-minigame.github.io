@@ -1,10 +1,66 @@
 import * as THREE from "three";
 
+function catmullRomScalar(p0, p1, p2, p3, t) {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
+/**
+ * Densifies control cross-section stations using Catmull-Rom splines
+ * so monocoques, noses, and sidepods flow continuously without faceted steps.
+ */
+export function subdivideHullStations(controlStations, stepsPerSpan = 3) {
+  if (controlStations.length < 2 || stepsPerSpan <= 1) return controlStations;
+  const n = controlStations.length;
+  const out = [];
+
+  for (let i = 0; i < n - 1; i++) {
+    const s0 = controlStations[Math.max(0, i - 1)];
+    const s1 = controlStations[i];
+    const s2 = controlStations[i + 1];
+    const s3 = controlStations[Math.min(n - 1, i + 2)];
+    const subCount = i === n - 2 ? stepsPerSpan : stepsPerSpan - 1;
+
+    for (let k = 0; k <= subCount; k++) {
+      const t = k / stepsPerSpan;
+      out.push({
+        z: catmullRomScalar(s0.z, s1.z, s2.z, s3.z, t),
+        halfW: Math.max(0.015, catmullRomScalar(s0.halfW, s1.halfW, s2.halfW, s3.halfW, t)),
+        topY: catmullRomScalar(s0.topY, s1.topY, s2.topY, s3.topY, t),
+        chineY: catmullRomScalar(s0.chineY, s1.chineY, s2.chineY, s3.chineY, t),
+        bottomY: catmullRomScalar(s0.bottomY, s1.bottomY, s2.bottomY, s3.bottomY, t),
+        offsetX: catmullRomScalar(
+          s0.offsetX ?? 0,
+          s1.offsetX ?? 0,
+          s2.offsetX ?? 0,
+          s3.offsetX ?? 0,
+          t,
+        ),
+        crownExp: catmullRomScalar(
+          s0.crownExp ?? 0.72,
+          s1.crownExp ?? 0.72,
+          s2.crownExp ?? 0.72,
+          s3.crownExp ?? 0.72,
+          t,
+        ),
+      });
+    }
+  }
+  return out;
+}
+
 /**
  * Builds a smooth lofted 3D hull from longitudinal cross-section stations.
- * Each station: { z, halfW, topY, bottomY, chineY, offsetX }
+ * Each station: { z, halfW, topY, bottomY, chineY, offsetX, crownExp }
  */
-export function createLoftedHullGeometry(stations, radialSegments = 14) {
+export function createLoftedHullGeometry(stations, radialSegments = 18) {
   const positions = [];
   const uvs = [];
   const indices = [];
@@ -14,6 +70,7 @@ export function createLoftedHullGeometry(stations, radialSegments = 14) {
     const st = stations[sIdx];
     const v = sIdx / Math.max(1, stations.length - 1);
     const ox = st.offsetX ?? 0;
+    const crownExp = st.crownExp ?? 0.72;
 
     for (let r = 0; r <= radialSegments; r++) {
       const u = r / radialSegments;
@@ -21,13 +78,13 @@ export function createLoftedHullGeometry(stations, radialSegments = 14) {
       const cosT = Math.cos(theta);
       const sinT = Math.sin(theta);
 
-      const x = ox + Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.78) * st.halfW;
+      const x = ox + Math.sign(cosT) * Math.pow(Math.abs(cosT), 0.76) * st.halfW;
       let y;
       if (sinT >= 0) {
-        const crown = Math.pow(sinT, 0.75);
+        const crown = Math.pow(sinT, crownExp);
         y = st.chineY + (st.topY - st.chineY) * crown;
       } else {
-        const belly = Math.pow(-sinT, 0.65);
+        const belly = Math.pow(-sinT, 0.58);
         y = st.chineY - (st.chineY - st.bottomY) * belly;
       }
 
@@ -55,22 +112,79 @@ export function createLoftedHullGeometry(stations, radialSegments = 14) {
 }
 
 /**
+ * Lofts a swept, cambered aerodynamic wing foil across lateral span stations.
+ * Each section: { x, y, z, chord, thickness, camber }
+ */
+export function createLoftedWingGeometry(sections, chordSegments = 10) {
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const ringPts = chordSegments * 2 + 1;
+
+  for (let sIdx = 0; sIdx < sections.length; sIdx++) {
+    const sec = sections[sIdx];
+    const uSpan = sIdx / Math.max(1, sections.length - 1);
+    const camber = sec.camber ?? 0.025;
+
+    for (let k = 0; k < ringPts; k++) {
+      const closedT = k / (ringPts - 1);
+      const isBottom = closedT > 0.5;
+      const chordT = isBottom ? (1 - closedT) * 2 : closedT * 2;
+
+      const thickness = sec.thickness * Math.sin(Math.pow(chordT, 0.65) * Math.PI);
+      const meanY = camber * Math.sin(chordT * Math.PI);
+      const localY = isBottom ? meanY - thickness * 0.35 : meanY + thickness * 0.65;
+      const localZ = (chordT - 0.5) * sec.chord;
+
+      positions.push(sec.x, sec.y + localY, sec.z + localZ);
+      uvs.push(uSpan, chordT);
+    }
+  }
+
+  for (let sIdx = 0; sIdx < sections.length - 1; sIdx++) {
+    for (let k = 0; k < ringPts - 1; k++) {
+      const a = sIdx * ringPts + k;
+      const b = a + ringPts;
+      const c = b + 1;
+      const d = a + 1;
+      indices.push(a, d, b, b, d, c);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a sleek tubular teardrop Formula Halo following a smooth 3D spline.
+ */
+export function createCurvedHaloGeometry(points, tubularSegments = 24, radius = 0.03) {
+  const vectors = points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
+  const curve = new THREE.CatmullRomCurve3(vectors);
+  return new THREE.TubeGeometry(curve, tubularSegments, radius, 8, false);
+}
+
+/**
  * Builds a realistic Formula tire with rounded shoulders and concave rim recess via LatheGeometry.
  */
-export function createSculptedTireGeometry(radius, width, radialSegments = 22) {
+export function createSculptedTireGeometry(radius, width, radialSegments = 24) {
   const halfW = width * 0.5;
-  const shoulder = radius * 0.92;
-  const rimR = radius * 0.58;
+  const shoulder = radius * 0.91;
+  const rimR = radius * 0.56;
 
   const pts = [
-    new THREE.Vector2(rimR, -halfW * 0.88),
+    new THREE.Vector2(rimR, -halfW * 0.86),
     new THREE.Vector2(shoulder * 0.94, -halfW),
     new THREE.Vector2(radius * 0.985, -halfW * 0.82),
     new THREE.Vector2(radius, -halfW * 0.45),
     new THREE.Vector2(radius, halfW * 0.45),
     new THREE.Vector2(radius * 0.985, halfW * 0.82),
     new THREE.Vector2(shoulder * 0.94, halfW),
-    new THREE.Vector2(rimR, halfW * 0.88),
+    new THREE.Vector2(rimR, halfW * 0.86),
   ];
 
   const geo = new THREE.LatheGeometry(pts, radialSegments);
@@ -79,7 +193,7 @@ export function createSculptedTireGeometry(radius, width, radialSegments = 22) {
   return geo;
 }
 
-export function createExtrudedProfile(points, depth, bevel = 0.025) {
+export function createExtrudedProfile(points, depth, bevel = 0.02) {
   const shape = new THREE.Shape();
   shape.moveTo(points[0][0], points[0][1]);
   for (let i = 1; i < points.length; i++) {
@@ -104,7 +218,7 @@ export function createStrutMesh(from, to, radius, material) {
   const length = diff.length();
   const mid = start.clone().addScaledVector(diff, 0.5);
 
-  const geo = new THREE.CylinderGeometry(radius, radius, length, 6);
+  const geo = new THREE.CylinderGeometry(radius, radius * 0.9, length, 6);
   const mesh = new THREE.Mesh(geo, material);
   mesh.position.copy(mid);
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());

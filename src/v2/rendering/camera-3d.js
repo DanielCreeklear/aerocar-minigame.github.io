@@ -11,6 +11,8 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     currentLookAt: new THREE.Vector3(0, 1, 130),
     currentFov: 58,
     currentRoll: 0,
+    currentLateralLag: 0,
+    currentPitchDip: 0,
     initialized: false,
     menuAngle: 0.55,
     lastPhase: "menu",
@@ -85,7 +87,7 @@ export function updateChaseCamera(
   }
 
   if (camRig.lastPhase === "countdown" && phase === "racing") {
-    camRig.launchKickTimer = 0.36;
+    camRig.launchKickTimer = 0.42;
   }
   camRig.lastPhase = phase;
   camRig.launchKickTimer = Math.max(0, camRig.launchKickTimer - dt);
@@ -97,22 +99,34 @@ export function updateChaseCamera(
   const fwdX = Math.sin(playerCar.yaw);
   const fwdZ = -Math.cos(playerCar.yaw);
 
-  // Blend heading toward actual velocity vector during slides so drift angles read viscerally
+  // Follow actual velocity vector partially so cornering slides & counter-steer read clearly
   const velYaw = playerCar.speed > 6 ? Math.atan2(playerCar.vx, -playerCar.vz) : playerCar.yaw;
   let slipDiff = velYaw - playerCar.yaw;
   while (slipDiff > Math.PI) slipDiff -= Math.PI * 2;
   while (slipDiff < -Math.PI) slipDiff += Math.PI * 2;
-  const inertiaYaw = playerCar.yaw + slipDiff * 0.45;
+  const inertiaYaw = playerCar.yaw + slipDiff * 0.55;
 
-  const aheadSample = sampleTrackAtS(track, playerCar.s + 18 + speedRatio * 12);
+  const aheadSample = sampleTrackAtS(track, playerCar.s + 16 + speedRatio * 12);
   const trackYaw = Math.atan2(aheadSample.tangent.x, -aheadSample.tangent.z);
   let yawDiff = trackYaw - inertiaYaw;
   while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
   while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
 
-  const targetYaw = inertiaYaw + clamp(yawDiff * 0.35, -0.35, 0.35);
+  const targetYaw = inertiaYaw + clamp(yawDiff * 0.25, -0.28, 0.28);
   const camFwdX = Math.sin(targetYaw);
   const camFwdZ = -Math.cos(targetYaw);
+  const camRightX = Math.cos(targetYaw);
+  const camRightZ = Math.sin(targetYaw);
+
+  // RRT4-style lateral camera swing: car shifts slightly across frame on turn-in and slides
+  const desiredLatLag =
+    clamp(-playerCar.steerInput * 0.46 + playerCar.slipAngle * 1.9, -0.82, 0.82) *
+    clamp(speedRatio * 1.25, 0.15, 1.0);
+  camRig.currentLateralLag +=
+    (desiredLatLag - camRig.currentLateralLag) * (1 - Math.exp(-7.5 * dt));
+
+  const desiredDip = playerCar.isBraking ? -0.14 : playerCar.isBoosting ? 0.08 : 0;
+  camRig.currentPitchDip += (desiredDip - camRig.currentPitchDip) * (1 - Math.exp(-9 * dt));
 
   const targetPos = new THREE.Vector3();
   const targetLookAt = new THREE.Vector3();
@@ -125,24 +139,24 @@ export function updateChaseCamera(
     targetLookAt.set(playerCar.x + fwdX * 28, playerCar.y + 0.95, playerCar.z + fwdZ * 28);
   } else {
     const kickOffset =
-      camRig.launchKickTimer > 0 ? Math.sin((camRig.launchKickTimer / 0.36) * Math.PI) * 1.35 : 0;
+      camRig.launchKickTimer > 0 ? Math.sin((camRig.launchKickTimer / 0.42) * Math.PI) * 1.5 : 0;
     const distance =
-      6.2 +
+      5.95 +
       kickOffset +
-      speedRatio * 0.95 -
-      (playerCar.isBraking ? 0.55 : 0) +
-      (playerCar.isBoosting ? 0.45 : 0);
-    const height = 2.35 + speedRatio * 0.15;
+      speedRatio * 0.85 -
+      (playerCar.isBraking ? 0.58 : 0) +
+      (playerCar.isBoosting ? 0.48 : 0);
+    const height = 2.22 + speedRatio * 0.14 + camRig.currentPitchDip;
 
     targetPos.set(
-      playerCar.x - camFwdX * distance,
+      playerCar.x - camFwdX * distance + camRightX * camRig.currentLateralLag,
       playerCar.y + height,
-      playerCar.z - camFwdZ * distance,
+      playerCar.z - camFwdZ * distance + camRightZ * camRig.currentLateralLag,
     );
     targetLookAt.set(
-      playerCar.x + camFwdX * 16 + fwdX * 4,
-      playerCar.y + 0.95,
-      playerCar.z + camFwdZ * 16 + fwdZ * 4,
+      playerCar.x + camFwdX * 14 + fwdX * 4 - camRightX * (camRig.currentLateralLag * 0.35),
+      playerCar.y + 0.92,
+      playerCar.z + camFwdZ * 14 + fwdZ * 4 - camRightZ * (camRig.currentLateralLag * 0.35),
     );
   }
 
@@ -151,29 +165,34 @@ export function updateChaseCamera(
     camRig.currentLookAt.copy(targetLookAt);
     camRig.initialized = true;
   } else {
-    const posLerp = 1 - Math.exp(-(camRig.mode === "hood" ? 28 : 9.5) * dt);
-    const lookLerp = 1 - Math.exp(-13 * dt);
+    const posLerp = 1 - Math.exp(-(camRig.mode === "hood" ? 28 : 10.5) * dt);
+    const lookLerp = 1 - Math.exp(-14 * dt);
     camRig.currentPos.lerp(targetPos, posLerp);
     camRig.currentLookAt.lerp(targetLookAt, lookLerp);
   }
 
-  const kerbShake =
-    playerCar.kerbIntensity > 0 ? Math.sin(elapsedTime * 55) * 0.045 * playerCar.kerbIntensity : 0;
-  const hitShake =
-    playerCar.wallHitTimer > 0 || playerCar.carHitTimer > 0
-      ? Math.sin(elapsedTime * 70) * 0.16 * Math.max(playerCar.wallHitTimer, playerCar.carHitTimer)
+  const kerbOsc = Math.sin(elapsedTime * 58) * 0.65 + Math.cos(elapsedTime * 97) * 0.35;
+  const kerbShake = playerCar.kerbIntensity > 0 ? kerbOsc * 0.048 * playerCar.kerbIntensity : 0;
+  const hitIntensity = Math.max(playerCar.wallHitTimer || 0, playerCar.carHitTimer || 0);
+  const hitShakeY =
+    hitIntensity > 0
+      ? (Math.sin(elapsedTime * 72) * 0.6 + Math.cos(elapsedTime * 113) * 0.4) * 0.18 * hitIntensity
       : 0;
+  const hitShakeX = hitIntensity > 0 ? Math.sin(elapsedTime * 89) * 0.12 * hitIntensity : 0;
 
   camera.position.copy(camRig.currentPos);
-  camera.position.y += kerbShake + hitShake;
+  camera.position.x += camRightX * hitShakeX;
+  camera.position.z += camRightZ * hitShakeX;
+  camera.position.y += kerbShake + hitShakeY;
   camera.lookAt(camRig.currentLookAt);
 
-  const targetRoll = clamp(-playerCar.roll * 0.55, -0.042, 0.042);
-  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-8 * dt));
+  const targetRoll = clamp(-playerCar.roll * 0.72 + playerCar.steerInput * 0.012, -0.05, 0.05);
+  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-8.5 * dt));
   camera.rotateZ(camRig.currentRoll);
 
-  const targetFov = 58 + speedRatio * 8 + (playerCar.isBoosting ? 3.5 : 0);
-  camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-6 * dt));
+  const apexPunch = (playerCar.apexXFlashTimer || 0) > 0.72 ? 2.0 : 0;
+  const targetFov = 58 + speedRatio * 9 + (playerCar.isBoosting ? 4.2 : 0) + apexPunch;
+  camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-7 * dt));
   if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
     camera.fov = camRig.currentFov;
     camera.updateProjectionMatrix();

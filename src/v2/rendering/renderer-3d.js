@@ -15,6 +15,28 @@ function bakeSunsetEnvironment(renderer) {
   return envRT;
 }
 
+function lerpWrappedAngle(from, to, alpha, period = Math.PI * 2) {
+  const half = period * 0.5;
+  let diff = (to - from) % period;
+  if (diff > half) diff -= period;
+  if (diff < -half) diff += period;
+  return from + diff * alpha;
+}
+
+function createInterpolatedPose(car, alpha) {
+  if (alpha >= 0.999 || car.prevX === undefined) return car;
+  return {
+    ...car,
+    x: car.prevX + (car.x - car.prevX) * alpha,
+    y: car.prevY + (car.y - car.prevY) * alpha,
+    z: car.prevZ + (car.z - car.prevZ) * alpha,
+    yaw: lerpWrappedAngle(car.prevYaw ?? car.yaw, car.yaw, alpha),
+    pitch: (car.prevPitch ?? car.pitch) + (car.pitch - (car.prevPitch ?? car.pitch)) * alpha,
+    roll: (car.prevRoll ?? car.roll) + (car.roll - (car.prevRoll ?? car.roll)) * alpha,
+    wheelSpin: lerpWrappedAngle(car.prevWheelSpin ?? car.wheelSpin, car.wheelSpin, alpha),
+  };
+}
+
 export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -107,22 +129,28 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     dt,
     countdownState = { phase: "racing", litCount: 0, isGo: true },
     showcaseRect = null,
+    alpha = 1,
   ) {
     const isMenu = countdownState.phase === "menu";
     const isCountdown = countdownState.phase === "countdown";
+    const blend = isMenu || isCountdown ? 1 : alpha;
+    let interpolatedPlayer = race.player;
 
     for (const car of race.cars) {
       const rig = carRigs.get(car.id);
       if (!rig) continue;
       rig.root.visible = !isMenu || car.isPlayer;
       if (!rig.root.visible) continue;
-      const sample = sampleTrackAtS(race.track, car.s);
+      const pose = createInterpolatedPose(car, blend);
+      if (car.isPlayer) interpolatedPlayer = pose;
+      const sample = sampleTrackAtS(race.track, pose.s);
       updateFormulaCarVisual(
         rig,
-        car,
+        pose,
         sample,
         isMenu || isCountdown ? performance.now() * 0.001 : race.elapsedTime,
         isCountdown,
+        dt,
       );
     }
 
@@ -155,7 +183,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     updateStartLights(countdownState.litCount, countdownState.isGo);
     updateChaseCamera(
       camRig,
-      race.player,
+      interpolatedPlayer,
       race.track,
       dt,
       race.elapsedTime,

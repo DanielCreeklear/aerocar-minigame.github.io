@@ -140,11 +140,11 @@ export function mountPrototypeApp(canvas) {
 
   const loop = createGameLoop({
     onFixedUpdate: (dt) => session.stepFixed(input.read(), dt),
-    onRender: ({ rawDt, fps }) => {
+    onRender: ({ rawDt, fps, alpha }) => {
       const race = session.getRace();
       const countdown = session.getCountdownView();
       const showcaseRect = startMenu.getShowcaseRect();
-      renderer.render(race, rawDt, countdown, showcaseRect);
+      renderer.render(race, rawDt, countdown, showcaseRect, alpha);
       startMenu.drawMinimap(race.cars);
       audio.update(race.player);
       hud.update(

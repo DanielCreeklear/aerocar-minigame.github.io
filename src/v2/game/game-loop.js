@@ -40,7 +40,8 @@ export function createGameLoop({
       fpsClock = 0;
     }
 
-    onRender?.({ rawDt, fps });
+    const alpha = fixedDt > 0 ? Math.min(1, Math.max(0, accumulator / fixedDt)) : 1;
+    onRender?.({ rawDt, fps, alpha });
   }
 
   function frameLoop(timestamp) {
