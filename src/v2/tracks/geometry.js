@@ -283,11 +283,19 @@ function findClosestSampleIndex(samples, x, z, hintIndex) {
   return bestIdx;
 }
 
+// Matches the inner face of the 3D tunnel walls in circuit-3d.js (center ±10.5, thickness 0.8 -> ±10.1).
+const TUNNEL_INNER_HALF_WIDTH = 10.1;
+
 export function classifyLateralSurface(sample, d) {
   const halfWidth = sample.width * 0.5;
   const maxKerbMargin = 1.4;
-  const wallHalfLeft = halfWidth + maxKerbMargin + sample.runoffLeft;
-  const wallHalfRight = halfWidth + maxKerbMargin + sample.runoffRight;
+  let wallHalfLeft = halfWidth + maxKerbMargin + sample.runoffLeft;
+  let wallHalfRight = halfWidth + maxKerbMargin + sample.runoffRight;
+
+  if (sample.surface === "tunnel") {
+    wallHalfLeft = Math.min(wallHalfLeft, TUNNEL_INNER_HALF_WIDTH);
+    wallHalfRight = Math.min(wallHalfRight, TUNNEL_INNER_HALF_WIDTH);
+  }
 
   if (Math.abs(d) <= halfWidth) {
     return { surfaceType: "asphalt", wallHalfLeft, wallHalfRight };

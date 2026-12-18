@@ -60,6 +60,7 @@ export function createVehicleState({
     isBraking: false,
     isBoosting: false,
     isHarvesting: false,
+    isDrifting: false,
     overtakeReady: false,
     mgukLoad: 0,
     brakeRamp: 0,
@@ -97,7 +98,8 @@ function decayTransientTimers(car, dt) {
 function updateSteeringAngle(car, rawSteer, speed, dt) {
   const target = clamp(rawSteer || 0, -1, 1);
   const reversing = car.steerInput * target < 0;
-  const rate = target === 0 || reversing ? 8.5 : 4.4;
+  const turnInRate = speed > 55 ? 3.8 : 4.8;
+  const rate = target === 0 || reversing ? 9.0 : turnInRate;
   const delta = clamp(target - car.steerInput, -rate * dt, rate * dt);
   car.steerInput += delta;
 
@@ -120,20 +122,30 @@ function resolveBarrierBoundary(car, proj) {
   const outwardSign = proj.d > maxD ? 1 : -1;
   const vDotRight = car.vx * sample.right.x + car.vz * sample.right.z;
   const outwardSpeed = vDotRight * outwardSign;
+  const trackYaw = Math.atan2(sample.tangent.x, -sample.tangent.z);
+  const targetYaw = trackYaw - outwardSign * 0.06;
+  const yawDiff = wrapAngle(targetYaw - car.yaw);
+
+  // RRT4-style wall deflection: smoothly align nose along the barrier tangent so the car never soft-locks.
+  car.yaw = wrapAngle(car.yaw + clamp(yawDiff, -0.32, 0.32));
+
+  const vDotForward = car.vx * sample.tangent.x + car.vz * sample.tangent.z;
   if (outwardSpeed > 0) {
-    car.vx -= sample.right.x * outwardSign * outwardSpeed * 1.18;
-    car.vz -= sample.right.z * outwardSign * outwardSpeed * 1.18;
     const impactSeverity = clamp(outwardSpeed / Math.max(12, car.speed), 0.1, 0.55);
-    const retain = clamp(0.88 - impactSeverity * 0.72, 0.44, 0.86);
-    car.vx *= retain;
-    car.vz *= retain;
+    const retain = clamp(0.78 - impactSeverity * 0.58, 0.38, 0.76);
+    const slideForward = Math.max(Math.min(car.speed * retain, 12), vDotForward * retain);
+    const bounceInward = Math.min(outwardSpeed * 0.24, 4.5);
+    car.vx = sample.tangent.x * slideForward - sample.right.x * outwardSign * bounceInward;
+    car.vz = sample.tangent.z * slideForward - sample.right.z * outwardSign * bounceInward;
     if (outwardSpeed > 4.5) {
       car.wallHitTimer = 0.35;
     }
   } else {
-    // Scraping parallel to the barrier still creates friction.
-    car.vx *= 0.96;
-    car.vz *= 0.96;
+    // Scraping parallel to the barrier keeps forward slide with noticeable friction.
+    const slideForward = Math.max(0, vDotForward * 0.92);
+    const inwardSpeed = Math.min(0, outwardSpeed) * 0.5;
+    car.vx = sample.tangent.x * slideForward + sample.right.x * outwardSign * inwardSpeed;
+    car.vz = sample.tangent.z * slideForward + sample.right.z * outwardSign * inwardSpeed;
   }
   return true;
 }
@@ -189,8 +201,8 @@ function stepChassisDynamics(
     (car.slipstreamActive ? F1_2026_RULES.slipstreamGainFactor : 1.0);
   const downforceCoeff = isModeX ? VEHICLE_SPEC.downforceX : VEHICLE_SPEC.downforceZ;
 
-  const surfaceGrip = car.surfaceType === "runoff" ? 0.52 : car.surfaceType === "kerb" ? 0.92 : 1.0;
-  const surfaceDrag = car.surfaceType === "runoff" ? 1.15 : 0;
+  const surfaceGrip = car.surfaceType === "runoff" ? 0.54 : car.surfaceType === "kerb" ? 0.94 : 1.0;
+  const surfaceDrag = car.surfaceType === "runoff" ? 1.1 : 0;
 
   let longAccel = 0;
   if (car.isBraking) {
@@ -199,16 +211,21 @@ function stepChassisDynamics(
   } else {
     const speedRatio = clamp(forwardSpeed / maxSpeed, 0, 1.15);
     const engineThrust = throttleInput * baseAccel * clamp(1.12 - speedRatio * 0.85, 0.08, 1.12);
-    const runoffPenalty = car.surfaceType === "runoff" ? 0.38 : 1.0;
+    const runoffPenalty = car.surfaceType === "runoff" ? 0.4 : 1.0;
     longAccel = (engineThrust + powertrain.ersThrust) * runoffPenalty;
   }
 
   const aeroDragDecel = baseDrag * forwardSpeed * Math.abs(forwardSpeed);
+  const driftScrubDecel =
+    car.isDrifting && !car.isBraking ? Math.abs(car.slipAngle) * forwardSpeed * 0.25 : 0;
   const rollingDecel = (0.35 + surfaceDrag) * Math.sign(forwardSpeed);
-  let nextForward = Math.max(0, forwardSpeed + (longAccel - aeroDragDecel - rollingDecel) * dt);
+  let nextForward = Math.max(
+    0,
+    forwardSpeed + (longAccel - aeroDragDecel - driftScrubDecel - rollingDecel) * dt,
+  );
 
   if (car.surfaceType === "runoff" && nextForward > 25) {
-    nextForward -= (nextForward - 25) * Math.min(1, dt * 3.5);
+    nextForward -= (nextForward - 25) * Math.min(1, dt * 3.3);
   }
 
   const totalGrip =
@@ -225,15 +242,19 @@ function stepChassisDynamics(
   if (absReq > availableLatGrip && nextForward > 4) {
     const excess = absReq - availableLatGrip;
     const gripRatio = availableLatGrip / absReq;
-    const knee = gripRatio + (1 - gripRatio) * 0.12 * Math.tanh(excess / availableLatGrip);
+    // RRT4 brake-initiated drift: tapping brake before/into a corner unlocks controllable tail-out rotation.
+    const trailDriftActive = car.brakeHeat > 0.12 && car.surfaceType !== "runoff";
+    const driftAssist = trailDriftActive ? (isModeX ? 0.18 : 0.28) : 0.12;
+    const knee = gripRatio + (1 - gripRatio) * driftAssist * Math.tanh(excess / availableLatGrip);
     effectiveYawRate *= knee;
-    targetSlipRatio = clamp(excess / totalGrip, 0, 0.34) * Math.sign(car.steerAngle);
+    targetSlipRatio =
+      clamp(excess / totalGrip, 0, trailDriftActive ? 0.42 : 0.34) * Math.sign(car.steerAngle);
   }
 
   car.yaw += effectiveYawRate * dt;
 
-  const targetLateralSpeed = -nextForward * targetSlipRatio * 0.45;
-  const latStiffness = car.surfaceType === "runoff" ? 4.5 : 10.5;
+  const targetLateralSpeed = -nextForward * targetSlipRatio * 0.46;
+  const latStiffness = car.surfaceType === "runoff" ? 5.2 : 10.5;
   const nextLateral =
     lateralSpeed + (targetLateralSpeed - lateralSpeed) * Math.min(1, latStiffness * dt);
 
@@ -266,6 +287,11 @@ function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynami
 
   const moveYaw = car.speed > 2 ? Math.atan2(car.vx, -car.vz) : car.yaw;
   car.slipAngle = clamp(wrapAngle(car.yaw - moveYaw), -0.5, 0.5);
+  car.isDrifting =
+    Math.abs(car.slipAngle) > 0.13 && car.speed > 24 && car.surfaceType !== "runoff";
+  if (car.isDrifting && !car.isBoosting && !car.isBraking) {
+    car.ersEnergy = Math.min(1, car.ersEnergy + 0.03 * dt);
+  }
 
   const targetPitch = clamp(-dynamics.longAccel / 45, -0.045, 0.045);
   const targetRoll = clamp(

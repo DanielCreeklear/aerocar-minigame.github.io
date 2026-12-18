@@ -12,6 +12,11 @@ import {
 
 let sharedBlobTex = null;
 let sharedHaloTex = null;
+const _trackNormal = new THREE.Vector3();
+const _carForward = new THREE.Vector3();
+const _carRight = new THREE.Vector3();
+const _carBack = new THREE.Vector3();
+const _basisMat = new THREE.Matrix4();
 
 function createRadialTexture(innerRgba, outerRgba, w = 64, h = 64) {
   const canvas = document.createElement("canvas");
@@ -643,39 +648,43 @@ export function createFormulaCarMesh(
 }
 
 export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
-  rig.root.position.set(carState.x, carState.y, carState.z);
-  rig.root.rotation.order = "YXZ";
-  rig.root.rotation.y = -carState.yaw;
-
   if (sample) {
-    const fwdX = Math.sin(carState.yaw);
-    const fwdZ = -Math.cos(carState.yaw);
-    const slopePitch = Math.asin(
-      Math.max(
-        -0.32,
-        Math.min(0.32, sample.tangent.y * (fwdX * sample.tangent.x + fwdZ * sample.tangent.z)),
-      ),
+    _trackNormal.set(sample.normal.x, sample.normal.y, sample.normal.z).normalize();
+    const surfaceLift =
+      carState.surfaceType === "kerb" ? 0.028 : carState.surfaceType === "runoff" ? 0.008 : 0.015;
+    rig.root.position.set(
+      carState.x + _trackNormal.x * surfaceLift,
+      carState.y + _trackNormal.y * surfaceLift,
+      carState.z + _trackNormal.z * surfaceLift,
     );
-    const rightX = Math.cos(carState.yaw);
-    const rightZ = Math.sin(carState.yaw);
-    const slopeRoll = -(sample.right.y * (rightX * sample.right.x + rightZ * sample.right.z));
-    rig.root.rotation.x = slopePitch * 0.72;
-    rig.root.rotation.z = slopeRoll;
+
+    _carForward.set(Math.sin(carState.yaw), 0, -Math.cos(carState.yaw));
+    _carForward.addScaledVector(_trackNormal, -_carForward.dot(_trackNormal)).normalize();
+    _carRight.crossVectors(_carForward, _trackNormal).normalize();
+    _carBack.copy(_carForward).negate();
+    _basisMat.makeBasis(_carRight, _trackNormal, _carBack);
+    rig.root.quaternion.setFromRotationMatrix(_basisMat);
+  } else {
+    rig.root.position.set(carState.x, carState.y + 0.015, carState.z);
+    rig.root.rotation.order = "YXZ";
+    rig.root.rotation.set(0, -carState.yaw, 0);
   }
 
   if (rig.ghostMode) return;
 
-  // Damped weight transfer: stiff F1 suspension compresses outside tires gently under lateral G
+  // Stiff F1 suspension travel that never dips wings/floor below asphalt or kerbs
   const kerbBump =
-    carState.kerbIntensity > 0 ? Math.sin(elapsedTime * 22) * 0.011 * carState.kerbIntensity : 0;
+    carState.kerbIntensity > 0
+      ? Math.abs(Math.sin(elapsedTime * 22)) * 0.014 * carState.kerbIntensity
+      : 0;
   const downforceSquat = -Math.min(
-    0.028,
-    (carState.speed / 90) * (carState.aeroMode === "Z" ? 0.026 : 0.012),
+    0.016,
+    (carState.speed / 90) * (carState.aeroMode === "Z" ? 0.016 : 0.008),
   );
 
   rig.sprungGroup.position.y = kerbBump + downforceSquat;
-  rig.sprungGroup.rotation.x = carState.pitch * 1.25;
-  rig.sprungGroup.rotation.z = carState.roll * 0.85;
+  rig.sprungGroup.rotation.x = Math.max(-0.022, Math.min(0.022, carState.pitch * 0.65));
+  rig.sprungGroup.rotation.z = Math.max(-0.024, Math.min(0.024, carState.roll * 0.42));
 
   const wheelHopL = carState.kerbIntensity > 0 && carState.d < 0 ? Math.abs(kerbBump) * 0.7 : 0;
   const wheelHopR = carState.kerbIntensity > 0 && carState.d > 0 ? Math.abs(kerbBump) * 0.7 : 0;

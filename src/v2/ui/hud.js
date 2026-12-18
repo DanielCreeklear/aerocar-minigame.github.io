@@ -1,4 +1,5 @@
 import { formatTime, wrapDelta } from "../../utils/math.js";
+import { sampleTrackAtS } from "../tracks/geometry.js";
 import { createTrackMinimap } from "./minimap.js";
 
 const ERS_SEGMENTS = 10;
@@ -50,10 +51,12 @@ export function createHud({ track, onRematch, onEventSound }) {
   const aeroEl = document.getElementById("hud-aero");
   const aeroBtnEl = document.getElementById("btn-aero");
   const sectorEl = document.getElementById("hud-sector");
+  const curveWarnEl = document.getElementById("hud-curve-warn");
   const debugEl = document.getElementById("hud-debug");
   const splitEl = document.getElementById("hud-sector-split");
   const finalLapEl = document.getElementById("hud-final-lap");
   const apexXEl = document.getElementById("hud-apex-x");
+  const driftEl = document.getElementById("hud-drift");
   const nearMissEl = document.getElementById("hud-near-miss");
   const overtakeEl = document.getElementById("hud-overtake");
   const slipstreamEl = document.getElementById("hud-slipstream");
@@ -219,6 +222,38 @@ export function createHud({ track, onRematch, onEventSound }) {
     return kmh;
   }
 
+  function updateCurveIndicator(race, p) {
+    if (!curveWarnEl) return;
+    const speedScale = Math.max(0.75, Math.min(1.5, p.speed / 60));
+    const distances = [32, 62, 96, 132];
+    let peakCurv = 0;
+    for (const d of distances) {
+      const sample = sampleTrackAtS(race.track, p.s + d * speedScale);
+      if (Math.abs(sample.curvature) > Math.abs(peakCurv)) {
+        peakCurv = sample.curvature;
+      }
+    }
+
+    const absCurv = Math.abs(peakCurv);
+    curveWarnEl.className = "curve-warn";
+    if (absCurv < 0.0042 || p.speed < 18) return;
+
+    const isRight = peakCurv > 0;
+    const arrow = isRight ? "▶" : "◀";
+    let severity = "mild";
+    let label = arrow;
+    if (absCurv >= 0.0115) {
+      severity = "hard";
+      label = isRight ? `FREIO ${arrow}${arrow}${arrow}` : `${arrow}${arrow}${arrow} FREIO`;
+    } else if (absCurv >= 0.0074) {
+      severity = "medium";
+      label = `${arrow}${arrow}`;
+    }
+
+    curveWarnEl.textContent = label;
+    curveWarnEl.classList.add("visible", severity);
+  }
+
   function updateBannersAndWarnings(race, p, kmh, perfInfo) {
     const isModeX = p.aeroMode === "X";
     aeroEl.textContent = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
@@ -229,7 +264,9 @@ export function createHud({ track, onRematch, onEventSound }) {
       aeroBtnEl.classList.toggle("mode-x", isModeX);
     }
 
-    sectorEl.textContent = SECTOR_NAMES[p.sector] || "AURORA";
+    const displaySector = p.lap === 0 ? 1 : p.sector;
+    sectorEl.textContent = SECTOR_NAMES[displaySector] || "AURORA";
+    updateCurveIndicator(race, p);
     if (debugEl) {
       debugEl.classList.toggle("hidden", !debugVisible);
       debugEl.textContent = perfInfo;
@@ -254,15 +291,15 @@ export function createHud({ track, onRematch, onEventSound }) {
 
     finalLapEl?.classList.toggle("visible", finalLapTimer > 0);
     apexXEl?.classList.toggle("visible", p.apexXFlashTimer > 0);
+    driftEl?.classList.toggle("visible", Boolean(p.isDrifting));
     nearMissEl?.classList.toggle("visible", (p.nearMissTimer || 0) > 0);
     overtakeEl?.classList.toggle("visible", p.overtakeReady && !p.isBoosting);
     slipstreamEl.classList.toggle("visible", p.slipstreamActive);
 
     const offTrack = p.surfaceType === "runoff";
-    const heavySlide = Math.abs(p.slipAngle) > 0.2 && p.speed > 18;
     const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
-    surfaceWarnEl.textContent = offTrack ? "FORA DA PISTA" : "LIMITE DE ADERÊNCIA";
-    surfaceWarnEl.classList.toggle("visible", offTrack || heavySlide);
+    surfaceWarnEl.textContent = "FORA DA PISTA";
+    surfaceWarnEl.classList.toggle("visible", offTrack);
     gripVignetteEl.classList.toggle("active", offTrack || hitActive);
     speedLinesEl?.classList.toggle("active", p.isBoosting || kmh > 265);
   }

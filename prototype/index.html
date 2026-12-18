@@ -53,11 +53,13 @@
           <span id="hud-sector" class="sector-pill">S1 · GRANDSTAND</span>
           <button id="btn-pause" class="pause-btn" type="button" aria-label="Pausar">II</button>
         </div>
+        <div id="hud-curve-warn" class="curve-warn" aria-live="off"></div>
         <div id="hud-debug" class="debug-pill hidden">60 FPS · 0 DC</div>
         <div class="status-pills">
           <div id="hud-sector-split" class="status-tag split">S1 00.000</div>
           <div id="hud-final-lap" class="status-tag red">FINAL LAP</div>
           <div id="hud-apex-x" class="status-tag gold">APEX X · +ERS</div>
+          <div id="hud-drift" class="status-tag cyan">DRIFT · +ERS</div>
           <div id="hud-near-miss" class="status-tag gold">NEAR MISS</div>
           <div id="hud-overtake" class="status-tag gold">OVERTAKE READY</div>
           <div id="hud-slipstream" class="status-tag ivory">SLIPSTREAM</div>
@@ -73,11 +75,11 @@
       </div>
 
       <div class="touch-controls">
-        <div class="touch-group">
+        <div id="touch-steer-pad" class="touch-group touch-steer-pad" aria-label="Direção (toque ou deslize)">
           <button id="btn-left" class="touch-btn steer" type="button">◀</button>
           <button id="btn-right" class="touch-btn steer" type="button">▶</button>
         </div>
-        <div class="touch-group">
+        <div class="touch-group touch-actions">
           <button id="btn-aero" class="touch-btn aero" type="button">AERO Z</button>
           <button id="btn-boost" class="touch-btn boost" type="button">ERS</button>
           <button id="btn-brake" class="touch-btn brake" type="button">FREIO</button>
@@ -160,7 +162,7 @@
             &nbsp;ERS &nbsp;&nbsp;&nbsp; E &nbsp;Modo X/Z
           </span>
           <span class="rrt4-hint-mobile">
-            ◀ ▶ &nbsp;Direção &nbsp;/&nbsp; Freio &nbsp;/&nbsp; ERS &nbsp;/&nbsp; Aero X/Z
+            ◀ ▶ &nbsp;Toque ou deslize &nbsp;/&nbsp; Freio fecha Aero Z &nbsp;/&nbsp; ERS
           </span>
         </footer>
       </div>
@@ -181,7 +183,7 @@
         <div class="modal-kicker">PAUSA</div>
         <div class="modal-controls">
           <div><strong>← / →</strong> ou <strong>A / D</strong> · Esterçar</div>
-          <div><strong>↓ / S</strong> · Frear (regenera ERS)</div>
+          <div><strong>↓ / S</strong> · Frear (fecha Aero Z + regenera ERS)</div>
           <div><strong>Espaço / ↑</strong> · ERS / Overtake</div>
           <div><strong>E / Shift</strong> · Modo Aero X / Z</div>
           <div><strong>C</strong> · Câmera · <strong>F3</strong> · Debug</div>

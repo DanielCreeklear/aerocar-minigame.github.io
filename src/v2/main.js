@@ -81,6 +81,25 @@ export function mountPrototypeApp(canvas) {
     onReturnToMenu: returnToMenu,
   });
 
+  const TOUCH_ORDER = ["auto", "on", "off"];
+  let touchMode = settings.touchControls || "auto";
+
+  function applyTouchMode(mode) {
+    touchMode = mode;
+    if (globalThis.document?.body) {
+      globalThis.document.body.dataset.touchControls = mode;
+    }
+  }
+
+  function handleCycleTouchControls() {
+    const next = TOUCH_ORDER[(TOUCH_ORDER.indexOf(touchMode) + 1) % TOUCH_ORDER.length];
+    applyTouchMode(next);
+    settingsRepo.save({ touchControls: next });
+    return next;
+  }
+
+  applyTouchMode(touchMode);
+
   const startMenu = createStartMenu({
     track,
     initialTeamId: session.getTeamId(),
@@ -94,6 +113,7 @@ export function mountPrototypeApp(canvas) {
     },
     onToggleMute: handleMuteToggle,
     onToggleCamera: handleCameraToggle,
+    onCycleTouchControls: handleCycleTouchControls,
   });
 
   const input = createInputController({

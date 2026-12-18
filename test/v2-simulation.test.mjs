@@ -290,3 +290,71 @@ test("stepRace emits per-tick events including lap completion and sector splits"
   assert.ok(collected.some((e) => e.type === "lap_completed" && e.isPlayer));
   assert.ok(collected.some((e) => e.type === "car_finished" && e.isPlayer));
 });
+
+test("nose-first barrier impacts deflect along track tangent without soft-locking", () => {
+  const car = createVehicleState({
+    id: "wall-test",
+    name: "Apex",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 40,
+    startD: 9.5,
+  });
+  // Point nose almost perpendicular into the right barrier at speed
+  car.yaw = Math.PI * 0.45;
+  car.vx = Math.sin(car.yaw) * 45;
+  car.vz = -Math.cos(car.yaw) * 45;
+
+  const startS = car.s;
+  for (let i = 0; i < 120; i++) {
+    stepVehicle(
+      car,
+      { steering: -0.5, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
+      track,
+      1 / 60,
+      i / 60,
+    );
+  }
+
+  assert.ok(car.speed > 10, `car should deflect and keep moving, got ${car.speed.toFixed(1)} m/s`);
+  assert.ok(car.s > startS + 10, `car should progress forward along track, s=${car.s.toFixed(1)}`);
+});
+
+test("tunnel walls enforce solid collision matching the 3D tunnel width", () => {
+  const tunnelSample = track.samples.find((s) => s.surface === "tunnel");
+  assert.ok(tunnelSample, "Aurora track must include a tunnel section");
+
+  const car = createVehicleState({
+    id: "tunnel-test",
+    name: "Apex",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: tunnelSample.s + 12,
+    startD: 7.5,
+  });
+  // Push hard into the right tunnel wall
+  car.yaw += 0.35;
+  car.vx = Math.sin(car.yaw) * 45;
+  car.vz = -Math.cos(car.yaw) * 45;
+
+  let hitWallCount = 0;
+  for (let i = 0; i < 30; i++) {
+    const res = stepVehicle(
+      car,
+      { steering: 1, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
+      track,
+      1 / 60,
+      i / 60,
+    );
+    if (res.hitWall) hitWallCount += 1;
+    assert.ok(
+      Math.abs(car.d) <= 9.2,
+      `car must not clip through tunnel wall (|d| <= 9.2), got d=${car.d.toFixed(2)}`,
+    );
+  }
+  assert.ok(hitWallCount > 0, "car driving into tunnel wall must trigger barrier collision");
+});
