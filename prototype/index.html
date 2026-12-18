@@ -89,8 +89,28 @@
           class="touch-group touch-steer-pad"
           aria-label="Direção (toque ou deslize)"
         >
-          <button id="btn-left" class="touch-btn steer" type="button">◀</button>
-          <button id="btn-right" class="touch-btn steer" type="button">▶</button>
+          <button
+            id="btn-left"
+            class="touch-btn steer"
+            type="button"
+            aria-label="Esterçar à esquerda"
+          >
+            <svg class="steer-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15 5 8 12l7 7" />
+            </svg>
+            <span class="steer-label">ESQ.</span>
+          </button>
+          <button
+            id="btn-right"
+            class="touch-btn steer"
+            type="button"
+            aria-label="Esterçar à direita"
+          >
+            <svg class="steer-icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 5 7 7-7 7" />
+            </svg>
+            <span class="steer-label">DIR.</span>
+          </button>
         </div>
         <div class="touch-group touch-actions">
           <button id="btn-aero" class="touch-btn aero" type="button">AERO Z</button>
@@ -184,7 +204,7 @@
             &nbsp;ERS &nbsp;&nbsp;&nbsp; E &nbsp;Modo X/Z
           </span>
           <span class="rrt4-hint-mobile">
-            ◀ ▶ &nbsp;Toque ou deslize &nbsp;/&nbsp; Freio fecha Aero Z &nbsp;/&nbsp; ERS
+            ESTERÇO &nbsp;Toque ou deslize &nbsp;/&nbsp; Freio fecha Aero Z &nbsp;/&nbsp; ERS
           </span>
         </footer>
       </div>
