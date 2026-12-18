@@ -54,13 +54,35 @@ a {
 }
 
 .wordmark {
-  font: 700 21px var(--display);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 700 22px var(--display);
+  font-style: italic;
   text-decoration: none;
 }
 
-.wordmark span,
+.wordmark-badge {
+  display: block;
+  width: 30px;
+  height: 30px;
+  border-radius: 5px;
+}
+
+.wordmark strong,
 .mode-notes strong {
   color: var(--accent);
+}
+
+.header-nav {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.header-link.accent {
+  color: var(--accent);
+  font-weight: 600;
 }
 
 .header-link,
@@ -83,6 +105,13 @@ a {
 
 .hero-copy {
   max-width: 440px;
+}
+
+.hero-kicker {
+  margin-bottom: 10px;
+  color: var(--accent);
+  font: 700 12px var(--display);
+  letter-spacing: 0.12em;
 }
 
 h1,
@@ -139,6 +168,17 @@ h1 {
   border-color: #ffd35a;
 }
 
+.button-secondary {
+  border-color: var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+.button-secondary:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .podcast-link {
   font-size: 12px;
   text-underline-offset: 4px;
@@ -153,25 +193,70 @@ h1 {
   line-height: 1.6;
 }
 
-.course-figure {
+.course-figure.rrt4-poster {
   margin: 0;
-  padding: 11px;
-  border: 1px solid var(--line);
-  background: var(--panel);
+  padding: 0;
+  border: 2px solid #fff4d9;
+  background: #ffb808;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
 }
 
-.course-figure canvas {
+.poster-stage {
+  position: relative;
+  padding: 20px 16px 8px;
+  background: #ffb808;
+}
+
+.poster-top-tag {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  padding: 3px 8px;
+  background: #13141a;
+  color: #ffb808;
+  font: 700 11px var(--display);
+  font-style: italic;
+  letter-spacing: 0.08em;
+}
+
+.poster-logo {
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 17 / 11;
-  image-rendering: pixelated;
 }
 
-.course-figure figcaption {
-  padding: 8px 3px 1px;
-  color: #d8d6ce;
-  font-size: 11px;
+.poster-bar {
+  display: grid;
+  grid-template-columns: minmax(140px, 0.8fr) 1.2fr;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border-top: 2px solid #fff4d9;
+  background: #403f3d;
+  color: #fff4d9;
+}
+
+.poster-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.poster-meta strong {
+  font: 700 19px var(--display);
+  line-height: 1.05;
+}
+
+.poster-meta span {
+  color: #e4decb;
+  font-size: 12px;
+}
+
+.poster-bar canvas {
+  display: block;
+  width: 100%;
+  height: 76px;
 }
 
 .info-section,

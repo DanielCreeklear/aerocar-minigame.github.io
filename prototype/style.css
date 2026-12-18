@@ -690,6 +690,19 @@ body[data-touch-controls="off"] .touch-controls {
   gap: 12px;
 }
 
+.rrt4-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rrt4-brand-logo {
+  display: block;
+  height: clamp(28px, 4.2vw, 44px);
+  width: auto;
+  flex-shrink: 0;
+}
+
 .rrt4-title {
   font-size: clamp(28px, 4.4vw, 48px);
   font-weight: 700;

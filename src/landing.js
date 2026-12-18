@@ -1,40 +1,107 @@
 import "./landing.css";
-import { Track } from "./entities/track.js";
-import { TRACK_SEED, TOTAL_SEGMENTS } from "./constants/index.js";
-import { drawMinimap } from "./rendering/screen-renderer.js";
+import { RACE_DEFAULTS } from "./v2/config/rules.js";
+import { createTrack } from "./v2/tracks/index.js";
 
-const playButton = document.getElementById("play-btn");
-if (playButton) playButton.href = `${import.meta.env.BASE_URL}play/`;
+const baseUrl = import.meta.env.BASE_URL;
+const play3dUrl = `${baseUrl}prototype/`;
+const play2dUrl = `${baseUrl}play/`;
+
+for (const id of ["play-btn", "header-play-3d"]) {
+  const el = document.getElementById(id);
+  if (el) el.href = play3dUrl;
+}
+for (const id of ["play-classic-btn", "header-play-2d"]) {
+  const el = document.getElementById(id);
+  if (el) el.href = play2dUrl;
+}
 
 const podcastLink = document.getElementById("spotify-link");
 if (podcastLink) {
   podcastLink.href = "https://open.spotify.com/episode/5SRXstwZdXWuUTi51n6bDD";
 }
 
+function drawAuroraPosterMap(canvas, track) {
+  const bounds = canvas.getBoundingClientRect();
+  if (!bounds.width || !bounds.height || !track?.samples?.length) return;
+
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.round(bounds.width * dpr);
+  canvas.height = Math.round(bounds.height * dpr);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const w = bounds.width;
+  const h = bounds.height;
+  ctx.clearRect(0, 0, w, h);
+
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const s of track.samples) {
+    minX = Math.min(minX, s.position.x);
+    maxX = Math.max(maxX, s.position.x);
+    minZ = Math.min(minZ, s.position.z);
+    maxZ = Math.max(maxZ, s.position.z);
+  }
+
+  const padX = 16;
+  const padY = 12;
+  const spanX = Math.max(1, maxX - minX);
+  const spanZ = Math.max(1, maxZ - minZ);
+  const scale = Math.min((w - padX * 2) / spanX, (h - padY * 2) / spanZ);
+  const offsetX = (w - spanX * scale) * 0.5;
+  const offsetY = (h - spanZ * scale) * 0.5;
+  const toPt = (p) => ({
+    x: offsetX + (p.x - minX) * scale,
+    y: offsetY + (p.z - minZ) * scale,
+  });
+
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let i = 0; i < track.samples.length; i += 3) {
+    const pt = toPt(track.samples[i].position);
+    if (i === 0) ctx.moveTo(pt.x, pt.y);
+    else ctx.lineTo(pt.x, pt.y);
+  }
+  ctx.closePath();
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+  ctx.lineWidth = 6;
+  ctx.stroke();
+
+  ctx.strokeStyle = "#fdb80b";
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+
+  // Sector boundaries and start/finish beacon matching RRT4 info strip
+  for (const frac of [0.33, 0.58]) {
+    const sample = track.samples[Math.floor(track.samples.length * frac)];
+    if (!sample) continue;
+    const pt = toPt(sample.position);
+    ctx.fillStyle = "#fff4d9";
+    ctx.beginPath();
+    ctx.arc(pt.x, pt.y, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const startPt = toPt(track.samples[0].position);
+  ctx.fillStyle = "#fff4d9";
+  ctx.fillRect(startPt.x - 4, startPt.y - 4, 8, 8);
+  ctx.fillStyle = "#e52222";
+  ctx.fillRect(startPt.x - 2, startPt.y - 2, 4, 4);
+}
+
 const mapCanvas = document.getElementById("course-map");
 if (mapCanvas) {
-  const track = new Track();
-  track.init(TOTAL_SEGMENTS, TRACK_SEED);
-
-  const drawMap = () => {
-    const bounds = mapCanvas.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return;
-
-    const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    mapCanvas.width = Math.round(bounds.width * pixelRatio);
-    mapCanvas.height = Math.round(bounds.height * pixelRatio);
-    const ctx = mapCanvas.getContext("2d");
-    if (!ctx) return;
-
-    ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
-    drawMinimap(ctx, 0, 0, bounds.width, bounds.height, track);
-  };
-
-  drawMap();
+  const auroraTrack = createTrack(RACE_DEFAULTS.trackId);
+  const redraw = () => drawAuroraPosterMap(mapCanvas, auroraTrack);
+  redraw();
   if ("ResizeObserver" in window) {
-    new ResizeObserver(drawMap).observe(mapCanvas);
+    new ResizeObserver(redraw).observe(mapCanvas);
   } else {
-    window.addEventListener("resize", drawMap);
+    window.addEventListener("resize", redraw);
   }
 }
 

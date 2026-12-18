@@ -4,82 +4,117 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#101318" />
-    <title>SECTOR 26 — jogo de corrida</title>
+    <title>SECTOR 26 — Edição 3D · Corrida F1 2026</title>
     <meta
       name="description"
-      content="Dispute três voltas contra cinco rivais, administre o ERS e alterne entre velocidade e aderência."
+      content="Edição 3D no Circuito Aurora: dispute três voltas contra cinco rivais, gerencie ERS / Overtake Mode e alterne entre Modo Aero X e Z."
     />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23151a21'/><text x='7' y='23' font-size='19' font-family='sans-serif' font-weight='bold' fill='%23fdb80b'>S</text></svg>"
-    />
+    <link rel="icon" href="./sector26-icon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,700&display=swap"
       rel="stylesheet"
     />
   </head>
   <body>
     <header class="site-header">
-      <a class="wordmark" href="#inicio">SECTOR <span>26</span></a>
-      <a class="header-link" href="#controles">Controles</a>
+      <a class="wordmark" href="#inicio">
+        <img class="wordmark-badge" src="./sector26-icon.svg" alt="" width="30" height="30" />
+        <span>SECTOR <strong>26</strong></span>
+      </a>
+      <nav class="header-nav" aria-label="Navegação">
+        <a id="header-play-3d" class="header-link accent" href="./prototype/">Jogar 3D</a>
+        <a id="header-play-2d" class="header-link" href="./play/">Clássico 2D</a>
+        <a class="header-link" href="#controles">Controles</a>
+      </nav>
     </header>
 
     <main>
       <section class="hero" id="inicio" aria-labelledby="hero-title">
         <div class="hero-copy">
+          <div class="hero-kicker">EDIÇÃO 3D · CIRCUITO AURORA · REGRAS F1 2026</div>
           <h1 id="hero-title">SECTOR 26</h1>
           <p class="hero-description">
-            Seis carros, três voltas. Passe os rivais, escolha o momento do boost e chegue na
-            frente.
+            Seis carros em 3D em tempo real, três voltas no Circuito Aurora. Domine o Modo Aero X/Z,
+            desbloqueie o Overtake Mode e conquiste a bandeirada.
           </p>
           <div class="hero-actions">
-            <a id="play-btn" class="button button-primary" href="/play/"
-              >Jogar agora <span aria-hidden="true">→</span></a
-            >
+            <a id="play-btn" class="button button-primary" href="./prototype/">
+              Jogar 3D agora <span aria-hidden="true">→</span>
+            </a>
+            <a id="play-classic-btn" class="button button-secondary" href="./play/">
+              Versão Clássica 2D
+            </a>
             <a
               id="spotify-link"
               class="podcast-link"
               href="https://open.spotify.com/episode/5SRXstwZdXWuUTi51n6bDD"
               target="_blank"
               rel="noopener noreferrer"
-              >Ouvir o podcast do projeto</a
             >
+              Ouvir o podcast do projeto
+            </a>
           </div>
-          <p class="hero-detail">Uma pista gerada a partir do mesmo traçado usado na corrida.</p>
+          <p class="hero-detail">
+            Prototipagem 3D em Three.js priorizada como experiência principal — com a versão
+            clássica 2D preservada para comparação.
+          </p>
         </div>
-        <figure class="course-figure">
-          <canvas
-            id="course-map"
-            width="680"
-            height="440"
-            role="img"
-            aria-label="Traçado do circuito principal do SECTOR 26"
-            >Mapa do circuito principal do SECTOR 26.</canvas
-          >
-          <figcaption>Circuito principal</figcaption>
+
+        <figure class="course-figure rrt4-poster">
+          <div class="poster-stage">
+            <div class="poster-top-tag">LIVE 3D · #07 APEX</div>
+            <img
+              class="poster-logo"
+              src="./sector26-logo.svg"
+              alt="Logo oficial SECTOR 26 — Carro #07 sobre retícula dourada"
+              width="590"
+              height="185"
+            />
+          </div>
+          <figcaption class="poster-bar">
+            <div class="poster-meta">
+              <strong>Circuito Aurora</strong>
+              <span>6 pilotos &nbsp;/&nbsp; 3 voltas</span>
+            </div>
+            <canvas
+              id="course-map"
+              width="340"
+              height="92"
+              role="img"
+              aria-label="Traçado do Circuito Aurora 3D"
+            >
+              Mapa do Circuito Aurora 3D.
+            </canvas>
+          </figcaption>
         </figure>
       </section>
 
       <section class="info-section" id="controles" aria-labelledby="controls-title">
         <div class="section-intro">
           <h2 id="controls-title">Controles</h2>
-          <p>O carro acelera sozinho. Você decide quando frear, usar o boost e trocar de modo.</p>
+          <p>O carro acelera sozinho. Você decide quando frear, ativar o ERS e alternar a asa.</p>
         </div>
         <div class="controls-list">
-          <p><kbd>←</kbd> <kbd>→</kbd> ou <kbd>A</kbd> <kbd>D</kbd><span>Virar</span></p>
-          <p><kbd>↑</kbd> ou <kbd>Espaço</kbd><span>Segurar para usar o boost</span></p>
-          <p><kbd>↓</kbd> ou <kbd>S</kbd><span>Frear e recuperar energia</span></p>
-          <p><kbd>X</kbd> ou <kbd>Z</kbd><span>Alternar entre os modos aerodinâmicos</span></p>
+          <p><kbd>←</kbd> <kbd>→</kbd> ou <kbd>A</kbd> <kbd>D</kbd><span>Esterçar</span></p>
+          <p><kbd>↑</kbd> ou <kbd>Espaço</kbd><span>Segurar para ativar ERS / Overtake</span></p>
+          <p><kbd>↓</kbd> ou <kbd>S</kbd><span>Frear e regenerar bateria</span></p>
+          <p><kbd>E</kbd> ou <kbd>Shift</kbd><span>Alternar Modo Aero X / Z</span></p>
+          <p><kbd>C</kbd> <span>Alternar câmera 3D · </span><kbd>M</kbd> <span>Som</span></p>
         </div>
         <div class="mode-notes" aria-label="Modos aerodinâmicos">
-          <p><strong>X</strong><span>Menos arrasto e mais velocidade nas retas.</span></p>
-          <p><strong>Z</strong><span>Mais aderência para contornar curvas.</span></p>
+          <p>
+            <strong>X</strong
+            ><span>Menos arrasto e velocidade máxima nas retas (APEX X dá +ERS na saída).</span>
+          </p>
+          <p>
+            <strong>Z</strong><span>Mais downforce e aderência lateral para atacar as curvas.</span>
+          </p>
         </div>
         <p class="mobile-note">
-          No celular: segure a lateral esquerda para frear e a direita para usar o boost. Arraste no
-          centro para virar; o sensor de movimento também pode ser ativado nas configurações.
+          No celular: use o pad direcional esquerdo para esterçar com precisão e os botões à direita
+          para alternar Aero X/Z, acionar o ERS e frear.
         </p>
       </section>
 
