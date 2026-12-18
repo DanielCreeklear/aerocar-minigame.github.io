@@ -139,8 +139,8 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
       this.warmLpL += lpCoeff * (satL - this.warmLpL);
       this.warmLpR += lpCoeff * (satR - this.warmLpR);
 
-      chL[i] = this.warmLpL * 0.52;
-      if (chR !== chL) chR[i] = this.warmLpR * 0.52;
+      chL[i] = this.warmLpL * 0.92;
+      if (chR !== chL) chR[i] = this.warmLpR * 0.92;
     }
 
     return true;
