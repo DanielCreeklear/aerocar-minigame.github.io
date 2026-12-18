@@ -63,11 +63,8 @@ export function sanitizeRecords(raw) {
       : 0;
 
   const wins =
-    typeof obj.wins === "number" &&
-    Number.isInteger(obj.wins) &&
-    obj.wins >= 0 &&
-    obj.wins <= Math.max(racesCompleted, obj.wins)
-      ? obj.wins
+    typeof obj.wins === "number" && Number.isInteger(obj.wins) && obj.wins >= 0
+      ? Math.min(obj.wins, racesCompleted)
       : 0;
 
   return {

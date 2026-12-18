@@ -103,6 +103,24 @@ export function createLoftedHullGeometry(stations, radialSegments = 18) {
     }
   }
 
+  // Watertight front & rear end caps so tubes never appear hollow from 360-degree showcase views
+  const front = stations[0];
+  const centerFrontIdx = positions.length / 3;
+  positions.push(front.offsetX ?? 0, (front.topY + front.bottomY) * 0.5, front.z);
+  uvs.push(0.5, 0);
+  for (let r = 0; r < radialSegments; r++) {
+    indices.push(centerFrontIdx, r + 1, r);
+  }
+
+  const rear = stations[stations.length - 1];
+  const centerRearIdx = positions.length / 3;
+  const lastRingOffset = (stations.length - 1) * ringVerts;
+  positions.push(rear.offsetX ?? 0, (rear.topY + rear.bottomY) * 0.5, rear.z);
+  uvs.push(0.5, 1);
+  for (let r = 0; r < radialSegments; r++) {
+    indices.push(centerRearIdx, lastRingOffset + r, lastRingOffset + r + 1);
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
@@ -149,6 +167,24 @@ export function createLoftedWingGeometry(sections, chordSegments = 10) {
       const d = a + 1;
       indices.push(a, d, b, b, d, c);
     }
+  }
+
+  // Watertight wingtip end caps at start and end span sections
+  const leftSec = sections[0];
+  const leftCenterIdx = positions.length / 3;
+  positions.push(leftSec.x, leftSec.y, leftSec.z);
+  uvs.push(0, 0.5);
+  for (let k = 0; k < ringPts - 1; k++) {
+    indices.push(leftCenterIdx, k + 1, k);
+  }
+
+  const rightSec = sections[sections.length - 1];
+  const rightCenterIdx = positions.length / 3;
+  const lastSpanOffset = (sections.length - 1) * ringPts;
+  positions.push(rightSec.x, rightSec.y, rightSec.z);
+  uvs.push(1, 0.5);
+  for (let k = 0; k < ringPts - 1; k++) {
+    indices.push(rightCenterIdx, lastSpanOffset + k, lastSpanOffset + k + 1);
   }
 
   const geo = new THREE.BufferGeometry();

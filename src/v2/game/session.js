@@ -1,13 +1,16 @@
+import { RACE_DEFAULTS } from "../config/rules.js";
 import { createRace, stepRace } from "../simulation/race.js";
 
-const COUNTDOWN_DURATION = 1.65;
-
+/**
+ * Coordinates the race lifecycle (`menu -> countdown -> racing -> paused -> finished`),
+ * fixed-step simulation dispatch, record persistence, and subscriber notifications.
+ */
 export function createRaceSession({
   track,
-  initialTeamId = "apex",
-  rivalCount = 5,
-  totalLaps = 3,
-  seed = 42,
+  initialTeamId = RACE_DEFAULTS.teamId,
+  rivalCount = RACE_DEFAULTS.rivalCount,
+  totalLaps = RACE_DEFAULTS.totalLaps,
+  seed = RACE_DEFAULTS.seed,
   recordsRepo = null,
 } = {}) {
   let teamId = initialTeamId;
@@ -19,6 +22,26 @@ export function createRaceSession({
   let finishRecorded = false;
   let lastSaveResult = null;
   let race = createRace({ track, playerTeamId: teamId, rivalCount, totalLaps, seed });
+  const listeners = new Set();
+
+  function emit(event) {
+    for (const listener of listeners) {
+      listener(event);
+    }
+  }
+
+  function setPhase(nextPhase) {
+    if (phase === nextPhase) return;
+    const prevPhase = phase;
+    phase = nextPhase;
+    emit({ type: "phase_changed", phase: nextPhase, prevPhase });
+  }
+
+  function subscribe(listener) {
+    if (typeof listener !== "function") return () => {};
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
 
   function resetRaceData() {
     race = createRace({ track, playerTeamId: teamId, rivalCount, totalLaps, seed });
@@ -32,16 +55,17 @@ export function createRaceSession({
     if (phase === "menu") {
       resetRaceData();
     }
+    emit({ type: "team_selected", teamId });
     return race;
   }
 
   function startCountdown() {
     resetRaceData();
-    phase = "countdown";
-    countdownTimer = COUNTDOWN_DURATION;
+    countdownTimer = RACE_DEFAULTS.countdownDuration;
     litCount = 1;
     displayNumber = 3;
     goFlashTimer = 0;
+    setPhase("countdown");
     return race;
   }
 
@@ -62,19 +86,19 @@ export function createRaceSession({
       displayNumber = 1;
       litCount = 5;
     } else {
-      phase = "racing";
       litCount = 0;
       goFlashTimer = 0.7;
+      setPhase("racing");
     }
   }
 
   function togglePause() {
     if (phase === "racing") {
-      phase = "paused";
+      setPhase("paused");
       return true;
     }
     if (phase === "paused") {
-      phase = "racing";
+      setPhase("racing");
       return false;
     }
     return false;
@@ -82,10 +106,10 @@ export function createRaceSession({
 
   function returnToMenu() {
     resetRaceData();
-    phase = "menu";
     countdownTimer = 0;
     litCount = 0;
     goFlashTimer = 0;
+    setPhase("menu");
     return race;
   }
 
@@ -96,15 +120,26 @@ export function createRaceSession({
 
     stepRace(race, controls, fixedDt);
 
+    if (race.events.length > 0 && listeners.size > 0) {
+      emit({ type: "simulation_events", events: race.events });
+    }
+
     if (race.player.finished && !finishRecorded) {
       finishRecorded = true;
-      phase = "finished";
+      setPhase("finished");
       if (recordsRepo) {
         lastSaveResult = recordsRepo.recordFinish({
           bestLapSeconds: race.player.bestLapTime,
           won: race.player.positionRank === 1,
         });
       }
+      emit({
+        type: "race_finished",
+        positionRank: race.player.positionRank,
+        totalTime: race.player.totalTime,
+        bestLapTime: race.player.bestLapTime,
+        saveResult: lastSaveResult,
+      });
     }
   }
 
@@ -114,6 +149,7 @@ export function createRaceSession({
     togglePause,
     returnToMenu,
     stepFixed,
+    subscribe,
     getPhase: () => phase,
     getRace: () => race,
     getTeamId: () => teamId,

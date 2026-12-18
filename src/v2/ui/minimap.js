@@ -1,8 +1,5 @@
+import { hexToCss } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
-
-function hexColor(num) {
-  return `#${num.toString(16).padStart(6, "0")}`;
-}
 
 export function createTrackMinimap(canvas, track) {
   if (!canvas || !track?.samples?.length) {
@@ -65,7 +62,7 @@ export function createTrackMinimap(canvas, track) {
       if (car.isPlayer) continue;
       const pt = toCanvas(car.x, car.z);
       const team = TEAMS.find((t) => t.id === car.teamId);
-      ctx.fillStyle = team ? hexColor(team.primary) : "#f3eedc";
+      ctx.fillStyle = team ? hexToCss(team.primary) : "#f3eedc";
       ctx.beginPath();
       ctx.arc(pt.x, pt.y, 2.5, 0, Math.PI * 2);
       ctx.fill();

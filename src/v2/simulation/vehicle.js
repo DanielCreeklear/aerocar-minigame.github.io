@@ -1,20 +1,7 @@
-import { clamp, wrapDelta } from "../../utils/math.js";
+import { clamp, wrapAngle, wrapDelta } from "../../utils/math.js";
+import { F1_2026_RULES, VEHICLE_SPEC } from "../config/rules.js";
 import { projectOntoTrack, trackCoordsToWorld } from "../tracks/geometry.js";
-
-const WHEELBASE = 3.2;
-const CAR_HALF_WIDTH = 0.98;
-const MAX_SPEED_X = 90.0;
-const MAX_SPEED_Z = 80.5;
-const BASE_ACCEL_X = 27.5;
-const BASE_ACCEL_Z = 25.0;
-const DRAG_X = 0.0033;
-const DRAG_Z = 0.0041;
-const DOWNFORCE_X = 0.0021;
-const DOWNFORCE_Z = 0.0048;
-const BOOST_THRUST = 13.5;
-const BOOST_DRAIN_RATE = 0.23;
-const MAX_BRAKE_DECEL = 33.0;
-const BASE_MECHANICAL_GRIP = 22.5;
+import { stepPowertrain, updateGearAndRpm } from "./powertrain.js";
 
 export function createVehicleState({
   id,
@@ -90,22 +77,21 @@ export function createVehicleState({
   };
 }
 
-function updateGearAndRpm(car, speed) {
-  const prevGear = car.gear;
-  const kmh = speed * 3.6;
-  const thresholds = [0, 72, 130, 185, 238, 285, 360];
-  let gear = 1;
-  for (let i = 1; i < thresholds.length - 1; i++) {
-    if (kmh >= thresholds[i]) gear = i + 1;
-  }
-  const low = thresholds[gear - 1];
-  const high = thresholds[gear];
-  const span = Math.max(1, high - low);
-  car.gear = gear;
-  car.rpmRatio = clamp(0.28 + ((kmh - low) / span) * 0.72, 0.22, 1.0);
-  if (gear < prevGear && car.isBraking && speed > 14) {
-    car.downshiftPopTimer = 0.085;
-  }
+function snapshotPreviousPose(car) {
+  car.prevX = car.x;
+  car.prevY = car.y;
+  car.prevZ = car.z;
+  car.prevYaw = car.yaw;
+  car.prevPitch = car.pitch;
+  car.prevRoll = car.roll;
+  car.prevWheelSpin = car.wheelSpin;
+}
+
+function decayTransientTimers(car, dt) {
+  car.wallHitTimer = Math.max(0, car.wallHitTimer - dt);
+  car.carHitTimer = Math.max(0, car.carHitTimer - dt);
+  car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);
+  car.apexXFlashTimer = Math.max(0, car.apexXFlashTimer - dt);
 }
 
 function updateSteeringAngle(car, rawSteer, speed, dt) {
@@ -120,8 +106,8 @@ function updateSteeringAngle(car, rawSteer, speed, dt) {
 }
 
 function resolveBarrierBoundary(car, proj) {
-  const minD = -proj.wallHalfLeft + CAR_HALF_WIDTH;
-  const maxD = proj.wallHalfRight - CAR_HALF_WIDTH;
+  const minD = -proj.wallHalfLeft + VEHICLE_SPEC.halfWidth;
+  const maxD = proj.wallHalfRight - VEHICLE_SPEC.halfWidth;
   if (proj.d >= minD && proj.d <= maxD) return false;
 
   const clampedD = clamp(proj.d, minD, maxD);
@@ -183,108 +169,60 @@ function updateLapProgress(car, track, newS, raceTime) {
   return false;
 }
 
-export function stepVehicle(car, input, track, dt, raceTime) {
-  car.prevX = car.x;
-  car.prevY = car.y;
-  car.prevZ = car.z;
-  car.prevYaw = car.yaw;
-  car.prevPitch = car.pitch;
-  car.prevRoll = car.roll;
-  car.prevWheelSpin = car.wheelSpin;
-
-  car.wallHitTimer = Math.max(0, car.wallHitTimer - dt);
-  car.carHitTimer = Math.max(0, car.carHitTimer - dt);
-  car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);
-  car.apexXFlashTimer = Math.max(0, car.apexXFlashTimer - dt);
-
-  const prevAeroMode = car.aeroMode;
-  if (input.aeroMode === "X" || input.aeroMode === "Z") {
-    car.aeroMode = input.aeroMode;
-  }
-
-  const fwdX = Math.sin(car.yaw);
-  const fwdZ = -Math.cos(car.yaw);
-  const rightX = Math.cos(car.yaw);
-  const rightZ = Math.sin(car.yaw);
-
-  let forwardSpeed = car.vx * fwdX + car.vz * fwdZ;
-  let lateralSpeed = car.vx * rightX + car.vz * rightZ;
-
-  updateSteeringAngle(car, input.steering, Math.max(0, forwardSpeed), dt);
-
-  const brakeInput = clamp(input.brake || 0, 0, 1);
-  const throttleInput = brakeInput > 0.1 ? 0 : clamp(input.throttle ?? 1, 0, 1);
-  car.isBraking = brakeInput > 0.05 && forwardSpeed > 1.5;
-
-  if (car.isBraking) {
-    car.brakeRamp = car.brakeRamp === 0 ? 0.45 : clamp(car.brakeRamp + dt * 6.5, 0.45, 1.0);
-  } else {
-    car.brakeRamp = 0;
-  }
-
-  const wantsBoost = Boolean(input.boost) && !car.isBraking && throttleInput > 0.3;
-  car.isBoosting = wantsBoost && car.ersEnergy > 0.02;
-  car.isHarvesting = car.isBraking && car.ersEnergy < 0.99;
-
-  // F1 2026: Standard electric power tapers at high speed unless Overtake Mode (< 1.0s behind rival) is unlocked
-  const electricTaper = car.overtakeReady
-    ? 1.0
-    : clamp(1.0 - Math.max(0, forwardSpeed - 76) / 17, 0.28, 1.0);
-
-  if (car.isBoosting) {
-    car.ersEnergy = Math.max(0, car.ersEnergy - BOOST_DRAIN_RATE * dt);
-  } else if (car.isBraking) {
-    const regen = brakeInput * (0.14 + 0.002 * forwardSpeed) * dt;
-    car.ersEnergy = Math.min(1, car.ersEnergy + regen);
-  } else {
-    car.ersEnergy = Math.min(1, car.ersEnergy + 0.012 * dt);
-  }
-  car.mgukLoad = car.isBoosting ? electricTaper : car.isHarvesting ? -0.75 : 0;
-
+function stepChassisDynamics(
+  car,
+  forwardSpeed,
+  lateralSpeed,
+  throttleInput,
+  brakeInput,
+  powertrain,
+  dt,
+) {
   const isModeX = car.aeroMode === "X";
   const topSpeedBias = car.personality?.topSpeedBias ?? 1.0;
-  const boostCeiling = car.isBoosting ? (car.overtakeReady ? 10.5 : 7.4 * electricTaper) : 0;
-  const maxSpeed = (isModeX ? MAX_SPEED_X : MAX_SPEED_Z) * topSpeedBias + boostCeiling;
-  const baseAccel = isModeX ? BASE_ACCEL_X : BASE_ACCEL_Z;
-  const baseDrag = (isModeX ? DRAG_X : DRAG_Z) * (car.slipstreamActive ? 0.8 : 1.0);
-  const downforceCoeff = isModeX ? DOWNFORCE_X : DOWNFORCE_Z;
+  const maxSpeed =
+    (isModeX ? VEHICLE_SPEC.maxSpeedX : VEHICLE_SPEC.maxSpeedZ) * topSpeedBias +
+    powertrain.boostCeiling;
+  const baseAccel = isModeX ? VEHICLE_SPEC.baseAccelX : VEHICLE_SPEC.baseAccelZ;
+  const baseDrag =
+    (isModeX ? VEHICLE_SPEC.dragX : VEHICLE_SPEC.dragZ) *
+    (car.slipstreamActive ? F1_2026_RULES.slipstreamGainFactor : 1.0);
+  const downforceCoeff = isModeX ? VEHICLE_SPEC.downforceX : VEHICLE_SPEC.downforceZ;
 
   const surfaceGrip = car.surfaceType === "runoff" ? 0.52 : car.surfaceType === "kerb" ? 0.92 : 1.0;
   const surfaceDrag = car.surfaceType === "runoff" ? 1.15 : 0;
 
   let longAccel = 0;
   if (car.isBraking) {
-    longAccel = -MAX_BRAKE_DECEL * brakeInput * car.brakeRamp * (0.7 + 0.3 * surfaceGrip);
+    longAccel =
+      -VEHICLE_SPEC.maxBrakeDecel * brakeInput * car.brakeRamp * (0.7 + 0.3 * surfaceGrip);
   } else {
     const speedRatio = clamp(forwardSpeed / maxSpeed, 0, 1.15);
     const engineThrust = throttleInput * baseAccel * clamp(1.12 - speedRatio * 0.85, 0.08, 1.12);
-    const ersThrust = car.isBoosting
-      ? BOOST_THRUST * electricTaper * (car.overtakeReady ? 1.12 : 1.0)
-      : 0;
     const runoffPenalty = car.surfaceType === "runoff" ? 0.38 : 1.0;
-    longAccel = (engineThrust + ersThrust) * runoffPenalty;
+    longAccel = (engineThrust + powertrain.ersThrust) * runoffPenalty;
   }
 
   const aeroDragDecel = baseDrag * forwardSpeed * Math.abs(forwardSpeed);
   const rollingDecel = (0.35 + surfaceDrag) * Math.sign(forwardSpeed);
-  forwardSpeed = Math.max(0, forwardSpeed + (longAccel - aeroDragDecel - rollingDecel) * dt);
+  let nextForward = Math.max(0, forwardSpeed + (longAccel - aeroDragDecel - rollingDecel) * dt);
 
-  if (car.surfaceType === "runoff" && forwardSpeed > 25) {
-    forwardSpeed -= (forwardSpeed - 25) * Math.min(1, dt * 3.5);
+  if (car.surfaceType === "runoff" && nextForward > 25) {
+    nextForward -= (nextForward - 25) * Math.min(1, dt * 3.5);
   }
 
   const totalGrip =
-    (BASE_MECHANICAL_GRIP + downforceCoeff * forwardSpeed * forwardSpeed) * surfaceGrip;
+    (VEHICLE_SPEC.baseMechanicalGrip + downforceCoeff * nextForward * nextForward) * surfaceGrip;
   const brakeDemandRatio = car.isBraking ? clamp(brakeInput * car.brakeRamp * 0.82, 0, 0.82) : 0;
   const availableLatGrip = totalGrip * Math.sqrt(1 - brakeDemandRatio * brakeDemandRatio * 0.72);
 
-  const steerCurvature = Math.tan(car.steerAngle) / WHEELBASE;
-  const requestedLatAccel = forwardSpeed * forwardSpeed * steerCurvature;
+  const steerCurvature = Math.tan(car.steerAngle) / VEHICLE_SPEC.wheelbase;
+  const requestedLatAccel = nextForward * nextForward * steerCurvature;
   const absReq = Math.abs(requestedLatAccel);
 
-  let effectiveYawRate = forwardSpeed * steerCurvature;
+  let effectiveYawRate = nextForward * steerCurvature;
   let targetSlipRatio = 0;
-  if (absReq > availableLatGrip && forwardSpeed > 4) {
+  if (absReq > availableLatGrip && nextForward > 4) {
     const excess = absReq - availableLatGrip;
     const gripRatio = availableLatGrip / absReq;
     const knee = gripRatio + (1 - gripRatio) * 0.12 * Math.tanh(excess / availableLatGrip);
@@ -294,27 +232,25 @@ export function stepVehicle(car, input, track, dt, raceTime) {
 
   car.yaw += effectiveYawRate * dt;
 
-  const targetLateralSpeed = -forwardSpeed * targetSlipRatio * 0.45;
+  const targetLateralSpeed = -nextForward * targetSlipRatio * 0.45;
   const latStiffness = car.surfaceType === "runoff" ? 4.5 : 10.5;
-  lateralSpeed += (targetLateralSpeed - lateralSpeed) * Math.min(1, latStiffness * dt);
+  const nextLateral =
+    lateralSpeed + (targetLateralSpeed - lateralSpeed) * Math.min(1, latStiffness * dt);
 
-  const newFwdX = Math.sin(car.yaw);
-  const newFwdZ = -Math.cos(car.yaw);
-  const newRightX = Math.cos(car.yaw);
-  const newRightZ = Math.sin(car.yaw);
+  const fwdX = Math.sin(car.yaw);
+  const fwdZ = -Math.cos(car.yaw);
+  const rightX = Math.cos(car.yaw);
+  const rightZ = Math.sin(car.yaw);
 
-  car.vx = newFwdX * forwardSpeed + newRightX * lateralSpeed;
-  car.vz = newFwdZ * forwardSpeed + newRightZ * lateralSpeed;
-
+  car.vx = fwdX * nextForward + rightX * nextLateral;
+  car.vz = fwdZ * nextForward + rightZ * nextLateral;
   car.x += car.vx * dt;
   car.z += car.vz * dt;
 
-  const proj = projectOntoTrack(track, car.x, car.z, car.trackIndex);
-  const hitWall = resolveBarrierBoundary(car, proj);
-  const finalProj = hitWall ? projectOntoTrack(track, car.x, car.z, proj.index) : proj;
+  return { longAccel, effectiveYawRate, forwardSpeed: nextForward };
+}
 
-  const lapCompleted = updateLapProgress(car, track, finalProj.s, raceTime);
-
+function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynamics, dt) {
   car.s = finalProj.s;
   car.d = finalProj.d;
   car.trackIndex = finalProj.index;
@@ -322,19 +258,21 @@ export function stepVehicle(car, input, track, dt, raceTime) {
   car.trackSurface = finalProj.sample.surface;
   car.sector = finalProj.sample.sector;
   car.y = finalProj.sample.position.y + finalProj.sample.right.y * finalProj.d;
-  car.kerbIntensity = finalProj.surfaceType === "kerb" ? clamp(forwardSpeed / 60, 0.2, 1.0) : 0;
+  car.kerbIntensity =
+    finalProj.surfaceType === "kerb" ? clamp(dynamics.forwardSpeed / 60, 0.2, 1.0) : 0;
 
   car.speed = Math.hypot(car.vx, car.vz);
-  car.wheelSpin = (car.wheelSpin + (car.speed / 0.33) * dt) % (Math.PI * 2);
+  car.wheelSpin = (car.wheelSpin + (car.speed / VEHICLE_SPEC.wheelRadius) * dt) % (Math.PI * 2);
 
   const moveYaw = car.speed > 2 ? Math.atan2(car.vx, -car.vz) : car.yaw;
-  let slip = car.yaw - moveYaw;
-  while (slip > Math.PI) slip -= Math.PI * 2;
-  while (slip < -Math.PI) slip += Math.PI * 2;
-  car.slipAngle = clamp(slip, -0.5, 0.5);
+  car.slipAngle = clamp(wrapAngle(car.yaw - moveYaw), -0.5, 0.5);
 
-  const targetPitch = clamp(-longAccel / 45, -0.045, 0.045);
-  const targetRoll = clamp(effectiveYawRate * (forwardSpeed / 85) * 0.045, -0.06, 0.06);
+  const targetPitch = clamp(-dynamics.longAccel / 45, -0.045, 0.045);
+  const targetRoll = clamp(
+    dynamics.effectiveYawRate * (dynamics.forwardSpeed / 85) * 0.045,
+    -0.06,
+    0.06,
+  );
   car.pitch += (targetPitch - car.pitch) * Math.min(1, 10 * dt);
   car.roll += (targetRoll - car.roll) * Math.min(1, 10 * dt);
 
@@ -360,10 +298,57 @@ export function stepVehicle(car, input, track, dt, raceTime) {
   ) {
     car.apexXFlashTimer = 0.9;
     car.cornerMemoryTimer = 0;
-    car.ersEnergy = Math.min(1, car.ersEnergy + 0.04);
+    car.ersEnergy = Math.min(1, car.ersEnergy + F1_2026_RULES.apexXRegenBonus);
   }
 
   updateGearAndRpm(car, car.speed);
+}
+
+export function stepVehicle(car, input, track, dt, raceTime) {
+  snapshotPreviousPose(car);
+  decayTransientTimers(car, dt);
+
+  const prevAeroMode = car.aeroMode;
+  if (input.aeroMode === "X" || input.aeroMode === "Z") {
+    car.aeroMode = input.aeroMode;
+  }
+
+  const fwdX = Math.sin(car.yaw);
+  const fwdZ = -Math.cos(car.yaw);
+  const rightX = Math.cos(car.yaw);
+  const rightZ = Math.sin(car.yaw);
+  const forwardSpeed = car.vx * fwdX + car.vz * fwdZ;
+  const lateralSpeed = car.vx * rightX + car.vz * rightZ;
+
+  updateSteeringAngle(car, input.steering, Math.max(0, forwardSpeed), dt);
+
+  const brakeInput = clamp(input.brake || 0, 0, 1);
+  const throttleInput = brakeInput > 0.1 ? 0 : clamp(input.throttle ?? 1, 0, 1);
+  car.isBraking = brakeInput > 0.05 && forwardSpeed > 1.5;
+  car.brakeRamp = car.isBraking
+    ? car.brakeRamp === 0
+      ? 0.45
+      : clamp(car.brakeRamp + dt * 6.5, 0.45, 1.0)
+    : 0;
+
+  const wantsBoost = Boolean(input.boost) && !car.isBraking && throttleInput > 0.3;
+  const powertrain = stepPowertrain(car, forwardSpeed, brakeInput, wantsBoost, dt);
+  const dynamics = stepChassisDynamics(
+    car,
+    forwardSpeed,
+    lateralSpeed,
+    throttleInput,
+    brakeInput,
+    powertrain,
+    dt,
+  );
+
+  const proj = projectOntoTrack(track, car.x, car.z, car.trackIndex);
+  const hitWall = resolveBarrierBoundary(car, proj);
+  const finalProj = hitWall ? projectOntoTrack(track, car.x, car.z, proj.index) : proj;
+  const lapCompleted = updateLapProgress(car, track, finalProj.s, raceTime);
+
+  updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynamics, dt);
 
   return { lapCompleted, hitWall };
 }

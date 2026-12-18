@@ -257,30 +257,33 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     pod.castShadow = isPlayer && !ghostMode;
     body.add(pod);
 
-    // Scooped radiator intake mouth with bevelled carbon cowl
+    // Scooped radiator intake shroud slightly overlapping capped sidepod nose cleanly
     const intakeGeo = createExtrudedProfile(
       [
-        [-0.17, -0.07],
-        [0.18, -0.04],
-        [0.15, 0.1],
-        [-0.15, 0.11],
+        [-0.19, -0.09],
+        [0.19, -0.05],
+        [0.16, 0.11],
+        [-0.16, 0.115],
       ],
-      0.1,
+      0.16,
       0.015,
     );
     const intake = new THREE.Mesh(intakeGeo, mats.carbon);
-    intake.position.set(side * 0.46, 0.35, -0.45);
-    intake.rotation.y = side * 0.16;
+    intake.position.set(side * 0.455, 0.35, -0.45);
+    intake.rotation.y = side * 0.12;
     body.add(intake);
 
-    // Tapered sidepod shoulder accent stripe
-    const stripeGeo = createLoftedWingGeometry([
-      { x: side * 0.52, y: 0.47, z: -0.25, chord: 0.18, thickness: 0.025, camber: 0.01 },
-      { x: side * 0.61, y: 0.45, z: 0.35, chord: 0.24, thickness: 0.025, camber: 0.01 },
-      { x: side * 0.46, y: 0.36, z: 1.05, chord: 0.16, thickness: 0.02, camber: 0.01 },
-      { x: side * 0.22, y: 0.27, z: 1.62, chord: 0.1, thickness: 0.015, camber: 0.005 },
-    ]);
-    body.add(new THREE.Mesh(stripeGeo, mats.accent));
+    // Closed lofted sidepod shoulder accent strake aligned cleanly along sidepod flank
+    const stripeStations = subdivideHullStations(
+      [
+        { z: -0.25, halfW: 0.032, topY: 0.485, chineY: 0.455, bottomY: 0.43, offsetX: side * 0.56 },
+        { z: 0.35, halfW: 0.036, topY: 0.468, chineY: 0.438, bottomY: 0.415, offsetX: side * 0.65 },
+        { z: 1.05, halfW: 0.028, topY: 0.39, chineY: 0.365, bottomY: 0.345, offsetX: side * 0.49 },
+        { z: 1.62, halfW: 0.018, topY: 0.3, chineY: 0.28, bottomY: 0.265, offsetX: side * 0.27 },
+      ],
+      3,
+    );
+    body.add(new THREE.Mesh(createLoftedHullGeometry(stripeStations, 10), mats.accent));
 
     // Curved upturned outer Venturi floor edge wing
     const edgeWing = createStrutMesh(
@@ -649,12 +652,8 @@ export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
     const fwdZ = -Math.cos(carState.yaw);
     const slopePitch = Math.asin(
       Math.max(
-        -0.35,
-        Math.min(
-          0.35,
-          sample.tangent.y * (fwdX * sample.tangent.x + fwdZ * sample.tangent.z) +
-            sample.tangent.y * 0.5,
-        ),
+        -0.32,
+        Math.min(0.32, sample.tangent.y * (fwdX * sample.tangent.x + fwdZ * sample.tangent.z)),
       ),
     );
     const rightX = Math.cos(carState.yaw);
@@ -666,7 +665,7 @@ export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
 
   if (rig.ghostMode) return;
 
-  // Damped weight transfer, downforce squat, and smooth kerb wheel hop (no harsh HF shake)
+  // Damped weight transfer: stiff F1 suspension compresses outside tires gently under lateral G
   const kerbBump =
     carState.kerbIntensity > 0 ? Math.sin(elapsedTime * 22) * 0.011 * carState.kerbIntensity : 0;
   const downforceSquat = -Math.min(
@@ -675,8 +674,8 @@ export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
   );
 
   rig.sprungGroup.position.y = kerbBump + downforceSquat;
-  rig.sprungGroup.rotation.x = carState.pitch * 1.45;
-  rig.sprungGroup.rotation.z = -carState.roll * 1.55;
+  rig.sprungGroup.rotation.x = carState.pitch * 1.25;
+  rig.sprungGroup.rotation.z = carState.roll * 0.85;
 
   const wheelHopL = carState.kerbIntensity > 0 && carState.d < 0 ? Math.abs(kerbBump) * 0.7 : 0;
   const wheelHopR = carState.kerbIntensity > 0 && carState.d > 0 ? Math.abs(kerbBump) * 0.7 : 0;

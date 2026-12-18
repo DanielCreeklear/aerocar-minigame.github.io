@@ -53,13 +53,26 @@
  * @property {number} wheelSpin
  * @property {number} gear
  * @property {number} rpmRatio
+ * @property {number} downshiftPopTimer
+ * @property {number} brakeHeat
+ * @property {number} apexXFlashTimer
+ * @property {number} [nearMissTimer]
  * @property {number} s
  * @property {number} d
  * @property {SurfaceType} surfaceType
+ * @property {TrackZoneSurface} trackSurface
+ * @property {1 | 2 | 3} sector
+ * @property {number} kerbIntensity
  * @property {number} ersEnergy
  * @property {AeroMode} aeroMode
  * @property {boolean} isBraking
  * @property {boolean} isBoosting
+ * @property {boolean} isHarvesting
+ * @property {boolean} overtakeReady
+ * @property {number} mgukLoad
+ * @property {boolean} slipstreamActive
+ * @property {number} wallHitTimer
+ * @property {number} carHitTimer
  * @property {number} lap
  * @property {number | null} lastLapTime
  * @property {number | null} bestLapTime
@@ -68,6 +81,34 @@
  * @property {number} [positionRank]
  * @property {number} [gapAhead]
  * @property {number} [gapToLeader]
+ *
+ * @typedef {Object} SectorSplit
+ * @property {1 | 2 | 3} sector
+ * @property {number} time
+ * @property {number | null} delta
+ * @property {"purple" | "gold" | "red"} badge
+ *
+ * @typedef {Object} GhostPose
+ * @property {number} x
+ * @property {number} y
+ * @property {number} z
+ * @property {number} yaw
+ * @property {number} s
+ *
+ * @typedef {Object} SimulationEvent
+ * @property {"wall_hit" | "lap_completed" | "car_finished" | "sector_split"} type
+ *
+ * @typedef {Object} RaceState
+ * @property {Object} track
+ * @property {VehicleState[]} cars
+ * @property {VehicleState} player
+ * @property {VehicleState[]} standings
+ * @property {number} totalLaps
+ * @property {number} elapsedTime
+ * @property {SectorSplit | null} [lastSectorSplit]
+ * @property {number} [sectorBannerTimer]
+ * @property {GhostPose | null} [ghostSample]
+ * @property {SimulationEvent[]} [events]
  *
  * @typedef {Object} UserSettings
  * @property {string} teamId

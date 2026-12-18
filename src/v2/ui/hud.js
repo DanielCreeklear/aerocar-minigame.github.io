@@ -3,9 +3,27 @@ import { createTrackMinimap } from "./minimap.js";
 
 const ERS_SEGMENTS = 10;
 const SHIFT_LEDS = 12;
+const SECTOR_NAMES = {
+  1: "S1 · GRANDSTAND",
+  2: "S2 · SUNSET BRIDGE",
+  3: "S3 · HARBOR DISTRICT",
+};
 
 function pad2(n) {
   return String(n).padStart(2, "0");
+}
+
+function createSegmentPool(container, count, className) {
+  if (!container) return [];
+  container.innerHTML = "";
+  const nodes = [];
+  for (let i = 0; i < count; i++) {
+    const div = document.createElement("div");
+    div.className = className;
+    container.appendChild(div);
+    nodes.push(div);
+  }
+  return nodes;
 }
 
 function formatSectorDelta(seconds, delta) {
@@ -53,27 +71,8 @@ export function createHud({ track, onRematch, onEventSound }) {
   const rematchBtn = document.getElementById("btn-rematch");
   const minimap = createTrackMinimap(document.getElementById("hud-minimap"), track);
 
-  const ersNodes = [];
-  if (ersSegmentsEl) {
-    ersSegmentsEl.innerHTML = "";
-    for (let i = 0; i < ERS_SEGMENTS; i++) {
-      const div = document.createElement("div");
-      div.className = "ers-seg";
-      ersSegmentsEl.appendChild(div);
-      ersNodes.push(div);
-    }
-  }
-
-  const shiftNodes = [];
-  if (shiftLedsEl) {
-    shiftLedsEl.innerHTML = "";
-    for (let i = 0; i < SHIFT_LEDS; i++) {
-      const div = document.createElement("div");
-      div.className = "shift-led";
-      shiftLedsEl.appendChild(div);
-      shiftNodes.push(div);
-    }
-  }
+  const ersNodes = createSegmentPool(ersSegmentsEl, ERS_SEGMENTS, "ers-seg");
+  const shiftNodes = createSegmentPool(shiftLedsEl, SHIFT_LEDS, "shift-led");
 
   let showingResults = false;
   let lastRank = null;
@@ -155,20 +154,7 @@ export function createHud({ track, onRematch, onEventSound }) {
     }
   }
 
-  function update(race, perfInfo, dt = 1 / 60, countdown = null, saveResult = null) {
-    const inMenu = countdown?.phase === "menu";
-    hudRoot?.classList.toggle("hidden", inMenu);
-    if (inMenu) {
-      speedLinesEl?.classList.remove("active");
-      return;
-    }
-
-    const p = race.player;
-    const totalCars = race.cars.length;
-    const displayLap = Math.max(1, Math.min(p.lap || 1, race.totalLaps));
-    const rank = p.positionRank || totalCars;
-    const nowMs = performance.now();
-
+  function updateRankAndEvents(race, p, rank, dt) {
     if (lastRank !== null && rank !== lastRank && race.elapsedTime > 0.5) {
       deltaBannerLost = rank > lastRank;
       deltaBannerText = `${deltaBannerLost ? "▼" : "▲"} P${rank}`;
@@ -199,7 +185,10 @@ export function createHud({ track, onRematch, onEventSound }) {
     posDeltaEl.textContent = deltaBannerText;
     posDeltaEl.classList.toggle("lost", deltaBannerLost);
     posDeltaEl.classList.toggle("visible", deltaTimer > 0);
+  }
 
+  function updateTimingAndSpeed(race, p, rank, totalCars, nowMs) {
+    const displayLap = Math.max(1, Math.min(p.lap || 1, race.totalLaps));
     posEl.textContent = pad2(rank);
     posEl.classList.toggle("drum", posDrumTimer > 0);
     totalEl.textContent = `/ ${pad2(totalCars)}`;
@@ -227,7 +216,10 @@ export function createHud({ track, onRematch, onEventSound }) {
 
     updateShiftLeds(p.rpmRatio, nowMs);
     updateErsSegments(p, nowMs);
+    return kmh;
+  }
 
+  function updateBannersAndWarnings(race, p, kmh, perfInfo) {
     const isModeX = p.aeroMode === "X";
     aeroEl.textContent = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
     aeroEl.classList.toggle("mode-x", isModeX);
@@ -237,12 +229,7 @@ export function createHud({ track, onRematch, onEventSound }) {
       aeroBtnEl.classList.toggle("mode-x", isModeX);
     }
 
-    const sectorNames = {
-      1: "S1 · GRANDSTAND",
-      2: "S2 · SUNSET BRIDGE",
-      3: "S3 · HARBOR DISTRICT",
-    };
-    sectorEl.textContent = sectorNames[p.sector] || "AURORA";
+    sectorEl.textContent = SECTOR_NAMES[p.sector] || "AURORA";
     if (debugEl) {
       debugEl.classList.toggle("hidden", !debugVisible);
       debugEl.textContent = perfInfo;
@@ -278,7 +265,24 @@ export function createHud({ track, onRematch, onEventSound }) {
     surfaceWarnEl.classList.toggle("visible", offTrack || heavySlide);
     gripVignetteEl.classList.toggle("active", offTrack || hitActive);
     speedLinesEl?.classList.toggle("active", p.isBoosting || kmh > 265);
+  }
 
+  function update(race, perfInfo, dt = 1 / 60, countdown = null, saveResult = null) {
+    const inMenu = countdown?.phase === "menu";
+    hudRoot?.classList.toggle("hidden", inMenu);
+    if (inMenu) {
+      speedLinesEl?.classList.remove("active");
+      return;
+    }
+
+    const p = race.player;
+    const totalCars = race.cars.length;
+    const rank = p.positionRank || totalCars;
+    const nowMs = performance.now();
+
+    updateRankAndEvents(race, p, rank, dt);
+    const kmh = updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
+    updateBannersAndWarnings(race, p, kmh, perfInfo);
     updateProximity(race);
     minimap.draw(race.cars);
 

@@ -1,5 +1,6 @@
 import { wrapDelta } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
+import { F1_2026_RULES } from "../config/rules.js";
 import { computeRivalInput } from "../ai/driver.js";
 import { resolveCarCollisions } from "./collisions.js";
 import { createGhostTracker } from "./ghost.js";
@@ -94,6 +95,7 @@ function updateSectorSplits(race, prevSector, lapCompleted, dt) {
     badge,
   };
   race.sectorBannerTimer = 1.9;
+  race.events.push({ type: "sector_split", ...race.lastSectorSplit });
 }
 
 function updateStandings(race) {
@@ -125,7 +127,9 @@ function updateStandings(race) {
       const ahead = sorted[i - 1];
       const aheadProg = ahead.lap * L + ahead.s;
       car.gapAhead = Math.max(0, (aheadProg - carProg) / refSpeed);
-      car.overtakeReady = race.elapsedTime > 2.5 && car.gapAhead <= 1.0;
+      car.overtakeReady =
+        race.elapsedTime > F1_2026_RULES.overtakeMinRaceTime &&
+        car.gapAhead <= F1_2026_RULES.overtakeGapSeconds;
     }
   }
 }
@@ -193,6 +197,7 @@ export function createRace({
     sessionBestSectors: [null, null, null],
     lastSectorSplit: null,
     sectorBannerTimer: 0,
+    events: [],
   };
 
   updateStandings(race);
@@ -201,6 +206,7 @@ export function createRace({
 
 export function stepRace(race, playerInput, dt = 1 / 60) {
   race.elapsedTime += dt;
+  race.events.length = 0;
   updateSlipstreamAndNearMiss(race, dt);
 
   const prevSector = race.player.sector;
@@ -212,7 +218,19 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
       ? playerInput
       : computeRivalInput(car, race.cars, race.track, race.rng);
 
-    const { lapCompleted } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
+    const { lapCompleted, hitWall } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
+    if (hitWall && car.wallHitTimer > 0.34) {
+      race.events.push({ type: "wall_hit", carId: car.id, isPlayer: car.isPlayer });
+    }
+    if (lapCompleted) {
+      race.events.push({
+        type: "lap_completed",
+        carId: car.id,
+        isPlayer: car.isPlayer,
+        lap: car.lap - 1,
+        lapTime: car.lastLapTime,
+      });
+    }
     if (car.isPlayer) playerLapCompleted = lapCompleted;
 
     if (lapCompleted && !car.finished && car.lap > race.totalLaps) {
@@ -220,6 +238,13 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
       race.finishedCount += 1;
       car.finishOrder = race.finishedCount;
       car.totalTime = race.elapsedTime;
+      race.events.push({
+        type: "car_finished",
+        carId: car.id,
+        isPlayer: car.isPlayer,
+        finishOrder: car.finishOrder,
+        totalTime: car.totalTime,
+      });
     }
   }
 
