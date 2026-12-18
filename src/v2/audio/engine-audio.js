@@ -2,6 +2,8 @@ import { clamp } from "../../utils/math.js";
 import { createSfxPlayer } from "./audio-sfx.js";
 import { ENGINE_WORKLET_SOURCE } from "./combustion-worklet.js";
 
+const MASTER_VOLUME = 0.48;
+
 function createSaturationCurve(drive = 2.4) {
   const samples = 256;
   const curve = new Float32Array(samples);
@@ -365,16 +367,25 @@ export function createEngineAudio({ initialMuted = false } = {}) {
 
         const warmthShelf = ctx.createBiquadFilter();
         warmthShelf.type = "lowshelf";
-        warmthShelf.frequency.value = 145;
-        warmthShelf.gain.value = 3.5;
+        warmthShelf.frequency.value = 150;
+        warmthShelf.gain.value = 4.5;
 
         const silkRolloff = ctx.createBiquadFilter();
         silkRolloff.type = "lowpass";
-        silkRolloff.frequency.value = 4600;
+        silkRolloff.frequency.value = 5400;
         silkRolloff.Q.value = 0.7;
 
         const workletGain = ctx.createGain();
         workletGain.gain.value = 0;
+
+        node.onprocessorerror = () => {
+          workletReady = false;
+          if (ctx && ctx.state !== "closed") {
+            const t = ctx.currentTime;
+            workletGain.gain.setTargetAtTime(0, t, 0.03);
+            fallback?.fallbackGain.gain.setTargetAtTime(1.0, t, 0.03);
+          }
+        };
 
         node.connect(warmthShelf);
         warmthShelf.connect(silkRolloff);
@@ -385,7 +396,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
         workletReady = true;
 
         const now = ctx.currentTime;
-        workletGain.gain.setTargetAtTime(1.0, now, 0.06);
+        workletGain.gain.setTargetAtTime(1.25, now, 0.06);
         fallback?.fallbackGain.gain.setTargetAtTime(0, now, 0.06);
       })
       .catch(() => {
@@ -413,7 +424,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     limiter.connect(ctx.destination);
 
     masterGain = ctx.createGain();
-    masterGain.gain.value = muted ? 0 : 0.28;
+    masterGain.gain.value = muted ? 0 : MASTER_VOLUME;
     masterGain.connect(limiter);
 
     const engineMix = ctx.createGain();
@@ -433,6 +444,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     initAudioWorkletEngine();
 
     noiseSrc.start();
+    if (ctx.state === "suspended") ctx.resume().catch(() => {});
     started = true;
   }
 
@@ -539,7 +551,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
       fallback.throttleCutoff.frequency.setTargetAtTime(cutoff, now, 0.035);
     }
 
-    const baseLevel = isIdle ? 0.16 : car.isBraking ? 0.2 : 0.34;
+    const baseLevel = isIdle ? 0.22 : car.isBraking ? 0.28 : 0.45;
     engineGain.gain.setTargetAtTime(baseLevel * shiftGainFactor, now, 0.022);
     return shiftGainFactor;
   }
@@ -623,7 +635,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
   function toggleMute() {
     muted = !muted;
     if (masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(muted ? 0 : 0.28, ctx.currentTime, 0.02);
+      masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, ctx.currentTime, 0.02);
     }
     return muted;
   }
