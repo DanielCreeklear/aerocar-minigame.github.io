@@ -1,0 +1,135 @@
+import { TEAMS } from "../config/palette.js";
+
+const SETTINGS_KEY = "apex_v2_settings";
+const RECORDS_KEY = "apex_v2_records";
+const VALID_TEAM_IDS = new Set(TEAMS.map((t) => t.id));
+
+function resolveStorage(customStorage) {
+  if (customStorage !== undefined) return customStorage;
+  return typeof globalThis !== "undefined" ? (globalThis.localStorage ?? null) : null;
+}
+
+function readJson(storage, key) {
+  if (!storage) {
+    return { ok: false, data: null, error: "storage_unavailable" };
+  }
+  try {
+    const raw = storage.getItem(key);
+    if (!raw) return { ok: true, data: null, error: null };
+    return { ok: true, data: JSON.parse(raw), error: null };
+  } catch (err) {
+    console.warn(`[Storage] Failed to read ${key}:`, err?.message ?? err);
+    return { ok: false, data: null, error: err?.message ?? "read_failed" };
+  }
+}
+
+function writeJson(storage, key, value) {
+  if (!storage) {
+    return { ok: false, persisted: false, error: "storage_unavailable" };
+  }
+  try {
+    storage.setItem(key, JSON.stringify(value));
+    return { ok: true, persisted: true, error: null };
+  } catch (err) {
+    console.warn(`[Storage] Failed to write ${key}:`, err?.message ?? err);
+    return { ok: false, persisted: false, error: err?.message ?? "write_failed" };
+  }
+}
+
+export function sanitizeSettings(raw) {
+  const obj = raw && typeof raw === "object" ? raw : {};
+  return {
+    teamId: VALID_TEAM_IDS.has(obj.teamId) ? obj.teamId : "apex",
+    muted: typeof obj.muted === "boolean" ? obj.muted : false,
+    cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",
+  };
+}
+
+export function sanitizeRecords(raw) {
+  const obj = raw && typeof raw === "object" ? raw : {};
+  const bestLap =
+    typeof obj.bestLapSeconds === "number" &&
+    Number.isFinite(obj.bestLapSeconds) &&
+    obj.bestLapSeconds > 0 &&
+    obj.bestLapSeconds < 3600
+      ? obj.bestLapSeconds
+      : null;
+
+  const racesCompleted =
+    typeof obj.racesCompleted === "number" &&
+    Number.isInteger(obj.racesCompleted) &&
+    obj.racesCompleted >= 0
+      ? obj.racesCompleted
+      : 0;
+
+  const wins =
+    typeof obj.wins === "number" &&
+    Number.isInteger(obj.wins) &&
+    obj.wins >= 0 &&
+    obj.wins <= Math.max(racesCompleted, obj.wins)
+      ? obj.wins
+      : 0;
+
+  return {
+    bestLapSeconds: bestLap,
+    racesCompleted,
+    wins,
+  };
+}
+
+export function createSettingsRepository(customStorage) {
+  const storage = resolveStorage(customStorage);
+
+  function load() {
+    const res = readJson(storage, SETTINGS_KEY);
+    return {
+      ok: res.ok,
+      error: res.error,
+      data: sanitizeSettings(res.data),
+    };
+  }
+
+  function save(partial) {
+    const current = load().data;
+    const next = sanitizeSettings({ ...current, ...partial });
+    const write = writeJson(storage, SETTINGS_KEY, next);
+    return { ...write, data: next };
+  }
+
+  return { load, save };
+}
+
+export function createRecordsRepository(customStorage) {
+  const storage = resolveStorage(customStorage);
+
+  function load() {
+    const res = readJson(storage, RECORDS_KEY);
+    return {
+      ok: res.ok,
+      error: res.error,
+      data: sanitizeRecords(res.data),
+    };
+  }
+
+  function recordFinish({ bestLapSeconds = null, won = false } = {}) {
+    const current = load().data;
+    const validLap =
+      typeof bestLapSeconds === "number" && Number.isFinite(bestLapSeconds) && bestLapSeconds > 0
+        ? bestLapSeconds
+        : null;
+
+    const improvedBest =
+      validLap !== null && (current.bestLapSeconds === null || validLap < current.bestLapSeconds);
+
+    const next = sanitizeRecords({
+      bestLapSeconds: improvedBest ? validLap : current.bestLapSeconds,
+      racesCompleted: current.racesCompleted + 1,
+      wins: current.wins + (won ? 1 : 0),
+    });
+
+    const write = writeJson(storage, RECORDS_KEY, next);
+    return { ...write, data: next, isNewPersonalBest: improvedBest };
+  }
+
+  return { load, recordFinish };
+}

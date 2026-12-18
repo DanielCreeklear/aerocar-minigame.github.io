@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, "index.html"),
         play: resolve(__dirname, "play/index.html"),
+        prototype: resolve(__dirname, "prototype/index.html"),
       },
     },
   },

@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "format": "prettier --write \".\"",
     "format:check": "prettier --check \".\"",
-    "test": "node --test test/race.test.mjs"
+    "test": "node --test test/race.test.mjs test/v2-simulation.test.mjs test/v2-architecture.test.mjs"
   },
   "devDependencies": {
     "@semantic-release/commit-analyzer": "^13.0.1",
@@ -24,6 +24,7 @@
     "vite": "^6.3.2"
   },
   "dependencies": {
-    "firebase": "^12.12.0"
+    "firebase": "^12.12.0",
+    "three": "^0.187.0"
   }
 }
