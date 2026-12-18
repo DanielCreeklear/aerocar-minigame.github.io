@@ -97,13 +97,20 @@ export function updateChaseCamera(
   const fwdX = Math.sin(playerCar.yaw);
   const fwdZ = -Math.cos(playerCar.yaw);
 
+  // Blend heading toward actual velocity vector during slides so drift angles read viscerally
+  const velYaw = playerCar.speed > 6 ? Math.atan2(playerCar.vx, -playerCar.vz) : playerCar.yaw;
+  let slipDiff = velYaw - playerCar.yaw;
+  while (slipDiff > Math.PI) slipDiff -= Math.PI * 2;
+  while (slipDiff < -Math.PI) slipDiff += Math.PI * 2;
+  const inertiaYaw = playerCar.yaw + slipDiff * 0.45;
+
   const aheadSample = sampleTrackAtS(track, playerCar.s + 18 + speedRatio * 12);
   const trackYaw = Math.atan2(aheadSample.tangent.x, -aheadSample.tangent.z);
-  let yawDiff = trackYaw - playerCar.yaw;
+  let yawDiff = trackYaw - inertiaYaw;
   while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
   while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
 
-  const targetYaw = playerCar.yaw + clamp(yawDiff * 0.35, -0.35, 0.35);
+  const targetYaw = inertiaYaw + clamp(yawDiff * 0.35, -0.35, 0.35);
   const camFwdX = Math.sin(targetYaw);
   const camFwdZ = -Math.cos(targetYaw);
 
@@ -144,14 +151,14 @@ export function updateChaseCamera(
     camRig.currentLookAt.copy(targetLookAt);
     camRig.initialized = true;
   } else {
-    const posLerp = 1 - Math.exp(-(camRig.mode === "hood" ? 28 : 11) * dt);
-    const lookLerp = 1 - Math.exp(-14 * dt);
+    const posLerp = 1 - Math.exp(-(camRig.mode === "hood" ? 28 : 9.5) * dt);
+    const lookLerp = 1 - Math.exp(-13 * dt);
     camRig.currentPos.lerp(targetPos, posLerp);
     camRig.currentLookAt.lerp(targetLookAt, lookLerp);
   }
 
   const kerbShake =
-    playerCar.kerbIntensity > 0 ? Math.sin(elapsedTime * 55) * 0.04 * playerCar.kerbIntensity : 0;
+    playerCar.kerbIntensity > 0 ? Math.sin(elapsedTime * 55) * 0.045 * playerCar.kerbIntensity : 0;
   const hitShake =
     playerCar.wallHitTimer > 0 || playerCar.carHitTimer > 0
       ? Math.sin(elapsedTime * 70) * 0.16 * Math.max(playerCar.wallHitTimer, playerCar.carHitTimer)
@@ -161,7 +168,7 @@ export function updateChaseCamera(
   camera.position.y += kerbShake + hitShake;
   camera.lookAt(camRig.currentLookAt);
 
-  const targetRoll = clamp(-playerCar.roll * 0.35, -0.032, 0.032);
+  const targetRoll = clamp(-playerCar.roll * 0.55, -0.042, 0.042);
   camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-8 * dt));
   camera.rotateZ(camRig.currentRoll);
 

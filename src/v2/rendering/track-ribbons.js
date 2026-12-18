@@ -8,32 +8,32 @@ function createAsphaltTexture() {
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
 
-  ctx.fillStyle = "#2b2c33";
+  ctx.fillStyle = "#363945";
   ctx.fillRect(0, 0, 256, 256);
 
   const rubberLeft = ctx.createLinearGradient(52, 0, 108, 0);
-  rubberLeft.addColorStop(0, "rgba(18, 19, 24, 0)");
-  rubberLeft.addColorStop(0.5, "rgba(18, 19, 24, 0.28)");
-  rubberLeft.addColorStop(1, "rgba(18, 19, 24, 0)");
+  rubberLeft.addColorStop(0, "rgba(22, 24, 32, 0)");
+  rubberLeft.addColorStop(0.5, "rgba(22, 24, 32, 0.34)");
+  rubberLeft.addColorStop(1, "rgba(22, 24, 32, 0)");
   ctx.fillStyle = rubberLeft;
   ctx.fillRect(52, 0, 56, 256);
 
   const rubberRight = ctx.createLinearGradient(148, 0, 204, 0);
-  rubberRight.addColorStop(0, "rgba(18, 19, 24, 0)");
-  rubberRight.addColorStop(0.5, "rgba(18, 19, 24, 0.28)");
-  rubberRight.addColorStop(1, "rgba(18, 19, 24, 0)");
+  rubberRight.addColorStop(0, "rgba(22, 24, 32, 0)");
+  rubberRight.addColorStop(0.5, "rgba(22, 24, 32, 0.34)");
+  rubberRight.addColorStop(1, "rgba(22, 24, 32, 0)");
   ctx.fillStyle = rubberRight;
   ctx.fillRect(148, 0, 56, 256);
 
   for (let i = 0; i < 4500; i++) {
     const x = (i * 73) % 256;
     const y = (i * 137) % 256;
-    const shade = (i % 3 === 0 ? 50 : 33) + (i % 7);
-    ctx.fillStyle = `rgb(${shade}, ${shade + 1}, ${shade + 4})`;
+    const shade = (i % 3 === 0 ? 64 : 44) + (i % 8);
+    ctx.fillStyle = `rgb(${shade}, ${shade + 2}, ${shade + 6})`;
     ctx.fillRect(x, y, 2, 2);
   }
 
-  ctx.fillStyle = "#f3eedc";
+  ctx.fillStyle = "#f7f3e4";
   ctx.fillRect(5, 0, 6, 256);
   ctx.fillRect(245, 0, 6, 256);
 
@@ -183,7 +183,7 @@ function buildWallGeometry(samples, sideSign, height = 1.2) {
     const s = samples[i % n];
     const half = s.width * 0.5;
     const offset = sideSign < 0 ? -(half + 1.4 + s.runoffLeft) : half + 1.4 + s.runoffRight;
-    const uCoord = i * (samples[1].s - samples[0].s) * 0.015;
+    const uCoord = (sideSign > 0 ? -1 : 1) * i * (samples[1].s - samples[0].s) * 0.015;
 
     const bx = s.position.x + s.right.x * offset;
     const by = s.position.y + s.right.y * offset - 0.1;
@@ -292,7 +292,7 @@ export function addTrackSurfaceRibbons(group, track) {
     ),
   );
 
-  const runoffMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.RUNOFF, roughness: 0.95 });
+  const runoffMat = new THREE.MeshStandardMaterial({ color: 0x7d6c5d, roughness: 0.9 });
   const runoffL = new THREE.Mesh(
     buildRibbonGeometry(
       track.samples,

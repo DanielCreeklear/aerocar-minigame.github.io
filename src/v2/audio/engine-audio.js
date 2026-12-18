@@ -11,13 +11,17 @@ function createSaturationCurve(drive = 2.4) {
 }
 
 function createNoiseBuffer(ctx) {
-  const bufferSize = ctx.sampleRate * 2;
+  const bufferSize = ctx.sampleRate;
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
   for (let i = 0; i < bufferSize; i++) {
     data[i] = Math.random() * 2 - 1;
   }
   return buffer;
+}
+
+function safeNum(v, fallback = 0) {
+  return Number.isFinite(v) ? v : fallback;
 }
 
 function createCombustionWaves(ctx) {
@@ -98,10 +102,8 @@ export function createEngineAudio({ initialMuted = false } = {}) {
   let lastAeroMode = "Z";
   let lastWallTimer = 0;
   let lastCarTimer = 0;
-  let lastApexTimer = 0;
   let lastDownshiftTimer = 0;
   let lastOvertakeReady = false;
-  let lastRank = null;
   let lastLap = 0;
   let shiftCutUntil = 0;
   let downshiftBlipUntil = 0;
@@ -127,7 +129,13 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     filter.connect(gain);
     gain.connect(masterGain);
 
-    src.start(now, Math.random() * 0.8, duration + 0.02);
+    src.onended = () => {
+      src.disconnect();
+      filter.disconnect();
+      gain.disconnect();
+    };
+
+    src.start(now, Math.random() * 0.45, duration + 0.02);
   }
 
   function playTone(startFreq, endFreq, duration, volume, type = "triangle", delay = 0) {
@@ -147,8 +155,30 @@ export function createEngineAudio({ initialMuted = false } = {}) {
 
     osc.connect(gain);
     gain.connect(masterGain);
+    osc.onended = () => {
+      osc.disconnect();
+      gain.disconnect();
+    };
     osc.start(now);
     osc.stop(now + duration + 0.01);
+  }
+
+  function playChime(kind) {
+    if (!started || !ctx || ctx.state !== "running" || muted) return;
+    if (kind === "overtake") {
+      playTone(587, 587, 0.05, 0.04, "triangle", 0);
+      playTone(880, 880, 0.05, 0.04, "triangle", 0.045);
+      playTone(1175, 1175, 0.09, 0.05, "triangle", 0.09);
+    } else if (kind === "apex_x") {
+      playTone(880, 920, 0.06, 0.05, "triangle", 0);
+      playTone(1320, 1340, 0.08, 0.05, "triangle", 0.055);
+    } else if (kind === "final_lap") {
+      playTone(784, 784, 0.065, 0.045, "triangle", 0);
+      playTone(988, 988, 0.065, 0.045, "triangle", 0.065);
+      playTone(1318, 1318, 0.14, 0.06, "triangle", 0.13);
+    } else {
+      playTone(1046, 1120, 0.07, 0.04, "triangle", 0);
+    }
   }
 
   function playWastegateChirp() {
@@ -270,7 +300,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
 
     const shaper = ctx.createWaveShaper();
     shaper.curve = createSaturationCurve(2.4);
-    shaper.oversample = "2x";
+    shaper.oversample = "none";
 
     // Physical exhaust pipe & airbox acoustic formants
     formantHeader = ctx.createBiquadFilter();
@@ -513,25 +543,11 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     lastWallTimer = car.wallHitTimer || 0;
     lastCarTimer = car.carHitTimer || 0;
 
-    if ((car.apexXFlashTimer || 0) > lastApexTimer + 0.2) {
-      playTone(880, 920, 0.06, 0.05, "triangle", 0);
-      playTone(1320, 1340, 0.08, 0.05, "triangle", 0.055);
-    }
-    lastApexTimer = car.apexXFlashTimer || 0;
-
     if (car.overtakeReady && !lastOvertakeReady && car.speed > 15) {
       playTone(1160, 1160, 0.035, 0.04, "triangle", 0);
       playTone(1480, 1480, 0.045, 0.045, "triangle", 0.055);
     }
     lastOvertakeReady = Boolean(car.overtakeReady);
-
-    const rank = car.positionRank || 0;
-    if (lastRank !== null && rank > 0 && rank < lastRank && car.speed > 15 && car.lap >= 1) {
-      playTone(587, 587, 0.05, 0.04, "triangle", 0);
-      playTone(880, 880, 0.05, 0.04, "triangle", 0.045);
-      playTone(1175, 1175, 0.09, 0.05, "triangle", 0.09);
-    }
-    if (rank > 0) lastRank = rank;
 
     const lap = car.lap || 0;
     if (lastLap >= 1 && lap > lastLap) {
@@ -549,7 +565,6 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     const blockedByUi =
       phase === "menu" || phase === "paused" || (!phase && isOverlayBlockingAudio());
     if (blockedByUi) {
-      lastRank = car.positionRank || null;
       lastLap = car.lap || 0;
       lastAeroMode = car.aeroMode || "Z";
       silenceContinuousLayers(now);
@@ -558,8 +573,8 @@ export function createEngineAudio({ initialMuted = false } = {}) {
 
     triggerEventSounds(car, now);
 
-    const rpm = clamp(car.rpmRatio ?? 0.25, 0.18, 1.0);
-    const speed = car.speed || 0;
+    const rpm = clamp(safeNum(car.rpmRatio, 0.25), 0.18, 1.0);
+    const speed = safeNum(car.speed, 0);
     const isIdle = speed < 4.5 && !car.isBraking;
     const blipOffset = now < downshiftBlipUntil ? 40 : 0;
     const onLimiter = rpm > 0.965 && !car.isBraking && speed > 65;
@@ -677,6 +692,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
   return {
     unlock: init,
     update,
+    playChime,
     toggleMute,
     destroy,
     isMuted: () => muted,

@@ -24,12 +24,12 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.18;
 
   const scene = new THREE.Scene();
   const envRT = bakeSunsetEnvironment(renderer);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.72;
+  scene.environmentIntensity = 0.88;
 
   createEnvironment(scene);
   const { group: circuitGroup, startLights } = createCircuitMesh(track);
@@ -144,11 +144,11 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     if (tunnelFlashTimer > 0) {
       tunnelFlashTimer = Math.max(0, tunnelFlashTimer - dt);
       const t = tunnelFlashTimer / 0.58;
-      renderer.toneMappingExposure = 1.05 + 0.54 * Math.sin(t * Math.PI * 0.85);
+      renderer.toneMappingExposure = 1.18 + 0.56 * Math.sin(t * Math.PI * 0.85);
     } else if (currSurf === "tunnel") {
-      renderer.toneMappingExposure += (0.88 - renderer.toneMappingExposure) * Math.min(1, 6 * dt);
+      renderer.toneMappingExposure += (0.94 - renderer.toneMappingExposure) * Math.min(1, 6 * dt);
     } else {
-      renderer.toneMappingExposure += (1.05 - renderer.toneMappingExposure) * Math.min(1, 8 * dt);
+      renderer.toneMappingExposure += (1.18 - renderer.toneMappingExposure) * Math.min(1, 8 * dt);
     }
 
     effects.update(isMenu ? [] : race.cars, dt, camRig.camera);
