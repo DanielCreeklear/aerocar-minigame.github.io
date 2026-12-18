@@ -294,16 +294,6 @@ body {
   background: rgba(229, 34, 34, 0.9);
   color: #ffffff;
   border-color: var(--rrt4-gold);
-  animation: curve-pulse 0.55s ease-in-out infinite alternate;
-}
-
-@keyframes curve-pulse {
-  from {
-    transform: translateY(0) scale(1);
-  }
-  to {
-    transform: translateY(0) scale(1.05);
-  }
 }
 
 .f1-drs-box {

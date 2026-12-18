@@ -2,6 +2,7 @@ import { formatTime, hexToCss, wrapDelta } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { createCalloutScheduler } from "./callout-scheduler.js";
+import { getBrakeWarning } from "./curve-warning.js";
 import { createTrackMinimap } from "./minimap.js";
 
 const ERS_SEGMENTS = 10;
@@ -310,39 +311,28 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
       curveWarnEl.classList.remove("visible", "medium", "hard");
       return;
     }
-    const speedScale = Math.max(0.75, Math.min(1.45, p.speed / 60));
-    const distances = [36, 68, 104, 138];
-    let peakCurv = 0;
-    for (const d of distances) {
-      const sample = sampleTrackAtS(race.track, p.s + d * speedScale);
-      if (Math.abs(sample.curvature) > Math.abs(peakCurv)) {
-        peakCurv = sample.curvature;
-      }
-    }
-
+    const distances = [14, 22, 32, 46, 64, 86, 112, 140];
+    const samples = distances.map((distance) => ({
+      ...sampleTrackAtS(race.track, p.s + distance),
+      distance,
+    }));
+    const warning = getBrakeWarning(samples, p.speed, p.aeroMode, curveHoldTimer > 0 ? 22 : 8);
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
-    const absCurv = Math.abs(peakCurv);
-    const detected = absCurv >= 0.0062 && p.speed >= 22;
+    const detected = warning !== null;
     const visible = curveShownFor > 0;
     if (detected) {
-      const isRight = peakCurv > 0;
+      const isRight = warning.curvature > 0;
       const arrow = isRight ? "▶" : "◀";
-      let severity = "mild";
-      let label = arrow;
-      if (absCurv >= 0.0115) {
-        severity = "hard";
-        label = isRight ? `FREIO ${arrow}${arrow}${arrow}` : `${arrow}${arrow}${arrow} FREIO`;
-      } else if (absCurv >= 0.008) {
-        severity = "medium";
-        label = `${arrow}${arrow}`;
-      }
+      const severity =
+        warning.speedExcess >= 12 ? "hard" : warning.speedExcess >= 7 ? "medium" : "mild";
+      const label = isRight ? `FREIO ${arrow}` : `${arrow} FREIO`;
       // While visible, only escalate severity so the label doesn't jitter between levels.
       const escalate = SEVERITY_RANK[severity] > SEVERITY_RANK[lastCurveSeverity];
       if (!visible || escalate || curveShownFor >= 1.6) {
         lastCurveSeverity = severity;
         lastCurveLabel = label;
       }
-      curveHoldTimer = Math.max(curveHoldTimer, 0.7);
+      curveHoldTimer = Math.max(curveHoldTimer, 0.8);
     } else {
       curveHoldTimer = Math.max(0, curveHoldTimer - dt);
     }

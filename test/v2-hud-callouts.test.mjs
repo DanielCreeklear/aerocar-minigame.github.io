@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCalloutScheduler } from "../src/v2/ui/callout-scheduler.js";
+import { getBrakeWarning } from "../src/v2/ui/curve-warning.js";
 
 const DT = 1 / 60;
 
@@ -43,7 +44,10 @@ test("a non-critical callout is not replaced before the minimum swap time", () =
   run(s, 0.3);
   s.trigger("apex");
   const t1 = run(s, 0.5);
-  assert.ok(t1.every((k) => k === "split"), "split must not be cut off after only 0.3s");
+  assert.ok(
+    t1.every((k) => k === "split"),
+    "split must not be cut off after only 0.3s",
+  );
   const t2 = run(s, 2.5);
   assert.ok(t2.includes("apex"), "queued apex shows once split has been readable");
 });
@@ -54,4 +58,19 @@ test("critical off-track warning preempts lower-priority callouts", () => {
   run(s, 0.2);
   const timeline = run(s, 1, () => s.setState("offTrack", true));
   assert.equal(timeline[timeline.length - 1], "offTrack");
+});
+
+test("fast sweep does not raise a brake warning when downforce can carry the speed", () => {
+  const warning = getBrakeWarning([{ curvature: 0.006, distance: 18 }], 70, "Z");
+  assert.equal(warning, null);
+});
+
+test("brake warning appears only inside the stopping-distance window", () => {
+  const sample = { curvature: 0.018, distance: 32 };
+  const warning = getBrakeWarning([sample], 70, "Z");
+  assert.ok(warning);
+  assert.ok(warning.brakingMargin < 0);
+
+  const distantCurve = getBrakeWarning([{ ...sample, distance: 120 }], 70, "Z");
+  assert.equal(distantCurve, null);
 });
