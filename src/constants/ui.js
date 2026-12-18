@@ -96,7 +96,7 @@ export const UI_SHAPE = {
   mapDrawPadding: 18,
 };
 export const UI_TEXT = {
-  gameTitle: "APEX TYPE Z",
+  gameTitle: "SECTOR 26",
   startSubtitle: "TIME ATTACK",
   controlsTitle: "CONTROLES",
   controlsLeft: "<- ESQUERDA (segurar): Freio / ERS",

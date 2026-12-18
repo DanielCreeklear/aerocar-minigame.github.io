@@ -12,6 +12,9 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     currentFov: 58,
     currentRoll: 0,
     initialized: false,
+    menuAngle: 0.55,
+    lastPhase: "menu",
+    launchKickTimer: 0,
   };
 }
 
@@ -20,10 +23,77 @@ export function toggleCameraMode(camRig) {
   return camRig.mode;
 }
 
-export function updateChaseCamera(camRig, playerCar, track, dt, elapsedTime) {
+function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   const { camera } = camRig;
-  const speedRatio = clamp(playerCar.speed / 90, 0, 1.15);
+  camRig.menuAngle = (camRig.menuAngle + dt * 0.32) % (Math.PI * 2);
 
+  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(42 * 0.5));
+  let radius = 7.4;
+  if (showcaseRect && showcaseRect.vh > 0) {
+    const horizSpanPerMeter = 2 * tanHalfV * (showcaseRect.width / showcaseRect.vh);
+    const vertSpanPerMeter = 2 * tanHalfV * (showcaseRect.height / showcaseRect.vh);
+    radius = Math.max(
+      6.8,
+      5.6 / Math.max(0.18, horizSpanPerMeter),
+      2.5 / Math.max(0.18, vertSpanPerMeter),
+    );
+  }
+  const height = radius * 0.28;
+  const orbitYaw = playerCar.yaw + camRig.menuAngle;
+  camera.position.set(
+    playerCar.x + Math.sin(orbitYaw) * radius,
+    playerCar.y + height,
+    playerCar.z - Math.cos(orbitYaw) * radius,
+  );
+  camera.lookAt(playerCar.x, playerCar.y + 0.45, playerCar.z);
+
+  if (Math.abs(camera.fov - 42) > 0.05) {
+    camera.fov = 42;
+    camera.updateProjectionMatrix();
+  }
+
+  if (showcaseRect && showcaseRect.vw > 0 && showcaseRect.vh > 0) {
+    const cx = showcaseRect.left + showcaseRect.width * 0.5;
+    const cy = showcaseRect.top + showcaseRect.height * 0.5;
+    camera.setViewOffset(
+      showcaseRect.vw,
+      showcaseRect.vh,
+      showcaseRect.vw * 0.5 - cx,
+      showcaseRect.vh * 0.5 - cy,
+      showcaseRect.vw,
+      showcaseRect.vh,
+    );
+  } else {
+    camera.clearViewOffset();
+  }
+}
+
+export function updateChaseCamera(
+  camRig,
+  playerCar,
+  track,
+  dt,
+  elapsedTime,
+  phase = "racing",
+  showcaseRect = null,
+) {
+  if (phase === "menu") {
+    camRig.lastPhase = "menu";
+    updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect);
+    camRig.initialized = false;
+    return;
+  }
+
+  if (camRig.lastPhase === "countdown" && phase === "racing") {
+    camRig.launchKickTimer = 0.36;
+  }
+  camRig.lastPhase = phase;
+  camRig.launchKickTimer = Math.max(0, camRig.launchKickTimer - dt);
+
+  const { camera } = camRig;
+  camera.clearViewOffset();
+
+  const speedRatio = clamp(playerCar.speed / 90, 0, 1.15);
   const fwdX = Math.sin(playerCar.yaw);
   const fwdZ = -Math.cos(playerCar.yaw);
 
@@ -40,12 +110,18 @@ export function updateChaseCamera(camRig, playerCar, track, dt, elapsedTime) {
   const targetPos = new THREE.Vector3();
   const targetLookAt = new THREE.Vector3();
 
-  if (camRig.mode === "hood") {
+  if (phase === "countdown" && camRig.mode !== "hood") {
+    targetPos.set(playerCar.x - fwdX * 7.8, playerCar.y + 1.95, playerCar.z - fwdZ * 7.8);
+    targetLookAt.set(playerCar.x + fwdX * 18, playerCar.y + 3.8, playerCar.z + fwdZ * 18);
+  } else if (camRig.mode === "hood") {
     targetPos.set(playerCar.x + fwdX * 0.4, playerCar.y + 1.02, playerCar.z + fwdZ * 0.4);
     targetLookAt.set(playerCar.x + fwdX * 28, playerCar.y + 0.95, playerCar.z + fwdZ * 28);
   } else {
+    const kickOffset =
+      camRig.launchKickTimer > 0 ? Math.sin((camRig.launchKickTimer / 0.36) * Math.PI) * 1.35 : 0;
     const distance =
       6.2 +
+      kickOffset +
       speedRatio * 0.95 -
       (playerCar.isBraking ? 0.55 : 0) +
       (playerCar.isBoosting ? 0.45 : 0);

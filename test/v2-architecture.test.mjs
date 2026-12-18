@@ -72,6 +72,18 @@ test("RaceSession manages menu -> countdown -> racing -> rematch transitions cle
   }
   assert.equal(session.getPhase(), "racing");
   assert.ok(session.getRace().elapsedTime > 0);
+
+  assert.equal(session.togglePause(), true);
+  assert.equal(session.getPhase(), "paused");
+  const pausedTime = session.getRace().elapsedTime;
+  session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, 1 / 60);
+  assert.equal(session.getRace().elapsedTime, pausedTime);
+  assert.equal(session.togglePause(), false);
+  assert.equal(session.getPhase(), "racing");
+
+  session.returnToMenu();
+  assert.equal(session.getPhase(), "menu");
+  assert.equal(session.getRace().elapsedTime, 0);
 });
 
 test("Settings and Records repositories validate corrupted/NaN inputs and expose write failures", () => {

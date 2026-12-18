@@ -3,22 +3,28 @@ import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { addTrackSurfaceRibbons } from "./track-ribbons.js";
 
-function createCanvasLabelTexture(label, fgColor = "#f3eedc", barColor = "#ffb900", fontSize = 36) {
+function createCanvasLabelTexture(
+  label,
+  fgColor = "#f3eedc",
+  barColor = "#ffb900",
+  fontSize = 34,
+  width = 128,
+) {
   const canvas = document.createElement("canvas");
-  canvas.width = 128;
+  canvas.width = width;
   canvas.height = 64;
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = "#25252b";
-  ctx.fillRect(0, 0, 128, 64);
+  ctx.fillRect(0, 0, width, 64);
   if (barColor) {
     ctx.fillStyle = barColor;
-    ctx.fillRect(0, 0, 128, 10);
+    ctx.fillRect(0, 0, width, 10);
   }
   ctx.fillStyle = fgColor;
-  ctx.font = `bold ${fontSize}px sans-serif`;
+  ctx.font = `italic 700 ${fontSize}px 'Barlow Condensed', sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, 64, barColor ? 38 : 34);
+  ctx.fillText(label, width * 0.5, barColor ? 38 : 34);
   return new THREE.CanvasTexture(canvas);
 }
 
@@ -54,7 +60,14 @@ function addStartGantryAndGrandstand(group, track) {
   beam.position.set(0, 5.2, 0);
   const trim = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.25, 1.1), goldMat);
   trim.position.set(0, 5.8, 0);
-  gantry.add(pillarL, pillarR, beam, trim);
+  const banner = new THREE.Mesh(
+    new THREE.PlaneGeometry(8.5, 1.05),
+    new THREE.MeshBasicMaterial({
+      map: createCanvasLabelTexture("SECTOR 26 · AURORA", "#ffb808", "#e52222", 38, 512),
+    }),
+  );
+  banner.position.set(0, 5.42, 0.53);
+  gantry.add(pillarL, pillarR, beam, trim, banner);
 
   const startLights = [];
   for (let i = -2; i <= 2; i++) {
@@ -70,19 +83,40 @@ function addStartGantryAndGrandstand(group, track) {
   }
   group.add(gantry);
 
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x333540, roughness: 0.75 });
+  const standMat = new THREE.MeshStandardMaterial({ color: 0x333540, roughness: 0.78 });
+  const tierSeatMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.RACING_RED,
+    roughness: 0.68,
+  });
   const roofMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.45 });
-  for (const offsetS of [-40, 35, 110]) {
+  for (const offsetS of [-45, 35, 115]) {
     const s = sampleTrackAtS(track, offsetS);
     const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
     const stand = new THREE.Group();
-    stand.position.set(s.position.x - s.right.x * 18, s.position.y, s.position.z - s.right.z * 18);
+    stand.position.set(s.position.x - s.right.x * 19, s.position.y, s.position.z - s.right.z * 19);
     stand.rotation.y = -syaw;
-    const base = new THREE.Mesh(new THREE.BoxGeometry(8, 5, 52), standMat);
-    base.position.y = 2.5;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 54), roofMat);
-    roof.position.set(1, 6.2, 0);
-    stand.add(base, roof);
+
+    const baseWall = new THREE.Mesh(new THREE.BoxGeometry(10, 1.5, 54), darkMat);
+    baseWall.position.set(0, 0.75, 0);
+    stand.add(baseWall);
+
+    for (let t = 0; t < 4; t++) {
+      const tier = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 1.1 + t * 1.1, 52),
+        t % 2 === 0 ? standMat : tierSeatMat,
+      );
+      tier.position.set(3.2 - t * 2.1, 1.5 + t * 0.55, 0);
+      stand.add(tier);
+    }
+
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.35, 54), roofMat);
+    roof.position.set(0.8, 7.6, 0);
+    roof.rotation.z = -0.14;
+    const postL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.8, 0.4), darkMat);
+    postL.position.set(-4.2, 4.0, -24);
+    const postR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 6.8, 0.4), darkMat);
+    postR.position.set(-4.2, 4.0, 24);
+    stand.add(roof, postL, postR);
     group.add(stand);
   }
 
@@ -92,6 +126,7 @@ function addStartGantryAndGrandstand(group, track) {
 function addBridgeAndTunnelStructures(group, track) {
   const pylonTransforms = [];
   const archTransforms = [];
+  const cableTransforms = [];
   const wallTransforms = [];
   const ceilingTransforms = [];
   const stripTransforms = [];
@@ -114,8 +149,20 @@ function addBridgeAndTunnelStructures(group, track) {
           ry: -syaw,
         },
       );
-      if (i % 28 === 0)
+      if (i % 28 === 0) {
         archTransforms.push({ x: s.position.x, y: s.position.y + 6.5, z: s.position.z, ry: -syaw });
+        for (const side of [-1, 1]) {
+          for (const dir of [-1, 1]) {
+            cableTransforms.push({
+              x: s.position.x + s.right.x * (side * 9.3) + s.tangent.x * (dir * 3.8),
+              y: s.position.y + 3.6,
+              z: s.position.z + s.right.z * (side * 9.3) + s.tangent.z * (dir * 3.8),
+              rx: dir * 0.65,
+              ry: -syaw,
+            });
+          }
+        }
+      }
     } else if (s.surface === "tunnel" && i % 3 === 0) {
       wallTransforms.push(
         {
@@ -157,6 +204,11 @@ function addBridgeAndTunnelStructures(group, track) {
     roughness: 0.35,
     metalness: 0.4,
   });
+  const cableMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.IVORY,
+    roughness: 0.4,
+    metalness: 0.65,
+  });
   const tunnelMat = new THREE.MeshStandardMaterial({ color: 0x1d1e24, roughness: 0.8 });
   const stripMat = new THREE.MeshStandardMaterial({
     color: RRT4_PALETTE.SUNSET_ORANGE,
@@ -166,6 +218,12 @@ function addBridgeAndTunnelStructures(group, track) {
 
   addInstancedCollection(group, new THREE.BoxGeometry(1.4, 18, 1.4), steelMat, pylonTransforms);
   addInstancedCollection(group, new THREE.BoxGeometry(20.5, 0.7, 1.1), archMat, archTransforms);
+  addInstancedCollection(
+    group,
+    new THREE.CylinderGeometry(0.08, 0.08, 9.8, 6),
+    cableMat,
+    cableTransforms,
+  );
   addInstancedCollection(group, new THREE.BoxGeometry(0.8, 5.5, 6.2), tunnelMat, wallTransforms);
   addInstancedCollection(
     group,

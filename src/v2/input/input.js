@@ -2,6 +2,8 @@ export function createInputController({
   onReset,
   onToggleCamera,
   onToggleMute,
+  onTogglePause,
+  onToggleDebug,
   onUserGesture,
   onStartMenuConfirm,
 } = {}) {
@@ -30,12 +32,14 @@ export function createInputController({
   function onKeyDown(e) {
     onUserGesture?.();
     const code = e.code;
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(code)) {
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space", "F3"].includes(code)) {
       e.preventDefault();
     }
     if (!e.repeat) {
       if (code === "Enter" || code === "Space") onStartMenuConfirm?.(code);
-      if (code === "KeyX") aeroMode = "X";
+      if (code === "Escape" || code === "KeyP") onTogglePause?.();
+      else if (code === "F3") onToggleDebug?.();
+      else if (code === "KeyX") aeroMode = "X";
       else if (code === "KeyZ") aeroMode = "Z";
       else if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") toggleAero();
       else if (code === "KeyR") onReset?.();
@@ -107,7 +111,8 @@ export function createInputController({
     const steerRight = keys.has("ArrowRight") || keys.has("KeyD") || touchState.right;
     const steering = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
     const brake = keys.has("ArrowDown") || keys.has("KeyS") || touchState.brake ? 1 : 0;
-    const boost = keys.has("Space") || touchState.boost;
+    // Preserve original 2D control binding: Space or ArrowUp/W triggers ERS Boost while keeping auto-throttle
+    const boost = keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW") || touchState.boost;
 
     return {
       steering,

@@ -68,7 +68,29 @@ export function createRaceSession({
     }
   }
 
+  function togglePause() {
+    if (phase === "racing") {
+      phase = "paused";
+      return true;
+    }
+    if (phase === "paused") {
+      phase = "racing";
+      return false;
+    }
+    return false;
+  }
+
+  function returnToMenu() {
+    resetRaceData();
+    phase = "menu";
+    countdownTimer = 0;
+    litCount = 0;
+    goFlashTimer = 0;
+    return race;
+  }
+
   function stepFixed(controls, fixedDt) {
+    if (phase === "paused") return;
     updateCountdown(fixedDt);
     if (phase !== "racing") return;
 
@@ -89,6 +111,8 @@ export function createRaceSession({
   return {
     selectTeam,
     startCountdown,
+    togglePause,
+    returnToMenu,
     stepFixed,
     getPhase: () => phase,
     getRace: () => race,

@@ -116,7 +116,7 @@ function drawStartScreen(ctx, w, h, state, track) {
   ctx.textBaseline = "middle";
   ctx.textAlign = "left";
   ctx.font = `italic 900 ${top * 0.5}px Arial`;
-  ctx.fillText("APEX TYPE Z", pad, top * 0.57, available * 0.59);
+  ctx.fillText("SECTOR 26", pad, top * 0.57, available * 0.59);
   ctx.textAlign = "right";
   ctx.font = `bold ${csz(w, 0.018, 12, 21)}px Arial`;
   ctx.fillText(

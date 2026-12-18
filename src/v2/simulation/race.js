@@ -2,6 +2,7 @@ import { wrapDelta } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
 import { computeRivalInput } from "../ai/driver.js";
 import { resolveCarCollisions } from "./collisions.js";
+import { createGhostTracker } from "./ghost.js";
 import { createVehicleState, stepVehicle } from "./vehicle.js";
 
 export function createSeededRng(seed = 1337) {
@@ -14,10 +15,14 @@ export function createSeededRng(seed = 1337) {
   };
 }
 
-function updateSlipstream(cars, trackLength) {
-  for (const car of cars) {
+function updateSlipstreamAndNearMiss(race, dt) {
+  const trackLength = race.track.length;
+  const p = race.player;
+  p.nearMissTimer = Math.max(0, (p.nearMissTimer || 0) - dt);
+
+  for (const car of race.cars) {
     car.slipstreamActive = false;
-    for (const ahead of cars) {
+    for (const ahead of race.cars) {
       if (ahead.id === car.id) continue;
       const ds = wrapDelta(car.s, ahead.s, trackLength);
       if (ds > 3 && ds < 36 && Math.abs(ahead.d - car.d) < 2.2 && car.speed > 30) {
@@ -26,6 +31,69 @@ function updateSlipstream(cars, trackLength) {
       }
     }
   }
+
+  // Near-Miss check for player passing closely at high speed without contact
+  if (p.speed > 55 && p.carHitTimer <= 0) {
+    for (const rival of race.cars) {
+      if (rival.isPlayer) continue;
+      const ds = wrapDelta(p.s, rival.s, trackLength);
+      const dd = Math.abs(p.d - rival.d);
+      if (Math.abs(ds) < 3.6 && dd >= 1.9 && dd < 3.3 && p.speed > rival.speed + 4) {
+        if (!p.nearMissIds) p.nearMissIds = new Set();
+        if (!p.nearMissIds.has(rival.id)) {
+          p.nearMissIds.add(rival.id);
+          p.nearMissTimer = 1.1;
+        }
+      } else if (Math.abs(ds) > 10 && p.nearMissIds) {
+        p.nearMissIds.delete(rival.id);
+      }
+    }
+  }
+}
+
+function updateSectorSplits(race, prevSector, lapCompleted, dt) {
+  const p = race.player;
+  if (race.sectorBannerTimer > 0) {
+    race.sectorBannerTimer = Math.max(0, race.sectorBannerTimer - dt);
+  }
+
+  if (p.lap < 1) return;
+  const currSector = p.sector;
+  if (currSector === prevSector && !lapCompleted) return;
+
+  const finishedSector = lapCompleted ? 3 : prevSector;
+  if (finishedSector < 1 || finishedSector > 3) return;
+  if (!lapCompleted && currSector !== finishedSector + 1) return;
+
+  const sectorTime = race.elapsedTime - race.sectorStartTime;
+  race.sectorStartTime = race.elapsedTime;
+  if (sectorTime < 3.0) return;
+
+  const idx = finishedSector - 1;
+  const prevPersonal = race.personalBestSectors[idx];
+  const prevSession = race.sessionBestSectors[idx];
+
+  let badge = "red";
+  let delta = prevPersonal !== null ? sectorTime - prevPersonal : 0;
+
+  if (prevSession === null || sectorTime < prevSession) {
+    badge = "purple";
+    delta = prevSession !== null ? sectorTime - prevSession : 0;
+    race.sessionBestSectors[idx] = sectorTime;
+    race.personalBestSectors[idx] = sectorTime;
+  } else if (prevPersonal === null || sectorTime < prevPersonal) {
+    badge = "gold";
+    delta = prevPersonal !== null ? sectorTime - prevPersonal : 0;
+    race.personalBestSectors[idx] = sectorTime;
+  }
+
+  race.lastSectorSplit = {
+    sector: finishedSector,
+    time: sectorTime,
+    delta,
+    badge,
+  };
+  race.sectorBannerTimer = 1.9;
 }
 
 function updateStandings(race) {
@@ -49,6 +117,7 @@ function updateStandings(race) {
     if (i === 0) {
       car.gapToLeader = 0;
       car.gapAhead = 0;
+      car.overtakeReady = false;
     } else {
       const carProg = car.lap * L + car.s;
       const refSpeed = Math.max(25, car.speed);
@@ -56,6 +125,7 @@ function updateStandings(race) {
       const ahead = sorted[i - 1];
       const aheadProg = ahead.lap * L + ahead.s;
       car.gapAhead = Math.max(0, (aheadProg - carProg) / refSpeed);
+      car.overtakeReady = race.elapsedTime > 2.5 && car.gapAhead <= 1.0;
     }
   }
 }
@@ -115,6 +185,13 @@ export function createRace({
     elapsedTime: 0,
     finishedCount: 0,
     rng: createSeededRng(seed),
+    ghostTracker: createGhostTracker(),
+    ghostSample: null,
+    sectorStartTime: 0,
+    personalBestSectors: [null, null, null],
+    sessionBestSectors: [null, null, null],
+    lastSectorSplit: null,
+    sectorBannerTimer: 0,
   };
 
   updateStandings(race);
@@ -123,7 +200,11 @@ export function createRace({
 
 export function stepRace(race, playerInput, dt = 1 / 60) {
   race.elapsedTime += dt;
-  updateSlipstream(race.cars, race.track.length);
+  updateSlipstreamAndNearMiss(race, dt);
+
+  const prevSector = race.player.sector;
+  const prevPlayerLap = race.player.lap;
+  let playerLapCompleted = false;
 
   for (const car of race.cars) {
     const input = car.isPlayer
@@ -131,6 +212,8 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
       : computeRivalInput(car, race.cars, race.track, race.rng);
 
     const { lapCompleted } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
+    if (car.isPlayer) playerLapCompleted = lapCompleted;
+
     if (lapCompleted && !car.finished && car.lap > race.totalLaps) {
       car.finished = true;
       race.finishedCount += 1;
@@ -141,6 +224,23 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
 
   resolveCarCollisions(race.cars);
   updateStandings(race);
+  updateSectorSplits(race, prevSector, playerLapCompleted, dt);
+
+  const p = race.player;
+  if (prevPlayerLap === 0 && p.lap === 1) {
+    race.sectorStartTime = race.elapsedTime;
+    race.ghostTracker.resetCurrentLap();
+  } else if (playerLapCompleted) {
+    race.ghostTracker.onLapCompleted(p.lastLapTime);
+  }
+
+  if (p.lap >= 1 && !p.finished) {
+    const currLapTime = race.elapsedTime - p.lapStartTime;
+    race.ghostTracker.record(p, currLapTime, dt);
+    race.ghostSample = race.ghostTracker.sampleAt(currLapTime);
+  } else {
+    race.ghostSample = null;
+  }
 }
 
 export function createRaceSnapshot(race) {

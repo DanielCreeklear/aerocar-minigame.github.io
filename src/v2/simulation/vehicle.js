@@ -50,6 +50,10 @@ export function createVehicleState({
     wheelSpin: 0,
     gear: 1,
     rpmRatio: 0.2,
+    downshiftPopTimer: 0,
+    brakeHeat: 0,
+    cornerMemoryTimer: 0,
+    apexXFlashTimer: 0,
     s: spawn.sample.s,
     d: startD,
     trackIndex: spawn.sample.index,
@@ -61,6 +65,9 @@ export function createVehicleState({
     aeroMode: "Z",
     isBraking: false,
     isBoosting: false,
+    isHarvesting: false,
+    overtakeReady: false,
+    mgukLoad: 0,
     brakeRamp: 0,
     slipstreamActive: false,
     wallHitTimer: 0,
@@ -77,6 +84,7 @@ export function createVehicleState({
 }
 
 function updateGearAndRpm(car, speed) {
+  const prevGear = car.gear;
   const kmh = speed * 3.6;
   const thresholds = [0, 72, 130, 185, 238, 285, 360];
   let gear = 1;
@@ -88,6 +96,9 @@ function updateGearAndRpm(car, speed) {
   const span = Math.max(1, high - low);
   car.gear = gear;
   car.rpmRatio = clamp(0.28 + ((kmh - low) / span) * 0.72, 0.22, 1.0);
+  if (gear < prevGear && car.isBraking && speed > 14) {
+    car.downshiftPopTimer = 0.085;
+  }
 }
 
 function updateSteeringAngle(car, rawSteer, speed, dt) {
@@ -168,7 +179,10 @@ function updateLapProgress(car, track, newS, raceTime) {
 export function stepVehicle(car, input, track, dt, raceTime) {
   car.wallHitTimer = Math.max(0, car.wallHitTimer - dt);
   car.carHitTimer = Math.max(0, car.carHitTimer - dt);
+  car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);
+  car.apexXFlashTimer = Math.max(0, car.apexXFlashTimer - dt);
 
+  const prevAeroMode = car.aeroMode;
   if (input.aeroMode === "X" || input.aeroMode === "Z") {
     car.aeroMode = input.aeroMode;
   }
@@ -195,19 +209,27 @@ export function stepVehicle(car, input, track, dt, raceTime) {
 
   const wantsBoost = Boolean(input.boost) && !car.isBraking && throttleInput > 0.3;
   car.isBoosting = wantsBoost && car.ersEnergy > 0.02;
+  car.isHarvesting = car.isBraking && car.ersEnergy < 0.99;
+
+  // F1 2026: Standard electric power tapers at high speed unless Overtake Mode (< 1.0s behind rival) is unlocked
+  const electricTaper = car.overtakeReady
+    ? 1.0
+    : clamp(1.0 - Math.max(0, forwardSpeed - 76) / 17, 0.28, 1.0);
+
   if (car.isBoosting) {
     car.ersEnergy = Math.max(0, car.ersEnergy - BOOST_DRAIN_RATE * dt);
   } else if (car.isBraking) {
     const regen = brakeInput * (0.14 + 0.002 * forwardSpeed) * dt;
     car.ersEnergy = Math.min(1, car.ersEnergy + regen);
   } else {
-    car.ersEnergy = Math.min(1, car.ersEnergy + 0.015 * dt);
+    car.ersEnergy = Math.min(1, car.ersEnergy + 0.012 * dt);
   }
+  car.mgukLoad = car.isBoosting ? electricTaper : car.isHarvesting ? -0.75 : 0;
 
   const isModeX = car.aeroMode === "X";
   const topSpeedBias = car.personality?.topSpeedBias ?? 1.0;
-  const maxSpeed =
-    (isModeX ? MAX_SPEED_X : MAX_SPEED_Z) * topSpeedBias + (car.isBoosting ? 8.5 : 0);
+  const boostCeiling = car.isBoosting ? (car.overtakeReady ? 10.5 : 7.4 * electricTaper) : 0;
+  const maxSpeed = (isModeX ? MAX_SPEED_X : MAX_SPEED_Z) * topSpeedBias + boostCeiling;
   const baseAccel = isModeX ? BASE_ACCEL_X : BASE_ACCEL_Z;
   const baseDrag = (isModeX ? DRAG_X : DRAG_Z) * (car.slipstreamActive ? 0.8 : 1.0);
   const downforceCoeff = isModeX ? DOWNFORCE_X : DOWNFORCE_Z;
@@ -221,7 +243,9 @@ export function stepVehicle(car, input, track, dt, raceTime) {
   } else {
     const speedRatio = clamp(forwardSpeed / maxSpeed, 0, 1.15);
     const engineThrust = throttleInput * baseAccel * clamp(1.12 - speedRatio * 0.85, 0.08, 1.12);
-    const ersThrust = car.isBoosting ? BOOST_THRUST : 0;
+    const ersThrust = car.isBoosting
+      ? BOOST_THRUST * electricTaper * (car.overtakeReady ? 1.12 : 1.0)
+      : 0;
     const runoffPenalty = car.surfaceType === "runoff" ? 0.38 : 1.0;
     longAccel = (engineThrust + ersThrust) * runoffPenalty;
   }
@@ -298,6 +322,31 @@ export function stepVehicle(car, input, track, dt, raceTime) {
   const targetRoll = clamp(effectiveYawRate * (forwardSpeed / 85) * 0.045, -0.06, 0.06);
   car.pitch += (targetPitch - car.pitch) * Math.min(1, 10 * dt);
   car.roll += (targetRoll - car.roll) * Math.min(1, 10 * dt);
+
+  if (car.isBraking) {
+    car.brakeHeat = clamp(car.brakeHeat + brakeInput * dt * 2.2, 0, 1);
+  } else {
+    car.brakeHeat = Math.max(0, car.brakeHeat - dt * 1.1);
+  }
+
+  if (Math.abs(finalProj.sample.curvature) > 0.0055 && car.speed > 28) {
+    car.cornerMemoryTimer = 0.85;
+  } else {
+    car.cornerMemoryTimer = Math.max(0, car.cornerMemoryTimer - dt);
+  }
+
+  if (
+    prevAeroMode === "Z" &&
+    car.aeroMode === "X" &&
+    car.cornerMemoryTimer > 0 &&
+    Math.abs(finalProj.sample.curvature) < 0.0045 &&
+    Math.abs(car.steerInput) < 0.3 &&
+    car.surfaceType !== "runoff"
+  ) {
+    car.apexXFlashTimer = 0.9;
+    car.cornerMemoryTimer = 0;
+    car.ersEnergy = Math.min(1, car.ersEnergy + 0.04);
+  }
 
   updateGearAndRpm(car, car.speed);
 

@@ -5,6 +5,7 @@ import { projectOntoTrack, sampleTrackAtS, trackCoordsToWorld } from "../src/v2/
 import { createRace, stepRace } from "../src/v2/simulation/race.js";
 import { createVehicleState, stepVehicle } from "../src/v2/simulation/vehicle.js";
 import { resolveCarCollisions } from "../src/v2/simulation/collisions.js";
+import { createGhostTracker } from "../src/v2/simulation/ghost.js";
 
 const track = createAuroraPrototypeTrack();
 
@@ -201,4 +202,76 @@ test("seeded races are 100% deterministic for rematch verification", () => {
   assert.equal(race1.player.x, race2.player.x);
   assert.equal(race1.player.z, race2.player.z);
   assert.equal(race1.standings[0].id, race2.standings[0].id);
+});
+
+test("F1 2026 Overtake Mode unlocks within 1s behind rival and harvesting flags braking regen", () => {
+  const race = createRace({ track, rivalCount: 1, totalLaps: 1, seed: 10 });
+  for (let i = 0; i < 60 * 4; i++) {
+    stepRace(race, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "X" }, 1 / 60);
+  }
+  assert.equal(race.player.overtakeReady || race.standings[1].overtakeReady, true);
+
+  const brakingCar = createVehicleState({
+    id: "b",
+    name: "B",
+    number: "07",
+    teamId: "apex",
+    track,
+    startS: 0,
+  });
+  brakingCar.vx = 0;
+  brakingCar.vz = -60;
+  brakingCar.ersEnergy = 0.5;
+  stepVehicle(
+    brakingCar,
+    { steering: 0, throttle: 0, brake: 0.9, boost: false, aeroMode: "Z" },
+    track,
+    1 / 60,
+    1.0,
+  );
+  assert.equal(brakingCar.isHarvesting, true);
+  assert.ok(brakingCar.ersEnergy > 0.5);
+  assert.ok(brakingCar.brakeHeat > 0);
+});
+
+test("GhostTracker records best lap and APEX X triggers on corner-exit Z->X switch", () => {
+  const ghost = createGhostTracker();
+  const c = createVehicleState({
+    id: "g",
+    name: "G",
+    number: "07",
+    teamId: "apex",
+    track,
+    startS: 10,
+  });
+  for (let i = 0; i < 15; i++) {
+    c.x += 1;
+    ghost.record(c, i * 0.1, 0.1);
+  }
+  ghost.onLapCompleted(25.0);
+  assert.equal(ghost.hasGhost(), true);
+  const sample = ghost.sampleAt(0.25);
+  assert.ok(sample && Math.abs(sample.x - (c.x - 11.5)) < 1.5);
+
+  const car = createVehicleState({
+    id: "x",
+    name: "X",
+    number: "07",
+    teamId: "apex",
+    track,
+    startS: 0,
+  });
+  car.aeroMode = "Z";
+  car.cornerMemoryTimer = 0.6;
+  car.steerInput = 0.05;
+  car.ersEnergy = 0.5;
+  stepVehicle(
+    car,
+    { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "X" },
+    track,
+    1 / 60,
+    2.0,
+  );
+  assert.ok(car.apexXFlashTimer > 0.5);
+  assert.ok(car.ersEnergy > 0.52);
 });

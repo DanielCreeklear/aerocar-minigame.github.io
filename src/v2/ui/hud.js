@@ -1,10 +1,22 @@
 import { formatTime, wrapDelta } from "../../utils/math.js";
+import { createTrackMinimap } from "./minimap.js";
+
+const ERS_SEGMENTS = 10;
+const SHIFT_LEDS = 12;
 
 function pad2(n) {
   return String(n).padStart(2, "0");
 }
 
-export function createHud({ onRematch }) {
+function formatSectorDelta(seconds, delta) {
+  const sStr = seconds.toFixed(3);
+  if (!delta) return sStr;
+  const sign = delta > 0 ? "+" : "-";
+  return `${sStr}  ${sign}${Math.abs(delta).toFixed(2)}s`;
+}
+
+export function createHud({ track, onRematch, onEventSound }) {
+  const hudRoot = document.getElementById("race-hud");
   const posEl = document.getElementById("hud-pos");
   const totalEl = document.getElementById("hud-total");
   const gapEl = document.getElementById("hud-gap");
@@ -13,33 +25,72 @@ export function createHud({ onRematch }) {
   const bestEl = document.getElementById("hud-best");
   const speedEl = document.getElementById("hud-speed");
   const gearEl = document.getElementById("hud-gear");
-  const ersFillEl = document.getElementById("hud-ers-fill");
+  const shiftLedsEl = document.getElementById("hud-shift-leds");
+  const ersSegmentsEl = document.getElementById("hud-ers-segments");
+  const ersTagEl = document.getElementById("hud-ers-tag");
+  const aeroPanelEl = document.querySelector(".aero-panel");
   const aeroEl = document.getElementById("hud-aero");
   const aeroBtnEl = document.getElementById("btn-aero");
   const sectorEl = document.getElementById("hud-sector");
+  const debugEl = document.getElementById("hud-debug");
+  const splitEl = document.getElementById("hud-sector-split");
+  const finalLapEl = document.getElementById("hud-final-lap");
+  const apexXEl = document.getElementById("hud-apex-x");
+  const nearMissEl = document.getElementById("hud-near-miss");
+  const overtakeEl = document.getElementById("hud-overtake");
   const slipstreamEl = document.getElementById("hud-slipstream");
   const surfaceWarnEl = document.getElementById("hud-surface-warn");
   const posDeltaEl = document.getElementById("hud-pos-delta");
   const gripVignetteEl = document.getElementById("grip-vignette");
+  const speedLinesEl = document.getElementById("speed-lines");
   const proxLeftEl = document.getElementById("prox-left");
   const proxRightEl = document.getElementById("prox-right");
   const proxRearEl = document.getElementById("prox-rear");
-  const countdownEl = document.getElementById("countdown-banner");
   const resultsOverlay = document.getElementById("results-overlay");
   const resultsTable = document.getElementById("results-table");
   const resultsTitle = document.getElementById("results-title");
   const resultsBest = document.getElementById("results-best");
   const rematchBtn = document.getElementById("btn-rematch");
+  const minimap = createTrackMinimap(document.getElementById("hud-minimap"), track);
+
+  const ersNodes = [];
+  if (ersSegmentsEl) {
+    ersSegmentsEl.innerHTML = "";
+    for (let i = 0; i < ERS_SEGMENTS; i++) {
+      const div = document.createElement("div");
+      div.className = "ers-seg";
+      ersSegmentsEl.appendChild(div);
+      ersNodes.push(div);
+    }
+  }
+
+  const shiftNodes = [];
+  if (shiftLedsEl) {
+    shiftLedsEl.innerHTML = "";
+    for (let i = 0; i < SHIFT_LEDS; i++) {
+      const div = document.createElement("div");
+      div.className = "shift-led";
+      shiftLedsEl.appendChild(div);
+      shiftNodes.push(div);
+    }
+  }
 
   let showingResults = false;
   let lastRank = null;
+  let lastGear = 1;
+  let lastLapAnnounced = 0;
+  let finalLapTimer = 0;
+  let gearPopTimer = 0;
+  let posDrumTimer = 0;
   let deltaBannerText = "";
   let deltaBannerLost = false;
   let deltaTimer = 0;
+  let apexSoundPlayed = false;
+  let debugVisible = false;
 
   function onRematchClick() {
     showingResults = false;
-    lastRank = null;
+    resetTrackers();
     resultsOverlay.classList.add("hidden");
     onRematch?.();
   }
@@ -70,45 +121,87 @@ export function createHud({ onRematch }) {
     proxRearEl.classList.toggle("visible", nearRear);
   }
 
-  function updateCountdown(countdown) {
-    if (!countdownEl) return;
-    if (!countdown || (countdown.phase === "racing" && countdown.goFlashTimer <= 0)) {
-      countdownEl.classList.add("hidden");
-      return;
+  function updateErsSegments(car, nowMs) {
+    const pct = Math.round(car.ersEnergy * 100);
+    const filled = Math.round(car.ersEnergy * ERS_SEGMENTS);
+    const low = pct < 25;
+    const blink = Math.floor(nowMs / 100) % 2 === 0;
+
+    for (let i = 0; i < ersNodes.length; i++) {
+      const node = ersNodes[i];
+      node.className = "ers-seg";
+      if (i >= filled) continue;
+      if (car.isHarvesting) node.classList.add("regen");
+      else if (car.isBoosting && i === filled - 1 && blink) node.classList.add("pulse");
+      else if (low) node.classList.add("low");
+      else node.classList.add("on");
     }
-    countdownEl.classList.remove("hidden");
-    if (countdown.phase === "racing") {
-      countdownEl.textContent = "GO!";
-      countdownEl.classList.add("go");
-    } else {
-      countdownEl.textContent = String(countdown.displayNumber);
-      countdownEl.classList.remove("go");
+
+    if (car.isHarvesting) ersTagEl.textContent = "ERS REGEN";
+    else if (car.isBoosting) ersTagEl.textContent = car.overtakeReady ? "OVERTAKE!" : "ERS BOOST";
+    else ersTagEl.textContent = `ERS ${pct}%`;
+  }
+
+  function updateShiftLeds(rpmRatio, nowMs) {
+    const lit = Math.round(((rpmRatio - 0.18) / 0.82) * SHIFT_LEDS);
+    const redlineFlash = rpmRatio > 0.91 && Math.floor(nowMs / 70) % 2 === 0;
+    for (let i = 0; i < shiftNodes.length; i++) {
+      const node = shiftNodes[i];
+      node.className = "shift-led";
+      if (i >= lit && !redlineFlash) continue;
+      if (i >= 8) node.classList.add("red");
+      else if (i >= 4) node.classList.add("gold");
+      else node.classList.add("ivory");
     }
   }
 
   function update(race, perfInfo, dt = 1 / 60, countdown = null, saveResult = null) {
+    const inMenu = countdown?.phase === "menu";
+    hudRoot?.classList.toggle("hidden", inMenu);
+    if (inMenu) {
+      speedLinesEl?.classList.remove("active");
+      return;
+    }
+
     const p = race.player;
     const totalCars = race.cars.length;
     const displayLap = Math.max(1, Math.min(p.lap || 1, race.totalLaps));
     const rank = p.positionRank || totalCars;
+    const nowMs = performance.now();
 
     if (lastRank !== null && rank !== lastRank && race.elapsedTime > 0.5) {
       deltaBannerLost = rank > lastRank;
       deltaBannerText = `${deltaBannerLost ? "▼" : "▲"} P${rank}`;
       deltaTimer = 1.6;
+      if (!deltaBannerLost) {
+        posDrumTimer = 0.22;
+        onEventSound?.("overtake");
+      }
     }
     lastRank = rank;
 
-    if (deltaTimer > 0) {
-      deltaTimer = Math.max(0, deltaTimer - dt);
-      posDeltaEl.textContent = deltaBannerText;
-      posDeltaEl.classList.toggle("lost", deltaBannerLost);
-      posDeltaEl.classList.add("visible");
-    } else {
-      posDeltaEl.classList.remove("visible");
+    if (p.gear !== lastGear && p.speed > 5) {
+      gearPopTimer = 0.12;
+      lastGear = p.gear;
     }
 
+    if (p.lap === race.totalLaps && lastLapAnnounced < race.totalLaps) {
+      lastLapAnnounced = race.totalLaps;
+      finalLapTimer = 2.2;
+      onEventSound?.("final_lap");
+    }
+
+    deltaTimer = Math.max(0, deltaTimer - dt);
+    gearPopTimer = Math.max(0, gearPopTimer - dt);
+    posDrumTimer = Math.max(0, posDrumTimer - dt);
+    finalLapTimer = Math.max(0, finalLapTimer - dt);
+
+    posDeltaEl.textContent = deltaBannerText;
+    posDeltaEl.classList.toggle("lost", deltaBannerLost);
+    posDeltaEl.classList.toggle("visible", deltaTimer > 0);
+
     posEl.textContent = pad2(rank);
+    posEl.classList.toggle("drum", posDrumTimer > 0);
     totalEl.textContent = `/ ${pad2(totalCars)}`;
 
     if (rank === 1) {
@@ -130,14 +223,15 @@ export function createHud({ onRematch }) {
     const kmh = Math.round(p.speed * 3.6);
     speedEl.textContent = String(kmh).padStart(3, "0");
     gearEl.textContent = String(p.gear);
+    gearEl.classList.toggle("pop", gearPopTimer > 0);
 
-    const ersPct = Math.round(p.ersEnergy * 100);
-    ersFillEl.style.width = `${ersPct}%`;
-    ersFillEl.classList.toggle("active", p.isBoosting);
+    updateShiftLeds(p.rpmRatio, nowMs);
+    updateErsSegments(p, nowMs);
 
     const isModeX = p.aeroMode === "X";
-    aeroEl.textContent = isModeX ? "X · RETA" : "Z · CURVA";
+    aeroEl.textContent = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
     aeroEl.classList.toggle("mode-x", isModeX);
+    aeroPanelEl?.classList.toggle("mode-x", isModeX);
     if (aeroBtnEl) {
       aeroBtnEl.textContent = `AERO ${p.aeroMode}`;
       aeroBtnEl.classList.toggle("mode-x", isModeX);
@@ -148,7 +242,33 @@ export function createHud({ onRematch }) {
       2: "S2 · SUNSET BRIDGE",
       3: "S3 · HARBOR DISTRICT",
     };
-    sectorEl.textContent = `${sectorNames[p.sector] || "AURORA"} · ${perfInfo}`;
+    sectorEl.textContent = sectorNames[p.sector] || "AURORA";
+    if (debugEl) {
+      debugEl.classList.toggle("hidden", !debugVisible);
+      debugEl.textContent = perfInfo;
+    }
+
+    if (splitEl) {
+      const showSplit = race.sectorBannerTimer > 0 && race.lastSectorSplit;
+      splitEl.className = "status-tag split";
+      if (showSplit) {
+        const sp = race.lastSectorSplit;
+        splitEl.classList.add("visible", sp.badge);
+        splitEl.textContent = `S${sp.sector}  ${formatSectorDelta(sp.time, sp.delta)}`;
+      }
+    }
+
+    if (p.apexXFlashTimer > 0 && !apexSoundPlayed) {
+      apexSoundPlayed = true;
+      onEventSound?.("apex_x");
+    } else if (p.apexXFlashTimer <= 0) {
+      apexSoundPlayed = false;
+    }
+
+    finalLapEl?.classList.toggle("visible", finalLapTimer > 0);
+    apexXEl?.classList.toggle("visible", p.apexXFlashTimer > 0);
+    nearMissEl?.classList.toggle("visible", (p.nearMissTimer || 0) > 0);
+    overtakeEl?.classList.toggle("visible", p.overtakeReady && !p.isBoosting);
     slipstreamEl.classList.toggle("visible", p.slipstreamActive);
 
     const offTrack = p.surfaceType === "runoff";
@@ -157,9 +277,10 @@ export function createHud({ onRematch }) {
     surfaceWarnEl.textContent = offTrack ? "FORA DA PISTA" : "LIMITE DE ADERÊNCIA";
     surfaceWarnEl.classList.toggle("visible", offTrack || heavySlide);
     gripVignetteEl.classList.toggle("active", offTrack || hitActive);
+    speedLinesEl?.classList.toggle("active", p.isBoosting || kmh > 265);
 
     updateProximity(race);
-    updateCountdown(countdown);
+    minimap.draw(race.cars);
 
     if (p.finished && !showingResults) {
       showingResults = true;
@@ -201,12 +322,23 @@ export function createHud({ onRematch }) {
 
   function resetTrackers() {
     lastRank = null;
+    lastGear = 1;
+    lastLapAnnounced = 0;
+    finalLapTimer = 0;
+    gearPopTimer = 0;
+    posDrumTimer = 0;
     deltaTimer = 0;
+    apexSoundPlayed = false;
+  }
+
+  function toggleDebug() {
+    debugVisible = !debugVisible;
+    return debugVisible;
   }
 
   function destroy() {
     rematchBtn?.removeEventListener("click", onRematchClick);
   }
 
-  return { update, resetTrackers, destroy };
+  return { update, resetTrackers, toggleDebug, destroy };
 }
