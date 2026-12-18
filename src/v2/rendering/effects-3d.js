@@ -170,28 +170,33 @@ export function createEffects3D(scene) {
             0.52,
           );
         }
-      } else if (Math.abs(car.slipAngle) > 0.24 && car.speed > 24) {
-        const allowVisual = car.isPlayer || Math.abs(car.slipAngle) > 0.32;
-        if (allowVisual && Math.random() < 0.72) {
-          for (const side of [-0.9, 0.9]) {
+      } else if (Math.abs(car.slipAngle) > 0.26 && car.speed > 26) {
+        if (car.isPlayer && Math.random() < 0.7) {
+          for (const side of [-0.82, 0.82]) {
             const wx = car.x - fwdX * 1.55 + rightX * side;
             const wz = car.z - fwdZ * 1.55 + rightZ * side;
             puffs.spawn(
               wx,
               car.y + 0.22,
               wz,
-              (Math.random() - 0.5) * 1.4,
-              0.5 + Math.random() * 0.6,
-              (Math.random() - 0.5) * 1.4,
-              0xe0dcd0,
-              0.85,
-              0.32,
+              (Math.random() - 0.5) * 1.2,
+              0.45 + Math.random() * 0.5,
+              (Math.random() - 0.5) * 1.2,
+              0xd0d4de,
+              0.75,
+              0.28,
             );
             skids.stamp(wx, car.y, wz, car.yaw);
           }
         }
-      } else if (car.isBraking && car.speed > 34 && car.brakeHeat > 0.74 && Math.random() < 0.65) {
-        for (const side of [-0.9, 0.9]) {
+      } else if (
+        car.isPlayer &&
+        car.isBraking &&
+        car.speed > 38 &&
+        car.brakeHeat > 0.78 &&
+        Math.random() < 0.55
+      ) {
+        for (const side of [-0.82, 0.82]) {
           skids.stamp(
             car.x - fwdX * 1.45 + rightX * side,
             car.y,
