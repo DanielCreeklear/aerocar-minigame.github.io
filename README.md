@@ -1,6 +1,22 @@
-# SECTOR 26 — F1 2026 Minigame
+<p align="center">
+  <img src="public/sector26-logo.svg" alt="SECTOR 26 — Carro #07 RRT4" width="640" />
+</p>
 
-A browser-based, pseudo-3D arcade racer inspired by the 2026 Formula 1 technical regulations and Ridge Racer's head-to-head spirit. Start in a six-car pack, race three laps, manage ERS, and switch between two aerodynamic modes to beat five rivals and climb the leaderboard.
+# SECTOR 26 — F1 2026 Arcade Racer
+
+A browser-based **3D & classic pseudo-3D** arcade racer inspired by the **2026 Formula 1 technical regulations** and **Ridge Racer Type 4**'s unmistakable arcade broadcast identity. Start in a six-car pack at **Circuito Aurora**, race three laps, manage ERS & Overtake Mode, and switch between **Aero Mode X / Z** to claim victory.
+
+- **Play 3D Edition (Primary):** https://danielcreeklear.github.io/aerocar-minigame.github.io/prototype/
+- **Landing Page:** https://danielcreeklear.github.io/aerocar-minigame.github.io/
+- **Classic 2D Edition:** https://danielcreeklear.github.io/aerocar-minigame.github.io/play/
+- **Technical & Design Docs:** [`docs/`](docs/README.md) · [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/GDD.md`](docs/GDD.md)
+
+---
+
+## Editions
+
+- **3D Edition (`prototype/` · `src/v2/`):** Built with Three.js over a deterministic headless 60 Hz simulation (`src/v2/simulation/`), procedural 3D Formula cars, sunset coastal circuit with bridge and tunnel acoustics, AudioWorklet combustion sound synthesis, and an RRT4-inspired HUD & start menu.
+- **Classic 2D Edition (`play/` · `src/`):** The original scanline pseudo-3D projection racer with telemetry overlay, tutorial, physics sandbox, and hybrid Firebase/localStorage leaderboard.
 
 ---
 
@@ -134,23 +150,30 @@ The project is automatically deployed to **GitHub Pages** on every push to `main
 2. The `dist/` folder is published to GitHub Pages.
 3. **semantic-release** (`.releaserc.json`) bumps the version and creates a GitHub release based on [Conventional Commits](https://www.conventionalcommits.org/).
 
-The Vite config defines two entry points: `index.html` (landing page) and `play/index.html` (the game).
+The Vite config defines three entry points: `index.html` (landing page prioritizing 3D), `prototype/index.html` (Three.js 3D edition), and `play/index.html` (classic 2D game).
 
 ---
 
 ## Project Structure
 
 ```
-f1-2026-minigame/
-├── index.html                  Landing page
+aerocar-minigame/
+├── index.html                  Landing page (prioritizes 3D edition)
+├── prototype/                  3D Edition entry point (Three.js)
+│   └── index.html
 ├── play/
-│   └── index.html              Game entry point
-├── style.css                   Global styles (full-screen canvas)
-├── vite.config.js              Vite config (two entry points, base URL)
+│   └── index.html              Classic 2D game entry point
+├── public/
+│   ├── sector26-logo.svg       Official RRT4 #07 vector logo
+│   └── sector26-icon.svg       App icon / favicon
+├── docs/                       GDD, architecture, and visual identity
+├── style.css                   Global classic 2D styles (full-screen canvas)
+├── vite.config.js              Vite config (three entry points, base URL)
 ├── .env.example                Environment variable reference
 └── src/
-    ├── main.js                 Bootstrap — creates Game instance
-    ├── landing.js              Landing page JS
+    ├── v2/                     SECTOR 26 3D Edition (modular simulation, Three.js, AudioWorklet, HUD)
+    ├── main.js                 Bootstrap — creates classic 2D Game instance
+    ├── landing.js              Landing page JS & Aurora circuit map
     ├── constants/              All tuning values (physics, rendering, UI, track gen)
     ├── core/
     │   ├── game.js             Main Game class (state machine, update loop, I/O wiring)
