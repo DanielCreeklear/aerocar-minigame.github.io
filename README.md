@@ -1,4 +1,4 @@
-# Apex Type Z — F1 2026 Minigame
+# SECTOR 26 — F1 2026 Minigame
 
 A browser-based, pseudo-3D arcade racer inspired by the 2026 Formula 1 technical regulations and Ridge Racer's head-to-head spirit. Start in a six-car pack, race three laps, manage ERS, and switch between two aerodynamic modes to beat five rivals and climb the leaderboard.
 

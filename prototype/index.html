@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <title>SECTOR 26 — Protótipo 3D</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="proto-canvas"></canvas>
+
+    <div id="grip-vignette" class="grip-vignette"></div>
+    <div id="speed-lines" class="speed-lines"></div>
+
+    <div id="race-hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-top-left">
+          <div class="hud-block">
+            <div class="pos-row">
+              <span id="hud-pos" class="pos-num">06</span>
+              <span id="hud-total" class="pos-total">/ 06</span>
+            </div>
+            <div id="hud-gap" class="gap-text">#01 STRADA · +0.00s</div>
+          </div>
+
+          <div class="ers-panel">
+            <div id="hud-ers-segments" class="ers-segments"></div>
+            <div id="hud-ers-tag" class="ers-tag">ERS 100%</div>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="hud-block right">
+            <div id="hud-lap" class="lap-label">LAP 1/3</div>
+            <div id="hud-time" class="time-main">00:00.000</div>
+            <div id="hud-best" class="time-best">BEST --:--.---</div>
+          </div>
+          <canvas id="hud-minimap" class="minimap-canvas" width="92" height="92"></canvas>
+        </div>
+      </div>
+
+      <div class="hud-mid-top">
+        <div class="sector-bar">
+          <span id="hud-sector" class="sector-pill">S1 · GRANDSTAND</span>
+          <button id="btn-pause" class="pause-btn" type="button" aria-label="Pausar">II</button>
+        </div>
+        <div id="hud-debug" class="debug-pill hidden">60 FPS · 0 DC</div>
+        <div class="status-pills">
+          <div id="hud-sector-split" class="status-tag split">S1 00.000</div>
+          <div id="hud-final-lap" class="status-tag red">FINAL LAP</div>
+          <div id="hud-apex-x" class="status-tag gold">APEX X · +ERS</div>
+          <div id="hud-near-miss" class="status-tag gold">NEAR MISS</div>
+          <div id="hud-overtake" class="status-tag gold">OVERTAKE READY</div>
+          <div id="hud-slipstream" class="status-tag ivory">SLIPSTREAM</div>
+          <div id="hud-surface-warn" class="status-tag red">FORA DA PISTA</div>
+          <div id="hud-pos-delta" class="status-tag delta">▲ P3</div>
+        </div>
+      </div>
+
+      <div class="proximity-ring">
+        <div id="prox-left" class="prox-indicator left">◀ RIVAL</div>
+        <div id="prox-rear" class="prox-indicator rear">▼ ATRÁS</div>
+        <div id="prox-right" class="prox-indicator right">RIVAL ▶</div>
+      </div>
+
+      <div class="touch-controls">
+        <div class="touch-group">
+          <button id="btn-left" class="touch-btn steer" type="button">◀</button>
+          <button id="btn-right" class="touch-btn steer" type="button">▶</button>
+        </div>
+        <div class="touch-group">
+          <button id="btn-aero" class="touch-btn aero" type="button">AERO Z</button>
+          <button id="btn-boost" class="touch-btn boost" type="button">ERS</button>
+          <button id="btn-brake" class="touch-btn brake" type="button">FREIO</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="aero-panel">
+          <span class="aero-title">AERO</span>
+          <span id="hud-aero" class="aero-badge">Z · DOWNFORCE</span>
+        </div>
+
+        <div class="speed-panel">
+          <div id="hud-shift-leds" class="shift-leds"></div>
+          <div class="speed-readout">
+            <span id="hud-gear" class="gear-num">1</span>
+            <span id="hud-speed" class="speed-num">000</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RRT4 Start Menu (matches original 2D start-screen.js layout) -->
+    <div id="start-overlay" class="rrt4-start">
+      <div class="rrt4-frame">
+        <header class="rrt4-header">
+          <h1 class="rrt4-title">SECTOR 26</h1>
+          <div class="rrt4-cup">COPA AURORA &nbsp;/&nbsp; 3D EDITION</div>
+        </header>
+
+        <div class="rrt4-rule"></div>
+
+        <main class="rrt4-body">
+          <nav class="rrt4-menu" aria-label="Menu principal">
+            <button id="btn-start-race" class="rrt4-btn primary" type="button">
+              <span class="rrt4-btn-label">Correr</span>
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+            <button id="btn-menu-team" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label"
+                >Equipe · <span id="menu-team-label">#07 APEX</span></span
+              >
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+            <button id="btn-menu-ranking" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Ranking</span>
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+            <button id="btn-menu-settings" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Ajustes</span>
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+          </nav>
+
+          <section class="rrt4-art-col">
+            <div id="menu-showcase" class="rrt4-showcase">
+              <div class="rrt4-halftone"></div>
+              <div class="rrt4-showcase-tag">LIVE 3D · F1 2026</div>
+            </div>
+
+            <div class="rrt4-info-box">
+              <div class="rrt4-info-meta">
+                <div class="rrt4-info-name">
+                  Circuito Aurora · <span id="menu-spec-team">#07 APEX</span>
+                </div>
+                <div class="rrt4-info-sub">6 pilotos &nbsp;/&nbsp; 3 voltas</div>
+                <div id="menu-spec-bars" class="rrt4-spec-bars"></div>
+              </div>
+              <canvas id="menu-minimap" class="rrt4-info-map" width="120" height="84"></canvas>
+            </div>
+          </section>
+        </main>
+
+        <div class="rrt4-rule"></div>
+
+        <footer class="rrt4-footer">
+          <span class="rrt4-hint-desktop">
+            A D &nbsp;Direção &nbsp;&nbsp;&nbsp; S &nbsp;Freio &nbsp;&nbsp;&nbsp; Espaço / ↑
+            &nbsp;ERS &nbsp;&nbsp;&nbsp; E &nbsp;Modo X/Z
+          </span>
+          <span class="rrt4-hint-mobile">
+            ◀ ▶ &nbsp;Direção &nbsp;/&nbsp; Freio &nbsp;/&nbsp; ERS &nbsp;/&nbsp; Aero X/Z
+          </span>
+        </footer>
+      </div>
+
+      <div id="menu-subpanel" class="rrt4-subpanel hidden">
+        <div class="rrt4-sub-inner">
+          <div id="menu-sub-title" class="rrt4-sub-header">* EQUIPE</div>
+          <div id="menu-sub-body" class="rrt4-sub-body"></div>
+        </div>
+        <div class="rrt4-sub-bottom">
+          <button id="btn-sub-back" class="rrt4-back-btn" type="button">✕ VOLTAR</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="pause-overlay" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div class="modal-kicker">PAUSA</div>
+        <div class="modal-controls">
+          <div><strong>← / →</strong> ou <strong>A / D</strong> · Esterçar</div>
+          <div><strong>↓ / S</strong> · Frear (regenera ERS)</div>
+          <div><strong>Espaço / ↑</strong> · ERS / Overtake</div>
+          <div><strong>E / Shift</strong> · Modo Aero X / Z</div>
+          <div><strong>C</strong> · Câmera · <strong>F3</strong> · Debug</div>
+        </div>
+        <div class="modal-stack">
+          <button id="btn-resume" class="action-btn primary" type="button">CONTINUAR</button>
+          <button id="btn-cam" class="action-btn secondary" type="button">
+            ALTERNAR CÂMERA [C]
+          </button>
+          <button id="btn-mute" class="action-btn secondary" type="button">SOM: ON [M]</button>
+          <button id="btn-reset" class="action-btn secondary" type="button">
+            REINICIAR CORRIDA [R]
+          </button>
+          <button id="btn-back-menu" class="action-btn secondary" type="button">
+            MENU PRINCIPAL
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="results-overlay" class="modal-overlay hidden">
+      <div class="modal-card">
+        <div id="results-title" class="results-title">01 · VITÓRIA</div>
+        <div id="results-best" class="results-best">MELHOR VOLTA: 00:00.000</div>
+        <table class="results-table">
+          <tbody id="results-table"></tbody>
+        </table>
+        <div class="rrt4-results-actions">
+          <button id="btn-rematch" class="action-btn primary" type="button">REVANCHE</button>
+          <button id="btn-results-menu" class="action-btn secondary" type="button">MENU</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="../src/v2/main.js"></script>
+  </body>
+</html>

@@ -1,5 +1,12 @@
 function _validateEntry(e) {
-  return e && typeof e.time === "number" && typeof e.name === "string";
+  return (
+    Boolean(e) &&
+    typeof e.name === "string" &&
+    e.name.trim().length > 0 &&
+    typeof e.time === "number" &&
+    Number.isFinite(e.time) &&
+    e.time > 0
+  );
 }
 function _sanitizeName(raw) {
   return (
@@ -21,16 +28,19 @@ export class RankingService {
     return _sortAndTrim(raw.filter(_validateEntry));
   }
   async save(rawName, timeMs) {
+    if (!Number.isFinite(timeMs) || timeMs <= 0) {
+      throw new Error(`Invalid ranking time: ${timeMs}`);
+    }
     const name = _sanitizeName(rawName);
     const entry = {
       name,
-      time: timeMs,
+      time: Math.round(timeMs),
       date: new Date().toISOString().slice(0, 10),
     };
     const current = await this._repo.fetchAll();
     const next = _sortAndTrim([...current.filter(_validateEntry), entry]);
-    await this._repo.saveAll(next);
+    const saveStatus = await this._repo.saveAll(next);
     const newEntryIndex = next.findIndex((r) => r.time === entry.time && r.name === entry.name);
-    return { rankings: next, newEntryIndex };
+    return { rankings: next, newEntryIndex, saveStatus };
   }
 }

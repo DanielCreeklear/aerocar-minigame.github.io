@@ -43,7 +43,7 @@ if (podcastEmbed && podcastEmbed.dataset.src) {
   const loadPodcast = () => {
     const iframe = document.createElement("iframe");
     iframe.src = podcastEmbed.dataset.src;
-    iframe.title = "Episódio do podcast do projeto Apex Type Z";
+    iframe.title = "Episódio do podcast do projeto SECTOR 26";
     iframe.loading = "lazy";
     iframe.allow = "autoplay; encrypted-media; clipboard-write; fullscreen; picture-in-picture";
     podcastEmbed.replaceChildren(iframe);
