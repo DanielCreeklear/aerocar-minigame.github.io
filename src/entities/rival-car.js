@@ -23,7 +23,7 @@ function createRivals(count = RIVAL_COUNT, track) {
   for (let i = 0; i < count; i++) {
     const startOffset = GRID_GAP - i * GRID_GAP;
     const startZ = (lapLength + startOffset) % lapLength;
-    const paceFraction = 0.72 - i * 0.11;
+    const paceFraction = 0.81 - i * 0.065;
     const pace = speedMin + speedRange * paceFraction;
     const laneOffset = i % 2 === 0 ? -GRID_LANE : GRID_LANE;
     rivals.push({

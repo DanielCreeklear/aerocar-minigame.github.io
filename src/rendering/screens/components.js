@@ -32,23 +32,6 @@ function drawButton(ctx, x, y, w, h, label, isSelected) {
   }
 }
 
-function drawRaceStartButton(ctx, x, y, w, h) {
-  const shadow = 4;
-  ctx.fillStyle = R.buttonShadow;
-  ctx.fillRect(x + shadow, y + shadow, w, h);
-  ctx.fillStyle = R.gold;
-  ctx.fillRect(x, y, w, h);
-
-  const size = Math.max(12, Math.min(18, h * 0.45));
-  ctx.fillStyle = R.bg;
-  ctx.font = `700 ${size}px ${R.font}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("INICIAR CORRIDA", x + 16, y + h * 0.5);
-  ctx.textAlign = "right";
-  ctx.fillText("▶", x + w - 16, y + h * 0.5);
-}
-
 function drawSmallButton(ctx, x, y, w, h, label, isSelected) {
 
   ctx.save();
@@ -254,19 +237,6 @@ function drawNewEntryRow(ctx, x, y, w, rowH, entryTime, pending, blink) {
   ctx.restore();
 }
 
-function drawIOSPermissionButton(ctx, x, y, w, blink) {
-  const btnH = 44;
-  drawButton(
-    ctx,
-    x,
-    y,
-    Math.min(w, w * 0.9),
-    btnH,
-    "ATIVAR SENSOR DE MOVIMENTO",
-    blink,
-  );
-}
-
 function drawGyroscopeWarning(ctx, x, y, w) {
   const sz = Math.max(10, Math.min(13, w * 0.028));
   ctx.save();
@@ -276,24 +246,6 @@ function drawGyroscopeWarning(ctx, x, y, w) {
   ctx.font = `700 ${sz}px ${R.font}`;
 
   ctx.fillText("[!] ATIVE O SENSOR DE MOVIMENTO / GIROSCÓPIO NO NAVEGADOR", x, y);
-  ctx.restore();
-}
-
-function drawControlHint(ctx, x, y, isPortrait) {
-  ctx.save();
-  ctx.font = `600 ${isPortrait ? 11 : 12}px ${R.font}`;
-  ctx.fillStyle = R.textDim;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "top";
-  if (isPortrait) {
-    ctx.fillText("ARRASTE O CENTRO PARA VIRAR", x, y);
-    ctx.fillText("SEGURE ESQ.: FREIO · DIR.: ERS", x, y + 17);
-    ctx.fillText("TOQUE NO MODO PARA TROCAR", x, y + 34);
-  } else {
-    ctx.fillText("← → / A D  VIRAR", x, y);
-    ctx.fillText("↑ / ESPAÇO  ERS", x, y + 18);
-    ctx.fillText("↓ / S  FREAR    X / Z  MODO", x, y + 36);
-  }
   ctx.restore();
 }
 
@@ -357,4 +309,4 @@ function drawSlider(ctx, x, y, w, h, value, minVal, maxVal, label, unit) {
   ctx.stroke();
 }
 
-export { csz, drawButton, drawRaceStartButton, drawSmallButton, sectionHeader, bottomBar, topStripe, drawRankList, drawResultRows, drawNewEntryRow, drawIOSPermissionButton, drawGyroscopeWarning, drawControlHint, drawSegmentedSelector, drawSlider };
+export { csz, drawButton, drawSmallButton, sectionHeader, bottomBar, topStripe, drawRankList, drawResultRows, drawNewEntryRow, drawGyroscopeWarning, drawSegmentedSelector, drawSlider };

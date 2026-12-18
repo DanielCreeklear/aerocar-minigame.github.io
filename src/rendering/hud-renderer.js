@@ -28,7 +28,7 @@ function drawContactFlash(ctx, gameState, width, height) {
   const timer = gameState.collisionFlashTimer || 0;
   if (timer <= 0) return;
   ctx.save();
-  ctx.globalAlpha = timer / 0.22;
+  ctx.globalAlpha = timer / 10;
   ctx.strokeStyle = "#FDB80B";
   ctx.lineWidth = 3;
   ctx.strokeRect(2, 2, width - 4, height - 4);

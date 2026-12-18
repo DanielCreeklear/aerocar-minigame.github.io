@@ -65,12 +65,9 @@ class RaceController {
   updateSteering(gameState, dt) {
     const target = gameState.steerTarget || 0;
     const current = gameState.steerInput || 0;
-    const next = current + Math.sign(target - current) * STEER_RATE * dt;
-    gameState.steerInput = clamp(next, -1, 1);
-
-    if (target === 0 && current !== 0 && gameState.steerInput * current < 0) {
-      gameState.steerInput = 0;
-    }
+    const reversing = current * target < 0;
+    const step = (target === 0 || reversing ? 0.15 : STEER_RATE) * dt;
+    gameState.steerInput = current + clamp(target - current, -step, step);
   }
 
   getUpcomingCurve(currentZ) {

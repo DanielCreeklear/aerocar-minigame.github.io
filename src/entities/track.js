@@ -298,37 +298,17 @@ class Track {
     for (let i = 0; i < count; i++) {
       const z = i * Z_RESOLUTION;
       const seg = this._binarySearchSegment(z);
-      if (seg.type === TRACK_TYPES.STRAIGHT || seg.isChicane) {
+      if (seg.type === TRACK_TYPES.STRAIGHT) {
         this.racingLineData[i] = 0;
         continue;
       }
       const t = this.getSegmentProgress(seg, z);
-      const sign = seg.curveStrength > 0 ? 1 : -1;
-      const edgePortion = CURVE_ENTRY_EXIT_PORTION;
-      this.racingLineData[i] = this._racingLineCurveProfile(
-        t,
-        sign,
-        offset,
-        edgePortion,
-      );
-    }
-  }
-  _racingLineCurveProfile(t, sign, offset, edgePortion) {
-    const te = edgePortion;
-    const tx = 1 - edgePortion;
-    const ta = 0.5;
-    if (t <= te) {
-      const tn = te > 0 ? t / te : 1;
-      return -sign * offset * smoothstep01(tn);
-    } else if (t <= ta) {
-      const tn = ta - te > 0 ? (t - te) / (ta - te) : 1;
-      return -sign * offset + 2 * sign * offset * smoothstep01(tn);
-    } else if (t <= tx) {
-      const tn = tx - ta > 0 ? (t - ta) / (tx - ta) : 1;
-      return sign * offset - 2 * sign * offset * smoothstep01(tn);
-    } else {
-      const tn = 1 - tx > 0 ? (t - tx) / (1 - tx) : 1;
-      return -sign * offset * (1 - smoothstep01(tn));
+      const phase = seg.isChicane ? 2 * t : t;
+      const direction = Math.sign(seg.curveStrength);
+      // One smooth outside–apex–outside arc per bend, two for an S.
+      const side = phase > 1 ? -direction : direction;
+      const arc = Math.sin(Math.PI * phase);
+      this.racingLineData[i] = side * offset * arc * arc * (3 * arc * arc - 2);
     }
   }
   getRacingLineTarget(z) {

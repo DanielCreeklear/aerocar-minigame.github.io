@@ -35,7 +35,6 @@ import PhysicsSandboxState from "../menu/states/PhysicsSandboxState.js";
 import { setPhysicsValue } from "../constants/physics-overrides.js";
 import { createStateDependencies } from "./state-dependencies.js";
 import { RankingNameInput } from "../ui/ranking-name-input.js";
-import { IosTapOverlay } from "../ui/ios-tap-overlay.js";
 const ORIENTATION_POLL_INTERVAL = 50;
 const ORIENTATION_POLL_MAX_MS = 500;
 const STATE_CLASSES = {
@@ -138,7 +137,7 @@ class Game {
       isTutorialActive: () => this.gameState.isTutorial,
       onBackToMenu: () => {
         if (this.gameState.currentScreen === SCREENS.RACE) {
-          this._setScreen(SCREENS.START);
+          this.reset(SCREENS.START);
         }
       },
       onGyroscopeUnavailable: () => {
@@ -152,14 +151,6 @@ class Game {
           if (this.gameState) this.gameState.settingsGyroActive = true;
           this._saveSettings();
         }
-        this._updateIosTapOverlay();
-      },
-    });
-    this.iosTapOverlay = new IosTapOverlay(this.canvas, {
-      requestPermission: () => this.input.requestOrientationPermission(),
-      onTap: (x, y) => {
-        this.stateManager?.onPointerDown(x, y);
-        requestAnimationFrame(() => this.stateManager?.onPointerUp(x, y));
       },
     });
     this._handleViewportResize = this._handleViewportResize.bind(this);
@@ -233,13 +224,6 @@ class Game {
     }
     this.input?.resetInputState();
     this.stateManager?.transition(this._createState(screen));
-    this._updateIosTapOverlay();
-  }
-  _updateIosTapOverlay() {
-    const show =
-      this._iosPermissionStatus === "prompt" &&
-      this.gameState?.currentScreen === SCREENS.START;
-    this.iosTapOverlay?.setVisible(show);
   }
   reset(initialScreen = SCREENS.START) {
     this._screenChangeTime = Date.now();

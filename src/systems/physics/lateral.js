@@ -19,8 +19,6 @@ import {
   SPIN_EXIT_SPEED,
   SURFACE_TYPES,
   CENTRIFUGAL_FACTOR,
-  CURVE_HEADING_ASSIST,
-  LATERAL_CENTERING_ASSIST,
   CENTRIFUGAL_SLIDE_CURVE_THRESHOLD,
   CENTRIFUGAL_SLIDE_DURATION,
   OFF_TRACK_LATERAL_FRICTION,
@@ -47,18 +45,7 @@ function updateHeadingAndLateral(
 ) {
   const steerInput = gameState.steerInput || 0;
   let theta = gameState.carHeading || 0;
-  const curveAssist = clamp(curvature * CURVE_HEADING_ASSIST, -0.08, 0.08);
-  const centeringAssist = clamp(
-    -(gameState.lateralOffset || 0) * LATERAL_CENTERING_ASSIST,
-    -0.08,
-    0.08,
-  );
-  const targetTheta = clamp(
-    steerInput * MAX_STEER_HEADING + curveAssist + centeringAssist,
-    -MAX_STEER_HEADING,
-    MAX_STEER_HEADING,
-  );
-
+  const targetTheta = steerInput * MAX_STEER_HEADING;
   const centrifugalFactorRuntime = getPhysicsValue("CENTRIFUGAL_FACTOR", CENTRIFUGAL_FACTOR);
   const vxDemand = getCorneringLoad(curvature, vz, centrifugalFactorRuntime);
 
@@ -78,7 +65,7 @@ function updateHeadingAndLateral(
     0,
     1,
   );
-  const vxSteer = vz * Math.sin(theta) * steerEffectiveness;
+
 
   const alignmentRate = HEADING_ALIGNMENT_RATE * (1 + driftIntensity * (DRIFT_HEADING_AID || 0));
   theta += (targetTheta - theta) * Math.min(1, alignmentRate * dt);
@@ -97,7 +84,7 @@ function updateHeadingAndLateral(
     drift += Math.sign(rawDelta) * Math.min(Math.abs(rawDelta), buildRate);
   }
   gameState.centrifugalDrift = drift;
-  const vx = vxSteer - drift;
+  const vx = vz * Math.sin(theta) * steerEffectiveness - drift;
   const x = (gameState.lateralOffset || 0) + vx * dt;
 
   return {
@@ -186,6 +173,12 @@ function integrateLateralState(
     offTrack ? 0 : strategy.aeroGripFactor,
     offTrack ? 0 : strategy.understeerFactor,
   );
+  // Only the runoff pulls the car back toward the nearest white line.
+  if (offTrack && !gameState.rescueInProgress) {
+    const recovery = -Math.sign(rawX) * clamp(Math.abs(rawX) - CURB_HALF + 0.5, 0, 1.1);
+    rawVx += recovery;
+    rawX += recovery * dt;
+  }
   const contactKick = gameState.collisionKick || 0;
   if (contactKick) {
     rawVx += contactKick;

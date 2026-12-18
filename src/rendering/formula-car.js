@@ -4,10 +4,7 @@ function drawFormulaCar(ctx, width, height, bodyColor, accentColor, number = nul
   const bodyH = height * 0.88;
   const noseY = -bodyH * 0.5;
   const rearY = bodyH * 0.42;
-  const darkColor = bodyColor === RENDER_COLORS.modeZ
-    ? RENDER_COLORS.modeZDark
-    : RENDER_COLORS.redDark;
-  const highlightColor = bodyColor === RENDER_COLORS.modeZ ? "#6588dc" : "#ff6262";
+  const darkColor = "#181923";
 
   ctx.fillStyle = "rgba(0,0,0,0.28)";
   ctx.beginPath();
@@ -34,11 +31,11 @@ function drawFormulaCar(ctx, width, height, bodyColor, accentColor, number = nul
   ctx.fillRect(width * 0.3, frontWingY + height * 0.055, width * 0.18, height * 0.025);
 
   const bodyGradient = ctx.createLinearGradient(-width * 0.35, 0, width * 0.35, 0);
-  bodyGradient.addColorStop(0, darkColor);
+  bodyGradient.addColorStop(0, "#181923");
   bodyGradient.addColorStop(0.28, bodyColor);
-  bodyGradient.addColorStop(0.5, highlightColor);
+  bodyGradient.addColorStop(0.5, bodyColor);
   bodyGradient.addColorStop(0.72, bodyColor);
-  bodyGradient.addColorStop(1, darkColor);
+  bodyGradient.addColorStop(1, "#181923");
   ctx.fillStyle = bodyGradient;
   ctx.beginPath();
   ctx.moveTo(0, noseY);

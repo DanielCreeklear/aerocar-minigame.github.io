@@ -8,7 +8,7 @@ function drawBatteryBar(ctx, gameState, width, height) {
   const tutorialHighlight = gameState && gameState._tutorialHighlight;
   const battery = Math.max(0, Math.min(100, gameState.battery || 0));
   const { isBoosting, isBraking } = gameState;
-  const rank = gameState.rank != null ? gameState.rank : 1;
+  const rank = gameState.racePosition ?? 1;
   const margin = Math.max(8, Math.min(14, width * 0.022));
   const rankSz = Math.max(36, Math.min(52, width * 0.085));
   const rx = margin;
@@ -28,7 +28,7 @@ function drawBatteryBar(ctx, gameState, width, height) {
   ctx.fillStyle = "#000000";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`P${rank}`, rx + rankSz / 2, ry + rankSz / 2);
+  ctx.fillText(gameState.isTutorial ? "T" : `P${rank}`, rx + rankSz / 2, ry + rankSz / 2);
   ctx.restore();
   const ersGap = 6;
   const ersX = margin;

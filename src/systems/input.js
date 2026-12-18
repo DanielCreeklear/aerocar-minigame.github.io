@@ -93,8 +93,8 @@ class InputController {
       let hasBoost = false;
       let steerValue = 0;
       let steeringActive = false;
-      const dragThreshold = Math.max(12, this.canvas.width * 0.025);
-      const fullSteerDrag = Math.max(dragThreshold + 1, this.canvas.width * 0.14);
+      const dragThreshold = Math.max(4, this.canvas.width * 0.012);
+      const fullSteerDrag = Math.max(dragThreshold + 1, Math.min(82, this.canvas.width * 0.13));
       const raceActive = this.handlers.isRaceActive?.();
       for (const pointer of activePointers.values()) {
         const { x, startX, startY } = pointer;
@@ -130,7 +130,7 @@ class InputController {
       (e) => {
         e.preventDefault();
         const tutorialActive = this.handlers.isTutorialActive?.() === true;
-        if (!tutorialActive) this.deviceSteering.requestPermission();
+        const racing = this.handlers.isRaceActive?.();
         try {
           this.canvas.setPointerCapture(e.pointerId);
         } catch (_) {}
@@ -146,6 +146,7 @@ class InputController {
         ) {
           this.handlers.onPointerDown?.(x, y);
         }
+        if (!racing && this.handlers.isRaceActive?.()) activePointers.delete(e.pointerId);
         evaluatePointerStates();
       },
       { passive: false },

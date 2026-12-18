@@ -1,9 +1,4 @@
 import { SCREENS } from "../constants/index.js";
-import {
-  isMobile,
-  requiresMotionPermission,
-  requiresOrientationPermission,
-} from "../utils/platform.js";
 import { setPhysicsValue } from "../constants/physics-overrides.js";
 
 function changeLeaderboardPage(game, delta) {
@@ -33,45 +28,6 @@ function changeLeaderboardPage(game, delta) {
   );
 }
 
-function showGyroscopeWarning(game) {
-  game._gyroscopeWarning = true;
-  if (game.gameState) game.gameState.gyroscopeWarning = true;
-}
-
-function startRaceFromMenu(game) {
-  if (!isMobile) return game._startRace();
-
-  if (requiresMotionPermission || requiresOrientationPermission) {
-    if (game._iosPermissionStatus === "granted") {
-      if (game._justGrantedGyroPermission) {
-        game._justGrantedGyroPermission = false;
-        game._gyroscopeWarning = false;
-        if (game.gameState) game.gameState.gyroscopeWarning = false;
-        return;
-      }
-      return game._startRace();
-    }
-
-    try {
-      game.input.requestOrientationPermission();
-    } catch {
-      showGyroscopeWarning(game);
-    }
-    return;
-  }
-
-  if (game.input?._gyroscopeActive) return game._startRace();
-
-  try {
-    if (requiresMotionPermission && game.input?._bindDeviceMotionEvent) {
-      game.input._bindDeviceMotionEvent();
-    } else {
-      game.input?._bindDeviceOrientationEvent?.();
-    }
-  } catch {}
-  showGyroscopeWarning(game);
-}
-
 function createStateDependencies(game) {
   return {
     getGameState: () => game.gameState,
@@ -80,7 +36,10 @@ function createStateDependencies(game) {
     track: game.track,
     callbacks: {
       advance: () => game._advanceIntroScreen(),
-      retry: () => game.reset(SCREENS.START),
+      retry: () => {
+        game.reset(SCREENS.START);
+        game._startRace();
+      },
       focusNameInput: () => game._nameInput.focus(),
       onRaceEnter: () => {},
       onRaceExit: () => {},
@@ -102,7 +61,7 @@ function createStateDependencies(game) {
         game._setScreen(screen);
       },
       requestGyroPermission: () => game.input.requestOrientationPermission(),
-      startRace: () => startRaceFromMenu(game),
+      startRace: () => game._startRace(),
       setDifficulty: (index) => {
         game._settingsDifficulty = index;
         game._applyDifficultyPreset(index);

@@ -1,74 +1,43 @@
 import { R } from "./theme.js";
 
-function calculateTrackBounds(points) {
-  let minX = Infinity;
-  let maxX = -Infinity;
-  for (let i = 0; i < points.length; i++) {
-    if (points[i].x < minX) minX = points[i].x;
-    if (points[i].x > maxX) maxX = points[i].x;
-  }
-  return { minX, xRange: Math.max(1, maxX - minX) };
-}
-
-function projectTrackPoint(points, index, bounds, map) {
-  const t = points.length > 1 ? index / (points.length - 1) : 0;
-  const nx = (points[index].x - bounds.minX) / bounds.xRange;
-  return {
-    x: map.mapX + map.drawPad + nx * map.usableW,
-    y: map.mapY + map.drawPad + t * map.usableH,
-  };
-}
-
-function sampleTrackPointIndexes(pointsLength) {
-  const step = Math.max(1, Math.floor(pointsLength / 800));
-  const out = [];
-  for (let i = 0; i < pointsLength; i += step) out.push(i);
-  if (out[out.length - 1] !== pointsLength - 1) out.push(pointsLength - 1);
-  return out;
-}
-
-function drawMinimap(ctx, mapX, mapY, mapW, mapH, track) {
-  ctx.fillStyle = R.buttonBody;
-  ctx.fillRect(mapX, mapY, mapW, mapH);
-  ctx.strokeStyle = "rgba(255,255,255,0.25)";
-  ctx.lineWidth = 1;
-  ctx.strokeRect(mapX, mapY, mapW, mapH);
+// Distance runs left to right. Lateral displacement is exaggerated for readability.
+export function drawMinimap(ctx, x, y, w, h, track) {
   const points = track.trackData;
-  if (!points || points.length < 2) return;
-  const pad = 16;
-  const map = {
-    mapX,
-    mapY,
-    drawPad: pad,
-    usableW: mapW - pad * 2,
-    usableH: mapH - pad * 2,
-  };
-  const bnd = calculateTrackBounds(points);
-  const idx = sampleTrackPointIndexes(points.length);
-  const path = idx.map((i) => projectTrackPoint(points, i, bnd, map));
+  if (!points?.length || w < 60 || h < 28) return;
+  let min = Infinity;
+  let max = -Infinity;
+  for (const point of points) {
+    min = Math.min(min, point.x);
+    max = Math.max(max, point.x);
+  }
+  const px = i => x + 18 + (w - 36) * i / (points.length - 1);
+  const py = i => y + 10 + (h - 20) * (points[i].x - min) / Math.max(1, max - min);
   ctx.save();
-  ctx.beginPath();
-  ctx.moveTo(path[0].x, path[0].y);
-  for (let i = 1; i < path.length; i++) ctx.lineTo(path[i].x, path[i].y);
-  ctx.strokeStyle = R.gold;
-  ctx.lineWidth = 2;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i++) ctx.lineTo(px(i), py(i));
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = "#302f38";
   ctx.stroke();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = R.gold;
+  ctx.stroke();
+  for (const segment of track.segments) {
+    if (!segment.curveStrength) continue;
+    const i = Math.round(segment.apexZ / track.lapLength * (points.length - 1));
+    ctx.beginPath();
+    ctx.arc(px(i), py(i), 4, 0, Math.PI * 2);
+    ctx.fillStyle = "#fff7df";
+    ctx.fill();
+  }
   ctx.fillStyle = R.gold;
-  ctx.beginPath();
-  ctx.arc(path[0].x, path[0].y, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = R.gold;
-  ctx.beginPath();
-  ctx.arc(path[path.length - 1].x, path[path.length - 1].y, 4, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = R.steel;
-  ctx.font = `700 10px ${R.font}`;
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("START", path[0].x + 8, path[0].y);
+  ctx.fillRect(px(0) - 5, py(0) - 5, 10, 10);
+  const end = points.length - 1;
+  for (let i = 0; i < 16; i++) {
+    const row = Math.floor(i / 4);
+    ctx.fillStyle = (row + i) % 2 ? "#fff" : "#111";
+    ctx.fillRect(px(end) - 8 + i % 4 * 4, py(end) - 8 + row * 4, 4, 4);
+  }
   ctx.restore();
 }
-
-export { drawMinimap };

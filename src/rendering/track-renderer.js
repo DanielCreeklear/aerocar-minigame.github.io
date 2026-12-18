@@ -16,22 +16,22 @@ import {
 const BARRIER_WIDTH = 14;
 const GRAVEL_WIDTH = 22;
 const CURB_WIDTH = (CURB_HALF - PHYSICS_TRACK_HALF) * LATERAL_RENDER_SCALE;
-const CURB_STRIPE_LENGTH = 10;
+const CURB_STRIPE_LENGTH = 48;
 
-function drawNightBackdrop(ctx, width, height) {
+function drawDuskBackdrop(ctx, width, height) {
   const horizonY = Math.round(height * HORIZON_RATIO);
   const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
-  sky.addColorStop(0, "#080d20");
-  sky.addColorStop(1, "#3a2450");
+  sky.addColorStop(0, "#342845");
+  sky.addColorStop(1, "#ffb078");
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, width, horizonY);
   const infield = ctx.createLinearGradient(0, horizonY, 0, height);
-  infield.addColorStop(0, "#30203c");
-  infield.addColorStop(1, "#24192e");
+  infield.addColorStop(0, "#493947");
+  infield.addColorStop(1, "#29232d");
   ctx.fillStyle = infield;
   ctx.fillRect(0, horizonY, width, height - horizonY);
 
-  ctx.fillStyle = "#211833";
+  ctx.fillStyle = "#67475a";
   ctx.beginPath();
   ctx.moveTo(0, horizonY);
   ctx.quadraticCurveTo(width * 0.2, horizonY - height * 0.06, width * 0.38, horizonY - height * 0.015);
@@ -60,6 +60,20 @@ function drawNightBackdrop(ctx, width, height) {
   ctx.closePath();
   ctx.fill();
 
+  // The bridge sits behind the stands, silhouetted against the last light.
+  const tower = width * 0.61;
+  const rise = horizonY * 0.54;
+  ctx.fillStyle = "#2e263a";
+  ctx.fillRect(tower, horizonY - rise, rise * 0.075, rise);
+  ctx.strokeStyle = "#382d42";
+  ctx.lineWidth = 1.4;
+  for (let i = -5; i <= 5; i++) {
+    ctx.beginPath();
+    ctx.moveTo(tower + rise * 0.04, horizonY - rise * 0.94);
+    ctx.lineTo(tower + i * rise * 0.36, horizonY - 6);
+    ctx.stroke();
+  }
+  ctx.fillRect(tower - rise * 1.9, horizonY - 7, rise * 3.8, 7);
   drawGrandstand(ctx, width * 0.08, horizonY, width * 0.18, height * 0.075);
   drawGrandstand(ctx, width * 0.74, horizonY, width * 0.17, height * 0.085);
   drawFloodlight(ctx, width * 0.32, horizonY, height * 0.14);
@@ -150,7 +164,7 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
   const scanInfo = {};
   const farthestDistance = Math.min(track.lapLength * 0.42, MAX_PROJECTION_DISTANCE);
 
-  drawNightBackdrop(ctx, width, height);
+  drawDuskBackdrop(ctx, width, height);
 
   for (let y = Math.ceil(horizonY); y < height; y += 1) {
     const isForeground = y > carY;
@@ -189,15 +203,23 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
       : "#21232d";
     ctx.fillRect(left, y, roadWidth, rowHeight);
 
-    const hasCornerCurb = Math.abs(info.rawCurve ?? info.curve ?? 0) > 0.001;
-    if (hasCornerCurb) {
-      const insideScale = 1.6;
-      if ((info.rawCurve ?? info.curve) > 0) {
-        drawCurb(ctx, left - curbWidth, y, curbWidth, rowHeight, sliceZ, perspective);
-        drawCurb(ctx, right, y, curbWidth * insideScale, rowHeight, sliceZ, perspective);
-      } else {
-        drawCurb(ctx, left - curbWidth, y, curbWidth * insideScale, rowHeight, sliceZ, perspective);
-        drawCurb(ctx, right, y, curbWidth, rowHeight, sliceZ, perspective);
+    const curve = info.rawCurve;
+    const line = track.getRacingLineTarget(sliceZ) / PHYSICS_TRACK_HALF;
+    const rubberX = centerX + line * halfRoad;
+    ctx.fillStyle = "rgba(5, 8, 17, 0.24)";
+    for (const side of [-1, 1]) {
+      ctx.fillRect(rubberX + (side * 0.095 - 0.04) * halfRoad, y, halfRoad * 0.08, 1);
+    }
+    ctx.fillStyle = "#dcd9ce";
+    const edge = 3 * perspective;
+    ctx.fillRect(left, y, edge, 1);
+    ctx.fillRect(right - edge, y, edge, 1);
+    if (Math.abs(curve) > 0.001) {
+      const inside = curve > 0 ? right : left - curbWidth;
+      drawCurb(ctx, inside, y, curbWidth, rowHeight, sliceZ, perspective);
+      if (Math.abs(line) > 0.48) {
+        ctx.fillStyle = "#ffba10";
+        ctx.fillRect(curve > 0 ? right + curbWidth : left - curbWidth - edge * 3, y, edge * 3, 1);
       }
     }
 

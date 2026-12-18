@@ -1,7 +1,7 @@
 import { clamp } from "../../utils/math.js";
 import { HUD_COLORS, HUD_FONTS, CENTRIFUGAL_SLIDE_DURATION } from "../../constants/index.js";
 const LABEL_TEXT = "SEM GRIP!";
-const VIGNETTE_WIDTH_RATIO = 0.38;
+const VIGNETTE_WIDTH_RATIO = 0.12;
 const FLASH_PHASE = 0.85;
 function drawCentrifugalSlideEffect(ctx, gameState, width, height, caches = null) {
   const timer = gameState.centrifugalSlideTimer || 0;
@@ -38,6 +38,7 @@ function drawCentrifugalSlideEffect(ctx, gameState, width, height, caches = null
     grad.addColorStop(1, "rgba(255,100,0,0)");
     gcache[key] = grad;
   }
+  ctx.globalAlpha = 0.36;
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, width, height);
   const borderAlpha = clamp(progress * 0.9, 0, 0.9);
