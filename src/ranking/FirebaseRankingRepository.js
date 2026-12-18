@@ -1,6 +1,30 @@
 import { initializeApp, getApps } from "firebase/app";
-import { getFirestore, doc, getDoc, setDoc } from "firebase/firestore";
+import { getFirestore, doc, getDoc, runTransaction } from "firebase/firestore";
 import { firebaseConfig, RANKINGS_COLLECTION, RANKINGS_DOC } from "./firebase-config.js";
+
+const MAX_REMOTE_ENTRIES = 50;
+
+function mergeRankingEntries(existing, incoming) {
+  const seen = new Set();
+  const combined = [];
+  for (const item of [...existing, ...incoming]) {
+    if (
+      !item ||
+      typeof item.name !== "string" ||
+      typeof item.time !== "number" ||
+      !Number.isFinite(item.time) ||
+      item.time <= 0
+    ) {
+      continue;
+    }
+    const key = `${item.name}|${item.time}|${item.date ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    combined.push(item);
+  }
+  combined.sort((a, b) => a.time - b.time);
+  return combined.slice(0, MAX_REMOTE_ENTRIES);
+}
 
 function _isConfigured(cfg) {
   return Boolean(cfg.apiKey && cfg.projectId);
@@ -49,13 +73,22 @@ export class FirebaseRankingRepository {
   }
 
   async saveAll(entries) {
-    if (!this._configured) return;
+    if (!this._configured) return { ok: false, reason: "not_configured" };
     try {
-      const ref = doc(this._getDb(), RANKINGS_COLLECTION, RANKINGS_DOC);
-      await setDoc(ref, { entries });
-      console.info(`[Firebase] Rankings saved successfully (${entries.length} entries).`);
+      const db = this._getDb();
+      const ref = doc(db, RANKINGS_COLLECTION, RANKINGS_DOC);
+      const merged = await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref);
+        const existing =
+          snap.exists() && Array.isArray(snap.data()?.entries) ? snap.data().entries : [];
+        const next = mergeRankingEntries(existing, entries);
+        tx.set(ref, { entries: next });
+        return next;
+      });
+      console.info(`[Firebase] Rankings merged & saved (${merged.length} entries).`);
+      return { ok: true, count: merged.length };
     } catch (err) {
-      console.error("[Firebase] saveAll failed:", err.code ?? err.message, err);
+      console.error("[Firebase] saveAll transaction failed:", err.code ?? err.message, err);
       throw err;
     }
   }
