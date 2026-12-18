@@ -163,7 +163,7 @@ export function createStartMenu({
           <span class="rrt4-opt-box"></span>
         </button>
         <button id="sub-toggle-difficulty" class="rrt4-opt-btn${isEasy ? " selected" : ""}" type="button">
-          <span>ASSIST. DE CURVA: ${isEasy ? "FÁCIL (COM SETAS)" : "PRO (SEM SETAS)"}</span>
+          <span>CURVA: ${isEasy ? "FÁCIL · AUTO-FREIO" : "PRO · SEM ASSIST."}</span>
           <span class="rrt4-opt-box"></span>
         </button>
         <button id="sub-toggle-touch" class="rrt4-opt-btn${touchMode !== "off" ? " selected" : ""}" type="button">
@@ -187,7 +187,7 @@ export function createStartMenu({
           <div><strong>AERO X / Z:</strong> X acelera nas retas; frear fecha automaticamente para Z nas curvas.</div>
           <div><strong>APEX X:</strong> Trocar de Z → X saindo da curva dá bônus de +ERS.</div>
           <div><strong>OVERTAKE:</strong> A menos de 1.0s do rival libera potência elétrica máxima.</div>
-          <div><strong>MOBILE:</strong> Incline o aparelho para esterçar; toque/deslize se o sensor não estiver disponível.</div>
+          <div><strong>MOBILE:</strong> Incline para esterçar ou arraste no centro; segure a esquerda para frear e a direita para ERS.</div>
         </div>
       </aside>
     </div>`;

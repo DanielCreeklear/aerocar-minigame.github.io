@@ -25,6 +25,25 @@ function createMemoryStorage(shouldThrowWrite = false) {
   };
 }
 
+function createPointerCanvas(width, height) {
+  const listeners = new Map();
+  return {
+    addEventListener(type, listener) {
+      const callbacks = listeners.get(type) ?? new Set();
+      callbacks.add(listener);
+      listeners.set(type, callbacks);
+    },
+    removeEventListener(type, listener) {
+      listeners.get(type)?.delete(listener);
+    },
+    getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+    setPointerCapture() {},
+    dispatch(type, event) {
+      for (const listener of listeners.get(type) ?? []) listener(event);
+    },
+  };
+}
+
 test("GameLoop prevents duplicate start and steps deterministically across frame rates", () => {
   let fixedSteps = 0;
   let clockMs = 1000;
@@ -176,5 +195,40 @@ test("InputController supports releaseAllInputs and clean destroy", () => {
   assert.equal(initial.steering, 0);
   assert.equal(initial.aeroMode, "Z");
   input.releaseAllInputs();
+  input.destroy();
+});
+
+test("mobile touch zones use classic drag steering, left brake, and right ERS", () => {
+  const canvas = createPointerCanvas(390, 844);
+  const input = createInputController({ canvas, isRaceActive: () => true });
+  input.attachTouchControls({});
+
+  const pointer = (pointerId, clientX) => ({
+    pointerId,
+    clientX,
+    clientY: 400,
+    pointerType: "touch",
+    preventDefault() {},
+  });
+
+  canvas.dispatch("pointerdown", pointer(1, 195));
+  canvas.dispatch("pointermove", pointer(1, 140));
+  assert.equal(input.read().steering, -1);
+
+  canvas.dispatch("pointerdown", pointer(2, 80));
+  assert.equal(input.read().brake, 1);
+  canvas.dispatch("pointerup", pointer(1, 140));
+  assert.equal(input.read().steering, 0);
+  assert.equal(input.read().brake, 1);
+  canvas.dispatch("pointerup", pointer(2, 80));
+  assert.equal(input.read().brake, 0);
+
+  canvas.dispatch("pointerdown", pointer(3, 320));
+  assert.equal(input.read().boost, true);
+  canvas.dispatch("pointerup", pointer(3, 320));
+
+  input.setTouchControlsEnabled(false);
+  canvas.dispatch("pointerdown", pointer(4, 320));
+  assert.equal(input.read().boost, false);
   input.destroy();
 });

@@ -1,8 +1,7 @@
 import { formatTime, hexToCss, wrapDelta } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
-import { sampleTrackAtS } from "../tracks/geometry.js";
+import { getBrakeWarning, getUpcomingCurveSamples } from "../simulation/curve-warning.js";
 import { createCalloutScheduler } from "./callout-scheduler.js";
-import { getBrakeWarning } from "./curve-warning.js";
 import { createTrackMinimap } from "./minimap.js";
 
 const ERS_SEGMENTS = 10;
@@ -15,6 +14,26 @@ const SECTOR_NAMES = {
 
 function pad2(n) {
   return String(n).padStart(2, "0");
+}
+
+function renderBrakeWarning(el, direction) {
+  const label = document.createElement("span");
+  label.textContent = "FREIO";
+
+  const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  arrow.setAttribute("class", "curve-arrow");
+  arrow.setAttribute("viewBox", "0 0 24 24");
+  arrow.setAttribute("aria-hidden", "true");
+
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", direction === "right" ? "M5 12h14m-6-6 6 6-6 6" : "M19 12H5m6-6-6 6 6 6");
+  arrow.appendChild(path);
+  el.replaceChildren(...(direction === "right" ? [label, arrow] : [arrow, label]));
+  el.setAttribute(
+    "aria-label",
+    `Freio na curva à ${direction === "right" ? "direita" : "esquerda"}`,
+  );
+  el.dataset.direction = direction;
 }
 
 function createSegmentPool(container, count, className) {
@@ -311,21 +330,17 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
       curveWarnEl.classList.remove("visible", "medium", "hard");
       return;
     }
-    const distances = [14, 22, 32, 46, 64, 86, 112, 140];
-    const samples = distances.map((distance) => ({
-      ...sampleTrackAtS(race.track, p.s + distance),
-      distance,
-    }));
+    const samples = getUpcomingCurveSamples(race.track, p.s);
     const warning = getBrakeWarning(samples, p.speed, p.aeroMode, curveHoldTimer > 0 ? 22 : 8);
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
     const detected = warning !== null;
     const visible = curveShownFor > 0;
     if (detected) {
       const isRight = warning.curvature > 0;
-      const arrow = isRight ? "▶" : "◀";
+      const direction = isRight ? "right" : "left";
       const severity =
         warning.speedExcess >= 12 ? "hard" : warning.speedExcess >= 7 ? "medium" : "mild";
-      const label = isRight ? `FREIO ${arrow}` : `${arrow} FREIO`;
+      const label = direction;
       // While visible, only escalate severity so the label doesn't jitter between levels.
       const escalate = SEVERITY_RANK[severity] > SEVERITY_RANK[lastCurveSeverity];
       if (!visible || escalate || curveShownFor >= 1.6) {
@@ -346,8 +361,8 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
     } else {
       curveShownFor = 0;
     }
-    if (lastCurveLabel && curveWarnEl.textContent !== lastCurveLabel) {
-      curveWarnEl.textContent = lastCurveLabel;
+    if (lastCurveLabel && curveWarnEl.dataset.direction !== lastCurveLabel) {
+      renderBrakeWarning(curveWarnEl, lastCurveLabel);
     }
     curveWarnEl.classList.toggle("visible", showCurve);
     curveWarnEl.classList.toggle("medium", lastCurveSeverity === "medium");

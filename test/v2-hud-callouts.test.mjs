@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCalloutScheduler } from "../src/v2/ui/callout-scheduler.js";
-import { getBrakeWarning } from "../src/v2/ui/curve-warning.js";
+import { applyCornerBrakeAssist, getBrakeWarning } from "../src/v2/simulation/curve-warning.js";
 
 const DT = 1 / 60;
 
@@ -73,4 +73,15 @@ test("brake warning appears only inside the stopping-distance window", () => {
 
   const distantCurve = getBrakeWarning([{ ...sample, distance: 120 }], 70, "Z");
   assert.equal(distantCurve, null);
+});
+
+test("easy corner assist brakes only when needed and preserves manual braking", () => {
+  const controls = { steering: 0.2, brake: 0, boost: true, aeroMode: "X" };
+  assert.deepEqual(applyCornerBrakeAssist(controls, false), controls);
+  assert.deepEqual(applyCornerBrakeAssist(controls, true), {
+    ...controls,
+    brake: 0.72,
+    aeroMode: "Z",
+  });
+  assert.equal(applyCornerBrakeAssist({ ...controls, brake: 1 }, true).brake, 1);
 });

@@ -1,6 +1,8 @@
 import { DeviceSteering } from "../../systems/device-steering.js";
 
 export function createInputController({
+  canvas,
+  isRaceActive = () => false,
   onReset,
   onToggleCamera,
   onToggleMute,
@@ -12,17 +14,17 @@ export function createInputController({
 } = {}) {
   const keys = new Set();
   const touchState = {
-    left: false,
-    right: false,
-    dragSteer: null,
-    brake: false,
-    boost: false,
     deviceSteer: 0,
   };
+  const screenPointers = new Map();
   const cleanupFns = [];
   let aeroMode = "Z";
   let steeringMode = initialSteeringMode;
   let gyroPermissionGranted = false;
+  let touchControlsEnabled = true;
+  let screenBrake = false;
+  let screenBoost = false;
+  let screenSteer = null;
 
   function syncSteeringMode() {
     const body = globalThis.document?.body;
@@ -54,13 +56,108 @@ export function createInputController({
 
   function releaseAllInputs() {
     keys.clear();
-    touchState.left = false;
-    touchState.right = false;
-    touchState.dragSteer = null;
-    touchState.brake = false;
-    touchState.boost = false;
+    screenPointers.clear();
     touchState.deviceSteer = 0;
+    screenBrake = false;
+    screenBoost = false;
+    screenSteer = null;
     deviceSteering.reset();
+  }
+
+  function updateScreenTouchState() {
+    let hasBrake = false;
+    let hasBoost = false;
+    let steerValue = null;
+    const rect = canvas?.getBoundingClientRect();
+    const width = rect?.width ?? 0;
+    const dragThreshold = Math.max(4, width * 0.012);
+    const fullSteerDrag = Math.max(dragThreshold + 1, Math.min(82, width * 0.13));
+
+    for (const pointer of screenPointers.values()) {
+      if (pointer.zone === "brake") {
+        hasBrake = true;
+      } else if (pointer.zone === "boost") {
+        hasBoost = true;
+      } else {
+        const drag = pointer.x - pointer.startX;
+        if (Math.abs(drag) > dragThreshold) {
+          const dragStrength = Math.min(
+            1,
+            (Math.abs(drag) - dragThreshold) / (fullSteerDrag - dragThreshold),
+          );
+          const value = Math.sign(drag) * dragStrength;
+          if (steerValue === null || Math.abs(value) > Math.abs(steerValue)) {
+            steerValue = value;
+          }
+        } else if (steerValue === null) {
+          steerValue = 0;
+        }
+      }
+    }
+
+    screenBrake = hasBrake;
+    screenBoost = hasBoost;
+    screenSteer = steerValue;
+  }
+
+  function bindScreenTouchControls() {
+    if (!canvas) return;
+
+    const getLocalX = (clientX) => clientX - canvas.getBoundingClientRect().left;
+
+    const onPointerDown = (event) => {
+      if (!touchControlsEnabled || !isRaceActive()) return;
+      if (
+        event.pointerType === "mouse" &&
+        globalThis.document?.body?.dataset.touchControls !== "on"
+      ) {
+        return;
+      }
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      event.preventDefault();
+      onUserGesture?.();
+      const x = getLocalX(event.clientX);
+      const leftRatio = rect.height > rect.width ? 0.35 : 0.25;
+      const rightRatio = 1 - leftRatio;
+      const zone =
+        x <= rect.width * leftRatio ? "brake" : x >= rect.width * rightRatio ? "boost" : "steer";
+      screenPointers.set(event.pointerId, { zone, startX: x, x });
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch {
+        // Pointer capture may be unavailable for synthetic or interrupted events.
+      }
+      updateScreenTouchState();
+    };
+
+    const onPointerMove = (event) => {
+      const pointer = screenPointers.get(event.pointerId);
+      if (!pointer) return;
+      event.preventDefault();
+      screenPointers.set(event.pointerId, { ...pointer, x: getLocalX(event.clientX) });
+      updateScreenTouchState();
+    };
+
+    const onPointerEnd = (event) => {
+      if (!screenPointers.delete(event.pointerId)) return;
+      event.preventDefault?.();
+      updateScreenTouchState();
+    };
+
+    canvas.addEventListener("pointerdown", onPointerDown, { passive: false });
+    canvas.addEventListener("pointermove", onPointerMove, { passive: false });
+    canvas.addEventListener("pointerup", onPointerEnd, { passive: false });
+    canvas.addEventListener("pointercancel", onPointerEnd);
+    canvas.addEventListener("lostpointercapture", onPointerEnd);
+    cleanupFns.push(
+      () => canvas.removeEventListener("pointerdown", onPointerDown),
+      () => canvas.removeEventListener("pointermove", onPointerMove),
+      () => canvas.removeEventListener("pointerup", onPointerEnd),
+      () => canvas.removeEventListener("pointercancel", onPointerEnd),
+      () => canvas.removeEventListener("lostpointercapture", onPointerEnd),
+    );
   }
 
   function onKeyDown(e) {
@@ -103,111 +200,8 @@ export function createInputController({
     globalThis.document?.removeEventListener("visibilitychange", onVisibilityChange);
   });
 
-  function bindTouchButton(el, prop) {
-    if (!el) return;
-    let activePointerId = null;
-    const onDown = (ev) => {
-      ev.preventDefault();
-      onUserGesture?.();
-      activePointerId = ev.pointerId;
-      try {
-        el.setPointerCapture?.(ev.pointerId);
-      } catch {
-        // Ignore capture errors on synthetic events.
-      }
-      touchState[prop] = true;
-      el.classList.add("active");
-    };
-    const onUp = (ev) => {
-      if (
-        activePointerId !== null &&
-        ev.pointerId !== undefined &&
-        ev.pointerId !== activePointerId
-      ) {
-        return;
-      }
-      ev.preventDefault?.();
-      activePointerId = null;
-      touchState[prop] = false;
-      el.classList.remove("active");
-    };
-    for (const evt of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      el.addEventListener(evt, onUp);
-      cleanupFns.push(() => el.removeEventListener(evt, onUp));
-    }
-    el.addEventListener("pointerdown", onDown);
-    cleanupFns.push(() => el.removeEventListener("pointerdown", onDown));
-  }
-
-  function bindSteerPad(steerPad, leftBtn, rightBtn) {
-    if (!steerPad) {
-      bindTouchButton(leftBtn, "left");
-      bindTouchButton(rightBtn, "right");
-      return;
-    }
-
-    let steerPointerId = null;
-
-    const applySteerFromClientX = (clientX) => {
-      const rect = steerPad.getBoundingClientRect();
-      if (rect.width <= 0) return;
-      const norm = ((clientX - rect.left) / rect.width) * 2 - 1;
-      const clamped = Math.max(-1, Math.min(1, norm * 1.15));
-      const deadzone = 0.08;
-      const steerVal =
-        Math.abs(clamped) < deadzone
-          ? 0
-          : Math.sign(clamped) * ((Math.abs(clamped) - deadzone) / (1 - deadzone));
-      touchState.dragSteer = steerVal;
-      leftBtn?.classList.toggle("active", steerVal < -0.05);
-      rightBtn?.classList.toggle("active", steerVal > 0.05);
-    };
-
-    const onDown = (ev) => {
-      ev.preventDefault();
-      onUserGesture?.();
-      steerPointerId = ev.pointerId;
-      try {
-        steerPad.setPointerCapture?.(ev.pointerId);
-      } catch {
-        // Ignore capture errors on synthetic events.
-      }
-      applySteerFromClientX(ev.clientX);
-    };
-
-    const onMove = (ev) => {
-      if (steerPointerId === null || ev.pointerId !== steerPointerId) return;
-      ev.preventDefault();
-      applySteerFromClientX(ev.clientX);
-    };
-
-    const onUp = (ev) => {
-      if (
-        steerPointerId === null ||
-        (ev.pointerId !== undefined && ev.pointerId !== steerPointerId)
-      ) {
-        return;
-      }
-      steerPointerId = null;
-      touchState.dragSteer = null;
-      leftBtn?.classList.remove("active");
-      rightBtn?.classList.remove("active");
-    };
-
-    steerPad.addEventListener("pointerdown", onDown);
-    steerPad.addEventListener("pointermove", onMove);
-    for (const evt of ["pointerup", "pointercancel", "lostpointercapture"]) {
-      steerPad.addEventListener(evt, onUp);
-      cleanupFns.push(() => steerPad.removeEventListener(evt, onUp));
-    }
-    cleanupFns.push(() => steerPad.removeEventListener("pointerdown", onDown));
-    cleanupFns.push(() => steerPad.removeEventListener("pointermove", onMove));
-  }
-
-  function attachTouchControls({ steerPad, leftBtn, rightBtn, brakeBtn, boostBtn, aeroBtn }) {
-    bindSteerPad(steerPad, leftBtn, rightBtn);
-    bindTouchButton(brakeBtn, "brake");
-    bindTouchButton(boostBtn, "boost");
+  function attachTouchControls({ aeroBtn }) {
+    bindScreenTouchControls();
     if (aeroBtn) {
       const onAero = (ev) => {
         ev.preventDefault();
@@ -228,23 +222,33 @@ export function createInputController({
     syncSteeringMode();
   }
 
+  function setTouchControlsEnabled(enabled) {
+    touchControlsEnabled = Boolean(enabled);
+    if (!touchControlsEnabled) {
+      screenPointers.clear();
+      updateScreenTouchState();
+    }
+  }
+
   function read() {
-    const steerLeft = keys.has("ArrowLeft") || keys.has("KeyA") || touchState.left;
-    const steerRight = keys.has("ArrowRight") || keys.has("KeyD") || touchState.right;
+    const steerLeft = keys.has("ArrowLeft") || keys.has("KeyA");
+    const steerRight = keys.has("ArrowRight") || keys.has("KeyD");
     const digitalSteering = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
     const steering =
       digitalSteering !== 0
         ? digitalSteering
-        : steeringMode === "tilt" && deviceSteering.active
-          ? touchState.deviceSteer
-          : (touchState.dragSteer ?? 0);
-    const brake = keys.has("ArrowDown") || keys.has("KeyS") || touchState.brake ? 1 : 0;
+        : screenSteer !== null
+          ? screenSteer
+          : steeringMode === "tilt" && deviceSteering.active
+            ? touchState.deviceSteer
+            : 0;
+    const brake = keys.has("ArrowDown") || keys.has("KeyS") || screenBrake ? 1 : 0;
     // F1 2026 rule + mobile ergonomics: braking automatically closes active aero to Mode Z (High Downforce).
     if (brake > 0 && aeroMode === "X") {
       aeroMode = "Z";
     }
     // Preserve original 2D control binding: Space or ArrowUp/W triggers ERS Boost while keeping auto-throttle
-    const boost = keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW") || touchState.boost;
+    const boost = keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW") || screenBoost;
 
     return {
       steering,
@@ -270,6 +274,7 @@ export function createInputController({
     read,
     attachTouchControls,
     setSteeringMode,
+    setTouchControlsEnabled,
     requestGyroPermission: () => deviceSteering.requestPermission(),
     resetAero,
     releaseAllInputs,

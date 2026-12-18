@@ -84,39 +84,14 @@
       </div>
 
       <div class="touch-controls">
-        <div
-          id="touch-steer-pad"
-          class="touch-group touch-steer-pad"
-          aria-label="Direção (toque ou deslize)"
+        <button
+          id="btn-aero"
+          class="touch-btn aero"
+          type="button"
+          aria-label="Alternar modo aerodinâmico"
         >
-          <button
-            id="btn-left"
-            class="touch-btn steer"
-            type="button"
-            aria-label="Esterçar à esquerda"
-          >
-            <svg class="steer-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M15 5 8 12l7 7" />
-            </svg>
-            <span class="steer-label">ESQ.</span>
-          </button>
-          <button
-            id="btn-right"
-            class="touch-btn steer"
-            type="button"
-            aria-label="Esterçar à direita"
-          >
-            <svg class="steer-icon" viewBox="0 0 24 24" aria-hidden="true">
-              <path d="m9 5 7 7-7 7" />
-            </svg>
-            <span class="steer-label">DIR.</span>
-          </button>
-        </div>
-        <div class="touch-group touch-actions">
-          <button id="btn-aero" class="touch-btn aero" type="button">AERO Z</button>
-          <button id="btn-boost" class="touch-btn boost" type="button">ERS</button>
-          <button id="btn-brake" class="touch-btn brake" type="button">FREIO</button>
-        </div>
+          AERO Z
+        </button>
       </div>
 
       <div class="hud-bottom">
@@ -204,7 +179,7 @@
             &nbsp;ERS &nbsp;&nbsp;&nbsp; E &nbsp;Modo X/Z
           </span>
           <span class="rrt4-hint-mobile">
-            INCLINE PARA ESTERÇAR &nbsp;/&nbsp; FREIO · ERS · AERO
+            INCLINE / ARRASTE NO CENTRO &nbsp;·&nbsp; FREIO ESQ. &nbsp;·&nbsp; ERS DIR.
           </span>
         </footer>
       </div>

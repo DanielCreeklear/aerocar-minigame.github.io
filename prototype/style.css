@@ -252,6 +252,10 @@ body {
 }
 
 .curve-warn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
   margin-top: 2px;
   min-height: 30px;
   padding: 2px 14px;
@@ -277,6 +281,16 @@ body {
     border-color 0.25s ease,
     color 0.25s ease;
   will-change: opacity, transform;
+}
+
+.curve-arrow {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: square;
+  stroke-linejoin: miter;
+  stroke-width: 2.4;
 }
 
 .curve-warn.visible {
@@ -654,82 +668,31 @@ body {
   right: max(12px, env(safe-area-inset-right));
   bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
   display: none;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: flex-end;
   pointer-events: none;
 }
 
-.touch-group {
-  display: flex;
-  gap: 8px;
-  pointer-events: auto;
-  touch-action: none;
-}
-
-.touch-steer-pad {
-  padding: 4px;
-  background: rgba(16, 18, 24, 0.42);
-  border: 1px solid rgba(255, 184, 8, 0.45);
-}
-
 .touch-btn {
-  min-width: 66px;
-  height: 60px;
-  padding: 0 12px;
+  min-width: 68px;
+  height: 68px;
+  padding: 0 10px;
   background: rgba(26, 26, 30, 0.88);
   color: var(--rrt4-ivory);
   border: 2px solid var(--rrt4-gold);
   box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.5);
   font-family: inherit;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   letter-spacing: 0.06em;
   touch-action: none;
   user-select: none;
-}
-
-.touch-btn.steer {
-  min-width: 72px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1px;
-  pointer-events: none;
-}
-
-.steer-icon {
-  width: 22px;
-  height: 22px;
-  fill: none;
-  stroke: currentColor;
-  stroke-linecap: square;
-  stroke-linejoin: miter;
-  stroke-width: 2.4;
-}
-
-.steer-label {
-  font-size: 10px;
-  line-height: 1;
-  letter-spacing: 0.1em;
-}
-
-.touch-btn.brake {
-  border-color: var(--rrt4-red);
-}
-
-.touch-btn.boost {
-  border-color: var(--rrt4-cyan);
+  pointer-events: auto;
 }
 
 .touch-btn.aero.mode-x {
   border-color: var(--rrt4-red);
   background: rgba(229, 34, 34, 0.84);
-}
-
-.touch-btn.active {
-  background: var(--rrt4-gold);
-  color: var(--rrt4-ink);
 }
 
 @media (max-width: 640px) {
@@ -770,13 +733,10 @@ body {
     bottom: max(68px, calc(env(safe-area-inset-bottom) + 64px));
   }
   .touch-btn {
-    min-width: 58px;
-    height: 48px;
+    min-width: 62px;
+    height: 56px;
     font-size: 14px;
-    padding: 0 9px;
-  }
-  .touch-btn.steer {
-    min-width: 64px;
+    padding: 0 7px;
   }
   .prox-indicator.rear {
     bottom: max(128px, calc(env(safe-area-inset-bottom) + 122px));
@@ -784,6 +744,19 @@ body {
   .curve-warn {
     font-size: 18px;
     padding: 1px 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .touch-controls {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+  }
+  .touch-btn {
+    min-width: 56px;
+    height: 64px;
+    padding: 0 5px;
+    font-size: 14px;
   }
 }
 
@@ -799,10 +772,6 @@ body[data-touch-controls="on"] .touch-controls {
 
 body[data-touch-controls="off"] .touch-controls {
   display: none !important;
-}
-
-body[data-steering-mode="tilt"][data-gyro-active="true"] .touch-steer-pad {
-  display: none;
 }
 
 /* ==================== RRT4 START SCREEN (exact 2D homage) ==================== */

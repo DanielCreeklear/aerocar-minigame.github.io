@@ -5,6 +5,11 @@ import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
 import { createRenderer3D } from "./rendering/renderer-3d.js";
+import {
+  applyCornerBrakeAssist,
+  getBrakeWarning,
+  getUpcomingCurveSamples,
+} from "./simulation/curve-warning.js";
 import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
@@ -92,6 +97,7 @@ export function mountPrototypeApp(canvas) {
     if (globalThis.document?.body) {
       globalThis.document.body.dataset.touchControls = mode;
     }
+    inputController?.setTouchControlsEnabled(mode !== "off");
   }
 
   function handleCycleTouchControls() {
@@ -117,6 +123,8 @@ export function mountPrototypeApp(canvas) {
     return next;
   }
 
+  let brakeAssistHold = 0;
+
   applyTouchMode(touchMode);
 
   const startMenu = createStartMenu({
@@ -138,6 +146,8 @@ export function mountPrototypeApp(canvas) {
   });
 
   inputController = createInputController({
+    canvas,
+    isRaceActive: () => session.getPhase() === "racing",
     initialSteeringMode: settings.steeringMode,
     onReset: () => {
       if (session.getPhase() !== "menu") startRace();
@@ -151,6 +161,7 @@ export function mountPrototypeApp(canvas) {
       if (session.getPhase() === "menu" && !startMenu.isSubpanelOpen()) startRace();
     },
   });
+  inputController.setTouchControlsEnabled(touchMode !== "off");
 
   const input = inputController;
   input.attachTouchControls(overlays.getTouchElements());
@@ -184,7 +195,25 @@ export function mountPrototypeApp(canvas) {
   });
 
   const loop = createGameLoop({
-    onFixedUpdate: (dt) => session.stepFixed(input.read(), dt),
+    onFixedUpdate: (dt) => {
+      const controls = input.read();
+      const race = session.getRace();
+      const player = race.player;
+      const warning =
+        settings.difficulty === "easy" && session.getPhase() === "racing"
+          ? getBrakeWarning(
+              getUpcomingCurveSamples(track, player.s),
+              player.speed,
+              player.aeroMode,
+              32,
+            )
+          : null;
+      brakeAssistHold = warning ? 0.4 : Math.max(0, brakeAssistHold - dt);
+      session.stepFixed(
+        applyCornerBrakeAssist(controls, Boolean(warning) || brakeAssistHold > 0),
+        dt,
+      );
+    },
     onRender: ({ rawDt, fps, alpha }) => {
       const race = session.getRace();
       const countdown = session.getCountdownView();

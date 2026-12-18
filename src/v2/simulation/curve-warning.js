@@ -1,7 +1,16 @@
 import { VEHICLE_SPEC } from "../config/rules.js";
+import { sampleTrackAtS } from "../tracks/geometry.js";
 
 const MIN_SPEED = 22;
 const MIN_SPEED_EXCESS = 3.5;
+const LOOKAHEAD_DISTANCES = [14, 22, 32, 46, 64, 86, 112, 140];
+
+export function getUpcomingCurveSamples(track, s) {
+  return LOOKAHEAD_DISTANCES.map((distance) => ({
+    ...sampleTrackAtS(track, s + distance),
+    distance,
+  }));
+}
 
 export function getBrakeWarning(samples, speed, aeroMode, maxBrakingMargin = 8) {
   if (!Number.isFinite(speed) || speed < MIN_SPEED) return null;
@@ -35,4 +44,13 @@ export function getBrakeWarning(samples, speed, aeroMode, maxBrakingMargin = 8) 
   }
 
   return warning;
+}
+
+export function applyCornerBrakeAssist(controls, shouldAssist) {
+  if (!shouldAssist) return controls;
+  return {
+    ...controls,
+    brake: Math.max(controls.brake, 0.72),
+    aeroMode: controls.aeroMode === "X" ? "Z" : controls.aeroMode,
+  };
 }
