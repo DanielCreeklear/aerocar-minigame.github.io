@@ -34,17 +34,13 @@ function generateTrackSegments(count, random) {
     if (type === TRACK_TYPES.CURVE) turnBalance += curveStrength;
 
     const isHairpin =
-      !isChicane &&
-      type === TRACK_TYPES.CURVE &&
-      Math.abs(curveStrength) >= HAIRPIN_MIN_STRENGTH;
+      !isChicane && type === TRACK_TYPES.CURVE && Math.abs(curveStrength) >= HAIRPIN_MIN_STRENGTH;
     const finalLength = isHairpin
       ? HAIRPIN_MIN_LENGTH + random() * HAIRPIN_LENGTH_VARIATION
       : length;
     const startZ = distance;
     const endZ = startZ + finalLength;
-    const entryPortion = isChicane
-      ? CHICANE_ENTRY_EXIT_PORTION
-      : CURVE_ENTRY_EXIT_PORTION;
+    const entryPortion = isChicane ? CHICANE_ENTRY_EXIT_PORTION : CURVE_ENTRY_EXIT_PORTION;
     const isCurve = type === TRACK_TYPES.CURVE;
     const entryBoundary = isCurve ? startZ + finalLength * entryPortion : startZ;
     const exitBoundary = isCurve ? endZ - finalLength * entryPortion : endZ;
@@ -59,11 +55,8 @@ function generateTrackSegments(count, random) {
       curveStrength,
       isChicane,
       isHairpin,
-      direction: Math.sign(curveStrength) > 0
-        ? "right"
-        : Math.sign(curveStrength) < 0
-          ? "left"
-          : "none",
+      direction:
+        Math.sign(curveStrength) > 0 ? "right" : Math.sign(curveStrength) < 0 ? "left" : "none",
       classification,
       entryBoundary,
       exitBoundary,
@@ -102,9 +95,7 @@ function classifySegment(type, isChicane, isHairpin, curveStrength) {
   if (type !== TRACK_TYPES.CURVE) return "straight";
   if (isHairpin) return "hairpin";
   if (isChicane) return "chicane";
-  return Math.abs(curveStrength) >= TIGHT_CURVE_THRESHOLD
-    ? "tight-curve"
-    : "fast-curve";
+  return Math.abs(curveStrength) >= TIGHT_CURVE_THRESHOLD ? "tight-curve" : "fast-curve";
 }
 
 export { generateTrackSegments };

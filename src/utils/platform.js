@@ -1,6 +1,5 @@
 const ua = typeof navigator !== "undefined" ? navigator.userAgent : "";
-const platform =
-  typeof navigator !== "undefined" ? navigator.platform || "" : "";
+const platform = typeof navigator !== "undefined" ? navigator.platform || "" : "";
 export const isIOS =
   /iP(hone|od|ad)/.test(ua) ||
   (platform === "MacIntel" &&
@@ -8,11 +7,9 @@ export const isIOS =
     navigator.maxTouchPoints > 1);
 export const isAndroid = /Android/.test(ua);
 export const isMobile = isIOS || isAndroid || /Mobi|Tablet/.test(ua);
-export const isSafari =
-  /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|EdgiOS/.test(ua);
+export const isSafari = /Safari/.test(ua) && !/Chrome|CriOS|FxiOS|EdgiOS/.test(ua);
 export const isStandalone =
-  (typeof window !== "undefined" &&
-    window.matchMedia("(display-mode: standalone)").matches) ||
+  (typeof window !== "undefined" && window.matchMedia("(display-mode: standalone)").matches) ||
   (typeof navigator !== "undefined" && !!navigator.standalone);
 export const browserSupportsDeviceOrientation =
   typeof window !== "undefined" && "DeviceOrientationEvent" in window;
@@ -34,14 +31,14 @@ export const isIOSWithoutPermission =
 
 export function isDevMode() {
   try {
-    if (typeof window === 'undefined') return false;
+    if (typeof window === "undefined") return false;
     const host = window.location && window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') return true;
+    if (host === "localhost" || host === "127.0.0.1") return true;
     if (window.__AEROCAR_DEV__ === true) return true;
-    if (typeof URLSearchParams !== 'undefined') {
-      const p = new URLSearchParams(window.location.search || '');
-      const v = p.get('dev');
-      if (v === '1' || v === 'true') return true;
+    if (typeof URLSearchParams !== "undefined") {
+      const p = new URLSearchParams(window.location.search || "");
+      const v = p.get("dev");
+      if (v === "1" || v === "true") return true;
     }
     return false;
   } catch (e) {

@@ -79,7 +79,15 @@ function drawFormulaCar(ctx, width, height, bodyColor, accentColor, number = nul
   ctx.stroke();
   ctx.fillStyle = "rgba(170,220,255,0.75)";
   ctx.beginPath();
-  ctx.ellipse(-width * 0.025, noseY + bodyH * 0.46, width * 0.045, height * 0.032, -0.2, 0, Math.PI * 2);
+  ctx.ellipse(
+    -width * 0.025,
+    noseY + bodyH * 0.46,
+    width * 0.045,
+    height * 0.032,
+    -0.2,
+    0,
+    Math.PI * 2,
+  );
   ctx.fill();
 
   ctx.fillStyle = accentColor;
@@ -97,7 +105,7 @@ function drawFormulaCar(ctx, width, height, bodyColor, accentColor, number = nul
 
   if (number !== null) {
     ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.font = `bold ${Math.max(8, Math.round(10 * width / 50))}px sans-serif`;
+    ctx.font = `bold ${Math.max(8, Math.round((10 * width) / 50))}px sans-serif`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(number, 0, height * 0.02);

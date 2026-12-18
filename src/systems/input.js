@@ -44,14 +44,8 @@ class InputController {
     const scaleX = rect.width ? this.canvas.width / rect.width : 1;
     const scaleY = rect.height ? this.canvas.height / rect.height : 1;
     return {
-      x: Math.max(
-        0,
-        Math.min(this.canvas.width, (clientX - rect.left) * scaleX),
-      ),
-      y: Math.max(
-        0,
-        Math.min(this.canvas.height, (clientY - rect.top) * scaleY),
-      ),
+      x: Math.max(0, Math.min(this.canvas.width, (clientX - rect.left) * scaleX)),
+      y: Math.max(0, Math.min(this.canvas.height, (clientY - rect.top) * scaleY)),
     };
   }
   isInModeButton(x, y) {
@@ -110,8 +104,7 @@ class InputController {
           if (Math.abs(drag) > dragThreshold) {
             const dragStrength = Math.min(
               1,
-              (Math.abs(drag) - dragThreshold) /
-                (fullSteerDrag - dragThreshold),
+              (Math.abs(drag) - dragThreshold) / (fullSteerDrag - dragThreshold),
             );
             const value = Math.sign(drag) * dragStrength;
             if (Math.abs(value) > Math.abs(steerValue)) steerValue = value;
@@ -214,16 +207,10 @@ class InputController {
       this._publishHeldActions();
       this._publishSteering();
       if (this.isKeyBoosting && !wasBoosting) {
-        this.handlers.onScreenTap(
-          this.canvas.width * 0.5,
-          this.canvas.height * 0.5,
-        );
+        this.handlers.onScreenTap(this.canvas.width * 0.5, this.canvas.height * 0.5);
       }
     }
-    if (
-      (e.code === ACTION_KEYS.KEY_Z || e.code === ACTION_KEYS.KEY_X) &&
-      !e.repeat
-    ) {
+    if ((e.code === ACTION_KEYS.KEY_Z || e.code === ACTION_KEYS.KEY_X) && !e.repeat) {
       this.handlers.onModeToggle();
       return;
     }

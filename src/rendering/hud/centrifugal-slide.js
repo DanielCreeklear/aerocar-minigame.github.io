@@ -10,19 +10,14 @@ function drawCentrifugalSlideEffect(ctx, gameState, width, height, caches = null
   const curvature = gameState.currentCurvature || 0;
   const slideLeft = curvature > 0;
   const edgeX = slideLeft ? 0 : width;
-  const innerX = slideLeft
-    ? width * VIGNETTE_WIDTH_RATIO
-    : width * (1 - VIGNETTE_WIDTH_RATIO);
+  const innerX = slideLeft ? width * VIGNETTE_WIDTH_RATIO : width * (1 - VIGNETTE_WIDTH_RATIO);
   const flashIntensity =
-    progress > FLASH_PHASE
-      ? clamp((progress - FLASH_PHASE) / (1 - FLASH_PHASE), 0, 1)
-      : 0;
+    progress > FLASH_PHASE ? clamp((progress - FLASH_PHASE) / (1 - FLASH_PHASE), 0, 1) : 0;
   const baseAlpha = 0.15 + progress * 0.45 + flashIntensity * 0.25;
   ctx.save();
-  
-  
+
   const side = slideLeft ? "L" : "R";
-  const alphaKey = Math.round(baseAlpha * 20); 
+  const alphaKey = Math.round(baseAlpha * 20);
   const key = `${width}x${height}@${side}@${alphaKey}`;
   let gcache = null;
   if (caches && caches.centrifugalGradCache) gcache = caches.centrifugalGradCache;

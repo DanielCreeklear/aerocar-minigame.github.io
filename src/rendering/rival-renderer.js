@@ -13,15 +13,28 @@ function drawRivals(ctx, gameState, track, metrics) {
     const gap = carZ - gameState.currentZ;
     if (gap > 70 && gap < MAX_PROJECTION_DISTANCE) {
       drawProjectedCar(ctx, {
-        gameState, track, metrics, cameraX, cameraYaw, carZ,
-        lateralOffset: ghost.x, bodyColor: "#90eaff", accentColor: "#ffffff", alpha: 0.28,
+        gameState,
+        track,
+        metrics,
+        cameraX,
+        cameraYaw,
+        carZ,
+        lateralOffset: ghost.x,
+        bodyColor: "#90eaff",
+        accentColor: "#ffffff",
+        alpha: 0.28,
       });
     }
   }
   const visible = [];
   for (const rival of rivals) {
     const projected = projectTrackPosition(
-      gameState, track, metrics, cameraX, rival.currentZ, rival.lateralOffset,
+      gameState,
+      track,
+      metrics,
+      cameraX,
+      rival.currentZ,
+      rival.lateralOffset,
     );
     const { y, dZ } = projected;
     if (dZ >= MAX_PROJECTION_DISTANCE || dZ < -RIVAL_VISIBLE_DZ_BEHIND) continue;

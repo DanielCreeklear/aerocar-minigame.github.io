@@ -3,12 +3,7 @@ import { resizeCanvas } from "../utils/canvas.js";
 import { Track } from "../entities/track.js";
 import { InputController } from "../systems/input.js";
 import { Renderer } from "../rendering/renderer.js";
-import {
-  createCarStateFields,
-  toggleCarMode,
-  setCarBoost,
-  setCarBrake,
-} from "../entities/car.js";
+import { createCarStateFields, toggleCarMode, setCarBoost, setCarBrake } from "../entities/car.js";
 import { EnergyManager } from "../systems/energy.js";
 import { GameLoop } from "./game-loop.js";
 import { RaceController } from "./race-controller.js";
@@ -166,17 +161,14 @@ class Game {
       setTimeout(poll, ORIENTATION_POLL_INTERVAL);
     });
     if (typeof window !== "undefined" && window.visualViewport) {
-      window.visualViewport.addEventListener(
-        "resize",
-        this._handleViewportResize,
-      );
+      window.visualViewport.addEventListener("resize", this._handleViewportResize);
     }
     this._handleViewportResize();
     this.reset(SCREENS.START);
     this._initStateManager();
 
     try {
-      const seen = localStorage.getItem('aerocar_tutorial_done');
+      const seen = localStorage.getItem("aerocar_tutorial_done");
       if (!seen) {
         this._setScreen(SCREENS.TUTORIAL);
       }
@@ -192,9 +184,7 @@ class Game {
   }
   _initStateManager() {
     this.stateManager = new StateManager();
-    this.stateManager.transition(
-      this._createState(this.gameState.currentScreen),
-    );
+    this.stateManager.transition(this._createState(this.gameState.currentScreen));
   }
   _handleViewportResize() {
     const vv = typeof window !== "undefined" && window.visualViewport;
@@ -284,7 +274,6 @@ class Game {
   }
   _startRace() {
     if (this.gameState.currentScreen === SCREENS.START) {
-
       this.gameState.rivals = createRivals(RIVAL_COUNT, this.track, this.gameState.cup.round);
       this._setScreen(SCREENS.RACE);
       beginRace(this.gameState);
@@ -346,13 +335,7 @@ class Game {
         this.update(1);
         frames -= 1;
       }
-      this.renderer.draw(
-        this.gameState,
-        this.track,
-        this.telemetry,
-        dt,
-        this.stateManager,
-      );
+      this.renderer.draw(this.gameState, this.track, this.telemetry, dt, this.stateManager);
     });
   }
 }

@@ -56,7 +56,6 @@ class RankingNameInput {
     });
 
     this.element.readOnly = false;
-
   }
 
   hide() {
@@ -70,7 +69,12 @@ class RankingNameInput {
     event.stopPropagation();
     if (event.key !== "Enter") return;
     event.preventDefault();
-    const name = this.element.value.trim().replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 8) || "ACE";
+    const name =
+      this.element.value
+        .trim()
+        .replace(/[^A-Z0-9]/gi, "")
+        .toUpperCase()
+        .slice(0, 8) || "ACE";
     this.hide();
     this.onSubmit(name);
   }

@@ -9,4 +9,3 @@ export const firebaseConfig = {
 };
 export const RANKINGS_COLLECTION = "rankings";
 export const RANKINGS_DOC = "leaderboard";
-

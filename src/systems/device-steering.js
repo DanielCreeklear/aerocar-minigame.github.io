@@ -48,14 +48,10 @@ class DeviceSteering {
     this.permissionRequested = true;
 
     if (requiresMotionPermission) {
-      this.permissionPromise = this._requestPermission(
-        DeviceMotionEvent,
-        () => this._bindMotion(),
-      );
+      this.permissionPromise = this._requestPermission(DeviceMotionEvent, () => this._bindMotion());
     } else if (requiresOrientationPermission) {
-      this.permissionPromise = this._requestPermission(
-        DeviceOrientationEvent,
-        () => this._bindOrientation(),
+      this.permissionPromise = this._requestPermission(DeviceOrientationEvent, () =>
+        this._bindOrientation(),
       );
     }
     return this.permissionPromise || Promise.resolve();
@@ -66,7 +62,8 @@ class DeviceSteering {
   }
 
   _requestPermission(sensor, bindSensor) {
-    return sensor.requestPermission()
+    return sensor
+      .requestPermission()
       .then((state) => {
         if (state === "granted") {
           bindSensor();
@@ -142,17 +139,16 @@ function normalizeTilt(raw) {
   const maxTilt = getPhysicsValue("STEER_MAX_TILT_DEG", STEER_MAX_TILT_DEG);
   if (magnitude < STEER_DEADZONE_DEG) return 0;
   return (
-    Math.sign(raw) *
-    Math.min(1, (magnitude - STEER_DEADZONE_DEG) / (maxTilt - STEER_DEADZONE_DEG))
+    Math.sign(raw) * Math.min(1, (magnitude - STEER_DEADZONE_DEG) / (maxTilt - STEER_DEADZONE_DEG))
   );
 }
 
 function normalizeAcceleration(raw) {
   const magnitude = Math.abs(raw);
   if (magnitude < STEER_DEADZONE_MS2) return 0;
-  return Math.sign(raw) * Math.min(
-    1,
-    (magnitude - STEER_DEADZONE_MS2) / (STEER_MAX_TILT_MS2 - STEER_DEADZONE_MS2),
+  return (
+    Math.sign(raw) *
+    Math.min(1, (magnitude - STEER_DEADZONE_MS2) / (STEER_MAX_TILT_MS2 - STEER_DEADZONE_MS2))
   );
 }
 

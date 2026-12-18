@@ -47,4 +47,4 @@ export function getResponsiveUILayout(baseLayout, profile) {
     startCtaYRatio: 0.86,
     startTipYRatio: 0.92,
   };
-}
+}

@@ -5,11 +5,20 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#101318" />
     <title>Apex Type Z — jogo de corrida</title>
-    <meta name="description" content="Dispute três voltas contra cinco rivais, administre o ERS e alterne entre velocidade e aderência." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23151a21'/><text x='7' y='23' font-size='19' font-family='sans-serif' font-weight='bold' fill='%23fdb80b'>A</text></svg>" />
+    <meta
+      name="description"
+      content="Dispute três voltas contra cinco rivais, administre o ERS e alterne entre velocidade e aderência."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='4' fill='%23151a21'/><text x='7' y='23' font-size='19' font-family='sans-serif' font-weight='bold' fill='%23fdb80b'>A</text></svg>"
+    />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
   </head>
   <body>
     <header class="site-header">
@@ -21,15 +30,34 @@
       <section class="hero" id="inicio" aria-labelledby="hero-title">
         <div class="hero-copy">
           <h1 id="hero-title">Apex Type Z</h1>
-          <p class="hero-description">Seis carros, três voltas. Passe os rivais, escolha o momento do boost e chegue na frente.</p>
+          <p class="hero-description">
+            Seis carros, três voltas. Passe os rivais, escolha o momento do boost e chegue na
+            frente.
+          </p>
           <div class="hero-actions">
-            <a id="play-btn" class="button button-primary" href="/play/">Jogar agora <span aria-hidden="true">→</span></a>
-            <a id="spotify-link" class="podcast-link" href="https://open.spotify.com/episode/5SRXstwZdXWuUTi51n6bDD" target="_blank" rel="noopener noreferrer">Ouvir o podcast do projeto</a>
+            <a id="play-btn" class="button button-primary" href="/play/"
+              >Jogar agora <span aria-hidden="true">→</span></a
+            >
+            <a
+              id="spotify-link"
+              class="podcast-link"
+              href="https://open.spotify.com/episode/5SRXstwZdXWuUTi51n6bDD"
+              target="_blank"
+              rel="noopener noreferrer"
+              >Ouvir o podcast do projeto</a
+            >
           </div>
           <p class="hero-detail">Uma pista gerada a partir do mesmo traçado usado na corrida.</p>
         </div>
         <figure class="course-figure">
-          <canvas id="course-map" width="680" height="440" role="img" aria-label="Traçado do circuito principal do Apex Type Z">Mapa do circuito principal do Apex Type Z.</canvas>
+          <canvas
+            id="course-map"
+            width="680"
+            height="440"
+            role="img"
+            aria-label="Traçado do circuito principal do Apex Type Z"
+            >Mapa do circuito principal do Apex Type Z.</canvas
+          >
           <figcaption>Circuito principal</figcaption>
         </figure>
       </section>
@@ -49,7 +77,10 @@
           <p><strong>X</strong><span>Menos arrasto e mais velocidade nas retas.</span></p>
           <p><strong>Z</strong><span>Mais aderência para contornar curvas.</span></p>
         </div>
-        <p class="mobile-note">No celular: segure a lateral esquerda para frear e a direita para usar o boost. Arraste no centro para virar; o sensor de movimento também pode ser ativado nas configurações.</p>
+        <p class="mobile-note">
+          No celular: segure a lateral esquerda para frear e a direita para usar o boost. Arraste no
+          centro para virar; o sensor de movimento também pode ser ativado nas configurações.
+        </p>
       </section>
 
       <section class="podcast-section" aria-labelledby="podcast-title">
@@ -57,11 +88,18 @@
           <h2 id="podcast-title">Sobre o projeto</h2>
           <p>Ouça o episódio do podcast em que o grupo apresenta o trabalho.</p>
         </div>
-        <div id="spotify-embed" class="spotify-embed" data-src="https://open.spotify.com/embed/episode/5SRXstwZdXWuUTi51n6bDD" aria-label="Episódio do podcast do grupo"></div>
+        <div
+          id="spotify-embed"
+          class="spotify-embed"
+          data-src="https://open.spotify.com/embed/episode/5SRXstwZdXWuUTi51n6bDD"
+          aria-label="Episódio do podcast do grupo"
+        ></div>
       </section>
     </main>
 
-    <footer class="site-footer"><span>Apex Type Z</span><span>Projeto UFABC</span><a href="#inicio">Voltar ao início ↑</a></footer>
+    <footer class="site-footer">
+      <span>Apex Type Z</span><span>Projeto UFABC</span><a href="#inicio">Voltar ao início ↑</a>
+    </footer>
     <script type="module" src="./src/landing.js"></script>
   </body>
 </html>

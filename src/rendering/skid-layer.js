@@ -13,7 +13,7 @@ function createSkidLayer() {
   let _head = 0;
   let _count = 0;
 
-  function addSkid(z1, lat1, z2, lat2, intensity = 1, color = 'rgba(20,20,20,0.9)') {
+  function addSkid(z1, lat1, z2, lat2, intensity = 1, color = "rgba(20,20,20,0.9)") {
     _segs[_head] = { z1, lat1, z2, lat2, intensity, color };
     _head = (_head + 1) % MAX_SEGMENTS;
     if (_count < MAX_SEGMENTS) _count++;
@@ -30,7 +30,7 @@ function createSkidLayer() {
     const zMax = currentZ + MAX_Z_AGE;
 
     ctx.save();
-    ctx.lineCap = 'round';
+    ctx.lineCap = "round";
 
     for (let i = 0; i < _count; i++) {
       const idx = (_head - 1 - i + MAX_SEGMENTS) % MAX_SEGMENTS;
@@ -51,22 +51,21 @@ function createSkidLayer() {
         dZ2 <= -CAMERA_DISTANCE + 1 ||
         dZ1 > MAX_PROJECTION_DISTANCE ||
         dZ2 > MAX_PROJECTION_DISTANCE
-      ) continue;
+      )
+        continue;
       const projection1 = projectDepth(dZ1, metrics);
       const localX1 =
-        getCameraSpaceX(tp1.x, cameraX, dZ1, cameraYaw) +
-        s.lat1 * LATERAL_RENDER_SCALE;
+        getCameraSpaceX(tp1.x, cameraX, dZ1, cameraYaw) + s.lat1 * LATERAL_RENDER_SCALE;
       const sx1 = halfW + localX1 * projection1.perspective;
       const sy1 = projection1.y;
       const tp2 = track.getTrackPoint(s.z2);
       const projection2 = projectDepth(dZ2, metrics);
       const localX2 =
-        getCameraSpaceX(tp2.x, cameraX, dZ2, cameraYaw) +
-        s.lat2 * LATERAL_RENDER_SCALE;
+        getCameraSpaceX(tp2.x, cameraX, dZ2, cameraYaw) + s.lat2 * LATERAL_RENDER_SCALE;
       const sx2 = halfW + localX2 * projection2.perspective;
       const sy2 = projection2.y;
 
-      ctx.globalAlpha = Math.max(0.30, Math.min(1, s.intensity * 1.0));
+      ctx.globalAlpha = Math.max(0.3, Math.min(1, s.intensity * 1.0));
       const perspective = (projection1.perspective + projection2.perspective) / 2;
       ctx.lineWidth = Math.max(1, Math.min(8, (2 + s.intensity * 5) * perspective));
       ctx.strokeStyle = s.color;

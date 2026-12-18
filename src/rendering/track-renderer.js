@@ -35,8 +35,18 @@ function drawDuskBackdrop(ctx, width, height) {
   ctx.fillStyle = "#67475a";
   ctx.beginPath();
   ctx.moveTo(0, horizonY);
-  ctx.quadraticCurveTo(width * 0.2, horizonY - height * 0.06, width * 0.38, horizonY - height * 0.015);
-  ctx.quadraticCurveTo(width * 0.56, horizonY - height * 0.08, width * 0.72, horizonY - height * 0.025);
+  ctx.quadraticCurveTo(
+    width * 0.2,
+    horizonY - height * 0.06,
+    width * 0.38,
+    horizonY - height * 0.015,
+  );
+  ctx.quadraticCurveTo(
+    width * 0.56,
+    horizonY - height * 0.08,
+    width * 0.72,
+    horizonY - height * 0.025,
+  );
   ctx.quadraticCurveTo(width * 0.88, horizonY - height * 0.07, width, horizonY);
   ctx.closePath();
   ctx.fill();
@@ -132,9 +142,7 @@ function drawBarrier(ctx, innerEdgeX, side, y, rowHeight, perspective, sliceZ, t
   const gravelWidth = GRAVEL_WIDTH * perspective;
   const shadowWidth = Math.max(1, trackWidth * 0.07);
   const barrierX = side < 0 ? innerEdgeX - barrierWidth : innerEdgeX;
-  const gravelX = side < 0
-    ? innerEdgeX - barrierWidth - gravelWidth
-    : innerEdgeX + barrierWidth;
+  const gravelX = side < 0 ? innerEdgeX - barrierWidth - gravelWidth : innerEdgeX + barrierWidth;
   const shadowX = side < 0 ? barrierX - shadowWidth : barrierX + barrierWidth;
 
   ctx.fillStyle = "#806b89";
@@ -165,24 +173,14 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
   const scanInfo = {};
   const farthestDistance = Math.min(track.lapLength * 0.42, MAX_PROJECTION_DISTANCE);
 
-
-
   for (let y = Math.ceil(horizonY); y < height; y += 1) {
     const isForeground = y > carY;
-    const dZ = Math.min(
-      farthestDistance,
-      getDistanceAtScreenY(y, height, carY),
-    );
+    const dZ = Math.min(farthestDistance, getDistanceAtScreenY(y, height, carY));
     // Rows below the car show the track that has just passed underneath it.
     const sliceZ = gameState.currentZ + dZ;
     const info = track.getTrackPoint(sliceZ, scanInfo);
     const perspective = getRoadPerspective(y, height, carY);
-    const localX = getCameraSpaceX(
-      info.x,
-      cameraX,
-      dZ,
-      carTrackPoint.yaw ?? 0,
-    );
+    const localX = getCameraSpaceX(info.x, cameraX, dZ, carTrackPoint.yaw ?? 0);
     const centerX = width * HALF_RATIO + localX * perspective;
     const roadWidth = metrics.trackWidth * perspective;
     const halfRoad = roadWidth * HALF_RATIO;
@@ -192,16 +190,32 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
     const right = centerX + halfRoad;
     const rowHeight = 1;
 
-    drawBarrier(ctx, left - curbWidth - shoulderWidth, -1, y, rowHeight, perspective, sliceZ, roadWidth);
-    drawBarrier(ctx, right + curbWidth + shoulderWidth, 1, y, rowHeight, perspective, sliceZ, roadWidth);
+    drawBarrier(
+      ctx,
+      left - curbWidth - shoulderWidth,
+      -1,
+      y,
+      rowHeight,
+      perspective,
+      sliceZ,
+      roadWidth,
+    );
+    drawBarrier(
+      ctx,
+      right + curbWidth + shoulderWidth,
+      1,
+      y,
+      rowHeight,
+      perspective,
+      sliceZ,
+      roadWidth,
+    );
 
     ctx.fillStyle = RENDER_COLORS.runoff;
     ctx.fillRect(left - curbWidth - shoulderWidth, y, shoulderWidth, rowHeight);
     ctx.fillRect(right + curbWidth, y, shoulderWidth, rowHeight);
 
-    ctx.fillStyle = Math.floor(sliceZ / 180) % 2 === 0
-      ? RENDER_COLORS.asphaltStraight
-      : "#21232d";
+    ctx.fillStyle = Math.floor(sliceZ / 180) % 2 === 0 ? RENDER_COLORS.asphaltStraight : "#21232d";
     ctx.fillRect(left, y, roadWidth, rowHeight);
 
     const curve = info.rawCurve;
@@ -227,9 +241,10 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
     if (!isForeground && info.marker === "start-finish") {
       const cellWidth = roadWidth / 8;
       for (let col = 0; col < 8; col++) {
-        ctx.fillStyle = (Math.floor(info.z / 10) + col) % 2 === 0
-          ? RENDER_COLORS.finishWhite
-          : RENDER_COLORS.finishBlack;
+        ctx.fillStyle =
+          (Math.floor(info.z / 10) + col) % 2 === 0
+            ? RENDER_COLORS.finishWhite
+            : RENDER_COLORS.finishBlack;
         ctx.fillRect(left + col * cellWidth, y, cellWidth, rowHeight);
       }
     }
@@ -241,7 +256,7 @@ function drawTrack(ctx, gameState, track, metrics, cameraXOpt) {
 function drawSectorPosts(ctx, state, track, metrics, cameraX) {
   const colors = ["#ffb910", "#85dedb", "#ff644a"];
   for (let sector = 0; sector < 3; sector++) {
-    const line = sector * track.lapLength / 3;
+    const line = (sector * track.lapLength) / 3;
     for (const distance of [0, 140, 360, 660]) {
       const z = (line - distance + track.lapLength) % track.lapLength;
       const { x, y, dZ, perspective } = projectTrackPosition(state, track, metrics, cameraX, z);

@@ -1,8 +1,7 @@
 const R4_ACCENT = "#FDB80B";
 const R4_BG = "rgba(26,26,26,0.80)";
 const R4_SHADOW = "rgba(0,0,0,0.50)";
-const R4_FONT =
-  "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
+const R4_FONT = "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
 const ERS_SEGMENTS = 10;
 function drawBatteryBar(ctx, gameState, width, height) {
   const tutorialHighlight = gameState && gameState._tutorialHighlight;
@@ -14,7 +13,7 @@ function drawBatteryBar(ctx, gameState, width, height) {
   const rx = margin;
   const ry = margin;
   ctx.save();
-  
+
   if (tutorialHighlight === "battery-bar") {
     ctx.shadowColor = "rgba(255,200,80,0.9)";
     ctx.shadowBlur = 14;
@@ -86,7 +85,6 @@ function drawBatteryBar(ctx, gameState, width, height) {
   ctx.fillText(tag, ersX + 4, ersY + ersBarH + 3);
   ctx.restore();
 
-  
   if (gameState && gameState._tutorialHighlight) delete gameState._tutorialHighlight;
 }
 export { drawBatteryBar };

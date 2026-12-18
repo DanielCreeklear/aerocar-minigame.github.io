@@ -11,15 +11,11 @@ function drawGripWarning(ctx, gameState, width, height, warningTick, caches = nu
   const nextTick = warningTick + HUD_LAYOUT.warningPulseSpeed * Math.PI * 2;
   const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(nextTick * 8));
   const thickness = HUD_LAYOUT.warningThickness;
-  const borderColor = isOffTrack
-    ? HUD_COLORS.offTrackBorder
-    : HUD_COLORS.warningBorder;
-  const glowColor = isOffTrack
-    ? HUD_COLORS.offTrackGlow
-    : HUD_COLORS.warningGlow;
-  
+  const borderColor = isOffTrack ? HUD_COLORS.offTrackBorder : HUD_COLORS.warningBorder;
+  const glowColor = isOffTrack ? HUD_COLORS.offTrackGlow : HUD_COLORS.warningGlow;
+
   const key = `${Math.round(width)}x${Math.round(height)}:${isOffTrack ? 1 : 0}`;
-  
+
   let gcache = null;
   if (caches && caches.gripWarningCache) gcache = caches.gripWarningCache;
   else {

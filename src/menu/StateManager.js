@@ -22,4 +22,4 @@ export class StateManager {
   onPointerMove(x, y) {
     this.current?.onPointerMove(x, y);
   }
-}
+}

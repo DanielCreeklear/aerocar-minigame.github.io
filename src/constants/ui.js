@@ -109,8 +109,7 @@ export const UI_TEXT = {
   startCta: "APERTE ESPACO OU CLIQUE PARA INICIAR",
   startFootnote: "Prepare-se: largada ao iniciar",
   previewTitle: "Preview da Pista",
-  previewInfoTemplate:
-    "Seed fixa {seed} | Segmentos {segments} | Volta {km} km",
+  previewInfoTemplate: "Seed fixa {seed} | Segmentos {segments} | Volta {km} km",
   launchLabel: "Largada",
   previewCta: "APERTE ESPACO, ENTER OU CLIQUE PARA IR PARA A LARGADA",
   gameOverTitle: "FIM DE CORRIDA!",
@@ -209,4 +208,4 @@ export const HUD_LAYOUT = {
   warningThickness: 6,
   warningPulseSpeed: 0.008,
   curveIndicatorY: 46,
-};
+};

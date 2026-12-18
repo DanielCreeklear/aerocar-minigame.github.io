@@ -1,10 +1,6 @@
 import { defineConfig } from "vite";
 import { resolve } from "path";
 
-
-
-
-
 const base = "/aerocar-minigame.github.io/";
 
 export default defineConfig({

@@ -22,17 +22,15 @@ function drawProjectedCar(ctx, options) {
     screenOffsetX = 0,
     screenOffsetY = 0,
   } = options;
-  const sprite = getCarSprite(
-    metrics.carWidth,
-    metrics.carHeight,
-    bodyColor,
-    accentColor,
-    number,
-  );
+  const sprite = getCarSprite(metrics.carWidth, metrics.carHeight, bodyColor, accentColor, number);
   const distance = carZ - gameState.currentZ;
   const scale = CAMERA_DISTANCE / (CAMERA_DISTANCE + distance);
   const point = track.getTrackPoint(carZ);
-  const offset = point.x - cameraX - distance * cameraYaw / Z_RESOLUTION + lateralOffset * LATERAL_RENDER_SCALE;
+  const offset =
+    point.x -
+    cameraX -
+    (distance * cameraYaw) / Z_RESOLUTION +
+    lateralOffset * LATERAL_RENDER_SCALE;
   const x = metrics.width * HALF_RATIO + offset * scale;
   const horizon = metrics.height * HORIZON_RATIO;
   const y = horizon + (metrics.carY - horizon) * scale;

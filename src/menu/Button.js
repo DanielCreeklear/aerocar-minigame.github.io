@@ -13,8 +13,8 @@ export class Button {
     this.h = h;
   }
   isHit(px, py) {
-    const ex = this.w * 0.1; 
-    const ey = this.h * 0.1; 
+    const ex = this.w * 0.1;
+    const ey = this.h * 0.1;
     return (
       px >= this.x - ex &&
       px <= this.x + this.w + ex &&
@@ -30,4 +30,4 @@ export class Button {
     ctx.fillRect(this.x, this.y, this.w, this.h);
     ctx.restore();
   }
-}
+}

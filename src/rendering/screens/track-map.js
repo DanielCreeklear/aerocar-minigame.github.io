@@ -10,8 +10,8 @@ export function drawMinimap(ctx, x, y, w, h, track) {
     min = Math.min(min, point.x);
     max = Math.max(max, point.x);
   }
-  const px = i => x + 18 + (w - 36) * i / (points.length - 1);
-  const py = i => y + 10 + (h - 20) * (points[i].x - min) / Math.max(1, max - min);
+  const px = (i) => x + 18 + ((w - 36) * i) / (points.length - 1);
+  const py = (i) => y + 10 + ((h - 20) * (points[i].x - min)) / Math.max(1, max - min);
   ctx.save();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
@@ -25,7 +25,7 @@ export function drawMinimap(ctx, x, y, w, h, track) {
   ctx.stroke();
   for (const segment of track.segments) {
     if (!segment.curveStrength) continue;
-    const i = Math.round(segment.apexZ / track.lapLength * (points.length - 1));
+    const i = Math.round((segment.apexZ / track.lapLength) * (points.length - 1));
     ctx.beginPath();
     ctx.arc(px(i), py(i), 4, 0, Math.PI * 2);
     ctx.fillStyle = "#fff7df";
@@ -37,7 +37,7 @@ export function drawMinimap(ctx, x, y, w, h, track) {
   for (let i = 0; i < 16; i++) {
     const row = Math.floor(i / 4);
     ctx.fillStyle = (row + i) % 2 ? "#fff" : "#111";
-    ctx.fillRect(px(end) - 8 + i % 4 * 4, py(end) - 8 + row * 4, 4, 4);
+    ctx.fillRect(px(end) - 8 + (i % 4) * 4, py(end) - 8 + row * 4, 4, 4);
   }
   ctx.restore();
 }

@@ -48,11 +48,7 @@ function drawTelemetryHud(ctx, width, height, d, history) {
   const BAR_W = PW - 20;
   const BAR_H = 14;
   const BX = PX + 10;
-  const scale = Math.max(
-    Math.abs(d.centrifugalForce),
-    d.effectiveGrip,
-    0.001,
-  );
+  const scale = Math.max(Math.abs(d.centrifugalForce), d.effectiveGrip, 0.001);
   const cfPct =
     d.effectiveGrip > 0.001
       ? Math.round((Math.abs(d.centrifugalForce) / d.effectiveGrip) * 100)
@@ -66,11 +62,7 @@ function drawTelemetryHud(ctx, width, height, d, history) {
   }
   ctx.fillStyle = "#ecf0f1";
   ctx.textBaseline = "middle";
-  ctx.fillText(
-    `GRIP  ${d.effectiveGrip.toFixed(2)}`,
-    BX + 4,
-    cy + BAR_H * 0.5,
-  );
+  ctx.fillText(`GRIP  ${d.effectiveGrip.toFixed(2)}`, BX + 4, cy + BAR_H * 0.5);
   ctx.textBaseline = "top";
   cy += BAR_H + 3;
   ctx.fillStyle = "rgba(45, 20, 20, 0.8)";
@@ -95,11 +87,7 @@ function drawTelemetryHud(ctx, width, height, d, history) {
   ctx.fillText("STEER", COL, cy);
   cy += LH;
   ctx.fillStyle = "#ecf0f1";
-  ctx.fillText(
-    `steer: ${sign(d.steer)}${(d.steer ?? 0).toFixed(3)}`,
-    COL,
-    cy,
-  );
+  ctx.fillText(`steer: ${sign(d.steer)}${(d.steer ?? 0).toFixed(3)}`, COL, cy);
   cy += LH + 4;
   drawSeparator(ctx, PX, PX + PW, cy);
   cy += 5;

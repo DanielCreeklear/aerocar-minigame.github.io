@@ -4,7 +4,10 @@ import { computeForwardVelocity } from "./longitudinal.js";
 import { integrateLateralState } from "./lateral.js";
 import { buildPhysicsTelemetry } from "./telemetry.js";
 import {
-  SPIN_ANGULAR_VELOCITY, CURB_HALF, PHYSICS_TRACK_HALF, SURFACE_TYPES,
+  SPIN_ANGULAR_VELOCITY,
+  CURB_HALF,
+  PHYSICS_TRACK_HALF,
+  SURFACE_TYPES,
   VISUAL_HEADING_LERP,
   MAX_DRIFT_VISUAL_ANGLE,
   DRIFT_ANGLE_LERP,
@@ -38,8 +41,7 @@ function advanceAlongTrack(gameState, lapLength, dt) {
 function updateCarPhysics(gameState, track, dt = 1, sampledTrackPoint = null) {
   gameState.curbHitTimer = Math.max(0, (gameState.curbHitTimer || 0) - dt);
   const lapLength = track.lapLength || track.totalDistance;
-  const currentTrackInfo =
-    sampledTrackPoint || track.getTrackPoint(gameState.currentZ);
+  const currentTrackInfo = sampledTrackPoint || track.getTrackPoint(gameState.currentZ);
   const { lapZ } = getLapData(gameState.currentZ, lapLength);
   const { curvature } = resolveTrackState(gameState, currentTrackInfo);
   gameState.currentTrackPoint = currentTrackInfo;
@@ -47,13 +49,16 @@ function updateCarPhysics(gameState, track, dt = 1, sampledTrackPoint = null) {
   gameState.curveForce = Math.abs(curvature);
   resolveCurrentSegment(gameState, track, lapZ);
   const CURVATURE_DEADZONE = 0.001;
-  const effectiveCurvature =
-    Math.abs(curvature) < CURVATURE_DEADZONE ? 0 : curvature;
+  const effectiveCurvature = Math.abs(curvature) < CURVATURE_DEADZONE ? 0 : curvature;
   const strategy = getAeroStrategy(gameState.aeroMode);
   const vz = computeForwardVelocity(gameState, dt, strategy);
   const offset = Math.abs(gameState.lateralOffset);
-  const surfaceType = offset > CURB_HALF ? SURFACE_TYPES.GRASS
-    : offset > PHYSICS_TRACK_HALF ? SURFACE_TYPES.CURB : SURFACE_TYPES.TRACK;
+  const surfaceType =
+    offset > CURB_HALF
+      ? SURFACE_TYPES.GRASS
+      : offset > PHYSICS_TRACK_HALF
+        ? SURFACE_TYPES.CURB
+        : SURFACE_TYPES.TRACK;
   const lateralResult = integrateLateralState(
     gameState,
     effectiveCurvature,
@@ -98,21 +103,17 @@ function updateCarPhysics(gameState, track, dt = 1, sampledTrackPoint = null) {
   gameState.speed = nextVz;
   gameState.previousCurvature = curvature;
   if (gameState.isSpinning) {
-    gameState.spinRotation =
-      (gameState.spinRotation || 0) + SPIN_ANGULAR_VELOCITY * dt;
+    gameState.spinRotation = (gameState.spinRotation || 0) + SPIN_ANGULAR_VELOCITY * dt;
   } else {
     const _visualOD = gameState.visualOverDrive || 0;
     const slip = gameState.currentSlip || 0;
-    const curvatureSign = Math.sign(
-      gameState.previousCurvature || gameState.centrifugalDrift || 0,
-    );
+    const curvatureSign = Math.sign(gameState.previousCurvature || gameState.centrifugalDrift || 0);
     const understeerAngle = -curvatureSign * clamp(_visualOD, 0, 1) * 0.15;
     const slideDir = Math.sign(gameState.lateralVelocity || 0);
     const driftAngle = -slip * slideDir * MAX_DRIFT_VISUAL_ANGLE * (1 - clamp(_visualOD, 0, 1));
     const targetAngle = understeerAngle + driftAngle;
     const current = gameState.spinRotation || 0;
-    gameState.spinRotation =
-      current + (targetAngle - current) * Math.min(1, DRIFT_ANGLE_LERP * dt);
+    gameState.spinRotation = current + (targetAngle - current) * Math.min(1, DRIFT_ANGLE_LERP * dt);
   }
   const { lapCompleted } = advanceAlongTrack(gameState, lapLength, dt);
   return { lapCompleted, physicsTelemetry };

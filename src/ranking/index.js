@@ -8,4 +8,4 @@ export function createRankingService() {
   const firebase = new FirebaseRankingRepository();
   const hybrid = new HybridRankingRepository(local, firebase);
   return new RankingService(hybrid);
-}
+}

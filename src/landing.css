@@ -1,7 +1,11 @@
 :root {
   color: #f4f1e8;
   background: #101318;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family:
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 
@@ -120,7 +124,9 @@ h1 {
   font-size: 14px;
   font-weight: 650;
   text-decoration: none;
-  transition: background 0.16s ease, color 0.16s ease;
+  transition:
+    background 0.16s ease,
+    color 0.16s ease;
 }
 
 .button-primary {
@@ -213,7 +219,11 @@ kbd {
   border: 1px solid #535a62;
   background: #20262e;
   color: var(--ink);
-  font: 600 10px ui-monospace, SFMono-Regular, Consolas, monospace;
+  font:
+    600 10px ui-monospace,
+    SFMono-Regular,
+    Consolas,
+    monospace;
   text-align: center;
 }
 

@@ -22,8 +22,7 @@ function drawInputCharts(ctx, history, x, y, width) {
   });
   if (n > 1) {
     const mapSy = (s) =>
-      midY1 -
-      Math.max(-1, Math.min(1, s.accel / ACCEL_REF)) * (CHART_H1 * 0.5 - 2);
+      midY1 - Math.max(-1, Math.min(1, s.accel / ACCEL_REF)) * (CHART_H1 * 0.5 - 2);
     ctx.save();
     ctx.beginPath();
     ctx.rect(CX, cy, CHART_W, CHART_H1 * 0.5);
@@ -31,9 +30,7 @@ function drawInputCharts(ctx, history, x, y, width) {
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const sx = CX + (i / (n - 1)) * CHART_W;
-      i === 0
-        ? ctx.moveTo(sx, mapSy(chartData[i]))
-        : ctx.lineTo(sx, mapSy(chartData[i]));
+      i === 0 ? ctx.moveTo(sx, mapSy(chartData[i])) : ctx.lineTo(sx, mapSy(chartData[i]));
     }
     ctx.lineTo(CX + CHART_W, midY1);
     ctx.lineTo(CX, midY1);
@@ -48,9 +45,7 @@ function drawInputCharts(ctx, history, x, y, width) {
     ctx.beginPath();
     for (let i = 0; i < n; i++) {
       const sx = CX + (i / (n - 1)) * CHART_W;
-      i === 0
-        ? ctx.moveTo(sx, mapSy(chartData[i]))
-        : ctx.lineTo(sx, mapSy(chartData[i]));
+      i === 0 ? ctx.moveTo(sx, mapSy(chartData[i])) : ctx.lineTo(sx, mapSy(chartData[i]));
     }
     ctx.lineTo(CX + CHART_W, midY1);
     ctx.lineTo(CX, midY1);
@@ -63,9 +58,7 @@ function drawInputCharts(ctx, history, x, y, width) {
     ctx.lineWidth = 1.2;
     for (let i = 0; i < n; i++) {
       const sx = CX + (i / (n - 1)) * CHART_W;
-      i === 0
-        ? ctx.moveTo(sx, mapSy(chartData[i]))
-        : ctx.lineTo(sx, mapSy(chartData[i]));
+      i === 0 ? ctx.moveTo(sx, mapSy(chartData[i])) : ctx.lineTo(sx, mapSy(chartData[i]));
     }
     ctx.stroke();
     ctx.lineWidth = 1;
@@ -155,7 +148,6 @@ function drawInputCharts(ctx, history, x, y, width) {
   ctx.fillStyle = "rgba(0, 0, 0, 0.45)";
   ctx.fillRect(CX, cy, CHART_W, CHART_H4);
   if (n > 1) {
-
     let maxVx = 0;
     let maxGrip = 0;
     let maxVOD = 0;
@@ -206,16 +198,16 @@ function drawInputCharts(ctx, history, x, y, width) {
     ctx.fillStyle = "#f1c40f";
     ctx.fillRect(CX + 4, cy + 4, 8, 8);
     ctx.fillStyle = "#fff";
-    ctx.font = '10px monospace';
-    ctx.fillText('gripRatio', CX + 18, cy + 2);
+    ctx.font = "10px monospace";
+    ctx.fillText("gripRatio", CX + 18, cy + 2);
     ctx.fillStyle = "#3498db";
     ctx.fillRect(CX + 86, cy + 4, 8, 8);
     ctx.fillStyle = "#fff";
-    ctx.fillText('vxDemand', CX + 100, cy + 2);
+    ctx.fillText("vxDemand", CX + 100, cy + 2);
     ctx.fillStyle = "#9b59b6";
     ctx.fillRect(CX + 160, cy + 4, 8, 8);
     ctx.fillStyle = "#fff";
-    ctx.fillText('visualOD', CX + 174, cy + 2);
+    ctx.fillText("visualOD", CX + 174, cy + 2);
   }
   cy += CHART_H4 + 6;
   ctx.fillStyle = "rgba(0, 0, 0, 0.45)";

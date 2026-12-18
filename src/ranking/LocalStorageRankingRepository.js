@@ -7,9 +7,7 @@ export class LocalStorageRankingRepository {
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return Promise.resolve([]);
       return Promise.resolve(
-        parsed.filter(
-          (e) => e && typeof e.time === "number" && typeof e.name === "string",
-        ),
+        parsed.filter((e) => e && typeof e.time === "number" && typeof e.name === "string"),
       );
     } catch {
       return Promise.resolve([]);
@@ -18,8 +16,7 @@ export class LocalStorageRankingRepository {
   saveAll(entries) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
-    } catch {
-    }
+    } catch {}
     return Promise.resolve();
   }
-}
+}

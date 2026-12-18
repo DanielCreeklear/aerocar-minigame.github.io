@@ -14,7 +14,7 @@ export class SettingsState extends GameState {
     this._backBtn = new Button();
     this._gyroBtn = new Button();
     this._diffBtns = [new Button(), new Button(), new Button()];
-    
+
     this._sliderDragging = false;
     this._sliderRect = null;
   }
@@ -22,31 +22,26 @@ export class SettingsState extends GameState {
   render(ctx, w, h) {
     drawSettingsScreen(ctx, w, h, this._deps.getGameState());
 
-    
     const gyroRect = getSettingsGyroButtonRect(w, h);
     if (gyroRect) {
       this._gyroBtn.setRect(gyroRect.x, gyroRect.y, gyroRect.w, gyroRect.h);
       this._gyroBtn.renderPressOverlay(ctx);
     }
 
-    
     const diffRects = getSettingsDiffButtonRects(w, h);
     diffRects.forEach((r, i) => {
       this._diffBtns[i].setRect(r.x, r.y, r.w, r.h);
       this._diffBtns[i].renderPressOverlay(ctx);
     });
 
-    
     this._sliderRect = getSettingsSliderRect(w, h);
 
-    
     const footerH = 40;
     this._backBtn.setRect(0, h - footerH, w, footerH);
     this._backBtn.renderPressOverlay(ctx);
   }
 
   onPointerDown(x, y) {
-    
     for (let i = 0; i < this._diffBtns.length; i++) {
       if (this._diffBtns[i].isHit(x, y)) {
         this._diffBtns[i].pressed = true;
@@ -55,7 +50,6 @@ export class SettingsState extends GameState {
       }
     }
 
-    
     if (this._gyroBtn.isHit(x, y)) {
       this._gyroBtn.pressed = true;
       requestAnimationFrame(() => {
@@ -65,14 +59,12 @@ export class SettingsState extends GameState {
       return;
     }
 
-    
     if (this._sliderRect && this._hitSlider(x, y)) {
       this._sliderDragging = true;
       this._updateSliderFromX(x);
       return;
     }
 
-    
     if (this._backBtn.isHit(x, y)) {
       this._backBtn.pressed = true;
       requestAnimationFrame(() => this._deps.callbacks.backToMenu());

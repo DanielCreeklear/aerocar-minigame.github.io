@@ -28,14 +28,14 @@ A browser-based, pseudo-3D arcade racer inspired by the 2026 Formula 1 technical
 
 The core strategic mechanic, mirroring the 2026 F1 regulations:
 
-|                    | **Mode X** — Low Drag            | **Mode Z** — High Downforce     |
-| ------------------ | -------------------------------- | ------------------------------- |
-| **Top speed**      | High (23 units/s)                | Lower (19 units/s)              |
-| **Acceleration**   | Fast (0.25)                      | Slower (0.20)                   |
-| **Lateral grip**   | Low (0.82) — spins in corners    | High (0.97) — stable at speed   |
-| **Drag**           | 0.996 (less drag)                | 0.993 (more drag)               |
-| **Best used on**   | Long straights (blue-tinted zones) | Curves, hairpins, chicanes    |
-| **Badge colour**   | Blue (`#4870a8`)                 | Red (`#c00020`)                 |
+|                  | **Mode X** — Low Drag              | **Mode Z** — High Downforce   |
+| ---------------- | ---------------------------------- | ----------------------------- |
+| **Top speed**    | High (23 units/s)                  | Lower (19 units/s)            |
+| **Acceleration** | Fast (0.25)                        | Slower (0.20)                 |
+| **Lateral grip** | Low (0.82) — spins in corners      | High (0.97) — stable at speed |
+| **Drag**         | 0.996 (less drag)                  | 0.993 (more drag)             |
+| **Best used on** | Long straights (blue-tinted zones) | Curves, hairpins, chicanes    |
+| **Badge colour** | Blue (`#4870a8`)                   | Red (`#c00020`)               |
 
 Entering a hairpin in Mode X will cause the car to lose grip and spin out. Switching at the right moment is key to a fast lap.
 
@@ -45,24 +45,24 @@ Entering a hairpin in Mode X will cause the car to lose grip and spin out. Switc
 
 ### Keyboard
 
-| Key                | Action                               |
-| ------------------ | ------------------------------------ |
+| Key                            | Action                             |
+| ------------------------------ | ---------------------------------- |
 | `↑` / `Space` / `Enter` (hold) | Start / ERS boost (drains battery) |
-| `↓`                | Brake (regenerates battery)          |
-| `←` / `→`          | Steer left / right                   |
-| `A` / `D`          | Steer left / right (alternative)     |
-| `S`                | Brake (alternative)                  |
-| `X` / `Z`          | Toggle Aero Mode (X ↔ Z)             |
+| `↓`                            | Brake (regenerates battery)        |
+| `←` / `→`                      | Steer left / right                 |
+| `A` / `D`                      | Steer left / right (alternative)   |
+| `S`                            | Brake (alternative)                |
+| `X` / `Z`                      | Toggle Aero Mode (X ↔ Z)          |
 
 ### Touch (Mobile)
 
-| Zone               | Action            |
-| ------------------ | ----------------- |
-| Hold left area     | Brake / regenerate ERS |
-| Hold right area    | Boost / drain ERS  |
-| Drag center left / right | Steer |
-| Tap bottom-center  | Toggle Aero Mode   |
-| Tilt device        | Optional steering control |
+| Zone                     | Action                    |
+| ------------------------ | ------------------------- |
+| Hold left area           | Brake / regenerate ERS    |
+| Hold right area          | Boost / drain ERS         |
+| Drag center left / right | Steer                     |
+| Tap bottom-center        | Toggle Aero Mode          |
+| Tilt device              | Optional steering control |
 
 ### Device Tilt (Gyroscope)
 
@@ -72,14 +72,14 @@ Tilt left/right to steer. A ±3° dead zone prevents drift; full steering author
 
 ## HUD Elements
 
-| Element              | Location       | Description                                                                          |
-| -------------------- | -------------- | ------------------------------------------------------------------------------------ |
-| **Speedometer**      | Bottom-right   | Current speed in km/h, parallelogram panel                                           |
-| **Battery bar**      | Bottom-left    | ERS charge level; drains on boost, fills on brake / coast / drift                   |
-| **Aero badge**       | Bottom-center  | Current mode (X = blue / Z = red); tap or press to toggle                           |
-| **Lap panel**        | Top-right      | Current lap time and lap count (`X / 3`)                                             |
-| **Curve indicator**  | Top-center     | Arrow showing the next corner's direction; white → orange → red by severity          |
-| **Grip warning**     | On-screen      | Flashes when the car is approaching the traction limit                               |
+| Element             | Location      | Description                                                                 |
+| ------------------- | ------------- | --------------------------------------------------------------------------- |
+| **Speedometer**     | Bottom-right  | Current speed in km/h, parallelogram panel                                  |
+| **Battery bar**     | Bottom-left   | ERS charge level; drains on boost, fills on brake / coast / drift           |
+| **Aero badge**      | Bottom-center | Current mode (X = blue / Z = red); tap or press to toggle                   |
+| **Lap panel**       | Top-right     | Current lap time and lap count (`X / 3`)                                    |
+| **Curve indicator** | Top-center    | Arrow showing the next corner's direction; white → orange → red by severity |
+| **Grip warning**    | On-screen     | Flashes when the car is approaching the traction limit                      |
 
 ---
 

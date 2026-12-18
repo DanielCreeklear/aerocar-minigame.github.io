@@ -74,16 +74,12 @@ function _drawSpray(ctx, drawX, drawY, carWidth, carHeight) {
 }
 function computeCarDrawPosition(gameState, width, height) {
   const carY = height * CAR_Y_RATIO;
-  let drawX =
-    width * HALF_RATIO + (gameState.lateralOffset || 0) * LATERAL_RENDER_SCALE;
+  let drawX = width * HALF_RATIO + (gameState.lateralOffset || 0) * LATERAL_RENDER_SCALE;
   let drawY = carY;
   if (!gameState.isGameOver && gameState.isOffTrack) {
     const slip = gameState.currentSlip || 0;
     const slipShake = Math.min(1.5, slip * 0.3);
-    const inertiaShake = Math.min(
-      1.8,
-      Math.abs(gameState.lateralVelocity || 0) * 0.04,
-    );
+    const inertiaShake = Math.min(1.8, Math.abs(gameState.lateralVelocity || 0) * 0.04);
     const speedShake = Math.min(1.3, (gameState.speed || 0) / 35);
     const shakeScale = 1 + slipShake + inertiaShake + speedShake;
     const time = (gameState.currentTime || 0) * 0.012;
@@ -93,12 +89,7 @@ function computeCarDrawPosition(gameState, width, height) {
   return { drawX: Math.round(drawX), drawY: Math.round(drawY) };
 }
 function drawDustCloud(ctx, gameState, drawX, drawY, carWidth, carHeight) {
-  if (
-    gameState.isGameOver ||
-    !gameState.isOffTrack ||
-    gameState.offTrackDustTimer <= 0
-  )
-    return;
+  if (gameState.isGameOver || !gameState.isOffTrack || gameState.offTrackDustTimer <= 0) return;
   const dustAlpha = Math.min(0.72, gameState.offTrackDustTimer / 24);
   const sprayWidth = carWidth + 110;
   const dustColors = ["255,215,0", "245,232,190", "255,215,0", "214,205,184"];
@@ -136,7 +127,7 @@ function drawBoostFlame(ctx, gameState, metrics, caches = null) {
   const bodyH = carHeight * 0.88;
   const pulse = 0.94 + 0.06 * Math.sin((gameState.currentTime || 0) * 0.018);
   const glowRadius = Math.round(bodyW * 0.67 * pulse);
-  
+
   let gcache = null;
   if (caches && caches.boostGradCache) gcache = caches.boostGradCache;
   else {
@@ -178,25 +169,19 @@ function drawBoostFlame(ctx, gameState, metrics, caches = null) {
 }
 function drawCar(ctx, gameState, track, metrics, trailState, caches = null) {
   const { width, height, carWidth, carHeight } = metrics;
-  const carTrackInfo =
-    gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ);
+  const carTrackInfo = gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ);
   const { drawX, drawY } = computeCarDrawPosition(gameState, width, height);
 
   const speed = gameState.speed || 0;
-  
-  
-  
+
   // The view follows the road tangent, so the player car is already aligned
   // with the camera's forward axis. Only steering and slip rotate the body.
   const roadAngle = 0;
   const visualHeading = (gameState.carVisualHeading || 0) * CAR_HEADING_VISUAL_SCALE;
   const steerFactor = Math.min(1, Math.abs(gameState.steerInput || 0) * 1.8);
-  const playerInfluence = 0.25 + 0.75 * steerFactor; 
+  const playerInfluence = 0.25 + 0.75 * steerFactor;
   const totalAngle = roadAngle + visualHeading * playerInfluence + (gameState.spinRotation || 0);
 
-  
-  
-  
   if (!trailState) {
     if (!drawCar._defaultTrail) drawCar._defaultTrail = createTrailState();
     trailState = drawCar._defaultTrail;
@@ -233,8 +218,7 @@ function drawCar(ctx, gameState, track, metrics, trailState, caches = null) {
     bodyColor: isModeZ ? RENDER_COLORS.modeZ : RENDER_COLORS.red,
     accentColor: isModeZ ? RENDER_COLORS.modeZLight : RENDER_COLORS.white,
     alpha: bodyAlpha,
-    screenOffsetX:
-      drawX - (width * HALF_RATIO + lateralOffset * LATERAL_RENDER_SCALE),
+    screenOffsetX: drawX - (width * HALF_RATIO + lateralOffset * LATERAL_RENDER_SCALE),
     screenOffsetY: drawY - height * CAR_Y_RATIO,
   });
 

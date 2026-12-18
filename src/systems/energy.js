@@ -20,15 +20,13 @@ class EnergyManager {
         gameState.isBoosting = false;
       }
     } else if (isBraking && speed > 0) {
-      const regenRate =
-        (BRAKE_REGEN_BASE + speed * BRAKE_REGEN_SPEED_FACTOR) * dt;
+      const regenRate = (BRAKE_REGEN_BASE + speed * BRAKE_REGEN_SPEED_FACTOR) * dt;
       this.battery = Math.min(BATTERY_MAX, this.battery + regenRate);
     } else if (!isBoosting && !isBraking && speed < prevSpeed && speed > 0) {
       const decelDelta = prevSpeed - speed;
       const passiveRegen = decelDelta * PASSIVE_REGEN_FACTOR * dt;
       this.battery = Math.min(BATTERY_MAX, this.battery + passiveRegen);
     } else if (!isBoosting && gameState.isDrifting) {
-      
       this.battery = Math.min(BATTERY_MAX, this.battery + DRIFT_ERS_REGEN_RATE * dt);
     }
     this._prevSpeed = speed;

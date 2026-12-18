@@ -5,11 +5,19 @@ export function beginRace(state) {
   let best = {};
   try {
     best = JSON.parse(localStorage.getItem(key)) || {};
-  } catch { /* Private browsing can disable storage. */ }
+  } catch {
+    /* Private browsing can disable storage. */
+  }
   state.bestLapTime = best.time || Infinity;
   state.progress = {
-    key, best, sectors: best.sectors || [], sector: 0, sectorStart: 0,
-    lapStart: 0, samples: [], cursor: 0,
+    key,
+    best,
+    sectors: best.sectors || [],
+    sector: 0,
+    sectorStart: 0,
+    lapStart: 0,
+    samples: [],
+    cursor: 0,
   };
 }
 
@@ -32,13 +40,13 @@ export function recordProgress(state, length, completed) {
   if (completed || !p.samples.length || elapsed - p.samples.at(-1)[0] >= 65) {
     p.samples.push([elapsed, Math.round(z), Math.round(state.lateralOffset)]);
   }
-  if (!completed && z < length * (p.sector + 1) / 3) return;
+  if (!completed && z < (length * (p.sector + 1)) / 3) return;
 
   const time = state.currentTime - p.sectorStart;
   const previous = p.sectors[p.sector];
   const delta = previous ? Math.round(time - previous) : null;
-  const split = delta == null ? formatTime(time)
-    : (delta > 0 ? "+" : "") + (delta / 1000).toFixed(3) + " s";
+  const split =
+    delta == null ? formatTime(time) : (delta > 0 ? "+" : "") + (delta / 1000).toFixed(3) + " s";
   state.splitLabel = "S" + (p.sector + 1) + "   " + split;
   state.lastLapFlashTimer = 97;
   p.sectors[p.sector++] = Math.min(time, previous ?? Infinity);
@@ -54,7 +62,9 @@ export function recordProgress(state, length, completed) {
   p.best.sectors = p.sectors;
   try {
     localStorage.setItem(p.key, JSON.stringify(p.best));
-  } catch { /* Keep the session record even when the quota is full. */ }
+  } catch {
+    /* Keep the session record even when the quota is full. */
+  }
   p.samples = [[0, 0, state.lateralOffset]];
   p.lapStart = state.currentTime;
   p.sector = p.cursor = 0;
@@ -67,21 +77,33 @@ export function loadCup(level) {
   try {
     const saved = JSON.parse(localStorage.getItem("cup-" + level));
     if (saved?.round < 3 && saved.points?.length === points.length) return saved;
-  } catch { /* Start a new cup when storage is unavailable. */ }
+  } catch {
+    /* Start a new cup when storage is unavailable. */
+  }
   return { round: 0, points: points.map(() => 0) };
 }
 
 export function finishRound(state) {
-  const rows = [...state.rivals, { number: 0, raceDistance: state.currentZ, finishTime: state.finalTime }];
-  rows.sort((a, b) => (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity) || b.raceDistance - a.raceDistance);
+  const rows = [
+    ...state.rivals,
+    { number: 0, raceDistance: state.currentZ, finishTime: state.finalTime },
+  ];
+  rows.sort(
+    (a, b) =>
+      (a.finishTime ?? Infinity) - (b.finishTime ?? Infinity) || b.raceDistance - a.raceDistance,
+  );
   const cup = state.cup;
   cup.round++;
-  rows.forEach((car, i) => { cup.points[car.number] += points[i]; });
+  rows.forEach((car, i) => {
+    cup.points[car.number] += points[i];
+  });
   state.classification = rows;
   // The most recent finish breaks ties on points.
   const standings = [...rows].sort((a, b) => cup.points[b.number] - cup.points[a.number]);
-  state.cupPlace = standings.findIndex(car => car.number === 0) + 1;
+  state.cupPlace = standings.findIndex((car) => car.number === 0) + 1;
   try {
     localStorage.setItem("cup-" + state.settingsDifficulty, JSON.stringify(cup));
-  } catch { /* Results remain available on this screen. */ }
+  } catch {
+    /* Results remain available on this screen. */
+  }
 }

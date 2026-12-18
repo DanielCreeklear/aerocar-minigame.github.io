@@ -16,24 +16,23 @@ export class StartMenuState extends GameState {
   }
 
   onPointerDown(x, y) {
-    const action = this.actions.find(rect =>
-      x >= rect.x && x < rect.x + rect.width &&
-      y >= rect.y && y < rect.y + rect.height
+    const action = this.actions.find(
+      (rect) => x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height,
     );
     if (action) this._deps.callbacks[action.name]();
   }
 
   onEnter() {
-    window.addEventListener('keydown', this._onKeyDown);
+    window.addEventListener("keydown", this._onKeyDown);
   }
 
   onExit() {
-    window.removeEventListener('keydown', this._onKeyDown);
+    window.removeEventListener("keydown", this._onKeyDown);
   }
 
   _onKeyDown(e) {
     if (!isPhysicsSandboxEnabled()) return;
-    if (e.key === 'd' || e.key === 'D') {
+    if (e.key === "d" || e.key === "D") {
       this._deps.callbacks.openPhysicsSandbox();
     }
   }

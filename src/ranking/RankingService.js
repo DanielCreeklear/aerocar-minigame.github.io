@@ -30,9 +30,7 @@ export class RankingService {
     const current = await this._repo.fetchAll();
     const next = _sortAndTrim([...current.filter(_validateEntry), entry]);
     await this._repo.saveAll(next);
-    const newEntryIndex = next.findIndex(
-      (r) => r.time === entry.time && r.name === entry.name,
-    );
+    const newEntryIndex = next.findIndex((r) => r.time === entry.time && r.name === entry.name);
     return { rankings: next, newEntryIndex };
   }
 }

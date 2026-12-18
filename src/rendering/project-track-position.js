@@ -1,8 +1,4 @@
-import {
-  HALF_RATIO,
-  LATERAL_RENDER_SCALE,
-  Z_RESOLUTION,
-} from "../constants/index.js";
+import { HALF_RATIO, LATERAL_RENDER_SCALE, Z_RESOLUTION } from "../constants/index.js";
 import { wrapDelta } from "../utils/math.js";
 
 const HORIZON_RATIO = 0.22;
@@ -39,12 +35,7 @@ function projectTrackPosition(gameState, track, metrics, cameraX, lapZ, lateralO
   const dZ = wrapDelta(gameState.currentZ % track.lapLength, lapZ, track.lapLength);
   const { y, perspective } = projectDepth(dZ, metrics);
   const trackPoint = track.getTrackPoint(lapZ);
-  const localX = getCameraSpaceX(
-    trackPoint.x,
-    cameraX,
-    dZ,
-    gameState.currentTrackPoint?.yaw ?? 0,
-  );
+  const localX = getCameraSpaceX(trackPoint.x, cameraX, dZ, gameState.currentTrackPoint?.yaw ?? 0);
   const centerX = metrics.width * HALF_RATIO + localX * perspective;
 
   return {

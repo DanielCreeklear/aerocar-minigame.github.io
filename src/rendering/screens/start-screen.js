@@ -25,8 +25,18 @@ function getSettingsLayout(w, h) {
     const gyroY = diffY + diffH + sectionGap + 14;
     const sliderY = gyroY + btnH + 24;
     return {
-      pad, btnW, btnH, btnGap: 8, titleSz, sectionGap,
-      diffY, diffH, gyroY, gyroH: btnH, sliderY, sliderH: 36,
+      pad,
+      btnW,
+      btnH,
+      btnGap: 8,
+      titleSz,
+      sectionGap,
+      diffY,
+      diffH,
+      gyroY,
+      gyroH: btnH,
+      sliderY,
+      sliderH: 36,
     };
   }
   const pad = Math.max(20, w * 0.05);
@@ -47,7 +57,20 @@ function getSettingsLayout(w, h) {
 
   const sliderY = curY + sectionGap + 14 + 16;
   const sliderH = Math.max(36, Math.round(h * 0.06));
-  return { pad, btnW, btnH, btnGap, titleSz, sectionGap, diffY, diffH, gyroY, gyroH, sliderY, sliderH };
+  return {
+    pad,
+    btnW,
+    btnH,
+    btnGap,
+    titleSz,
+    sectionGap,
+    diffY,
+    diffH,
+    gyroY,
+    gyroH,
+    sliderY,
+    sliderH,
+  };
 }
 
 function getSettingsGyroButtonRect(w, h) {
@@ -59,7 +82,10 @@ function getSettingsDiffButtonRects(w, h) {
   const l = getSettingsLayout(w, h);
   const segW = Math.floor(l.btnW / 3);
   return ["FÁCIL", "NORMAL", "DIFÍCIL"].map((_, i) => ({
-    x: l.pad + i * segW, y: l.diffY, w: segW - 1, h: l.diffH,
+    x: l.pad + i * segW,
+    y: l.diffY,
+    w: segW - 1,
+    h: l.diffH,
   }));
 }
 
@@ -93,7 +119,12 @@ function drawStartScreen(ctx, w, h, state, track) {
   ctx.fillText("APEX TYPE Z", pad, top * 0.57, available * 0.59);
   ctx.textAlign = "right";
   ctx.font = `bold ${csz(w, 0.018, 12, 21)}px Arial`;
-  ctx.fillText("COPA AURORA   /   " + ((state.cup?.round ?? 0) + 1) + " DE 3", w - pad, top * 0.61, available * 0.36);
+  ctx.fillText(
+    "COPA AURORA   /   " + ((state.cup?.round ?? 0) + 1) + " DE 3",
+    w - pad,
+    top * 0.61,
+    available * 0.36,
+  );
 
   const size = Math.min(artW, artH * 2.1);
   const cx = artX + artW / 2;
@@ -126,7 +157,12 @@ function drawStartScreen(ctx, w, h, state, track) {
   ctx.font = `bold ${csz(infoH, 0.28, 12, 22)}px Arial`;
   ctx.fillText("Circuito Aurora", artX + 10, infoY + infoH * 0.33, artW * 0.49);
   ctx.font = `bold ${csz(infoH, 0.21, 10, 16)}px Arial`;
-  ctx.fillText(`${RIVAL_COUNT + 1} pilotos  /  ${TARGET_LAPS} voltas`, artX + 10, infoY + infoH * 0.71, artW * 0.48);
+  ctx.fillText(
+    `${RIVAL_COUNT + 1} pilotos  /  ${TARGET_LAPS} voltas`,
+    artX + 10,
+    infoY + infoH * 0.71,
+    artW * 0.48,
+  );
   drawMinimap(ctx, artX + artW * 0.53, infoY, artW * 0.47, infoH, track);
 
   const actions = [];
@@ -152,9 +188,10 @@ function drawStartScreen(ctx, w, h, state, track) {
   action("openSettings", "Ajustes");
   ctx.fillStyle = ink;
   ctx.font = `bold ${csz(w, 0.016, 12, 18)}px Arial`;
-  const hint = isMobile || portrait
-    ? "Arraste no centro para virar   /   Freio à esquerda   /   ERS à direita"
-    : "A D  Direção     S  Freio     Espaço  ERS     X  Modo";
+  const hint =
+    isMobile || portrait
+      ? "Arraste no centro para virar   /   Freio à esquerda   /   ERS à direita"
+      : "A D  Direção     S  Freio     Espaço  ERS     X  Modo";
   ctx.fillText(hint, pad, (bottom + h) / 2, available);
   ctx.restore();
   return actions;
@@ -164,8 +201,10 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   const age = gameState ? gameState.screenAge || 0 : 0;
   const fade = Math.min(1, age / 0.5);
   const isPortrait = h > w;
-  const difficultyIndex = (gameState && gameState.settingsDifficulty != null) ? gameState.settingsDifficulty : 1;
-  const gyroSensitivity = (gameState && gameState.settingsGyroSensitivity != null) ? gameState.settingsGyroSensitivity : 17;
+  const difficultyIndex =
+    gameState && gameState.settingsDifficulty != null ? gameState.settingsDifficulty : 1;
+  const gyroSensitivity =
+    gameState && gameState.settingsGyroSensitivity != null ? gameState.settingsGyroSensitivity : 17;
   const gyroActive = gameState && gameState.settingsGyroActive;
   ctx.save();
   ctx.globalAlpha = fade;
@@ -187,7 +226,15 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   ctx.stroke();
 
   sectionHeader(ctx, pad, pad + titleSz + 24, btnW, "DIFICULDADE");
-  drawSegmentedSelector(ctx, pad, l.diffY, btnW, l.diffH, ["FÁCIL", "NORMAL", "DIFÍCIL"], difficultyIndex);
+  drawSegmentedSelector(
+    ctx,
+    pad,
+    l.diffY,
+    btnW,
+    l.diffH,
+    ["FÁCIL", "NORMAL", "DIFÍCIL"],
+    difficultyIndex,
+  );
 
   const sectionGap = l.sectionGap;
   sectionHeader(ctx, pad, l.diffY + l.diffH + sectionGap * 0.6, btnW, "SENSOR DE MOVIMENTO");
@@ -198,7 +245,18 @@ function drawSettingsScreen(ctx, w, h, gameState) {
   }
 
   sectionHeader(ctx, pad, l.sliderY - 14 - sectionGap * 0.5, btnW, "SENSIBILIDADE DO GIRO");
-  drawSlider(ctx, pad, l.sliderY, btnW, l.sliderH, gyroSensitivity, 8, 28, "ÂNGULO MÁX. DE INCLINAÇÃO", "°");
+  drawSlider(
+    ctx,
+    pad,
+    l.sliderY,
+    btnW,
+    l.sliderH,
+    gyroSensitivity,
+    8,
+    28,
+    "ÂNGULO MÁX. DE INCLINAÇÃO",
+    "°",
+  );
   bottomBar(ctx, w, h, [{ icon: "✕", label: "VOLTAR" }]);
   ctx.restore();
 }

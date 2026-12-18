@@ -43,8 +43,7 @@ function toggleCarMode(gameState) {
   const now = Date.now();
   const elapsed = now - (gameState.lastModeToggleAt || 0);
   if (elapsed >= MODE_TOGGLE_COOLDOWN_MS) {
-    gameState.aeroMode =
-      gameState.aeroMode === AERO_MODES.Z ? AERO_MODES.X : AERO_MODES.Z;
+    gameState.aeroMode = gameState.aeroMode === AERO_MODES.Z ? AERO_MODES.X : AERO_MODES.Z;
     gameState.lastModeToggleAt = now;
   }
 }

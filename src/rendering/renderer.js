@@ -41,18 +41,22 @@ function getCameraShakeOffset(gameState, out) {
     out.y = 0;
     return out;
   }
-  const t = Math.min(1, (speedKmh - CAMERA_SHAKE_SPEED_MIN) / (CAMERA_SHAKE_SPEED_MAX - CAMERA_SHAKE_SPEED_MIN));
+  const t = Math.min(
+    1,
+    (speedKmh - CAMERA_SHAKE_SPEED_MIN) / (CAMERA_SHAKE_SPEED_MAX - CAMERA_SHAKE_SPEED_MIN),
+  );
   const amp = CAMERA_SHAKE_MAX_PX * t;
   const time = (gameState.currentTime || 0) * 0.028;
   out.x = (Math.sin(time * 1.7) * 0.82 + Math.sin(time * 3.9) * 0.18) * amp;
   const speedShake = (Math.cos(time * 2.3 + 0.9) * 0.82 + Math.cos(time * 4.6) * 0.18) * amp * 0.72;
-  const curbShake = Math.sin((gameState.currentTime || 0) * 0.16) *
-    Math.min(1, (gameState.curbHitTimer || 0) / 8) * 1.2;
+  const curbShake =
+    Math.sin((gameState.currentTime || 0) * 0.16) *
+    Math.min(1, (gameState.curbHitTimer || 0) / 8) *
+    1.2;
   out.y = speedShake + curbShake;
   return out;
 }
 function buildRenderMetrics(width, height) {
-
   const profile = getViewportProfile(width, height);
   if (!profile.isPortrait) {
     return {
@@ -93,12 +97,9 @@ class Renderer {
     this._skidLayer = null;
 
     this._screenRenderers = {
-      [SCREENS.PREVIEW]: (ctx, w, h, gs, track) =>
-        drawTrackPreviewScreen(ctx, w, h, track, gs),
-      [SCREENS.START]: (ctx, w, h, gs, track) =>
-        drawStartScreen(ctx, w, h, gs, track),
-      [SCREENS.LEADERBOARD]: (ctx, w, h, gs, track) =>
-        drawLeaderboardScreen(ctx, w, h, gs, track),
+      [SCREENS.PREVIEW]: (ctx, w, h, gs, track) => drawTrackPreviewScreen(ctx, w, h, track, gs),
+      [SCREENS.START]: (ctx, w, h, gs, track) => drawStartScreen(ctx, w, h, gs, track),
+      [SCREENS.LEADERBOARD]: (ctx, w, h, gs, track) => drawLeaderboardScreen(ctx, w, h, gs, track),
       [SCREENS.GAME_OVER]: (ctx, w, h, gs) => drawGameOverScreen(ctx, w, h, gs),
     };
 
@@ -163,11 +164,15 @@ class Renderer {
       const shouldSkid = slipVal >= SKID_SLIP_THRESHOLD || latV >= SKID_LATERAL_VEL_THRESHOLD;
       if (shouldSkid) {
         const intensity = Math.min(1, Math.max(slipVal, latV / 20));
-        const color = gameState.aeroMode === AERO_MODES.X ? 'rgba(30,30,30,0.9)' : 'rgba(60,60,60,0.65)';
+        const color =
+          gameState.aeroMode === AERO_MODES.X ? "rgba(30,30,30,0.9)" : "rgba(60,60,60,0.65)";
         this._skidLayer.addSkid(
-          this._prevCarZ, this._prevCarLat,
-          gameState.currentZ, gameState.lateralOffset || 0,
-          intensity, color,
+          this._prevCarZ,
+          this._prevCarLat,
+          gameState.currentZ,
+          gameState.lateralOffset || 0,
+          intensity,
+          color,
         );
       }
     }
@@ -178,7 +183,6 @@ class Renderer {
     if (scale !== 1) ctx.scale(scale, scale);
     drawDuskBackdrop(ctx, logW, logH);
     if (this._worldZoom !== ZOOM_BASE) {
-
       ctx.translate(logW * 0.5, logH * 0.5);
       ctx.scale(this._worldZoom, this._worldZoom);
       ctx.translate(-logW * 0.5, -logH * 0.5);

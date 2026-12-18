@@ -12,9 +12,7 @@ const SPEEDOMETER_MAX_KMH = 399;
 const SPEEDOMETER_SMOOTHING = 0.18;
 const TOUCH_BRAKE_RATIO = 0.35;
 const TOUCH_BOOST_RATIO = 0.65;
-const R4_FONT =
-  "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
-
+const R4_FONT = "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
 
 function drawScanlines(ctx, width, height) {
   ctx.save();
@@ -79,7 +77,6 @@ function drawBackButton(ctx, gameState, width, height, pressed) {
   return { x: bx, y: buttonY, w: bw, h: bh };
 }
 
-
 function drawInputBars(ctx, gameState, width, height) {
   const { isBoosting, isBraking } = gameState;
   const barW = Math.max(6, Math.min(10, width * 0.015));
@@ -90,7 +87,6 @@ function drawInputBars(ctx, gameState, width, height) {
 
   ctx.save();
 
-  
   const brkX = margin;
   ctx.fillStyle = "rgba(40,0,0,0.60)";
   ctx.fillRect(brkX, barY, barW, barH);
@@ -110,7 +106,6 @@ function drawInputBars(ctx, gameState, width, height) {
   ctx.textBaseline = "top";
   ctx.fillText("BRK", brkX + barW / 2, barY + barH + 3);
 
-  
   const bstX = width - margin - barW;
   ctx.fillStyle = "rgba(0,20,40,0.60)";
   ctx.fillRect(bstX, barY, barW, barH);
@@ -158,7 +153,7 @@ function drawRescueBanner(ctx, gameState, width, height) {
   const tx = width * 0.5;
   const ty = by + bh * 0.5;
   const msg = "!!  PENALIDADE — RESGATE  !!";
-  
+
   ctx.globalCompositeOperation = "source-over";
   ctx.fillStyle = "rgba(255,0,0,0.55)";
   ctx.fillText(msg, tx - 2, ty);
@@ -176,7 +171,7 @@ class HudRenderer {
     this._windState = createWindState();
     this._backBtnPressed = false;
     this._backBtnRect = null;
-    
+
     this._caches = {
       gripWarningCache: new Map(),
       windVignetteCache: {},
@@ -189,7 +184,7 @@ class HudRenderer {
     this._windState = createWindState();
     this._backBtnPressed = false;
     this._backBtnRect = null;
-    
+
     this._caches.gripWarningCache.clear();
     this._caches.windVignetteCache = {};
     this._caches.centrifugalGradCache = {};
@@ -203,12 +198,8 @@ class HudRenderer {
   }
   draw(ctx, gameState, width, height, dt = 1 / 60) {
     const rawSpeed = Math.max(0, gameState.speed || 0);
-    const targetSpeedKmh = Math.min(
-      SPEEDOMETER_MAX_KMH,
-      rawSpeed * SPEEDOMETER_SCALE_TO_KMH,
-    );
-    this.displayedSpeedKmh +=
-      (targetSpeedKmh - this.displayedSpeedKmh) * SPEEDOMETER_SMOOTHING;
+    const targetSpeedKmh = Math.min(SPEEDOMETER_MAX_KMH, rawSpeed * SPEEDOMETER_SCALE_TO_KMH);
+    this.displayedSpeedKmh += (targetSpeedKmh - this.displayedSpeedKmh) * SPEEDOMETER_SMOOTHING;
     const isPortrait = height > width;
     if (isPortrait) {
       drawInputBars(ctx, gameState, width, height);

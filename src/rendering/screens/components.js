@@ -33,7 +33,6 @@ function drawButton(ctx, x, y, w, h, label, isSelected) {
 }
 
 function drawSmallButton(ctx, x, y, w, h, label, isSelected) {
-
   ctx.save();
   const shadow = 2;
 
@@ -291,7 +290,7 @@ function drawSlider(ctx, x, y, w, h, value, minVal, maxVal, label, unit) {
   ctx.fillRect(trackLeft - thumbR, trackY, trackRight - trackLeft + thumbR * 2, trackH);
 
   ctx.fillStyle = R.gold;
-  ctx.fillRect(trackLeft - thumbR, trackY, (thumbX - trackLeft + thumbR), trackH);
+  ctx.fillRect(trackLeft - thumbR, trackY, thumbX - trackLeft + thumbR, trackH);
 
   ctx.fillStyle = R.buttonShadow;
   ctx.beginPath();
@@ -309,4 +308,17 @@ function drawSlider(ctx, x, y, w, h, value, minVal, maxVal, label, unit) {
   ctx.stroke();
 }
 
-export { csz, drawButton, drawSmallButton, sectionHeader, bottomBar, topStripe, drawRankList, drawResultRows, drawNewEntryRow, drawGyroscopeWarning, drawSegmentedSelector, drawSlider };
+export {
+  csz,
+  drawButton,
+  drawSmallButton,
+  sectionHeader,
+  bottomBar,
+  topStripe,
+  drawRankList,
+  drawResultRows,
+  drawNewEntryRow,
+  drawGyroscopeWarning,
+  drawSegmentedSelector,
+  drawSlider,
+};

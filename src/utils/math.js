@@ -27,4 +27,4 @@ export function formatTime(ms) {
   const seconds = Math.floor((ms % MS_PER_MINUTE) / MS_PER_SECOND);
   const milliseconds = Math.floor(ms % MS_PER_SECOND);
   return `${minutes.toString().padStart(TIME_MINUTES_PAD, "0")}:${seconds.toString().padStart(TIME_SECONDS_PAD, "0")}.${milliseconds.toString().padStart(TIME_MILLIS_PAD, "0")}`;
-}
+}

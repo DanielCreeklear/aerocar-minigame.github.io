@@ -1,11 +1,9 @@
-
 import { formatTime } from "../../utils/math.js";
 
 const R4_ACCENT = "#FDB80B";
 const R4_BG = "rgba(12,14,20,0.72)";
 const R4_SHADOW = "rgba(0,0,0,0.50)";
-const R4_FONT =
-  "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
+const R4_FONT = "'Archivo Narrow','Barlow Condensed','Roboto Condensed',sans-serif";
 const R4_MONO = "'Courier New',monospace";
 
 function drawLapPanel(ctx, gameState, width, height) {
@@ -49,11 +47,7 @@ function drawLapPanel(ctx, gameState, width, height) {
   ctx.fillStyle = "#FFFFFF";
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText(
-    formatTime(gameState.currentTime),
-    right,
-    y + 6 + lapLabelSz + 4,
-  );
+  ctx.fillText(formatTime(gameState.currentTime), right, y + 6 + lapLabelSz + 4);
 
   const divY = y + 6 + lapLabelSz + 4 + timeSz + 4;
   ctx.strokeStyle = "rgba(253,184,11,0.25)";
@@ -74,20 +68,20 @@ function drawLapPanel(ctx, gameState, width, height) {
   ctx.fillText("RECORD", padX, recY);
 
   const bestTxt =
-    gameState.bestLapTime < Infinity
-      ? formatTime(gameState.bestLapTime)
-      : "--:--.---";
+    gameState.bestLapTime < Infinity ? formatTime(gameState.bestLapTime) : "--:--.---";
   ctx.font = `italic bold ${recTimeSz}px ${R4_MONO}`;
   ctx.fillStyle =
-    gameState.bestLapTime < Infinity
-      ? "rgba(253,184,11,0.85)"
-      : "rgba(255,255,255,0.30)";
+    gameState.bestLapTime < Infinity ? "rgba(253,184,11,0.85)" : "rgba(255,255,255,0.30)";
   ctx.textAlign = "right";
   ctx.fillText(bestTxt, right, recY);
 
   const gapY = recY + recLabelSz + 2;
   const gap = gameState.gapToAheadSeconds ?? gameState.gapBehind;
-  const label = gameState.inSlipstream ? "VÁCUO" : gameState.racePosition === 1 ? "ATRÁS" : "À FRENTE";
+  const label = gameState.inSlipstream
+    ? "VÁCUO"
+    : gameState.racePosition === 1
+      ? "ATRÁS"
+      : "À FRENTE";
   const gapLabel = gap == null ? "" : `#${gameState.rivalNumber}  ${label}  ${gap.toFixed(2)} s`;
   ctx.font = `italic bold ${Math.max(10, recLabelSz + 2)}px ${R4_FONT}`;
   ctx.fillStyle = R4_ACCENT;
@@ -110,11 +104,7 @@ function drawLapPanel(ctx, gameState, width, height) {
     ctx.fillStyle = R4_ACCENT;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(
-      gameState.splitLabel,
-      x + 10,
-      flashY + flashH * 0.5, panelW - 16,
-    );
+    ctx.fillText(gameState.splitLabel, x + 10, flashY + flashH * 0.5, panelW - 16);
     ctx.restore();
   }
 

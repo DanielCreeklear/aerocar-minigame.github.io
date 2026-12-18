@@ -1,10 +1,6 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc, setDoc } from "firebase/firestore";
-import {
-  firebaseConfig,
-  RANKINGS_COLLECTION,
-  RANKINGS_DOC,
-} from "./firebase-config.js";
+import { firebaseConfig, RANKINGS_COLLECTION, RANKINGS_DOC } from "./firebase-config.js";
 
 function _isConfigured(cfg) {
   return Boolean(cfg.apiKey && cfg.projectId);
@@ -15,9 +11,7 @@ export class FirebaseRankingRepository {
     this._configured = _isConfigured(firebaseConfig);
     this._db = null;
     if (this._configured) {
-      console.info(
-        "[Firebase] Ranking repository configured — remote sync enabled.",
-      );
+      console.info("[Firebase] Ranking repository configured — remote sync enabled.");
     } else {
       console.warn(
         "[Firebase] VITE_FIREBASE_API_KEY is missing or project not set — rankings will only be saved locally.",
@@ -27,9 +21,7 @@ export class FirebaseRankingRepository {
 
   _getDb() {
     if (!this._db) {
-      const app = getApps().length
-        ? getApps()[0]
-        : initializeApp(firebaseConfig);
+      const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
       this._db = getFirestore(app);
     }
     return this._db;
@@ -41,9 +33,7 @@ export class FirebaseRankingRepository {
 
   async fetchAll() {
     if (!this._configured) {
-      console.info(
-        "[RankingService] Firebase not configured — using local rankings.",
-      );
+      console.info("[RankingService] Firebase not configured — using local rankings.");
       return [];
     }
     try {
@@ -63,9 +53,7 @@ export class FirebaseRankingRepository {
     try {
       const ref = doc(this._getDb(), RANKINGS_COLLECTION, RANKINGS_DOC);
       await setDoc(ref, { entries });
-      console.info(
-        `[Firebase] Rankings saved successfully (${entries.length} entries).`,
-      );
+      console.info(`[Firebase] Rankings saved successfully (${entries.length} entries).`);
     } catch (err) {
       console.error("[Firebase] saveAll failed:", err.code ?? err.message, err);
       throw err;

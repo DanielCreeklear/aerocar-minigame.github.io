@@ -11,12 +11,24 @@ import {
 } from "../../constants/index.js";
 import { getPhysicsValue } from "../../constants/physics-overrides.js";
 function computeForwardVelocity(gameState, dt, strategy) {
-  const accelX = getPhysicsValue("VZ_ACCEL_MODE_X", strategy.name === 'X' ? strategy.accel : undefined);
-  const accelZ = getPhysicsValue("VZ_ACCEL_MODE_Z", strategy.name === 'Z' ? strategy.accel : undefined);
-  const dragX = getPhysicsValue("VZ_DRAG_MODE_X", strategy.name === 'X' ? strategy.drag : undefined);
-  const dragZ = getPhysicsValue("VZ_DRAG_MODE_Z", strategy.name === 'Z' ? strategy.drag : undefined);
-  const maxX = getPhysicsValue("VZ_MAX_MODE_X", strategy.name === 'X' ? strategy.maxVz : undefined);
-  const maxZ = getPhysicsValue("VZ_MAX_MODE_Z", strategy.name === 'Z' ? strategy.maxVz : undefined);
+  const accelX = getPhysicsValue(
+    "VZ_ACCEL_MODE_X",
+    strategy.name === "X" ? strategy.accel : undefined,
+  );
+  const accelZ = getPhysicsValue(
+    "VZ_ACCEL_MODE_Z",
+    strategy.name === "Z" ? strategy.accel : undefined,
+  );
+  const dragX = getPhysicsValue(
+    "VZ_DRAG_MODE_X",
+    strategy.name === "X" ? strategy.drag : undefined,
+  );
+  const dragZ = getPhysicsValue(
+    "VZ_DRAG_MODE_Z",
+    strategy.name === "Z" ? strategy.drag : undefined,
+  );
+  const maxX = getPhysicsValue("VZ_MAX_MODE_X", strategy.name === "X" ? strategy.maxVz : undefined);
+  const maxZ = getPhysicsValue("VZ_MAX_MODE_Z", strategy.name === "Z" ? strategy.maxVz : undefined);
   const boostGain = getPhysicsValue("BOOST_BASE_GAIN", BOOST_BASE_GAIN);
   const boostMin = getPhysicsValue("BOOST_MIN_EFFECT", BOOST_MIN_EFFECT);
   const boostSlipFactor = getPhysicsValue("BOOST_SLIP_EFFECT_FACTOR", BOOST_SLIP_EFFECT_FACTOR);
@@ -24,9 +36,9 @@ function computeForwardVelocity(gameState, dt, strategy) {
   let vz = gameState.speed || 0;
   if (!gameState.isSpinning && !gameState.isBraking) {
     const accelFactor = gameState.isOffTrack ? offTrackAccelFactor : 1;
-    const maxVz = strategy.name === 'X' ? maxX ?? strategy.maxVz : maxZ ?? strategy.maxVz;
-    const accel = strategy.name === 'X' ? accelX ?? strategy.accel : accelZ ?? strategy.accel;
-    const drag = strategy.name === 'X' ? dragX ?? strategy.drag : dragZ ?? strategy.drag;
+    const maxVz = strategy.name === "X" ? (maxX ?? strategy.maxVz) : (maxZ ?? strategy.maxVz);
+    const accel = strategy.name === "X" ? (accelX ?? strategy.accel) : (accelZ ?? strategy.accel);
+    const drag = strategy.name === "X" ? (dragX ?? strategy.drag) : (dragZ ?? strategy.drag);
     const speedRatio = maxVz > 0 ? vz / maxVz : 0;
     if (gameState.inSlipstream && !gameState.isOffTrack) vz += 0.042 * dt;
     const accelTaper = Math.max(0, 1 - speedRatio * speedRatio);
@@ -37,7 +49,7 @@ function computeForwardVelocity(gameState, dt, strategy) {
   if (!gameState.isOffTrack && !gameState.isBraking && gameState.isBoosting && battery > 0) {
     const slip = Math.max(0, gameState.currentSlip || 0);
     const slipPenalty = clamp(slip * boostSlipFactor, 0, 1 - boostMin);
-    const maxVz = strategy.name === 'X' ? (maxX ?? strategy.maxVz) : (maxZ ?? strategy.maxVz);
+    const maxVz = strategy.name === "X" ? (maxX ?? strategy.maxVz) : (maxZ ?? strategy.maxVz);
     const maxBoostVz = maxVz * getPhysicsValue("BOOST_OVERCAP_RATIO", BOOST_OVERCAP_RATIO);
     if (vz < maxBoostVz) {
       const boostAccel = (strategy.accel || 0) * (boostGain / 100) * (1 - slipPenalty);

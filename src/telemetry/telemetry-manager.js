@@ -24,13 +24,8 @@ class TelemetryManager {
     const now = gameState.currentTime;
     if (now - this._lastSampleMs < SAMPLE_INTERVAL_MS) return;
     this._lastSampleMs = now;
-    const prev =
-      this._count > 0
-        ? this._buf[(this._head - 1 + MAX_SAMPLES) % MAX_SAMPLES]
-        : null;
-    const sampleDt = prev
-      ? Math.max((now - prev.t) / 1000, 0.001)
-      : SAMPLE_INTERVAL_MS / 1000;
+    const prev = this._count > 0 ? this._buf[(this._head - 1 + MAX_SAMPLES) % MAX_SAMPLES] : null;
+    const sampleDt = prev ? Math.max((now - prev.t) / 1000, 0.001) : SAMPLE_INTERVAL_MS / 1000;
     const accel = prev ? (gameState.speed - prev.vz) / sampleDt : 0;
     const jerk = prev ? (accel - (prev.accel || 0)) / sampleDt : 0;
     const headingRate = prev ? ((gameState.carHeading || 0) - (prev.heading || 0)) / sampleDt : 0;
@@ -47,19 +42,29 @@ class TelemetryManager {
       curvature: gameState.currentCurvature,
       slip: gameState.currentSlip,
 
-      vxDemand: physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.vxDemand : 0,
-      gripLimit: physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.gripLimit : 0,
-      gripRatio: physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.gripRatio : 0,
-      overDrivePhysics: physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.overDriveFactor : 0,
+      vxDemand:
+        physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.vxDemand : 0,
+      gripLimit:
+        physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.gripLimit : 0,
+      gripRatio:
+        physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.gripRatio : 0,
+      overDrivePhysics:
+        physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.overDriveFactor : 0,
       overDriveGame: gameState.overDriveFactor || 0,
-      steerEffectiveness: physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.steerEffectiveness : 0,
+      steerEffectiveness:
+        physicsTelemetry && physicsTelemetry.lateral
+          ? physicsTelemetry.lateral.steerEffectiveness
+          : 0,
       driftValue: physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral.drift : 0,
       centrifugalForce: physicsTelemetry ? physicsTelemetry.centrifugalForce : 0,
       effectiveGrip: physicsTelemetry ? physicsTelemetry.effectiveGrip : 0,
 
       lateral: physicsTelemetry && physicsTelemetry.lateral ? physicsTelemetry.lateral : null,
 
-      lateralWarning: physicsTelemetry && physicsTelemetry.lateralWarning ? physicsTelemetry.lateralWarning : null,
+      lateralWarning:
+        physicsTelemetry && physicsTelemetry.lateralWarning
+          ? physicsTelemetry.lateralWarning
+          : null,
       aeroMode: gameState.aeroMode,
       battery: gameState.battery,
       isOffTrack: gameState.isOffTrack ? 1 : 0,
@@ -79,8 +84,10 @@ class TelemetryManager {
       rescueInProgress: gameState.rescueInProgress ? 1 : 0,
       rescuePenaltySpeed: gameState.rescuePenaltySpeed || 0,
       isDrifting: gameState.isDrifting ? 1 : 0,
-      segmentIndex: typeof gameState.currentSegmentIndex === 'number' ? gameState.currentSegmentIndex : -1,
-      segmentProgress: typeof gameState.segmentProgress === 'number' ? gameState.segmentProgress : 0,
+      segmentIndex:
+        typeof gameState.currentSegmentIndex === "number" ? gameState.currentSegmentIndex : -1,
+      segmentProgress:
+        typeof gameState.segmentProgress === "number" ? gameState.segmentProgress : 0,
       trackPhase: gameState.trackPhase || null,
       surfaceType: gameState.currentTrackPoint ? gameState.currentTrackPoint.type : null,
     };
@@ -91,54 +98,57 @@ class TelemetryManager {
     if (!this._enabled) return;
     const samples = this._getSamples();
     if (samples.length === 0) return;
-    const blob = new Blob([
-      JSON.stringify(
-        {
-          exportedAt: new Date().toISOString(),
-          sampleCount: samples.length,
-          sampleIntervalMs: SAMPLE_INTERVAL_MS,
-          fields: [
-            "t",
-            "z",
-            "x",
-            "trackX",
-            "trackYaw",
-            "vz",
-            "vx",
-            "curvature",
-            "slip",
-            "centrifugalForce",
-            "effectiveGrip",
-            "lateralWarning",
-            "aeroMode",
-            "battery",
-            "isOffTrack",
-            "accel",
-            "jerk",
-            "headingRate",
-            "throttle",
-            "brake",
-            "steer",
-            "steerTarget",
-            "heading",
-            "carVisualHeading",
-            "visualOverDrive",
-            "centrifugalDrift",
-            "isSpinning",
-            "rescueInProgress",
-            "rescuePenaltySpeed",
-            "isDrifting",
-            "segmentIndex",
-            "segmentProgress",
-            "trackPhase",
-            "surfaceType",
-          ],
-          samples,
-        },
-        null,
-        2,
-      ),
-    ], { type: "application/json" });
+    const blob = new Blob(
+      [
+        JSON.stringify(
+          {
+            exportedAt: new Date().toISOString(),
+            sampleCount: samples.length,
+            sampleIntervalMs: SAMPLE_INTERVAL_MS,
+            fields: [
+              "t",
+              "z",
+              "x",
+              "trackX",
+              "trackYaw",
+              "vz",
+              "vx",
+              "curvature",
+              "slip",
+              "centrifugalForce",
+              "effectiveGrip",
+              "lateralWarning",
+              "aeroMode",
+              "battery",
+              "isOffTrack",
+              "accel",
+              "jerk",
+              "headingRate",
+              "throttle",
+              "brake",
+              "steer",
+              "steerTarget",
+              "heading",
+              "carVisualHeading",
+              "visualOverDrive",
+              "centrifugalDrift",
+              "isSpinning",
+              "rescueInProgress",
+              "rescuePenaltySpeed",
+              "isDrifting",
+              "segmentIndex",
+              "segmentProgress",
+              "trackPhase",
+              "surfaceType",
+            ],
+            samples,
+          },
+          null,
+          2,
+        ),
+      ],
+      { type: "application/json" },
+    );
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

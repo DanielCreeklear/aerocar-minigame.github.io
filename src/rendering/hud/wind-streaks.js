@@ -28,9 +28,7 @@ function _initStreak(streak, width, height, diag, stagger) {
     ? (Math.random() - 0.5) * (height + spawnPad * 2)
     : -height * 0.5 - Math.random() * spawnPad;
   streak.len =
-    (STREAK_MIN_LEN_RATIO +
-      Math.random() * (STREAK_MAX_LEN_RATIO - STREAK_MIN_LEN_RATIO)) *
-    diag;
+    (STREAK_MIN_LEN_RATIO + Math.random() * (STREAK_MAX_LEN_RATIO - STREAK_MIN_LEN_RATIO)) * diag;
   streak.width = 0.8 + Math.random() * 1.8;
   streak.baseAlpha = 0.5 + Math.random() * 0.45;
   streak.drift = 0.7 + Math.random() * 0.9;
@@ -51,12 +49,8 @@ function drawWindStreaks(ctx, gameState, width, height, state, dt = 1 / 60, cach
   const targetIntensity =
     speedKmh <= EFFECT_SPEED_MIN
       ? 0
-      : Math.min(
-          1,
-          (speedKmh - EFFECT_SPEED_MIN) / (EFFECT_SPEED_MAX - EFFECT_SPEED_MIN),
-        );
-  const rate =
-    targetIntensity >= state.intensity ? RAMP_UP_RATE : RAMP_DOWN_RATE;
+      : Math.min(1, (speedKmh - EFFECT_SPEED_MIN) / (EFFECT_SPEED_MAX - EFFECT_SPEED_MIN));
+  const rate = targetIntensity >= state.intensity ? RAMP_UP_RATE : RAMP_DOWN_RATE;
   state.intensity += (targetIntensity - state.intensity) * rate * dt * 60;
   if (state.intensity < 0.01) {
     state.intensity = 0;
@@ -80,16 +74,7 @@ function drawWindStreaks(ctx, gameState, width, height, state, dt = 1 / 60, cach
   const velY = vel * WIND_VERTICAL_RATIO;
   const spawnPad = diag * 0.22;
   state.tick += dt * 60;
-  _updateStreakPositions(
-    state.streaks,
-    vel,
-    velY,
-    spawnPad,
-    width,
-    height,
-    diag,
-    state.tick,
-  );
+  _updateStreakPositions(state.streaks, vel, velY, spawnPad, width, height, diag, state.tick);
   ctx.save();
   ctx.translate(width * 0.5, height * 0.5);
   ctx.rotate(windAngle);
@@ -100,16 +85,7 @@ function drawWindStreaks(ctx, gameState, width, height, state, dt = 1 / 60, cach
     _renderVignette(ctx, state.intensity, width, height, diag, caches);
   }
 }
-function _updateStreakPositions(
-  streaks,
-  vel,
-  velY,
-  spawnPad,
-  width,
-  height,
-  diag,
-  tick,
-) {
+function _updateStreakPositions(streaks, vel, velY, spawnPad, width, height, diag, tick) {
   for (let i = 0; i < STREAK_COUNT; i++) {
     const sk = streaks[i];
     const step = sk.drift * (0.7 + sk.width * 0.3);
@@ -126,7 +102,6 @@ function _updateStreakPositions(
   }
 }
 function _renderStreakLines(ctx, state, velY, width, height) {
-
   ctx.save();
   ctx.lineCap = "round";
   const streaks = state.streaks;

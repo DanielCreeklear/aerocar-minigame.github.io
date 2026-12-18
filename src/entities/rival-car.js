@@ -1,8 +1,4 @@
-import {
-  RIVAL_COUNT,
-  RIVAL_SPEED_MIN,
-  RIVAL_SPEED_MAX,
-} from "../constants/index.js";
+import { RIVAL_COUNT, RIVAL_SPEED_MIN, RIVAL_SPEED_MAX } from "../constants/index.js";
 import { getPhysicsValue } from "../constants/physics-overrides.js";
 const RIVAL_LIVERIES = [
   { body: "#C0C0C0", accent: "#1A1A1A" },

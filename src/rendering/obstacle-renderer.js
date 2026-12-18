@@ -8,14 +8,17 @@ const CONE_BASE = "#AA4400";
 function drawObstacles(ctx, gameState, track, metrics) {
   const obstacles = gameState.obstacles;
   if (!obstacles || obstacles.length === 0) return;
-  const cameraX = (
-    gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ)
-  ).x;
+  const cameraX = (gameState.currentTrackPoint || track.getTrackPoint(gameState.currentZ)).x;
   const visible = [];
   for (const obs of obstacles) {
     if (obs.hitTimer > 0) continue;
     const projected = projectTrackPosition(
-      gameState, track, metrics, cameraX, obs.lapZ, obs.lateralOffset,
+      gameState,
+      track,
+      metrics,
+      cameraX,
+      obs.lapZ,
+      obs.lateralOffset,
     );
     const { x, y, perspective, dZ } = projected;
     if (dZ <= 0 || perspective <= 0 || perspective >= 1) continue;
@@ -83,4 +86,4 @@ function _drawCone(ctx, cx, cy, scale) {
   ctx.fill();
   ctx.restore();
 }
-export { drawObstacles };
+export { drawObstacles };

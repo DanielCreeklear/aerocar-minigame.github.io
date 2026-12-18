@@ -6,4 +6,4 @@ export class GameState {
   onPointerDown(_x, _y) {}
   onPointerUp(_x, _y) {}
   onPointerMove(_x, _y) {}
-}
+}

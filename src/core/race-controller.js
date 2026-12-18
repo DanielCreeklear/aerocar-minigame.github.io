@@ -1,6 +1,4 @@
-import {
-  STEER_RATE,
-} from "../constants/index.js";
+import { STEER_RATE } from "../constants/index.js";
 import { clamp } from "../utils/math.js";
 import { updateCarPhysics } from "../systems/physics/index.js";
 import { updateRivals } from "../systems/rival-physics.js";
@@ -18,7 +16,7 @@ class RaceController {
   update(gameState, dt) {
     this.updateTimers(gameState, dt);
     gameState.raceFrames = (gameState.raceFrames || 0) + dt;
-    gameState.currentTime = Math.round(gameState.raceFrames * 1000 / 60);
+    gameState.currentTime = Math.round((gameState.raceFrames * 1000) / 60);
     this.energyManager.update(gameState, dt);
     gameState.battery = this.energyManager.getCurrentCharge();
 
@@ -69,10 +67,11 @@ class RaceController {
 
   getUpcomingCurve(currentZ) {
     const features = this.track.getUpcomingFeatures(currentZ, CURVE_LOOKAHEAD);
-    return features.find(
-      (feature) =>
-        feature.distanceAhead > 0 && feature.classification !== "straight",
-    ) || null;
+    return (
+      features.find(
+        (feature) => feature.distanceAhead > 0 && feature.classification !== "straight",
+      ) || null
+    );
   }
 }
 

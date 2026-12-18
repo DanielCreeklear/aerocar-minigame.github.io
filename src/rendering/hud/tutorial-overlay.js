@@ -1,12 +1,9 @@
-
 function getTutorialLayout(step, w, h) {
   const pad = Math.max(14, Math.round(w * 0.035));
   const panelW = Math.min(400, w - pad * 2);
   const requiresConfirmation = step.requiresConfirmation;
   const baseH = requiresConfirmation ? 155 : 135;
-  const panelH = h < 420
-    ? Math.min(h - 20, Math.max(baseH, h * 0.58))
-    : Math.min(baseH, h * 0.26);
+  const panelH = h < 420 ? Math.min(h - 20, Math.max(baseH, h * 0.58)) : Math.min(baseH, h * 0.26);
   const x = Math.round((w - panelW) / 2);
   const y = h < 420 ? 10 : Math.round(h * 0.08);
   const skipW = 58;
@@ -44,7 +41,7 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   const titleY = y + pad + titleSz + 6;
   ctx.fillText(step.title || "", titleX, titleY);
 
-  const instrSz = Math.max(11, Math.min(15, w * 0.030));
+  const instrSz = Math.max(11, Math.min(15, w * 0.03));
   ctx.font = `${instrSz}px 'Segoe UI', sans-serif`;
   ctx.fillStyle = "rgba(255,255,255,0.95)";
   const instrY = titleY + 16;
@@ -73,17 +70,17 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
   ctx.restore();
 
   if (highlightCallback && typeof highlightCallback === "function") {
-    try { highlightCallback(step.highlight); } catch (e) {}
+    try {
+      highlightCallback(step.highlight);
+    } catch (e) {}
   }
 }
-
 
 export function getContinuarButtonRect(step, w, h) {
   if (!step || !step.requiresConfirmation) return null;
   const { btnX, btnY, btnW, btnH } = getTutorialLayout(step, w, h);
   return { x: btnX, y: btnY, w: btnW, h: btnH };
 }
-
 
 export function getSkipButtonRect(w, h) {
   const { skipX, skipY, skipW, skipH } = getTutorialLayout({}, w, h);
@@ -97,13 +94,13 @@ export function getSkipButtonRect(w, h) {
 }
 
 function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
-  const words = text.split(' ');
-  let line = '';
+  const words = text.split(" ");
+  let line = "";
   for (let n = 0; n < words.length; n++) {
-    const testLine = line + words[n] + ' ';
+    const testLine = line + words[n] + " ";
     if (ctx.measureText(testLine).width > maxWidth && n > 0) {
       ctx.fillText(line, x, y);
-      line = words[n] + ' ';
+      line = words[n] + " ";
       y += lineHeight;
     } else {
       line = testLine;

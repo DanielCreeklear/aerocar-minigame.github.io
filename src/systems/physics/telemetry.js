@@ -13,7 +13,6 @@ function buildPhysicsTelemetry(data) {
       drift: data.lateral.drift,
     };
   } else if (data.diag) {
-    
     out.lateral = {
       vxDemand: data.diag.vxDemand,
       gripLimit: data.diag.gripLimit,

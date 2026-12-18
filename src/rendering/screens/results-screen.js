@@ -12,18 +12,21 @@ import {
 
 function drawFinish(ctx, x, y, width, rowH, state) {
   const rows = state.classification;
-  const step = 4 * (rowH + 4) / rows.length;
+  const step = (4 * (rowH + 4)) / rows.length;
   ctx.save();
   ctx.textBaseline = "middle";
   ctx.font = "700 " + Math.min(18, step * 0.75) + "px " + R.font;
   rows.forEach((car, i) => {
     const line = y + step * (i + 0.5);
-    const gap = car.finishTime != null
-      ? ((car.finishTime - state.finalTime) / 1000).toFixed(2) + " s"
-      : "~ +" + ((state.currentZ - car.raceDistance) / (60 * Math.max(car.speed, 8))).toFixed(2) + " s";
+    const gap =
+      car.finishTime != null
+        ? ((car.finishTime - state.finalTime) / 1000).toFixed(2) + " s"
+        : "~ +" +
+          ((state.currentZ - car.raceDistance) / (60 * Math.max(car.speed, 8))).toFixed(2) +
+          " s";
     ctx.fillStyle = car.number ? R.textHeader : R.gold;
     ctx.textAlign = "left";
-    ctx.fillText((i + 1) + "   " + (car.number ? "#" + car.number : "VOCÊ"), x, line);
+    ctx.fillText(i + 1 + "   " + (car.number ? "#" + car.number : "VOCÊ"), x, line);
     ctx.textAlign = "center";
     ctx.fillText(state.cup.points[car.number] + " pts", x + width * 0.46, line, width * 0.24);
     ctx.textAlign = "right";
@@ -42,11 +45,7 @@ function drawGameOverScreen(ctx, w, h, gameState) {
   const place = `${finalPosition}º LUGAR`;
   const rankings = (gameState && gameState.rankings) || [];
   const phase = (gameState && gameState.rankingPhase) || "results";
-  const hlIdx = gameState
-    ? gameState.newEntryIndex != null
-      ? gameState.newEntryIndex
-      : -1
-    : -1;
+  const hlIdx = gameState ? (gameState.newEntryIndex != null ? gameState.newEntryIndex : -1) : -1;
   const pending = (gameState && gameState.pendingName) || "";
   const isEntering = phase === "entering";
   ctx.clearRect(0, 0, w, h);
@@ -140,8 +139,12 @@ function drawGameOverScreen(ctx, w, h, gameState) {
   ctx.font = "700 " + Math.min(18, h * 0.036) + "px " + R.font;
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText("COPA " + title + "   " + gameState.cupPlace + "º   " + cup.points[0] + " PTS",
-    pad, isPortrait ? h * 0.31 : h - 59, isPortrait ? w - pad * 2 : w / 2 - pad - 18);
+  ctx.fillText(
+    "COPA " + title + "   " + gameState.cupPlace + "º   " + cup.points[0] + " PTS",
+    pad,
+    isPortrait ? h * 0.31 : h - 59,
+    isPortrait ? w - pad * 2 : w / 2 - pad - 18,
+  );
   bottomBar(ctx, w, h, []);
   const footerY = h - 20;
   ctx.font = `700 ${Math.max(11, Math.min(14, w * 0.03))}px ${R.font}`;
@@ -173,8 +176,17 @@ function getLeaderboardLayout(w, h, rankingCount) {
   const pageSize = Math.max(1, Math.floor(availH / (rowH + 4)));
   const pageCount = Math.max(1, Math.ceil((rankingCount || 0) / pageSize));
   return {
-    pad, titleSz, ctrlBtnW, ctrlBtnH, prevBtnX, nextBtnX, ctrlBtnY,
-    topY, rowH, pageSize, pageCount,
+    pad,
+    titleSz,
+    ctrlBtnW,
+    ctrlBtnH,
+    prevBtnX,
+    nextBtnX,
+    ctrlBtnY,
+    topY,
+    rowH,
+    pageSize,
+    pageCount,
   };
 }
 
@@ -182,9 +194,22 @@ function drawLeaderboardScreen(ctx, w, h, gameState) {
   const age = gameState ? gameState.screenAge || 0 : 0;
   const fade = Math.min(1, age / 0.5);
   const rankings = (gameState && gameState.rankings) || [];
-  const page = (gameState && typeof gameState.leaderboardPage === "number") ? gameState.leaderboardPage : 0;
+  const page =
+    gameState && typeof gameState.leaderboardPage === "number" ? gameState.leaderboardPage : 0;
   const layout = getLeaderboardLayout(w, h, rankings.length);
-  const { pad, titleSz, ctrlBtnW, ctrlBtnH, prevBtnX, nextBtnX, ctrlBtnY, topY, rowH, pageSize, pageCount } = layout;
+  const {
+    pad,
+    titleSz,
+    ctrlBtnW,
+    ctrlBtnH,
+    prevBtnX,
+    nextBtnX,
+    ctrlBtnY,
+    topY,
+    rowH,
+    pageSize,
+    pageCount,
+  } = layout;
   ctx.save();
   ctx.globalAlpha = fade;
   ctx.fillStyle = R.bg;

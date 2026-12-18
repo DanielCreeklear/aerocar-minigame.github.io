@@ -1,11 +1,20 @@
-const fs = require('fs').promises;
-const path = require('path');
+const fs = require("fs").promises;
+const path = require("path");
 
-const extsJs = new Set(['.js', '.mjs', '.cjs', '.jsx', '.ts', '.tsx']);
-const extsCss = new Set(['.css', '.scss', '.less']);
-const extsHtml = new Set(['.html', '.htm', '.svg']);
+const extsJs = new Set([".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx"]);
+const extsCss = new Set([".css", ".scss", ".less"]);
+const extsHtml = new Set([".html", ".htm", ".svg"]);
 
-const excludedDirs = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', '.idea', '.vscode', 'scripts']);
+const excludedDirs = new Set([
+  "node_modules",
+  ".git",
+  "dist",
+  "build",
+  "coverage",
+  ".idea",
+  ".vscode",
+  "scripts",
+]);
 
 async function walk(dir) {
   const entries = await fs.readdir(dir, { withFileTypes: true });
@@ -22,7 +31,7 @@ async function walk(dir) {
 }
 
 function stripCssComments(s) {
-  return s.replace(/\/\*[\s\S]*?\*\//g, '');
+  return s.replace(/\/\*[\s\S]*?\*\//g, "");
 }
 
 function stripHtmlCommentsAndInline(s) {
@@ -30,31 +39,31 @@ function stripHtmlCommentsAndInline(s) {
   s = s.replace(/<script(\s[^>]*)?>([\s\S]*?)<\/script>/gi, (m, attr, inner) => {
     if (!inner) return m;
     const cleaned = stripJsComments(inner);
-    return `<script${attr || ''}>${cleaned}</script>`;
+    return `<script${attr || ""}>${cleaned}</script>`;
   });
   s = s.replace(/<style(\s[^>]*)?>([\s\S]*?)<\/style>/gi, (m, attr, inner) => {
     if (!inner) return m;
     const cleaned = stripCssComments(inner);
-    return `<style${attr || ''}>${cleaned}</style>`;
+    return `<style${attr || ""}>${cleaned}</style>`;
   });
   // Remove HTML comments
-  return s.replace(/<!--([\s\S]*?)-->/g, '');
+  return s.replace(/<!--([\s\S]*?)-->/g, "");
 }
 
 function stripJsComments(str) {
-  let out = '';
+  let out = "";
   const n = str.length;
   let i = 0;
-  const modeStack = ['normal'];
+  const modeStack = ["normal"];
   const exprDepth = [];
 
   while (i < n) {
     const ch = str[i];
-    const nxt = i + 1 < n ? str[i + 1] : '';
+    const nxt = i + 1 < n ? str[i + 1] : "";
     const top = modeStack[modeStack.length - 1];
 
-    if (top === 'single') {
-      if (ch === '\\') {
+    if (top === "single") {
+      if (ch === "\\") {
         out += ch;
         if (i + 1 < n) out += str[i + 1];
         i += 2;
@@ -66,8 +75,8 @@ function stripJsComments(str) {
       continue;
     }
 
-    if (top === 'double') {
-      if (ch === '\\') {
+    if (top === "double") {
+      if (ch === "\\") {
         out += ch;
         if (i + 1 < n) out += str[i + 1];
         i += 2;
@@ -79,22 +88,22 @@ function stripJsComments(str) {
       continue;
     }
 
-    if (top === 'template') {
-      if (ch === '\\') {
+    if (top === "template") {
+      if (ch === "\\") {
         out += ch;
         if (i + 1 < n) out += str[i + 1];
         i += 2;
         continue;
       }
-      if (ch === '`') {
+      if (ch === "`") {
         out += ch;
         modeStack.pop();
         i++;
         continue;
       }
-      if (ch === '$' && nxt === '{') {
-        out += '${';
-        modeStack.push('expr');
+      if (ch === "$" && nxt === "{") {
+        out += "${";
+        modeStack.push("expr");
         exprDepth.push(0);
         i += 2;
         continue;
@@ -105,50 +114,50 @@ function stripJsComments(str) {
     }
 
     // normal or expr
-    if (ch === '/' && nxt === '/') {
+    if (ch === "/" && nxt === "/") {
       i += 2;
-      while (i < n && str[i] !== '\n') i++;
-      if (i < n && str[i] === '\n') {
-        out += '\n';
+      while (i < n && str[i] !== "\n") i++;
+      if (i < n && str[i] === "\n") {
+        out += "\n";
         i++;
       }
       continue;
     }
 
-    if (ch === '/' && nxt === '*') {
+    if (ch === "/" && nxt === "*") {
       i += 2;
-      while (i + 1 < n && !(str[i] === '*' && str[i + 1] === '/')) i++;
+      while (i + 1 < n && !(str[i] === "*" && str[i + 1] === "/")) i++;
       i += 2;
       continue;
     }
 
     if (ch === "'") {
       out += ch;
-      modeStack.push('single');
+      modeStack.push("single");
       i++;
       continue;
     }
     if (ch === '"') {
       out += ch;
-      modeStack.push('double');
+      modeStack.push("double");
       i++;
       continue;
     }
-    if (ch === '`') {
+    if (ch === "`") {
       out += ch;
-      modeStack.push('template');
+      modeStack.push("template");
       i++;
       continue;
     }
 
-    if (modeStack[modeStack.length - 1] === 'expr') {
-      if (ch === '{') {
+    if (modeStack[modeStack.length - 1] === "expr") {
+      if (ch === "{") {
         exprDepth[exprDepth.length - 1]++;
         out += ch;
         i++;
         continue;
       }
-      if (ch === '}') {
+      if (ch === "}") {
         if (exprDepth[exprDepth.length - 1] > 0) {
           exprDepth[exprDepth.length - 1]--;
           out += ch;
@@ -174,7 +183,7 @@ function stripJsComments(str) {
 async function processFile(file) {
   const ext = path.extname(file).toLowerCase();
   try {
-    const raw = await fs.readFile(file, 'utf8');
+    const raw = await fs.readFile(file, "utf8");
     let updated = raw;
     if (extsJs.has(ext)) {
       updated = stripJsComments(raw);
@@ -186,7 +195,7 @@ async function processFile(file) {
       return false;
     }
     if (updated !== raw) {
-      await fs.writeFile(file, updated, 'utf8');
+      await fs.writeFile(file, updated, "utf8");
       return true;
     }
   } catch (err) {
@@ -198,7 +207,7 @@ async function processFile(file) {
 (async () => {
   const cwd = process.cwd();
   const all = await walk(cwd);
-  const targets = all.filter(f => {
+  const targets = all.filter((f) => {
     const e = path.extname(f).toLowerCase();
     if (extsJs.has(e) || extsCss.has(e) || extsHtml.has(e)) return true;
     return false;
@@ -208,6 +217,6 @@ async function processFile(file) {
     const ok = await processFile(t);
     if (ok) changed.push(t);
   }
-  console.log('Files changed:', changed.length);
-  for (const c of changed) console.log(' -', path.relative(cwd, c));
+  console.log("Files changed:", changed.length);
+  for (const c of changed) console.log(" -", path.relative(cwd, c));
 })();

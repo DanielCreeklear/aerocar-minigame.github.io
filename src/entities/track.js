@@ -61,8 +61,7 @@ class Track {
     this.seed = TRACK_SEED;
   }
   random() {
-    this.randomState =
-      (RNG_MULTIPLIER * this.randomState + RNG_INCREMENT) >>> 0;
+    this.randomState = (RNG_MULTIPLIER * this.randomState + RNG_INCREMENT) >>> 0;
     return this.randomState / RNG_DIVISOR;
   }
   init(totalSegments, seed = this.seed) {
@@ -270,10 +269,7 @@ class Track {
     const MIN_STRAIGHT_LENGTH = 400;
     const len = this.trackData.length;
     for (const seg of this.segments) {
-      if (
-        seg.type === TRACK_TYPES.STRAIGHT &&
-        seg.length >= MIN_STRAIGHT_LENGTH
-      ) {
+      if (seg.type === TRACK_TYPES.STRAIGHT && seg.length >= MIN_STRAIGHT_LENGTH) {
         const zoneStart = seg.startZ + seg.length * 0.2;
         const zoneEnd = seg.endZ - seg.length * 0.2;
         const startIdx = Math.ceil(zoneStart / Z_RESOLUTION);
@@ -329,7 +325,7 @@ class Track {
   getTrackPoint(z, out) {
     const lap = this.lapLength || this.totalDistance;
     if (!lap || this.trackData.length === 0) {
-      if (out && typeof out === 'object') {
+      if (out && typeof out === "object") {
         out.z = 0;
         out.x = 0;
         out.yaw = 0;
@@ -350,15 +346,14 @@ class Track {
     const currentPoint = this.trackData[currentIndex];
     const nextPoint = this.trackData[nextIndex];
     const t = (wrappedZ - currentIndex * Z_RESOLUTION) / Z_RESOLUTION;
-    if (out && typeof out === 'object') {
+    if (out && typeof out === "object") {
       out.z = wrappedZ;
       out.x = currentPoint.x + (nextPoint.x - currentPoint.x) * t;
       out.yaw = currentPoint.yaw + (nextPoint.yaw - currentPoint.yaw) * t;
       out.curve = currentPoint.curve + (nextPoint.curve - currentPoint.curve) * t;
       out.rawCurve =
         (currentPoint.rawCurve ?? currentPoint.curve) +
-        ((nextPoint.rawCurve ?? nextPoint.curve) -
-          (currentPoint.rawCurve ?? currentPoint.curve)) *
+        ((nextPoint.rawCurve ?? nextPoint.curve) - (currentPoint.rawCurve ?? currentPoint.curve)) *
           t;
       out.type = currentPoint.type;
       out.marker = currentPoint.marker;
@@ -372,8 +367,7 @@ class Track {
       curve: currentPoint.curve + (nextPoint.curve - currentPoint.curve) * t,
       rawCurve:
         (currentPoint.rawCurve ?? currentPoint.curve) +
-        ((nextPoint.rawCurve ?? nextPoint.curve) -
-          (currentPoint.rawCurve ?? currentPoint.curve)) *
+        ((nextPoint.rawCurve ?? nextPoint.curve) - (currentPoint.rawCurve ?? currentPoint.curve)) *
           t,
       type: currentPoint.type,
       marker: currentPoint.marker,

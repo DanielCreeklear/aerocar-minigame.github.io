@@ -54,4 +54,4 @@ export class GameOverState extends GameState {
   onPointerUp(_x, _y) {
     this._retryBtn.pressed = false;
   }
-}
+}

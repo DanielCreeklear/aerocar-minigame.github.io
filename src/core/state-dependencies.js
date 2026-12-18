@@ -16,18 +16,12 @@ function changeLeaderboardPage(game, delta) {
   const availableHeight = height - listTop - 40 - pad;
   const minRowHeight = isPortrait ? 22 : 20;
   const maxRowHeight = isPortrait ? 44 : 40;
-  const rowHeight = Math.max(
-    minRowHeight,
-    Math.min(maxRowHeight, Math.round(availableHeight / 8)),
-  );
+  const rowHeight = Math.max(minRowHeight, Math.min(maxRowHeight, Math.round(availableHeight / 8)));
   const pageSize = Math.max(1, Math.floor(availableHeight / (rowHeight + 4)));
   const pageCount = Math.max(1, Math.ceil((game.gameState.rankings || []).length / pageSize));
   const currentPage = game.gameState.leaderboardPage || 0;
 
-  game.gameState.leaderboardPage = Math.max(
-    0,
-    Math.min(pageCount - 1, currentPage + delta),
-  );
+  game.gameState.leaderboardPage = Math.max(0, Math.min(pageCount - 1, currentPage + delta));
 }
 
 function createStateDependencies(game) {

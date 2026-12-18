@@ -23,7 +23,6 @@ import {
   DRIFT_RECOVERY_RATE,
   CENTRIFUGAL_DRIFT_BUILD_RATE,
   UNDERSTEER_FACTOR,
-
   DRIFT_ERS_MIN_SLIP,
   DRIFT_REWARD_DELAY_S,
   MAX_OVERDRIVE_FACTOR,
@@ -64,9 +63,10 @@ function updateHeadingAndLateral(
   const turn = Math.min(Math.abs(vxDemand), safeBaseGrip);
   const excess = Math.max(0, Math.abs(vxDemand) - safeBaseGrip);
   const demand = Math.sign(curvature) * (turn * 0.64 + excess * 0.93);
-  const rate = Math.abs(demand) > Math.abs(drift)
-    ? getPhysicsValue("CENTRIFUGAL_DRIFT_BUILD_RATE", CENTRIFUGAL_DRIFT_BUILD_RATE)
-    : 1 - getPhysicsValue("DRIFT_RECOVERY_RATE", DRIFT_RECOVERY_RATE);
+  const rate =
+    Math.abs(demand) > Math.abs(drift)
+      ? getPhysicsValue("CENTRIFUGAL_DRIFT_BUILD_RATE", CENTRIFUGAL_DRIFT_BUILD_RATE)
+      : 1 - getPhysicsValue("DRIFT_RECOVERY_RATE", DRIFT_RECOVERY_RATE);
   drift += (demand - drift) * (1 - Math.pow(1 - clamp(rate, 0, 1), dt));
   gameState.centrifugalDrift = drift;
   const vx = vz * Math.sin(theta) * steerEffectiveness - drift;
@@ -105,46 +105,32 @@ function applyOffTrackPenalties(gameState, x, vz, surfaceType, dt, curvature) {
     gameState.isSpinning = false;
     if (!gameState.wasOnCurb) gameState.curbHitTimer = 8;
     gameState.wasOnCurb = true;
-    gameState.offTrackDustTimer = Math.max(
-      0,
-      (gameState.offTrackDustTimer || 0) - dt,
-    );
+    gameState.offTrackDustTimer = Math.max(0, (gameState.offTrackDustTimer || 0) - dt);
   } else {
     gameState.isSpinning = false;
     gameState.wasOnCurb = false;
-    gameState.offTrackDustTimer = Math.max(
-      0,
-      (gameState.offTrackDustTimer || 0) - dt,
-    );
+    gameState.offTrackDustTimer = Math.max(0, (gameState.offTrackDustTimer || 0) - dt);
   }
   if (!isOffTrack) {
-    gameState.centrifugalSlideTimer = Math.max(
-      0,
-      (gameState.centrifugalSlideTimer || 0) - dt,
-    );
+    gameState.centrifugalSlideTimer = Math.max(0, (gameState.centrifugalSlideTimer || 0) - dt);
   }
   return { nextVz, isOffTrack };
 }
-function integrateLateralState(
-  gameState,
-  curvature,
-  vz,
-  dt,
-  strategy,
-  surfaceType,
-) {
+function integrateLateralState(gameState, curvature, vz, dt, strategy, surfaceType) {
   const lateralFriction =
     surfaceType === SURFACE_TYPES.GRASS
       ? OFF_TRACK_LATERAL_FRICTION
-      : strategy.lateralFriction *
-        (surfaceType === SURFACE_TYPES.CURB ? CURB_GRIP_FACTOR : 1);
+      : strategy.lateralFriction * (surfaceType === SURFACE_TYPES.CURB ? CURB_GRIP_FACTOR : 1);
   const offTrack = surfaceType === SURFACE_TYPES.GRASS;
   const effectiveCurvatureForLateral = offTrack ? 0 : curvature;
   if (offTrack) {
-    gameState.centrifugalDrift =
-      (gameState.centrifugalDrift || 0) * Math.pow(0.12, dt);
+    gameState.centrifugalDrift = (gameState.centrifugalDrift || 0) * Math.pow(0.12, dt);
   }
-  let { x: rawX, vx: rawVx, diag } = updateHeadingAndLateral(
+  let {
+    x: rawX,
+    vx: rawVx,
+    diag,
+  } = updateHeadingAndLateral(
     gameState,
     effectiveCurvatureForLateral,
     vz,
@@ -213,16 +199,24 @@ function integrateLateralState(
   gameState.lateralVelocity = rawVx;
   gameState.isOffTrack = isOffTrack;
 
-  if (!gameState.isSpinning && gameState.currentSlip >= DRIFT_ERS_MIN_SLIP && (gameState.overDriveFactor || 0) > 0) {
+  if (
+    !gameState.isSpinning &&
+    gameState.currentSlip >= DRIFT_ERS_MIN_SLIP &&
+    (gameState.overDriveFactor || 0) > 0
+  ) {
     gameState.driftTimer = (gameState.driftTimer || 0) + dt;
   } else {
     gameState.driftTimer = 0;
   }
-  gameState.isDrifting = !gameState.isSpinning && (gameState.driftTimer || 0) >= DRIFT_REWARD_DELAY_S && gameState.currentSlip >= DRIFT_ERS_MIN_SLIP;
+  gameState.isDrifting =
+    !gameState.isSpinning &&
+    (gameState.driftTimer || 0) >= DRIFT_REWARD_DELAY_S &&
+    gameState.currentSlip >= DRIFT_ERS_MIN_SLIP;
 
-  const effectiveGripReported = diag && Number.isFinite(diag.gripLimit)
-    ? diag.gripLimit
-    : strategy.lateralFriction + (strategy.aeroGripFactor || 0) * vz;
+  const effectiveGripReported =
+    diag && Number.isFinite(diag.gripLimit)
+      ? diag.gripLimit
+      : strategy.lateralFriction + (strategy.aeroGripFactor || 0) * vz;
 
   const forces = {
     effectiveGrip: effectiveGripReported,
@@ -236,8 +230,4 @@ function integrateLateralState(
     diag: diag || null,
   };
 }
-export {
-  updateHeadingAndLateral,
-  applyOffTrackPenalties,
-  integrateLateralState,
-};
+export { updateHeadingAndLateral, applyOffTrackPenalties, integrateLateralState };

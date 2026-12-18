@@ -50,12 +50,15 @@ if (podcastEmbed && podcastEmbed.dataset.src) {
   };
 
   if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        loadPodcast();
-        observer.disconnect();
-      }
-    }, { rootMargin: "160px" });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadPodcast();
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "160px" },
+    );
     observer.observe(podcastEmbed);
   } else {
     loadPodcast();
