@@ -286,11 +286,13 @@ function drawControlHint(ctx, x, y, isPortrait) {
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   if (isPortrait) {
-    ctx.fillText("← → / A D  VIRAR", x, y);
-    ctx.fillText("↑ / ESPAÇO  BOOST    ↓ / S  FREAR", x, y + 17);
-    ctx.fillText("X / Z  TROCAR MODO", x, y + 34);
+    ctx.fillText("ARRASTE O CENTRO PARA VIRAR", x, y);
+    ctx.fillText("SEGURE ESQ.: FREIO · DIR.: ERS", x, y + 17);
+    ctx.fillText("TOQUE NO MODO PARA TROCAR", x, y + 34);
   } else {
-    ctx.fillText("← → / A D  VIRAR     ↑ / ESPAÇO  BOOST     ↓ / S  FREAR     X / Z  MODO", x, y);
+    ctx.fillText("← → / A D  VIRAR", x, y);
+    ctx.fillText("↑ / ESPAÇO  ERS", x, y + 18);
+    ctx.fillText("↓ / S  FREAR    X / Z  MODO", x, y + 36);
   }
   ctx.restore();
 }

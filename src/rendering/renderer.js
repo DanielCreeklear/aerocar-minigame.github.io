@@ -3,7 +3,6 @@ import { drawCar, createTrailState } from "./car-renderer.js";
 import { createSkidLayer } from "./skid-layer.js";
 import { drawRivals } from "./rival-renderer.js";
 import { drawObstacles } from "./obstacle-renderer.js";
-import { drawBrakingMarkers } from "./braking-markers.js";
 import { HudRenderer } from "./hud-renderer.js";
 import {
   drawStartScreen,
@@ -190,7 +189,6 @@ class Renderer {
     if (this._skidLayer) {
       this._skidLayer.drawTo(ctx, gameState, track, metrics, roundedCameraX);
     }
-    drawBrakingMarkers(ctx, gameState, track, metrics);
     drawObstacles(ctx, gameState, track, metrics);
     drawRivals(ctx, gameState, track, metrics);
 

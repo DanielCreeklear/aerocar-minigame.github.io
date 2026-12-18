@@ -13,7 +13,7 @@ export class GameOverState extends GameState {
     drawGameOverScreen(ctx, w, h, gs);
     const isPortrait = h > w;
     const footerH = 40;
-    this._retryBtn.setRect(0, h - footerH, w, footerH);
+    this._retryBtn.setRect(w * 0.5, h - footerH, w * 0.5, footerH);
     if (isPortrait) {
       const pad = Math.max(20, w * 0.05);
       const rankingY = h * 0.36;
@@ -36,7 +36,10 @@ export class GameOverState extends GameState {
   onPointerDown(x, y) {
     const gs = this._deps.getGameState();
     if (gs.rankingPhase === "entering") {
-      if (this._nameEntryBtn.isHit(x, y) || this._retryBtn.isHit(x, y)) {
+      if (this._retryBtn.isHit(x, y)) {
+        this._retryBtn.pressed = true;
+        requestAnimationFrame(() => this._deps.callbacks.retry());
+      } else if (this._nameEntryBtn.isHit(x, y) || y >= this._retryBtn.y) {
         this._deps.callbacks.focusNameInput();
       }
       return;

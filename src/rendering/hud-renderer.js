@@ -3,7 +3,6 @@ import { drawBatteryBar } from "./hud/battery-bar.js";
 import { drawAeroBadge } from "./hud/aero-badge.js";
 import { drawLapPanel } from "./hud/lap-panel.js";
 import { drawGripWarning } from "./hud/grip-warning.js";
-import { drawCurveIndicator } from "./hud/curve-indicator.js";
 import { createWindState, drawWindStreaks } from "./hud/wind-streaks.js";
 import { drawCentrifugalSlideEffect } from "./hud/centrifugal-slide.js";
 import { SPEED_KMH_SCALE } from "../constants/rendering.js";
@@ -22,6 +21,17 @@ function drawScanlines(ctx, width, height) {
   ctx.globalAlpha = 0.04;
   ctx.fillStyle = "#000000";
   ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
+
+function drawContactFlash(ctx, gameState, width, height) {
+  const timer = gameState.collisionFlashTimer || 0;
+  if (timer <= 0) return;
+  ctx.save();
+  ctx.globalAlpha = timer / 0.22;
+  ctx.strokeStyle = "#FDB80B";
+  ctx.lineWidth = 3;
+  ctx.strokeRect(2, 2, width - 4, height - 4);
   ctx.restore();
 }
 
@@ -213,7 +223,7 @@ class HudRenderer {
       this._warningTick,
       this._caches,
     );
-    drawCurveIndicator(ctx, gameState, width);
+    drawContactFlash(ctx, gameState, width, height);
     drawLapPanel(ctx, gameState, width, height);
     drawBatteryBar(ctx, gameState, width, height);
     drawSpeedometer(ctx, this.displayedSpeedKmh, width, height, isPortrait, 0);

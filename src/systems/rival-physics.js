@@ -47,6 +47,7 @@ function resolvePlayerContacts(gameState, rivals, lapLength) {
     rival.lateralOffset = rival.laneOffset;
     rival.speed *= factor;
     gameState.collisionCooldown = COLLISION_COOLDOWN;
+    gameState.collisionFlashTimer = 0.22;
     return true;
   }
   return false;
@@ -88,6 +89,7 @@ function updateObstacles(obstacles, gameState, lapLength, dt) {
     );
     gameState.collisionKick = (gameState.collisionKick || 0) - Math.sign(dx || 1) * 8;
     gameState.collisionCooldown = COLLISION_COOLDOWN;
+    gameState.collisionFlashTimer = 0.22;
     obstacle.hitTimer = OBSTACLE_RESET_TIME;
     return;
   }

@@ -6,7 +6,6 @@ export const TUTORIAL_KEYS = {
  
 export const TUTORIAL_HIGHLIGHTS = {
   BATTERY: "battery-bar",
-  CURVE: "curve-indicator",
   AERO_BADGE: "aero-badge",
 };
 
@@ -28,9 +27,9 @@ export const TUTORIAL_STEPS = [
   },
   {
     id: "braking",
-    title: "FREAR ANTES DA CURVA",
-    instruction: "Segure ↓ ou S. No celular, segure o lado esquerdo. Frear recupera energia; tire o pé antes de entrar na curva.",
-    highlight: TUTORIAL_HIGHLIGHTS.CURVE,
+    title: "FREIO E TRAÇADO",
+    instruction: "Segure ↓ ou S. No celular, segure o lado esquerdo. Freie antes da zebra interna e solte ao apontar para a saída.",
+    highlight: null,
     conditionName: "brakedForCurve",
   },
   {

@@ -112,11 +112,16 @@ function drawGameOverScreen(ctx, w, h, gameState) {
       drawResultRows(ctx, rightX, rkStart, rightW, rowH, rankings, 5, hlIdx);
     }
   }
-  if (isEntering) {
-    bottomBar(ctx, w, h, [{ icon: "↵", label: "SALVAR NOME" }]);
-  } else {
-    bottomBar(ctx, w, h, [{ icon: "○", label: "JOGAR NOVAMENTE" }]);
-  }
+  bottomBar(ctx, w, h, []);
+  const footerY = h - 20;
+  ctx.font = `700 ${Math.max(11, Math.min(14, w * 0.03))}px ${R.font}`;
+  ctx.textBaseline = "middle";
+  ctx.fillStyle = R.textHeader;
+  ctx.textAlign = "left";
+  ctx.fillText(isEntering ? "↵ SALVAR NOME" : "RESULTADO SALVO", 20, footerY);
+  ctx.fillStyle = R.gold;
+  ctx.textAlign = "right";
+  ctx.fillText("↻ REVANCHE", w - 20, footerY);
   ctx.restore();
 }
 

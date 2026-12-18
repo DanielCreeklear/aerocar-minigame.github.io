@@ -59,6 +59,7 @@ class RaceController {
   updateTimers(gameState, dt) {
     gameState.lastLapFlashTimer = Math.max(0, (gameState.lastLapFlashTimer || 0) - dt);
     gameState.rescueFlashTimer = Math.max(0, (gameState.rescueFlashTimer || 0) - dt);
+    gameState.collisionFlashTimer = Math.max(0, (gameState.collisionFlashTimer || 0) - dt);
   }
 
   updateSteering(gameState, dt) {
