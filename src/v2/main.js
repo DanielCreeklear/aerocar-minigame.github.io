@@ -1,6 +1,10 @@
 import { LocalStorageRankingRepository } from "../ranking/LocalStorageRankingRepository.js";
 import { RankingService } from "../ranking/RankingService.js";
-import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS, sanitizeRankingName } from "../ranking/validation.js";
+import {
+  V2_3D_RANKING_KEY,
+  V2_MIN_LAP_TIME_MS,
+  sanitizeRankingName,
+} from "../ranking/validation.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
 import { COMMUNITY_LINKS, hasCommunityDiscord } from "./config/community.js";
 import { RACE_DEFAULTS } from "./config/rules.js";
@@ -533,7 +537,7 @@ export function mountPrototypeApp(canvas) {
       audio.update(race.player, countdown);
       hud.update(
         race,
-        `${fps} FPS · ${renderer.getDrawCalls()} DC`,
+        `${fps} FPS · ${renderer.getDrawCalls()} DC${renderer.isSoftwareRenderer() ? " · SW" : ""}`,
         rawDt,
         countdown,
         session.getLastSaveResult(),

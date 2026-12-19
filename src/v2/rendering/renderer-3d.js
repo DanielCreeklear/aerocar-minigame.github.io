@@ -34,13 +34,26 @@ function fillInterpolatedPose(car, alpha, target = _poseScratch) {
   return target;
 }
 
+function isSoftwareWebGL(gl) {
+  if (!gl) return false;
+  try {
+    const ext = gl.getExtension("WEBGL_debug_renderer_info");
+    if (!ext) return false;
+    const rendererStr = String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || "");
+    return /swiftshader|llvmpipe|software|warp|basic render driver/i.test(rendererStr);
+  } catch {
+    return false;
+  }
+}
+
 export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } = {}) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
     powerPreference: "high-performance",
   });
-  renderer.shadowMap.enabled = true;
+  const softwareRenderer = isSoftwareWebGL(renderer.getContext());
+  renderer.shadowMap.enabled = !softwareRenderer;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -51,6 +64,9 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   scene.environmentIntensity = 0.65;
 
   const { keySun } = createEnvironment(scene);
+  if (softwareRenderer && keySun) {
+    keySun.castShadow = false;
+  }
   let { group: circuitGroup, startLights } = createCircuitMesh(track);
   scene.add(circuitGroup);
 
@@ -110,7 +126,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     cameraMode,
   );
 
-  let dprCap = 1.25;
+  let dprCap = softwareRenderer ? 0.65 : 1.25;
   let emaFrameMs = 16.6;
   let perfCheckTimer = 0;
 
@@ -205,12 +221,13 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     }
 
     // Automatically step down pixel ratio if device struggles to hold 45+ FPS
-    if (dt > 0 && dt < 0.25) {
+    if (!softwareRenderer && dt > 0 && dt < 0.25) {
       emaFrameMs += (dt * 1000 - emaFrameMs) * 0.08;
       perfCheckTimer += dt;
       if (perfCheckTimer >= 1.5) {
         perfCheckTimer = 0;
-        const nextCap = emaFrameMs > 34 ? 0.78 : emaFrameMs > 23 ? 1.0 : dprCap;
+        const nextCap =
+          emaFrameMs > 42 ? 0.65 : emaFrameMs > 34 ? 0.78 : emaFrameMs > 23 ? 1.0 : dprCap;
         if (nextCap < dprCap) {
           dprCap = nextCap;
           applySize();
@@ -257,6 +274,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     toggleCamera: () => toggleCameraMode(camRig),
     getDrawCalls: () => renderer.info.render.calls,
     getTriangles: () => renderer.info.render.triangles,
+    isSoftwareRenderer: () => softwareRenderer,
     dispose,
   };
 }
