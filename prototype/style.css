@@ -1636,3 +1636,26 @@ body[data-gyro-active="false"] .gyro-only-btn {
 .tt-share-btn {
   width: 100%;
 }
+
+.tt-card-btn {
+  width: 100%;
+  margin-bottom: 10px;
+  border: 1px solid rgba(255, 184, 8, 0.45);
+  color: var(--rrt4-gold);
+}
+
+.community-link-row {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.community-link-row a {
+  color: var(--rrt4-ivory);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

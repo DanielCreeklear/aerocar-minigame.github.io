@@ -13,6 +13,11 @@ import {
   verifyTimeTrialReplay,
 } from "../src/v2/simulation/replay.js";
 import { createTrack } from "../src/v2/tracks/index.js";
+import {
+  buildResultCardData,
+  drawResultCard,
+  formatResultCardFilename,
+} from "../src/v2/ui/result-card.js";
 import worker from "../worker/src/index.js";
 
 function driveOneLapRecording(trackId, teamId = "apex", seed = 42) {
@@ -403,4 +408,52 @@ test("Cloudflare Worker verifies replays, ignores fake claimed times, and serves
   } finally {
     Date.now = realNow;
   }
+});
+
+test("Result card builder sanitizes pilot names, formats filenames, and renders on 2D context", () => {
+  const track = createTrack("aurora-prototype");
+  const data = buildResultCardData({
+    mode: "time_trial",
+    track,
+    teamId: "apex",
+    playerName: "<dan!>",
+    bestLapMs: 39412,
+    s1Ms: 12100,
+    s2Ms: 13400,
+    s3Ms: 13912,
+    verified: true,
+    weeklyRank: 1,
+    weekKey: "2026-W51",
+  });
+
+  assert.equal(data.playerName, "DAN");
+  assert.equal(data.positionBadge, "P1 SEMANA");
+  assert.equal(data.primaryTimeText, "00:39.412");
+  assert.equal(data.sectors.length, 3);
+  assert.equal(formatResultCardFilename(data), "sector26-aurora-prototype-00-39-412.png");
+
+  const texts = [];
+  const noop = () => {};
+  const mockCtx = {
+    createLinearGradient: () => ({ addColorStop: noop }),
+    fillRect: noop,
+    strokeRect: noop,
+    beginPath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    closePath: noop,
+    arc: noop,
+    fill: noop,
+    stroke: noop,
+    save: noop,
+    restore: noop,
+    fillText(str) {
+      texts.push(str);
+    },
+  };
+  drawResultCard(mockCtx, data, track);
+  assert.ok(texts.includes("SECTOR 26"));
+  assert.ok(texts.includes("REPLAY VERIFICADO"));
+  assert.ok(texts.includes("00:39.412"));
+  assert.ok(texts.includes("DAN"));
 });

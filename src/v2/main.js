@@ -2,6 +2,7 @@ import { LocalStorageRankingRepository } from "../ranking/LocalStorageRankingRep
 import { RankingService } from "../ranking/RankingService.js";
 import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS, sanitizeRankingName } from "../ranking/validation.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
+import { COMMUNITY_LINKS, hasCommunityDiscord } from "./config/community.js";
 import { RACE_DEFAULTS } from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
@@ -19,6 +20,7 @@ import { createRecordsRepository, createSettingsRepository } from "./storage/rep
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
+import { shareOrDownloadResultCard } from "./ui/result-card.js";
 import { createStartMenu } from "./ui/start-menu.js";
 
 /**
@@ -40,12 +42,39 @@ export function mountPrototypeApp(canvas) {
   let activeRunToken = null;
   let lastVerifiedRunId = null;
   let lastFinishedLapMs = null;
+  let lastVerifiedMeta = null;
 
   const ttPanelEl = globalThis.document?.getElementById("tt-submit-panel");
   const ttStatusEl = globalThis.document?.getElementById("tt-submit-status");
   const ttNameInputEl = globalThis.document?.getElementById("tt-name-input");
   const ttSubmitBtnEl = globalThis.document?.getElementById("btn-tt-submit");
   const ttShareBtnEl = globalThis.document?.getElementById("btn-tt-share");
+  const shareCardBtnEl = globalThis.document?.getElementById("btn-share-card");
+  const resultsCommunityRowEl = globalThis.document?.getElementById("results-community-row");
+
+  if (resultsCommunityRowEl) {
+    const links = [];
+    if (hasCommunityDiscord()) {
+      const a = document.createElement("a");
+      a.href = COMMUNITY_LINKS.discordUrl;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "COMUNIDADE NO DISCORD";
+      links.push(a);
+    }
+    if (/^https:\/\//i.test(COMMUNITY_LINKS.itchUrl)) {
+      const a = document.createElement("a");
+      a.href = COMMUNITY_LINKS.itchUrl;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "ITCH.IO";
+      links.push(a);
+    }
+    if (links.length > 0) {
+      resultsCommunityRowEl.replaceChildren(...links);
+      resultsCommunityRowEl.classList.remove("hidden");
+    }
+  }
 
   const savedName = globalThis.localStorage?.getItem("apex_v2_player_name") || "";
   if (ttNameInputEl && savedName) ttNameInputEl.value = savedName;
@@ -59,6 +88,7 @@ export function mountPrototypeApp(canvas) {
   function showTimeTrialSubmitUi(lapMs) {
     lastFinishedLapMs = Math.round(lapMs);
     lastVerifiedRunId = null;
+    lastVerifiedMeta = null;
     ttPanelEl?.classList.remove("hidden");
     ttShareBtnEl?.classList.add("hidden");
     if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
@@ -104,6 +134,16 @@ export function mountPrototypeApp(canvas) {
       if (res.ok) {
         activeRunToken = null;
         lastVerifiedRunId = res.data?.runId ?? null;
+        lastVerifiedMeta = {
+          name: res.data?.name ?? name,
+          lapMs: res.data?.lapMs ?? lastFinishedLapMs,
+          s1Ms: res.data?.s1Ms ?? null,
+          s2Ms: res.data?.s2Ms ?? null,
+          s3Ms: res.data?.s3Ms ?? null,
+          weeklyRank: res.data?.weeklyRank ?? null,
+          weekKey: res.data?.weekKey ?? "",
+          verified: true,
+        };
         const rank = res.data?.weeklyRank;
         if (ttStatusEl) {
           ttStatusEl.textContent = rank
@@ -144,8 +184,59 @@ export function mountPrototypeApp(canvas) {
     }, 1800);
   }
 
+  async function handleShareCard() {
+    if (!shareCardBtnEl) return;
+    shareCardBtnEl.disabled = true;
+    const prevLabel = shareCardBtnEl.textContent;
+    shareCardBtnEl.textContent = "GERANDO CARD...";
+    try {
+      const race = session.getRace();
+      const player = race.player;
+      let challengeUrl = COMMUNITY_LINKS.gameUrl;
+      if (lastVerifiedRunId && globalThis.window) {
+        const shareUrl = new URL(globalThis.window.location.href);
+        shareUrl.searchParams.set("challenge", lastVerifiedRunId);
+        shareUrl.searchParams.set("track", track.id);
+        challengeUrl = shareUrl.toString();
+      }
+      const res = await shareOrDownloadResultCard({
+        mode: session.getMode(),
+        track,
+        teamId: session.getTeamId(),
+        playerName: lastVerifiedMeta?.name ?? (ttNameInputEl?.value || ""),
+        positionRank: player.positionRank,
+        totalCars: race.cars.length,
+        timeMs: Math.round((player.totalTime || 0) * 1000),
+        bestLapMs:
+          lastVerifiedMeta?.lapMs ??
+          (Number.isFinite(player.bestLapTime) ? Math.round(player.bestLapTime * 1000) : null),
+        s1Ms: lastVerifiedMeta?.s1Ms ?? null,
+        s2Ms: lastVerifiedMeta?.s2Ms ?? null,
+        s3Ms: lastVerifiedMeta?.s3Ms ?? null,
+        verified: Boolean(lastVerifiedMeta?.verified),
+        weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
+        weekKey: lastVerifiedMeta?.weekKey ?? "",
+        challengeUrl,
+      });
+      shareCardBtnEl.textContent =
+        res.method === "shared"
+          ? "CARD COMPARTILHADO!"
+          : res.method === "cancelled"
+            ? prevLabel
+            : "CARD PNG BAIXADO!";
+    } catch {
+      shareCardBtnEl.textContent = "ERRO AO GERAR CARD";
+    } finally {
+      shareCardBtnEl.disabled = false;
+      setTimeout(() => {
+        if (shareCardBtnEl) shareCardBtnEl.textContent = prevLabel;
+      }, 1800);
+    }
+  }
+
   ttSubmitBtnEl?.addEventListener("click", handleSubmitTimeTrial);
   ttShareBtnEl?.addEventListener("click", handleShareChallenge);
+  shareCardBtnEl?.addEventListener("click", handleShareCard);
 
   let track = createTrack(settings.trackId || RACE_DEFAULTS.trackId);
   const session = createRaceSession({
@@ -472,6 +563,7 @@ export function mountPrototypeApp(canvas) {
     unsubscribeSession();
     ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);
     ttShareBtnEl?.removeEventListener("click", handleShareChallenge);
+    shareCardBtnEl?.removeEventListener("click", handleShareCard);
     overlays.destroy();
     input.destroy();
     hud.destroy();
