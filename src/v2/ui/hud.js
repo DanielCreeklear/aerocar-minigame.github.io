@@ -114,6 +114,7 @@ export function createHud({
     ? Array.from(startLightsHudEl.querySelectorAll(".sl-pod"))
     : [];
   const startLightsLabelEl = document.getElementById("start-lights-label");
+  const startLightsProgressEl = document.getElementById("start-lights-progress");
   const resultsOverlay = document.getElementById("results-overlay");
   const resultsTable = document.getElementById("results-table");
   const resultsTitle = document.getElementById("results-title");
@@ -718,8 +719,20 @@ export function createHud({
     const isGoFlash = countdown?.phase === "racing" && (countdown?.goFlashTimer || 0) > 0;
     const show = isCountdown || isGoFlash;
     const lit = isCountdown ? countdown.litCount || 0 : 0;
+    const beatIndex = isCountdown ? countdown.beatIndex || 0 : 0;
+    const isHold = isCountdown && beatIndex >= 5;
     const result = isGoFlash ? countdown.launchResult || "" : "";
-    const key = `${show ? 1 : 0}:${isGoFlash ? 1 : 0}:${lit}:${result}`;
+
+    if (show) {
+      const pulse = isCountdown ? countdown.beatPulse || 0 : 0;
+      startLightsHudEl.style.setProperty("--beat-pulse", pulse.toFixed(3));
+      if (startLightsProgressEl) {
+        const pct = isGoFlash ? 100 : Math.min(100, Math.round((countdown.progress || 0) * 100));
+        startLightsProgressEl.style.width = `${pct}%`;
+      }
+    }
+
+    const key = `${show ? 1 : 0}:${isGoFlash ? 1 : 0}:${lit}:${isHold ? 1 : 0}:${result}`;
     if (isCountdown && lit > cache.lastLitCount) {
       cache.lastLitCount = lit;
       onEventSound?.(lit >= 5 ? "start_beep_final" : "start_beep");
@@ -737,6 +750,7 @@ export function createHud({
 
     startLightsHudEl.classList.toggle("hidden", !show);
     startLightsHudEl.classList.toggle("is-go", isGoFlash && result !== "bogged");
+    startLightsHudEl.classList.toggle("is-hold", isHold);
     startLightsHudEl.classList.toggle("is-perfect", isGoFlash && result === "perfect");
     startLightsHudEl.classList.toggle("is-bogged", isGoFlash && result === "bogged");
     for (let i = 0; i < startLightPods.length; i++) {
@@ -750,6 +764,8 @@ export function createHud({
             : result === "bogged"
               ? "QUEIMOU LARGADA · -ERS"
               : "GO!";
+      } else if (isHold) {
+        startLightsLabelEl.textContent = "AGORA... SEGURE!";
       } else if (lit >= 5) {
         startLightsLabelEl.textContent = "PREPARE O ERS...";
       } else {
@@ -882,7 +898,7 @@ export function createHud({
     cache.lastLitCount = 0;
     cache.lastGoPlayed = false;
     startLightsHudEl?.classList.add("hidden");
-    startLightsHudEl?.classList.remove("is-go", "is-perfect", "is-bogged");
+    startLightsHudEl?.classList.remove("is-go", "is-hold", "is-perfect", "is-bogged");
     cache.vignetteMode = "";
     cache.proxMask = -1;
     cache.minimapTimer = 0.05;

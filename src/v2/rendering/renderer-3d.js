@@ -147,17 +147,17 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   resize();
   window.addEventListener("resize", resize);
 
-  function updateStartLights(litCount, isGo) {
+  function updateStartLights(litCount, isGo, beatPulse = 0) {
     for (let i = 0; i < startLights.length; i++) {
       const mat = startLights[i];
       if (isGo) {
         mat.color.setHex(0x28e070);
         mat.emissive.setHex(0x28e070);
-        mat.emissiveIntensity = 1.8;
+        mat.emissiveIntensity = 2.6;
       } else if (i < litCount) {
         mat.color.setHex(0xe52222);
-        mat.emissive.setHex(0xe52222);
-        mat.emissiveIntensity = 2.2;
+        mat.emissive.setHex(0xff2424);
+        mat.emissiveIntensity = 1.9 + beatPulse * 1.9;
       } else {
         mat.color.setHex(0x3a1010);
         mat.emissive.setHex(0x3a1010);
@@ -210,7 +210,14 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
       );
       if (car.isPlayer) interpolatedPlayer = pose;
       const sample = sampleTrackAtS(race.track, pose.s);
-      updateFormulaCarVisual(rig, pose, sample, simTime, isCountdown, dt);
+      updateFormulaCarVisual(
+        rig,
+        pose,
+        sample,
+        simTime,
+        isCountdown,
+        countdownState.beatPulse || 0,
+      );
     }
 
     if (keySun && interpolatedPlayer) {
@@ -251,7 +258,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     if (!isFinished && !isPaused) {
       effects.update(isMenu ? [] : race.cars, dt, camRig.camera);
     }
-    updateStartLights(countdownState.litCount, countdownState.isGo);
+    updateStartLights(countdownState.litCount, countdownState.isGo, countdownState.beatPulse || 0);
     updateChaseCamera(
       camRig,
       interpolatedPlayer,

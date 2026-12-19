@@ -1,4 +1,4 @@
-import { F1_2026_RULES, RACE_DEFAULTS } from "../config/rules.js";
+import { COUNTDOWN_BEAT_SEC, F1_2026_RULES, RACE_DEFAULTS } from "../config/rules.js";
 import { createRace, stepRace } from "../simulation/race.js";
 
 /**
@@ -135,29 +135,19 @@ export function createRaceSession({
     }
 
     countdownTimer -= dt;
-    if (countdownTimer < 0.65 && controls?.boost) {
+    if (countdownTimer < COUNTDOWN_BEAT_SEC * 1.4 && controls?.boost) {
       boostHeldBeforeGo = true;
     }
 
-    // Authentic F1 5-light sequence: 1 -> 2 -> 3 -> 4 -> 5 red lights, dramatic hold, then lights out!
-    if (countdownTimer > 2.2) {
-      displayNumber = 5;
-      litCount = 1;
-    } else if (countdownTimer > 1.78) {
-      displayNumber = 4;
-      litCount = 2;
-    } else if (countdownTimer > 1.36) {
-      displayNumber = 3;
-      litCount = 3;
-    } else if (countdownTimer > 0.94) {
-      displayNumber = 2;
-      litCount = 4;
-    } else if (countdownTimer > 0) {
-      displayNumber = 1;
-      litCount = 5;
+    // Exact 144 BPM beat-locked sequence: 1 light per beat (0..4), beat 5 = tension hold, beat 6 = DROP / GO!
+    const elapsed = Math.max(0, RACE_DEFAULTS.countdownDuration - countdownTimer);
+    const beatIndex = Math.floor(elapsed / COUNTDOWN_BEAT_SEC);
+    if (countdownTimer > 0) {
+      litCount = Math.min(5, beatIndex + 1);
+      displayNumber = Math.max(1, 5 - Math.min(4, beatIndex));
     } else {
       litCount = 0;
-      goFlashTimer = 0.95;
+      goFlashTimer = COUNTDOWN_BEAT_SEC * 2.2;
       launchWindowElapsed = 0;
       setPhase("racing");
     }
@@ -283,14 +273,32 @@ export function createRaceSession({
     getTrack: () => track,
     getTeamId: () => teamId,
     getLastSaveResult: () => lastSaveResult,
-    getCountdownView: () => ({
-      phase,
-      litCount,
-      displayNumber,
-      isGo: phase === "racing" && goFlashTimer > 0,
-      goFlashTimer,
-      launchResult,
-      launchBannerTimer,
-    }),
+    getCountdownView: () => {
+      const elapsed =
+        phase === "countdown" ? Math.max(0, RACE_DEFAULTS.countdownDuration - countdownTimer) : 0;
+      const rawBeat = elapsed / COUNTDOWN_BEAT_SEC;
+      const beatIndex = phase === "countdown" ? Math.min(5, Math.floor(rawBeat)) : 0;
+      const beatPhase = phase === "countdown" ? rawBeat - Math.floor(rawBeat) : 0;
+      const beatPulse = phase === "countdown" ? Math.pow(1 - beatPhase, 2.6) : 0;
+      const progress =
+        phase === "countdown"
+          ? Math.min(1, elapsed / RACE_DEFAULTS.countdownDuration)
+          : phase === "racing"
+            ? 1
+            : 0;
+      return {
+        phase,
+        litCount,
+        displayNumber,
+        isGo: phase === "racing" && goFlashTimer > 0,
+        goFlashTimer,
+        launchResult,
+        launchBannerTimer,
+        beatIndex,
+        beatPhase,
+        beatPulse,
+        progress,
+      };
+    },
   };
 }

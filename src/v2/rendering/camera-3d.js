@@ -240,36 +240,39 @@ export function updateChaseCamera(
 
   if (phase === "countdown" && camRig.mode !== "hood") {
     const litRatio = clamp((countdownState?.litCount || 0) / 5, 0, 1);
-    const sweepEase = Math.pow(1 - litRatio, 1.45);
-    const sideSwing = sweepEase * 2.6;
-    const tensionDist = 6.75 + sweepEase * 2.65;
-    const tensionHeight = 1.88 - litRatio * 0.16;
+    const beatPulse = clamp(countdownState?.beatPulse || 0, 0, 1);
+    const progress = clamp(countdownState?.progress ?? litRatio, 0, 1);
+    // 3-act beat-synced sweep: wide heroic P6 flank -> crossing dolly-in -> tight tension hold!
+    const sweepEase = Math.pow(1 - progress, 1.35);
+    const sideSwing = sweepEase * 3.1 - (progress > 0.7 ? (progress - 0.7) * 0.45 : 0);
+    const tensionDist = 6.2 + sweepEase * 3.15 - beatPulse * 0.16;
+    const tensionHeight = 1.92 - progress * 0.24 + beatPulse * 0.03;
     camRig.smoothCamYaw =
       camRig.smoothCamYaw +
-      wrapAngle(playerCar.yaw - camRig.smoothCamYaw) * (1 - Math.exp(-7 * dt));
+      wrapAngle(playerCar.yaw - camRig.smoothCamYaw) * (1 - Math.exp(-7.5 * dt));
     camRig.smoothLookYaw =
       camRig.smoothLookYaw +
-      wrapAngle(playerCar.yaw - camRig.smoothLookYaw) * (1 - Math.exp(-7 * dt));
-    camRig.smoothDist += (tensionDist - camRig.smoothDist) * (1 - Math.exp(-5.0 * dt));
-    camRig.smoothHeight += (tensionHeight - camRig.smoothHeight) * (1 - Math.exp(-5.0 * dt));
+      wrapAngle(playerCar.yaw - camRig.smoothLookYaw) * (1 - Math.exp(-7.5 * dt));
+    camRig.smoothDist += (tensionDist - camRig.smoothDist) * (1 - Math.exp(-6.0 * dt));
+    camRig.smoothHeight += (tensionHeight - camRig.smoothHeight) * (1 - Math.exp(-6.0 * dt));
     const sy = Math.sin(camRig.smoothCamYaw);
     const cz = -Math.cos(camRig.smoothCamYaw);
     camRightX = Math.cos(camRig.smoothCamYaw);
     camRightZ = Math.sin(camRig.smoothCamYaw);
-    const revBuzz = 0.005 + litRatio * 0.018;
+    const revBuzz = 0.005 + litRatio * 0.015 + beatPulse * 0.012;
     targetPos.set(
       playerCar.x -
         sy * camRig.smoothDist +
-        camRightX * (sideSwing + Math.sin(elapsedTime * 46) * revBuzz),
-      playerCar.y + camRig.smoothHeight + Math.cos(elapsedTime * 54) * revBuzz,
+        camRightX * (sideSwing + Math.sin(elapsedTime * 52) * revBuzz),
+      playerCar.y + camRig.smoothHeight + Math.cos(elapsedTime * 58) * revBuzz,
       playerCar.z -
         cz * camRig.smoothDist +
-        camRightZ * (sideSwing + Math.sin(elapsedTime * 46) * revBuzz),
+        camRightZ * (sideSwing + Math.sin(elapsedTime * 52) * revBuzz),
     );
     targetLookAt.set(
-      playerCar.x + sy * 20 - camRightX * sweepEase * 0.9,
-      playerCar.y + 3.2 - litRatio * 0.85,
-      playerCar.z + cz * 20 - camRightZ * sweepEase * 0.9,
+      playerCar.x + sy * 22 - camRightX * sweepEase * 1.1,
+      playerCar.y + 3.05 - progress * 0.85,
+      playerCar.z + cz * 22 - camRightZ * sweepEase * 1.1,
     );
   } else if (camRig.mode === "hood") {
     const hoodDip = camRig.currentPitchDip * 0.32;
@@ -376,7 +379,10 @@ export function updateChaseCamera(
 
   // Responsive FOV: dynamic speed/event punches (portraitFovBoost computed above)
   const litZoom =
-    phase === "countdown" ? -clamp((countdownState?.litCount || 0) / 5, 0, 1) * 4.5 : 0;
+    phase === "countdown"
+      ? -clamp((countdownState?.litCount || 0) / 5, 0, 1) * 5.2 +
+        clamp(countdownState?.beatPulse || 0, 0, 1) * 2.2
+      : 0;
   const apexEnv =
     (playerCar.apexXFlashTimer || 0) > 0
       ? Math.sin(clamp((playerCar.apexXFlashTimer || 0) / 0.9, 0, 1) * Math.PI)

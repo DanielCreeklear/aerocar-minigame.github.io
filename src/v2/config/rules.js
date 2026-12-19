@@ -40,11 +40,15 @@ export const F1_2026_RULES = {
   slipstreamGainFactor: 0.8,
 };
 
+export const COUNTDOWN_BPM = 144;
+export const COUNTDOWN_BEAT_SEC = 60 / COUNTDOWN_BPM;
+
 export const RACE_DEFAULTS = {
   trackId: "aurora-prototype",
   teamId: "apex",
   rivalCount: 5,
   totalLaps: 3,
   seed: 42,
-  countdownDuration: 2.65,
+  /** 5 lights (beats 0..4) + 1 tension hold beat (beat 5) -> lights out on beat 6 (bar drop). */
+  countdownDuration: COUNTDOWN_BEAT_SEC * 6,
 };
