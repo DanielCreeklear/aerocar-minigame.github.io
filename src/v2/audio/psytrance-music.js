@@ -13,7 +13,7 @@ const TRIPLET_SEC = BEAT_SEC / 3; // ~0.1389s (Vini Vici galloping triplet!)
 const DOTTED_EIGHTH_SEC = SIXTEENTH_SEC * 3; // ~0.3125s
 const LOOKAHEAD_MS = 22;
 const SCHEDULE_AHEAD_SEC = 0.14;
-const MUSIC_BASE_GAIN = 0.45;
+const MUSIC_BASE_GAIN = 0.78;
 
 function mtof(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -401,15 +401,15 @@ export function createPsytranceMusic({
     softClipCurve = createWaveshaperCurve(1.45);
 
     compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -11;
-    compressor.knee.value = 9;
-    compressor.ratio.value = 4;
-    compressor.attack.value = 0.004;
-    compressor.release.value = 0.12;
+    compressor.threshold.value = -7;
+    compressor.knee.value = 10;
+    compressor.ratio.value = 3;
+    compressor.attack.value = 0.006;
+    compressor.release.value = 0.13;
     compressor.connect(ctx.destination);
 
     outputGain = ctx.createGain();
-    outputGain.gain.value = enabled && !muted ? MUSIC_BASE_GAIN * 0.62 : 0;
+    outputGain.gain.value = enabled && !muted ? MUSIC_BASE_GAIN * 0.82 : 0;
     outputGain.connect(compressor);
 
     // Master filter stays bright & musical (menu is clear, NOT muffled!)
@@ -725,7 +725,7 @@ export function createPsytranceMusic({
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.15 * velocity, t + 0.004);
+    g.gain.linearRampToValueAtTime(0.2 * velocity, t + 0.004);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
 
     const p = createPanner(pan);
@@ -768,7 +768,7 @@ export function createPsytranceMusic({
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime((accent ? 0.13 : 0.095) * (0.85 + energy * 0.2), t + 0.005);
+    env.gain.linearRampToValueAtTime((accent ? 0.175 : 0.13) * (0.88 + energy * 0.18), t + 0.005);
     env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
 
     lp.connect(env);
@@ -1192,24 +1192,24 @@ export function createPsytranceMusic({
 
     if (mode === "menu") {
       // Clear, bright, exciting start screen music (NOT muffled underwater!)
-      gain = MUSIC_BASE_GAIN * 0.68;
-      cutoff = 7200;
+      gain = MUSIC_BASE_GAIN * 0.82;
+      cutoff = 8500;
       q = 0.75;
     } else if (mode === "countdown") {
-      gain = MUSIC_BASE_GAIN * 0.82;
-      cutoff = 5200 + Math.sin(now * 2.0) * 1400;
+      gain = MUSIC_BASE_GAIN * 0.92;
+      cutoff = 6000 + Math.sin(now * 2.0) * 1400;
       q = 1.2;
     } else if (mode === "paused") {
-      gain = MUSIC_BASE_GAIN * 0.34;
-      cutoff = 1100;
-      q = 0.9;
+      gain = MUSIC_BASE_GAIN * 0.42;
+      cutoff = 1300;
+      q = 0.85;
     } else if (mode === "finished") {
-      gain = MUSIC_BASE_GAIN * 0.62;
-      cutoff = 5200;
+      gain = MUSIC_BASE_GAIN * 0.78;
+      cutoff = 6400;
       q = 0.8;
     } else {
-      gain = MUSIC_BASE_GAIN * (0.86 + lastEnergy * 0.14 + lastBoost * 0.1);
-      cutoff = 8500 + lastEnergy * 7000 + lastBoost * 4000;
+      gain = MUSIC_BASE_GAIN * (0.95 + lastEnergy * 0.13 + lastBoost * 0.1);
+      cutoff = 9200 + lastEnergy * 7000 + lastBoost * 3800;
       q = 0.7 + lastBoost * 0.6;
     }
 
