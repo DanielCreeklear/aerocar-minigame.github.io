@@ -237,25 +237,32 @@ export function updateChaseCamera(
   const farYawDiff = wrapAngle(farYaw - inertiaYaw);
   const cornerCurv =
     Math.abs(currSample.curvature || 0) * 0.55 + Math.abs(aheadSample.curvature || 0) * 0.45;
-  const cornerLoad = clamp((cornerCurv - 0.0025) / 0.015, 0, 1) * clamp(speedRatio * 1.15, 0, 1);
+  const cornerLoad = clamp((cornerCurv - 0.0038) / 0.016, 0, 1) * clamp(speedRatio * 1.1, 0, 1);
+  // Calm camera yaw & lateral drift at high speed so fast sweepers stay rock-steady and readable
+  const highSpeedCalm = 1 - clamp((speedRatio - 0.55) / 0.55, 0, 0.52);
   const steerSigned = clamp(playerCar.steerAngle || playerCar.steerInput || 0, -1, 1);
-  const slipSigned = clamp(playerCar.slipAngle || 0, -0.45, 0.45);
+  const slipSigned = clamp(playerCar.slipAngle || 0, -0.4, 0.4);
   const driftIntensity =
-    clamp((Math.abs(slipSigned) - 0.06) / 0.22, 0, 1) * clamp(speedRatio * 1.2, 0, 1);
+    clamp((Math.abs(slipSigned) - 0.07) / 0.24, 0, 1) * clamp(speedRatio * 1.15, 0, 1);
   const cornerSign =
-    Math.abs(yawDiff) > 0.02
+    Math.abs(yawDiff) > 0.025
       ? Math.sign(yawDiff)
-      : Math.abs(currSample.curvature || 0) > 0.002
+      : Math.abs(currSample.curvature || 0) > 0.0025
         ? Math.sign(currSample.curvature)
         : Math.sign(steerSigned);
 
   camRig.smoothCornerLoad =
     (camRig.smoothCornerLoad ?? 0) +
-    (cornerLoad - (camRig.smoothCornerLoad ?? 0)) * (1 - Math.exp(-5.5 * dt));
+    (cornerLoad - (camRig.smoothCornerLoad ?? 0)) * (1 - Math.exp(-4.2 * dt));
 
-  // RRT4-style apex anticipation: lead camera gaze strongly into corners & exit line
-  const apexLook = clamp(yawDiff * 0.42 + farYawDiff * 0.18 + steerSigned * 0.09, -0.44, 0.44);
-  const targetCamYaw = inertiaYaw + clamp(yawDiff * 0.28 + farYawDiff * 0.1, -0.28, 0.28);
+  // Restrained apex anticipation — feels alive without pulling aim off the car in fast curves
+  const apexLook = clamp(
+    (yawDiff * 0.22 + farYawDiff * 0.08 + steerSigned * 0.045) * highSpeedCalm,
+    -0.2,
+    0.2,
+  );
+  const targetCamYaw =
+    inertiaYaw + clamp((yawDiff * 0.14 + farYawDiff * 0.05) * highSpeedCalm, -0.14, 0.14);
   const targetLookYaw = playerCar.yaw + apexLook;
 
   const desiredDip = playerCar.isBraking ? -0.26 : playerCar.isBoosting ? 0.11 : 0;
@@ -285,16 +292,16 @@ export function updateChaseCamera(
   // Reset beat cut tracker once race starts so rematch replays the full 6-shot sequence
   if (phase === "racing") camRig.lastCutBeat = -1;
 
-  // Dynamic G-force & drift outer swing: shows car angled into the apex with full corner exit ahead
-  const swingSpeedScale = clamp(speedRatio * 1.45, 0, 1);
-  const outerSwing = -cornerSign * camRig.smoothCornerLoad * 0.92;
+  // Subtle lateral slide keeps the car anchored in view while still hinting at tail slip
+  const swingSpeedScale = clamp(speedRatio * 1.35, 0, 1) * highSpeedCalm;
+  const outerSwing = -cornerSign * camRig.smoothCornerLoad * 0.26;
   const targetLatOffset =
     clamp(
-      slipSigned * -2.25 + (playerCar.roll || 0) * 1.55 + outerSwing - steerSigned * 0.28,
-      -1.28,
-      1.28,
+      slipSigned * -0.9 + (playerCar.roll || 0) * 0.65 + outerSwing - steerSigned * 0.12,
+      -0.46,
+      0.46,
     ) * swingSpeedScale;
-  camRig.smoothLatOffset += (targetLatOffset - camRig.smoothLatOffset) * (1 - Math.exp(-6.2 * dt));
+  camRig.smoothLatOffset += (targetLatOffset - camRig.smoothLatOffset) * (1 - Math.exp(-6.5 * dt));
 
   const shiftKickDist =
     camRig.shiftKickTimer > 0
@@ -434,7 +441,8 @@ export function updateChaseCamera(
     return;
   } else if (camRig.mode === "hood") {
     const hoodDip = camRig.currentPitchDip * 0.32;
-    const hoodLookYaw = playerCar.yaw + clamp(yawDiff * 0.3 + steerSigned * 0.08, -0.28, 0.28);
+    const hoodLookYaw =
+      playerCar.yaw + clamp((yawDiff * 0.16 + steerSigned * 0.04) * highSpeedCalm, -0.15, 0.15);
     const hlx = Math.sin(hoodLookYaw);
     const hlz = -Math.cos(hoodLookYaw);
     targetPos.set(
@@ -454,8 +462,8 @@ export function updateChaseCamera(
       (playerCar.apexXFlashTimer || 0) > 0
         ? Math.sin(clamp((playerCar.apexXFlashTimer || 0) / 0.9, 0, 1) * Math.PI) * 0.55
         : 0;
-    // Slight close-in squeeze under corner G-load, then breathing pullback when drifting hard
-    const cornerDistDelta = -camRig.smoothCornerLoad * 0.42 + driftIntensity * 0.34;
+    // Gentle corner focus squeeze (never crowds high-speed bends)
+    const cornerDistDelta = -camRig.smoothCornerLoad * 0.18 + driftIntensity * 0.16;
     const goalDist =
       5.45 +
       portraitPullBack +
@@ -473,16 +481,16 @@ export function updateChaseCamera(
       2.08 +
       portraitHeightBoost -
       speedRush * 0.48 -
-      camRig.smoothCornerLoad * 0.14 -
+      camRig.smoothCornerLoad * 0.06 -
       (inTunnel ? 0.22 : 0) +
       camRig.currentPitchDip;
 
     camRig.smoothCamYaw +=
-      wrapAngle(targetCamYaw - camRig.smoothCamYaw) * (1 - Math.exp(-8.2 * dt));
+      wrapAngle(targetCamYaw - camRig.smoothCamYaw) * (1 - Math.exp(-9.2 * dt));
     camRig.smoothLookYaw +=
-      wrapAngle(targetLookYaw - camRig.smoothLookYaw) * (1 - Math.exp(-11.0 * dt));
-    camRig.smoothDist += (goalDist - camRig.smoothDist) * (1 - Math.exp(-8.0 * dt));
-    camRig.smoothHeight += (goalHeight - camRig.smoothHeight) * (1 - Math.exp(-8.0 * dt));
+      wrapAngle(targetLookYaw - camRig.smoothLookYaw) * (1 - Math.exp(-11.8 * dt));
+    camRig.smoothDist += (goalDist - camRig.smoothDist) * (1 - Math.exp(-8.5 * dt));
+    camRig.smoothHeight += (goalHeight - camRig.smoothHeight) * (1 - Math.exp(-8.5 * dt));
 
     const cx = Math.sin(camRig.smoothCamYaw);
     const cz = -Math.cos(camRig.smoothCamYaw);
@@ -496,8 +504,7 @@ export function updateChaseCamera(
       playerCar.y + camRig.smoothHeight,
       playerCar.z - cz * camRig.smoothDist + camRightZ * camRig.smoothLatOffset,
     );
-    // Look farther around the apex during corners so the exit opens right across the horizon
-    const lookDist = 15 + speedRush * 4 + camRig.smoothCornerLoad * 5.5;
+    const lookDist = 15 + speedRush * 4 + camRig.smoothCornerLoad * 2.2;
     targetLookAt.set(
       playerCar.x + lx * lookDist,
       playerCar.y + 0.9 - speedRush * 0.12 - (playerCar.isBraking ? 0.1 : 0),
@@ -550,16 +557,17 @@ export function updateChaseCamera(
   camera.position.y += kerbShakeY + boostShakeY + hitBounceY;
   camera.lookAt(camRig.currentLookAt);
 
-  // Expressive G-force banking roll leaning into corners & drifts (smooth, never nauseating)
-  const maxRoll = camRig.mode === "hood" ? 0.058 : 0.088;
+  // Silky horizon-tilt banking roll carries the corner sensation without dragging the car off-center
+  const maxRoll = camRig.mode === "hood" ? 0.052 : 0.072;
   const gForceRoll =
-    playerCar.roll * 0.36 +
-    cornerSign * camRig.smoothCornerLoad * 0.028 +
-    slipSigned * -0.095 +
-    (playerCar.hitRollImpulse || 0) * 0.9 +
+    cornerSign * camRig.smoothCornerLoad * 0.036 +
+    steerSigned * 0.024 +
+    playerCar.roll * 0.22 +
+    slipSigned * -0.045 +
+    (playerCar.hitRollImpulse || 0) * 0.85 +
     nmEnv * 0.014;
   const targetRoll = clamp(gForceRoll, -maxRoll, maxRoll);
-  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-7.5 * dt));
+  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-6.8 * dt));
   camera.rotateZ(camRig.currentRoll);
 
   // Responsive FOV: dynamic speed/event punches (portraitFovBoost computed above)
@@ -581,7 +589,7 @@ export function updateChaseCamera(
   const overtakeFov =
     camRig.overtakeKickTimer > 0 ? Math.sin((camRig.overtakeKickTimer / 0.34) * Math.PI) * 3.2 : 0;
   const brakeFov = playerCar.isBraking ? -4.2 : 0;
-  const cornerFov = -camRig.smoothCornerLoad * 3.4 + driftIntensity * 3.1;
+  const cornerFov = -camRig.smoothCornerLoad * 1.5 + driftIntensity * 1.6;
   const tunnelFov = inTunnel ? 4.8 : 0;
   const nmFov = nmEnv * 2.6;
   const impactFov = hitIntensity > 0 ? -hitIntensity * 5.6 : 0;
