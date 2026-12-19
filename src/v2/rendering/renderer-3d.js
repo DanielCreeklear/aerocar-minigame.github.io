@@ -256,6 +256,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
       race.elapsedTime,
       countdownState.phase,
       showcaseRect,
+      countdownState,
     );
     renderer.render(scene, camRig.camera);
   }

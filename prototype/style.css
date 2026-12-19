@@ -46,11 +46,22 @@ body {
 }
 
 .grip-vignette {
-  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  box-shadow: inset 0 0 0 3px rgba(229, 34, 34, 0.78);
+  transition: opacity 0.1s ease-out;
 }
 
 .grip-vignette.active {
-  display: none;
+  opacity: 1;
+}
+
+.grip-vignette.flash-gold {
+  opacity: 1;
+  box-shadow: inset 0 0 0 3px rgba(255, 184, 8, 0.8);
 }
 
 .speed-lines {

@@ -142,6 +142,7 @@ export function createHud({
     tvColor: "",
     tvKey: "",
     vignette: null,
+    vignetteMode: "",
     speedLines: null,
     railBrake: null,
     railErs: null,
@@ -239,12 +240,8 @@ export function createHud({
     const nextTag = car.isHarvesting
       ? "ERS REGEN"
       : car.isBoosting
-        ? car.overtakeReady
-          ? "OVERTAKE!"
-          : "ERS BOOST"
-        : car.overtakeReady
-          ? `OVERTAKE · ${pct}%`
-          : `ERS ${pct}%`;
+        ? "ERS BOOST"
+        : `ERS ${pct}%`;
     setText(ersTagEl, "ersTag", nextTag);
   }
 
@@ -572,10 +569,12 @@ export function createHud({
     }
 
     const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
-    const showVignette = offTrack || hitActive;
-    if (cache.vignette !== showVignette) {
-      cache.vignette = showVignette;
-      gripVignetteEl.classList.toggle("active", showVignette);
+    const goldFlash = (p.apexXFlashTimer || 0) > 0.65 || (p.nearMissTimer || 0) > 0.3;
+    const nextVignetteMode = offTrack || hitActive ? "red" : goldFlash ? "gold" : "";
+    if (cache.vignetteMode !== nextVignetteMode) {
+      cache.vignetteMode = nextVignetteMode;
+      gripVignetteEl?.classList.toggle("active", nextVignetteMode === "red");
+      gripVignetteEl?.classList.toggle("flash-gold", nextVignetteMode === "gold");
     }
     const showSpeedLines = p.isBoosting || kmh > 265;
     if (cache.speedLines !== showSpeedLines) {
@@ -676,6 +675,7 @@ export function createHud({
     cache.bestEmpty = null;
     cache.railBrake = null;
     cache.railErs = null;
+    cache.vignetteMode = "";
     cache.minimapTimer = 0.05;
     splitEl?.classList.remove("visible", "purple", "green", "yellow");
     tvTabEl?.classList.remove("visible");
@@ -683,6 +683,7 @@ export function createHud({
     bestEl?.classList.add("is-empty");
     touchRailBrakeEl?.classList.remove("active");
     touchRailErsEl?.classList.remove("active");
+    gripVignetteEl?.classList.remove("active", "flash-gold");
     for (const pip of secPipEls) pip?.classList.remove("purple", "green", "yellow");
     callouts.reset();
   }

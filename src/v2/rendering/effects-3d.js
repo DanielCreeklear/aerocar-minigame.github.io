@@ -253,14 +253,35 @@ export function createEffects3D(scene) {
   );
 
   const skids = createPersistentSkidPool(scene);
+  const lastGearByCar = new Map();
 
   function emitFromCars(cars) {
     for (const car of cars) {
       if (car.speed < 6) continue;
+      const prevGear = lastGearByCar.get(car.id) ?? car.gear;
+      lastGearByCar.set(car.id, car.gear);
       const fwdX = Math.sin(car.yaw);
       const fwdZ = -Math.cos(car.yaw);
       const rightX = Math.cos(car.yaw);
       const rightZ = Math.sin(car.yaw);
+
+      // Downshift exhaust backfire pop while braking hard
+      if (car.gear < prevGear && car.isBraking && car.speed > 18) {
+        const popCount = car.isPlayer ? 4 : 2;
+        for (let f = 0; f < popCount; f++) {
+          sparks.spawn(
+            car.x - fwdX * 2.18 + (Math.random() - 0.5) * 0.14,
+            car.y + 0.36 + (Math.random() - 0.5) * 0.06,
+            car.z - fwdZ * 2.18 + (Math.random() - 0.5) * 0.14,
+            -fwdX * (10 + Math.random() * 6) + (Math.random() - 0.5) * 2.2,
+            0.3 + (Math.random() - 0.5) * 1.1,
+            -fwdZ * (10 + Math.random() * 6) + (Math.random() - 0.5) * 2.2,
+            f % 2 === 0 ? 0xff9b26 : 0xfff4c2,
+            car.isPlayer ? 1.05 : 0.78,
+            0.14,
+          );
+        }
+      }
 
       if (car.surfaceType === "runoff") {
         for (const side of [-0.9, 0.9]) {
@@ -388,8 +409,9 @@ export function createEffects3D(scene) {
         }
       }
 
-      if (car.isPlayer && (car.speed > 62 || car.isBoosting)) {
-        const streakCount = car.isBoosting ? 2 : 1;
+      const burstEvent = (car.apexXFlashTimer || 0) > 0.65 || (car.nearMissTimer || 0) > 0.35;
+      if (car.isPlayer && (car.speed > 62 || car.isBoosting || burstEvent)) {
+        const streakCount = burstEvent ? 3 : car.isBoosting ? 2 : 1;
         for (let i = 0; i < streakCount; i++) {
           const lat = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 3.8);
           const elev = 0.6 + Math.random() * 2.4;
@@ -400,8 +422,8 @@ export function createEffects3D(scene) {
             -fwdX * 28,
             0,
             -fwdZ * 28,
-            car.isBoosting ? 0xffcf70 : 0xdbeeff,
-            car.isBoosting ? 1.25 : 0.9,
+            burstEvent || car.isBoosting ? 0xffcf70 : 0xdbeeff,
+            burstEvent ? 1.45 : car.isBoosting ? 1.25 : 0.9,
             0.18,
             car.yaw,
           );
