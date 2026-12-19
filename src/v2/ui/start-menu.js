@@ -502,7 +502,13 @@ export function createStartMenu({
     const touchMode = currentSettings.touchControls || "auto";
     const steeringMode = currentSettings.steeringMode || "tilt";
     const tiltSensitivity = currentSettings.tiltSensitivity || "medium";
-    const isEasy = (currentSettings.difficulty || "easy") === "easy";
+    const diffMode = currentSettings.difficulty || "easy";
+    const diffLabel =
+      diffMode === "pro"
+        ? t("settings.diff.pro")
+        : diffMode === "guided"
+          ? t("settings.diff.guided")
+          : t("settings.diff.easy");
     const activeTrackDef = trackList.find((item) => item.id === activeTrackId) ?? trackList[0];
 
     const split = makeEl("div", "cfg-grid");
@@ -531,8 +537,8 @@ export function createStartMenu({
       buildHardwareOptionRow({
         id: "sub-toggle-difficulty",
         label: t("settings.difficulty"),
-        value: isEasy ? t("settings.diff.easy") : t("settings.diff.pro"),
-        isAccent: !isEasy,
+        value: diffLabel,
+        isAccent: diffMode === "pro",
       }),
       buildHardwareOptionRow({
         id: "sub-toggle-touch",

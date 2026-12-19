@@ -49,7 +49,8 @@ export function buildResultCardData({
     teamNumber: String(team.number).padStart(2, "0"),
     teamName: team.name.toUpperCase(),
     teamColor: hexToCss(team.primary),
-    playerName: safeName || `#${team.number} ${team.name.toUpperCase()}`,
+    hasCustomName: Boolean(safeName),
+    playerName: safeName || team.name.toUpperCase(),
     positionBadge: isTimeTrial
       ? weeklyRank
         ? `P${weeklyRank}`
@@ -244,7 +245,10 @@ export function drawResultCard(ctx, data, track) {
 
   ctx.fillStyle = "#ffb808";
   ctx.font = '700 32px "IBM Plex Mono", ui-monospace, monospace';
-  ctx.fillText(`#${data.teamNumber} ${data.teamName}`, 68, 994);
+  const teamSub = data.hasCustomName
+    ? `#${data.teamNumber} ${data.teamName}`
+    : `#${data.teamNumber} · ${data.modeLabel}`;
+  ctx.fillText(teamSub, 68, 994);
 
   // Right-side rank / verified stamp (pure typography, zero pill)
   ctx.textAlign = "right";

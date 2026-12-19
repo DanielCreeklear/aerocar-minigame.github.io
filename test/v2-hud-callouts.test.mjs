@@ -79,12 +79,18 @@ test("brake warning appears only inside the stopping-distance window", () => {
   assert.equal(distantCurve, null);
 });
 
-test("easy-mode brake warning appears when the automatic assist starts", () => {
-  const sample = { curvature: 0.018, distance: 80 };
+test("easy-mode brake warning appears only inside the tighter assist window", () => {
+  const sample = { curvature: 0.018, distance: 59 };
   const assistWarning = getBrakeWarning([sample], 70, "Z", EASY_BRAKE_ASSIST_MARGIN);
   assert.ok(assistWarning);
-  assert.ok(assistWarning.brakingMargin > 8);
+  assert.ok(
+    assistWarning.brakingMargin > 8 && assistWarning.brakingMargin <= EASY_BRAKE_ASSIST_MARGIN,
+  );
   assert.equal(getBrakeWarning([sample], 70, "Z", 8), null);
+  assert.equal(
+    getBrakeWarning([{ ...sample, distance: 80 }], 70, "Z", EASY_BRAKE_ASSIST_MARGIN),
+    null,
+  );
 });
 
 test("easy corner assist brakes only when needed and preserves manual braking", () => {
@@ -96,4 +102,27 @@ test("easy corner assist brakes only when needed and preserves manual braking", 
     aeroMode: "Z",
   });
   assert.equal(applyCornerBrakeAssist({ ...controls, brake: 1 }, true).brake, 1);
+});
+
+test("proportional assist scales brake with speed excess and respects guided and pro modes", () => {
+  const controls = { steering: 0.1, brake: 0, boost: false, aeroMode: "X" };
+  const gentleWarning = { speedExcess: 4, brakingMargin: 5, curvature: 0.015, distance: 40 };
+  const hardWarning = { speedExcess: 15, brakingMargin: -3, curvature: 0.02, distance: 35 };
+
+  const gentleEasy = applyCornerBrakeAssist(controls, gentleWarning, "easy");
+  const hardEasy = applyCornerBrakeAssist(controls, hardWarning, "easy");
+  assert.ok(
+    gentleEasy.brake > 0.1 && gentleEasy.brake < 0.4,
+    `expected gentle brake, got ${gentleEasy.brake}`,
+  );
+  assert.ok(hardEasy.brake > gentleEasy.brake + 0.3, `expected stronger brake for higher excess`);
+  assert.equal(gentleEasy.aeroMode, "Z");
+
+  // Guided switches to Mode Z for stability but never hijacks the brake pedal
+  const guided = applyCornerBrakeAssist(controls, hardWarning, "guided");
+  assert.equal(guided.brake, 0);
+  assert.equal(guided.aeroMode, "Z");
+
+  // Pro leaves everything 100% manual
+  assert.deepEqual(applyCornerBrakeAssist(controls, hardWarning, "pro"), controls);
 });

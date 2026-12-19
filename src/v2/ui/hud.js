@@ -20,9 +20,9 @@ function pad2(n) {
   return String(n).padStart(2, "0");
 }
 
-function renderBrakeWarning(el, direction) {
+function renderBrakeWarning(el, direction, isGuided = false) {
   const label = document.createElement("span");
-  label.textContent = "AUTO-FREIO";
+  label.textContent = isGuided ? "FREIE!" : "AUTO-FREIO";
 
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   arrow.setAttribute("class", "curve-arrow");
@@ -86,6 +86,7 @@ export function createHud({
   const aeroBtnEl = document.getElementById("btn-aero");
   const aeroBtnModeEl = document.getElementById("btn-aero-mode");
   const aeroBtnSubEl = document.getElementById("btn-aero-sub");
+  const aeroOnboardTipEl = document.getElementById("aero-onboard-tip");
   const touchRailBrakeEl = document.getElementById("touch-rail-brake");
   const touchRailErsEl = document.getElementById("touch-rail-ers");
   const tiltGaugeFillEl = document.getElementById("tilt-gauge-fill");
@@ -134,6 +135,7 @@ export function createHud({
     gear: "",
     ersTag: "",
     aero: "",
+    aeroHint: "",
     sector: "",
     perf: "",
     debugVisible: null,
@@ -158,7 +160,15 @@ export function createHud({
   }
 
   let showingResults = false;
-  let difficulty = initialDifficulty === "pro" ? "pro" : "easy";
+  let difficulty =
+    initialDifficulty === "pro" || initialDifficulty === "guided" ? initialDifficulty : "easy";
+  let onboardTipTimer = 0;
+  let onboardTipDone = false;
+  try {
+    onboardTipDone = Boolean(globalThis.localStorage?.getItem("apex_v2_aero_tip_seen"));
+  } catch {
+    onboardTipDone = false;
+  }
   let lastRank = null;
   let lastGear = 1;
   let lastLapAnnounced = 0;
@@ -408,14 +418,19 @@ export function createHud({
 
   function updateCurveIndicator(race, p, dt) {
     if (!curveWarnEl) return;
-    if (difficulty !== "easy") {
+    if (difficulty === "pro") {
       curveHoldTimer = 0;
       curveShownFor = 0;
       curveWarnEl.classList.remove("visible", "medium", "hard");
       return;
     }
     const samples = getUpcomingCurveSamples(race.track, p.s);
-    const warning = getBrakeWarning(samples, p.speed, p.aeroMode, EASY_BRAKE_ASSIST_MARGIN);
+    const warning = getBrakeWarning(
+      samples,
+      p.speed,
+      p.aeroMode,
+      difficulty === "guided" ? 9 : EASY_BRAKE_ASSIST_MARGIN,
+    );
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
     const detected = warning !== null;
     const visible = curveShownFor > 0;
@@ -445,8 +460,10 @@ export function createHud({
     } else {
       curveShownFor = 0;
     }
-    if (lastCurveLabel && curveWarnEl.dataset.direction !== lastCurveLabel) {
-      renderBrakeWarning(curveWarnEl, lastCurveLabel);
+    const warnKey = `${lastCurveLabel}:${difficulty}`;
+    if (lastCurveLabel && curveWarnEl.dataset.direction !== warnKey) {
+      renderBrakeWarning(curveWarnEl, lastCurveLabel, difficulty === "guided");
+      curveWarnEl.dataset.direction = warnKey;
     }
     curveWarnEl.classList.toggle("visible", showCurve);
     curveWarnEl.classList.toggle("medium", lastCurveSeverity === "medium");
@@ -455,7 +472,7 @@ export function createHud({
 
   function updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown = null) {
     const isModeX = p.aeroMode === "X";
-    const nextAero = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
+    const nextAero = isModeX ? "X · RETA (+VEL)" : "Z · CURVA (+GRIP)";
     if (cache.aero !== nextAero) {
       cache.aero = nextAero;
       aeroEl.textContent = nextAero;
@@ -464,11 +481,54 @@ export function createHud({
       if (aeroBtnEl) {
         if (aeroBtnModeEl && aeroBtnSubEl) {
           aeroBtnModeEl.textContent = p.aeroMode;
-          aeroBtnSubEl.textContent = isModeX ? "LOW DRAG" : "DOWNFORCE";
+          aeroBtnSubEl.textContent = isModeX ? "RETA" : "CURVA";
         } else {
           aeroBtnEl.textContent = `AERO ${p.aeroMode}`;
         }
         aeroBtnEl.classList.toggle("mode-x", isModeX);
+      }
+    }
+
+    // Contextual aero hint so new players immediately grasp X (straight) vs Z (corner)
+    let nextAeroHint = "";
+    if (countdown?.phase === "racing" && p.speed > 32) {
+      const upcoming = getUpcomingCurveSamples(race.track, p.s);
+      let maxCurv = 0;
+      for (const s of upcoming) {
+        if (s.distance <= 86) maxCurv = Math.max(maxCurv, Math.abs(s.curvature || 0));
+      }
+      if (!isModeX && maxCurv < 0.0036 && Math.abs(p.steerInput || 0) < 0.25 && !p.isBraking) {
+        nextAeroHint = "to-x";
+      } else if (isModeX && maxCurv > 0.0082) {
+        nextAeroHint = "to-z";
+      }
+    }
+    if (cache.aeroHint !== nextAeroHint) {
+      cache.aeroHint = nextAeroHint;
+      const toX = nextAeroHint === "to-x";
+      const toZ = nextAeroHint === "to-z";
+      aeroPanelEl?.classList.toggle("hint-to-x", toX);
+      aeroPanelEl?.classList.toggle("hint-to-z", toZ);
+      aeroBtnEl?.classList.toggle("hint-to-x", toX);
+      aeroBtnEl?.classList.toggle("hint-to-z", toZ);
+    }
+
+    // One-time 4.2s micro-tip on the player's first race start
+    if (aeroOnboardTipEl) {
+      if (!onboardTipDone && countdown?.phase === "racing") {
+        onboardTipDone = true;
+        onboardTipTimer = 4.2;
+        try {
+          globalThis.localStorage?.setItem("apex_v2_aero_tip_seen", "1");
+        } catch {
+          // ignore storage errors
+        }
+      }
+      if (onboardTipTimer > 0) {
+        onboardTipTimer = Math.max(0, onboardTipTimer - dt);
+        aeroOnboardTipEl.classList.add("visible");
+      } else {
+        aeroOnboardTipEl.classList.remove("visible");
       }
     }
 
@@ -623,6 +683,14 @@ export function createHud({
             tvMsgEl.textContent = meta.msg;
             tvTabEl.className = `f1-tv-tab visible tone-${meta.tone}`;
           }
+        }
+      } else if (countdown?.phase === "countdown") {
+        const tvKey = "countdown:LARGADA:ERS NO VERDE!";
+        if (cache.tvKey !== tvKey) {
+          cache.tvKey = tvKey;
+          tvTagEl.textContent = "LARGADA";
+          tvMsgEl.textContent = "ERS NO VERDE!";
+          tvTabEl.className = "f1-tv-tab visible tone-gold";
         }
       } else if (cache.tvKey !== "") {
         cache.tvKey = "";
@@ -792,7 +860,7 @@ export function createHud({
   }
 
   function setDifficulty(next) {
-    difficulty = next === "pro" ? "pro" : "easy";
+    difficulty = next === "pro" || next === "guided" ? next : "easy";
   }
 
   function toggleDebug() {

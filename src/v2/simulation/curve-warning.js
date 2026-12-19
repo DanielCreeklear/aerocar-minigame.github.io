@@ -4,7 +4,7 @@ import { sampleTrackAtS } from "../tracks/geometry.js";
 const MIN_SPEED = 22;
 const MIN_SPEED_EXCESS = 3.5;
 const LOOKAHEAD_DISTANCES = [14, 22, 32, 46, 64, 86, 112, 140];
-export const EASY_BRAKE_ASSIST_MARGIN = 32;
+export const EASY_BRAKE_ASSIST_MARGIN = 11;
 
 export function getUpcomingCurveSamples(track, s) {
   return LOOKAHEAD_DISTANCES.map((distance) => ({
@@ -39,6 +39,7 @@ export function getBrakeWarning(samples, speed, aeroMode, maxBrakingMargin = 8) 
       warning = {
         curvature: sample.curvature,
         speedExcess,
+        targetSpeed,
         brakingMargin,
       };
     }
@@ -47,11 +48,21 @@ export function getBrakeWarning(samples, speed, aeroMode, maxBrakingMargin = 8) 
   return warning;
 }
 
-export function applyCornerBrakeAssist(controls, shouldAssist) {
-  if (!shouldAssist) return controls;
+export function applyCornerBrakeAssist(controls, warningOrFlag, mode = "easy") {
+  if (!warningOrFlag || mode === "pro") return controls;
+  const isObject = typeof warningOrFlag === "object";
+  if (mode === "guided") {
+    return {
+      ...controls,
+      aeroMode: controls.aeroMode === "X" ? "Z" : controls.aeroMode,
+    };
+  }
+  const autoBrake = isObject
+    ? Math.min(0.85, Math.max(0.14, (warningOrFlag.speedExcess || 0) / 16))
+    : 0.72;
   return {
     ...controls,
-    brake: Math.max(controls.brake, 0.72),
+    brake: Math.max(controls.brake, autoBrake),
     aeroMode: controls.aeroMode === "X" ? "Z" : controls.aeroMode,
   };
 }

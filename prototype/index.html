@@ -197,11 +197,17 @@
         </div>
       </div>
 
+      <div id="aero-onboard-tip" class="aero-onboard-tip" aria-live="off">
+        <span class="aero-tip-x">X · RETA (+VEL)</span>
+        <span class="aero-tip-sep">/</span>
+        <span class="aero-tip-z">Z · CURVA (+GRIP)</span>
+      </div>
+
       <div class="hud-bottom">
         <div class="aero-slot">
           <div class="aero-panel">
             <span class="aero-title">AERO</span>
-            <span id="hud-aero" class="aero-badge">Z · DOWNFORCE</span>
+            <span id="hud-aero" class="aero-badge">Z · CURVA</span>
           </div>
           <button
             id="btn-aero"
@@ -211,7 +217,7 @@
           >
             <span class="aero-btn-kicker">AERO</span>
             <span id="btn-aero-mode" class="aero-btn-mode">Z</span>
-            <span id="btn-aero-sub" class="aero-btn-sub">DOWNFORCE</span>
+            <span id="btn-aero-sub" class="aero-btn-sub">CURVA</span>
           </button>
         </div>
 
@@ -367,6 +373,9 @@
           <button id="btn-resume" class="action-btn primary" type="button">CONTINUAR</button>
           <button id="btn-cam" class="action-btn secondary" type="button">
             ALTERNAR CÂMERA [C]
+          </button>
+          <button id="btn-difficulty" class="action-btn secondary" type="button">
+            AUTO-FREIO: ARCADE
           </button>
           <button id="btn-calibrate-gyro" class="action-btn secondary gyro-only-btn" type="button">
             RECALIBRAR INCLINAÇÃO

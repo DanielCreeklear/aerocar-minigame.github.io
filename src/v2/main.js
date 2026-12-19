@@ -395,8 +395,10 @@ export function mountPrototypeApp(canvas) {
 
   const overlays = createRaceOverlays({
     initialMuted: settings.muted,
+    initialDifficulty: settings.difficulty,
     onTogglePause: handlePauseToggle,
     onToggleCamera: handleCameraToggle,
+    onToggleDifficulty: handleToggleDifficulty,
     onCalibrateGyro: handleCalibrateGyro,
     onRestartRace: () =>
       session.getMode() === "time_trial" ? startTimeTrial({ keepGhost: true }) : startRace(),
@@ -445,15 +447,20 @@ export function mountPrototypeApp(canvas) {
     return next;
   }
 
+  const DIFFICULTY_ORDER = ["easy", "guided", "pro"];
+
   function handleToggleDifficulty() {
-    const next = settings.difficulty === "pro" ? "easy" : "pro";
+    const idx = DIFFICULTY_ORDER.indexOf(settings.difficulty);
+    const next = DIFFICULTY_ORDER[(idx + 1) % DIFFICULTY_ORDER.length];
     settings.difficulty = next;
     settingsRepo.save({ difficulty: next });
     hud.setDifficulty(next);
+    overlays.setDifficulty(next);
     return next;
   }
 
   let brakeAssistHold = 0;
+  let autoClosedAero = false;
 
   applyTouchMode(touchMode);
 
@@ -581,20 +588,55 @@ export function mountPrototypeApp(canvas) {
         session.stepFixed(quantized, dt);
         return;
       }
-      const warning =
-        settings.difficulty === "easy" && session.getPhase() === "racing"
-          ? getBrakeWarning(
-              getUpcomingCurveSamples(track, player.s),
-              player.speed,
-              player.aeroMode,
-              EASY_BRAKE_ASSIST_MARGIN,
-            )
+      const isAssisted = settings.difficulty === "easy" || settings.difficulty === "guided";
+      const upcoming =
+        isAssisted && session.getPhase() === "racing"
+          ? getUpcomingCurveSamples(track, player.s)
           : null;
-      brakeAssistHold = warning ? 0.4 : Math.max(0, brakeAssistHold - dt);
-      session.stepFixed(
-        applyCornerBrakeAssist(controls, Boolean(warning) || brakeAssistHold > 0),
-        dt,
+      const warning = upcoming
+        ? getBrakeWarning(
+            upcoming,
+            player.speed,
+            player.aeroMode,
+            settings.difficulty === "guided" ? 9 : EASY_BRAKE_ASSIST_MARGIN,
+          )
+        : null;
+      // Short 60ms hysteresis stops 1-frame flicker without dragging brakes out of corners
+      brakeAssistHold = warning ? 0.06 : Math.max(0, brakeAssistHold - dt);
+      const assistActive = Boolean(warning) || brakeAssistHold > 0;
+      const nextControls = applyCornerBrakeAssist(
+        controls,
+        warning || (brakeAssistHold > 0 ? { speedExcess: 4.5 } : null),
+        settings.difficulty,
       );
+
+      // In ARCADE (easy) mode, reopen Aero X automatically on straights if auto-brake closed it.
+      if (settings.difficulty === "easy" && upcoming) {
+        if (assistActive && controls.aeroMode === "X") {
+          autoClosedAero = true;
+          input.setAeroMode?.("Z");
+        } else if (
+          autoClosedAero &&
+          !assistActive &&
+          !controls.brake &&
+          Math.abs(controls.steering) < 0.25 &&
+          player.aeroMode === "Z"
+        ) {
+          let maxCurv = 0;
+          for (const s of upcoming) {
+            if (s.distance <= 86) maxCurv = Math.max(maxCurv, Math.abs(s.curvature || 0));
+          }
+          if (maxCurv < 0.0032) {
+            autoClosedAero = false;
+            input.setAeroMode?.("X");
+            nextControls.aeroMode = "X";
+          }
+        }
+      } else {
+        autoClosedAero = false;
+      }
+
+      session.stepFixed(nextControls, dt);
     },
     onRender: ({ rawDt, fps, alpha }) => {
       const race = session.getRace();

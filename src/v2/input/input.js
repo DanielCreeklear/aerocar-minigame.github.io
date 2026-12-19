@@ -470,6 +470,10 @@ export function createInputController({
     aeroMode = "Z";
   }
 
+  function setAeroMode(mode) {
+    if (mode === "X" || mode === "Z") aeroMode = mode;
+  }
+
   function destroy() {
     releaseAllInputs();
     for (const fn of cleanupFns) fn();
@@ -493,6 +497,7 @@ export function createInputController({
       value: touchState.deviceSteer,
     }),
     resetAero,
+    setAeroMode,
     releaseAllInputs,
     destroy,
   };

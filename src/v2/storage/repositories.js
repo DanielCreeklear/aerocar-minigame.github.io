@@ -41,6 +41,7 @@ function writeJson(storage, key, value) {
 const VALID_TOUCH_MODES = new Set(["auto", "on", "off"]);
 const VALID_STEERING_MODES = new Set(["tilt", "touch"]);
 const VALID_TILT_SENSITIVITIES = new Set(["low", "medium", "high"]);
+const VALID_DIFFICULTIES = new Set(["easy", "guided", "pro"]);
 
 export function sanitizeSettings(raw) {
   const obj = raw && typeof raw === "object" ? raw : {};
@@ -54,7 +55,7 @@ export function sanitizeSettings(raw) {
     tiltSensitivity: VALID_TILT_SENSITIVITIES.has(obj.tiltSensitivity)
       ? obj.tiltSensitivity
       : "medium",
-    difficulty: obj.difficulty === "pro" ? "pro" : "easy",
+    difficulty: VALID_DIFFICULTIES.has(obj.difficulty) ? obj.difficulty : "easy",
   };
 }
 

@@ -32,7 +32,10 @@ function driveOneLapRecording(trackId, teamId = "apex", seed = 42) {
 
   // Finish countdown
   for (let i = 0; i < 120 && session.getPhase() === "countdown"; i++) {
-    session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, REPLAY_FIXED_DT);
+    session.stepFixed(
+      { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
+      REPLAY_FIXED_DT,
+    );
   }
   assert.equal(session.getPhase(), "racing");
 
@@ -250,7 +253,10 @@ test("Replay RLE codec round-trips inputs and rejects corrupted payloads", () =>
 for (const trackId of ["aurora-prototype", "port-meridian"]) {
   test(`Time Trial replay matches client bit-for-bit on ${trackId}`, () => {
     const run = driveOneLapRecording(trackId, "apex", 42);
-    assert.ok(run.encodedInputs.length < 16_000, `Expected compact replay, got ${run.encodedInputs.length} chars`);
+    assert.ok(
+      run.encodedInputs.length < 16_000,
+      `Expected compact replay, got ${run.encodedInputs.length} chars`,
+    );
 
     const verified = verifyTimeTrialReplay({
       trackId: run.trackId,
@@ -375,7 +381,11 @@ test("Cloudflare Worker verifies replays, ignores fake claimed times, and serves
     assert.equal(submitRes.status, 201);
     const saved = await submitRes.json();
     assert.equal(saved.name, "DAN");
-    assert.equal(saved.lapMs, run.clientLapMs, "Server must store authoritative time, not claimedLapMs");
+    assert.equal(
+      saved.lapMs,
+      run.clientLapMs,
+      "Server must store authoritative time, not claimedLapMs",
+    );
     assert.equal(saved.weeklyRank, 1);
 
     // Reusing the same token must fail
@@ -427,11 +437,25 @@ test("Result card builder sanitizes pilot names, formats filenames, and renders 
   });
 
   assert.equal(data.playerName, "DAN");
+  assert.equal(data.hasCustomName, true);
   assert.equal(data.positionBadge, "P1");
   assert.equal(data.hookLine, "P1 NA SEMANA · BATE ESSE?");
   assert.equal(data.primaryTimeText, "00:39.412");
   assert.equal(data.sectors.length, 3);
   assert.equal(formatResultCardFilename(data), "sector26-aurora-prototype-00-39-412.png");
+
+  // Without custom name, card must not duplicate "#11 ARDENT" on both lines
+  const raceCard = buildResultCardData({
+    mode: "race",
+    track,
+    teamId: "ardent",
+    playerName: "",
+    positionRank: 6,
+    totalCars: 6,
+    timeMs: 123383,
+  });
+  assert.equal(raceCard.hasCustomName, false);
+  assert.equal(raceCard.playerName, "ARDENT");
 
   const texts = [];
   const noop = () => {};
@@ -471,7 +495,10 @@ test("Finishing a session snaps previous car pose and clears shake timers", () =
   });
   session.startCountdown();
   for (let i = 0; i < 120 && session.getPhase() === "countdown"; i++) {
-    session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, REPLAY_FIXED_DT);
+    session.stepFixed(
+      { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
+      REPLAY_FIXED_DT,
+    );
   }
   const race = session.getRace();
   for (let tick = 0; tick < 60 * 100 && session.getPhase() === "racing"; tick++) {
