@@ -84,29 +84,33 @@ function drawBackButton(ctx, gameState, width, height, pressed, lapRect = null) 
 
 function drawInputBars(ctx, gameState, width, height) {
   const { isBoosting, isBraking } = gameState;
-  const barW = Math.max(4, Math.min(6, width * 0.011));
-  const barH = Math.max(46, Math.min(72, height * 0.1));
-  const margin = Math.max(5, Math.min(8, width * 0.015));
+  const barW = Math.max(4, Math.min(6, width * 0.012));
+  const barH = Math.max(52, Math.min(78, height * 0.11));
+  const margin = Math.max(6, Math.min(10, width * 0.016));
   const barY = Math.max(margin + 96, height * 0.5 - barH * 0.5);
-  const lblSz = Math.max(8, Math.min(10, width * 0.022));
+  const lblSz = Math.max(10, Math.min(12, width * 0.026));
 
   ctx.save();
 
   const brkX = margin;
-  ctx.globalAlpha = isBraking ? 1 : 0.34;
-  ctx.fillStyle = isBraking ? "#E52222" : "rgba(243,238,220,0.8)";
-  ctx.fillRect(brkX, barY, isBraking ? barW : 2, barH);
+  ctx.globalAlpha = isBraking ? 1 : 0.72;
+  ctx.fillStyle = isBraking ? "rgba(18,12,12,0.82)" : "rgba(14,16,20,0.5)";
+  ctx.fillRect(brkX - 3, barY - 4, 24, barH + lblSz + 10);
+  ctx.fillStyle = isBraking ? "#E52222" : "rgba(243,238,220,0.9)";
+  ctx.fillRect(brkX, barY, isBraking ? barW : 3, barH);
   ctx.font = `bold ${lblSz}px ${R4_FONT}`;
-  ctx.fillStyle = isBraking ? "#E52222" : "rgba(243,238,220,0.85)";
+  ctx.fillStyle = isBraking ? "#FF4444" : "#F3EEDC";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   ctx.fillText("BRK", brkX, barY + barH + 3);
 
-  const bstX = width - margin - (isBoosting ? barW : 2);
-  ctx.globalAlpha = isBoosting ? 1 : 0.34;
-  ctx.fillStyle = isBoosting ? "#FDB80B" : "rgba(243,238,220,0.8)";
-  ctx.fillRect(bstX, barY, isBoosting ? barW : 2, barH);
-  ctx.fillStyle = isBoosting ? "#FDB80B" : "rgba(243,238,220,0.85)";
+  const bstX = width - margin - (isBoosting ? barW : 3);
+  ctx.globalAlpha = isBoosting ? 1 : 0.72;
+  ctx.fillStyle = isBoosting ? "rgba(20,16,10,0.82)" : "rgba(14,16,20,0.5)";
+  ctx.fillRect(width - margin - 21, barY - 4, 24, barH + lblSz + 10);
+  ctx.fillStyle = isBoosting ? "#FDB80B" : "rgba(243,238,220,0.9)";
+  ctx.fillRect(bstX, barY, isBoosting ? barW : 3, barH);
+  ctx.fillStyle = isBoosting ? "#FDB80B" : "#F3EEDC";
   ctx.textAlign = "right";
   ctx.textBaseline = "top";
   ctx.fillText("ERS", width - margin, barY + barH + 3);

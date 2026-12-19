@@ -11,7 +11,7 @@ function drawBatteryBar(ctx, gameState, width, height) {
   const isCompact = height > width || width < 560 || height < 500;
   const margin = Math.max(8, Math.min(14, width * 0.022));
   const rankSz = isCompact
-    ? Math.max(32, Math.min(40, width * 0.09))
+    ? Math.max(40, Math.min(46, width * 0.1))
     : Math.max(36, Math.min(52, width * 0.085));
   const rx = margin;
   const ry = margin;
@@ -25,21 +25,21 @@ function drawBatteryBar(ctx, gameState, width, height) {
   ctx.fillRect(rx + 3, ry + 3, rankSz, rankSz);
   ctx.fillStyle = R4_ACCENT;
   ctx.fillRect(rx, ry, rankSz, rankSz);
-  const rankFontSz = Math.max(15, Math.min(26, rankSz * 0.54));
+  const rankFontSz = Math.max(18, Math.min(26, rankSz * 0.56));
   ctx.font = `italic bold ${rankFontSz}px ${R4_FONT}`;
   ctx.fillStyle = "#000000";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(gameState.isTutorial ? "T" : `P${rank}`, rx + rankSz / 2, ry + rankSz / 2);
   ctx.restore();
-  const ersGap = isCompact ? 5 : 6;
-  const ersX = isCompact && height < 500 ? rx + rankSz + 8 : margin;
-  const ersY = isCompact && height < 500 ? ry + 4 : ry + rankSz + ersGap;
+  const ersGap = isCompact ? 6 : 6;
+  const ersX = isCompact && height < 500 ? rx + rankSz + 10 : margin;
+  const ersY = isCompact && height < 500 ? ry + 5 : ry + rankSz + ersGap;
   const ersBarW = isCompact
-    ? Math.max(84, Math.min(116, width * 0.25))
+    ? Math.max(108, Math.min(136, width * 0.3))
     : Math.max(80, Math.min(140, width * 0.22));
   const ersBarH = isCompact
-    ? Math.max(10, Math.min(13, height * 0.026))
+    ? Math.max(13, Math.min(16, height * 0.032))
     : Math.max(12, Math.min(18, height * 0.028));
   const segGap = 2;
   const segW = (ersBarW - segGap * (ERS_SEGMENTS - 1)) / ERS_SEGMENTS;
@@ -74,9 +74,9 @@ function drawBatteryBar(ctx, gameState, width, height) {
   ctx.strokeStyle = "rgba(243,238,220,0.28)";
   ctx.lineWidth = 1;
   ctx.strokeRect(ersX, ersY, ersBarW, ersBarH);
-  const lblSz = Math.max(8, Math.min(11, width * 0.018));
+  const lblSz = isCompact ? Math.max(11, Math.min(13, width * 0.028)) : Math.max(9, Math.min(12, width * 0.018));
   ctx.font = `bold ${lblSz}px ${R4_FONT}`;
-  ctx.fillStyle = "rgba(243,238,220,0.82)";
+  ctx.fillStyle = "#F3EEDC";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   const tag =

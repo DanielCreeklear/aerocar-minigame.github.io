@@ -323,6 +323,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
 
   let muted = initialMuted;
   let started = false;
+  let lastResumeTryMs = 0;
   let lastGear = 1;
   let lastAeroMode = "Z";
   let lastWallTimer = 0;
@@ -404,9 +405,37 @@ export function createEngineAudio({ initialMuted = false } = {}) {
       });
   }
 
+  function playSilentUnlockBuffer() {
+    if (!ctx || ctx.state === "closed") return;
+    try {
+      const buf = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(ctx.destination);
+      src.start(0);
+    } catch {
+      // ignore unlock quirk errors
+    }
+  }
+
+  function resumeContext() {
+    if (!ctx) return;
+    if (ctx.state === "closed") {
+      workletNode = null;
+      workletReady = false;
+      started = false;
+      init();
+      return;
+    }
+    if (ctx.state === "suspended" || ctx.state === "interrupted") {
+      ctx.resume().catch(() => {});
+      playSilentUnlockBuffer();
+    }
+  }
+
   function init() {
     if (started) {
-      if (ctx && ctx.state === "suspended") ctx.resume().catch(() => {});
+      resumeContext();
       return;
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -444,9 +473,38 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     initAudioWorkletEngine();
 
     noiseSrc.start();
-    if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    if (ctx.state === "suspended" || ctx.state === "interrupted") {
+      ctx.resume().catch(() => {});
+      playSilentUnlockBuffer();
+    }
     started = true;
   }
+
+  function onGlobalResumeGesture() {
+    if (!started) return;
+    if (ctx && ctx.state !== "running") {
+      resumeContext();
+    }
+  }
+
+  function onVisibilityOrPageShow() {
+    if (globalThis.document?.hidden) return;
+    if (!started || !ctx) return;
+    if (ctx.state !== "running") {
+      resumeContext();
+    }
+  }
+
+  const RESUME_EVENTS = ["touchstart", "touchend", "pointerdown", "click"];
+  for (const ev of RESUME_EVENTS) {
+    globalThis.document?.addEventListener(ev, onGlobalResumeGesture, {
+      capture: true,
+      passive: true,
+    });
+  }
+  globalThis.document?.addEventListener("visibilitychange", onVisibilityOrPageShow);
+  globalThis.window?.addEventListener("pageshow", onVisibilityOrPageShow);
+  globalThis.window?.addEventListener("focus", onVisibilityOrPageShow);
 
   function silenceContinuousLayers(now) {
     engineGain.gain.setTargetAtTime(0, now, 0.04);
@@ -606,7 +664,20 @@ export function createEngineAudio({ initialMuted = false } = {}) {
   }
 
   function update(car, uiState = null) {
-    if (!started || !ctx || ctx.state !== "running" || !car) return;
+    if (!started || !ctx || !car) return;
+    if (ctx.state !== "running") {
+      if (
+        !globalThis.document?.hidden &&
+        (ctx.state === "interrupted" || ctx.state === "suspended")
+      ) {
+        const nowMs = typeof performance !== "undefined" ? performance.now() : Date.now();
+        if (nowMs - lastResumeTryMs > 1200) {
+          lastResumeTryMs = nowMs;
+          ctx.resume().catch(() => {});
+        }
+      }
+      return;
+    }
     const now = ctx.currentTime;
 
     const phase = uiState?.phase;
@@ -634,13 +705,27 @@ export function createEngineAudio({ initialMuted = false } = {}) {
 
   function toggleMute() {
     muted = !muted;
+    if (!muted) init();
     if (masterGain && ctx) {
       masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, ctx.currentTime, 0.02);
     }
     return muted;
   }
 
+  function playChime(kind) {
+    if (!muted && started && ctx && ctx.state !== "running") {
+      resumeContext();
+    }
+    sfx.playChime(kind);
+  }
+
   function destroy() {
+    for (const ev of RESUME_EVENTS) {
+      globalThis.document?.removeEventListener(ev, onGlobalResumeGesture, { capture: true });
+    }
+    globalThis.document?.removeEventListener("visibilitychange", onVisibilityOrPageShow);
+    globalThis.window?.removeEventListener("pageshow", onVisibilityOrPageShow);
+    globalThis.window?.removeEventListener("focus", onVisibilityOrPageShow);
     if (workletBlobUrl && typeof URL?.revokeObjectURL === "function") {
       URL.revokeObjectURL(workletBlobUrl);
       workletBlobUrl = null;
@@ -657,7 +742,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
   return {
     unlock: init,
     update,
-    playChime: sfx.playChime,
+    playChime,
     toggleMute,
     destroy,
     isMuted: () => muted,

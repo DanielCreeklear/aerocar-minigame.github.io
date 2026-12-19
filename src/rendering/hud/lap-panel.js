@@ -11,18 +11,18 @@ function drawLapPanel(ctx, gameState, width, height) {
   const hasBest = gameState.bestLapTime < Infinity;
   const margin = Math.max(8, Math.min(14, width * 0.022));
   const panelW = isCompact
-    ? Math.max(114, Math.min(148, width * 0.34))
+    ? Math.max(134, Math.min(168, width * 0.36))
     : Math.max(130, Math.min(200, width * 0.32));
   const showRecord = !isCompact || hasBest;
-  const lapLabelSz = Math.max(8, Math.min(11, width * 0.018));
+  const lapLabelSz = isCompact ? 11 : Math.max(9, Math.min(12, width * 0.018));
   const timeSz = isCompact
-    ? Math.max(16, Math.min(21, width * 0.05))
+    ? Math.max(19, Math.min(23, width * 0.056))
     : Math.max(18, Math.min(25, Math.min(94, height * 0.11) * 0.29));
-  const recLabelSz = Math.max(7, Math.min(9, width * 0.015));
+  const recLabelSz = isCompact ? 10 : Math.max(8, Math.min(10, width * 0.015));
   const recTimeSz = isCompact
-    ? Math.max(9, Math.min(12, width * 0.028))
+    ? Math.max(11, Math.min(13, width * 0.03))
     : Math.max(10, Math.min(14, 13));
-  const gapSz = Math.max(10, recLabelSz + 2);
+  const gapSz = isCompact ? 12 : Math.max(11, recLabelSz + 2);
   const gap = gameState.gapToAheadSeconds ?? gameState.gapBehind;
   const hasGap = gap != null;
 

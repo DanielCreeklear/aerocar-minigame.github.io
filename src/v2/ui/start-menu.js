@@ -811,6 +811,11 @@ export function createStartMenu({
       ".rrt4-btn, .rrt4-sub-tab, .tm-item, .hw-row, .rk-key, .rk-launch, .rk-act",
     );
     if (!target || target === e.relatedTarget?.closest?.("button, a")) return;
+    const hoveredIdx = mainButtons.indexOf(target);
+    if (hoveredIdx >= 0 && hoveredIdx !== menuFocusIdx) {
+      menuFocusIdx = hoveredIdx;
+      syncMainFocus();
+    }
     const now = performance.now();
     if (now - lastHoverSoundAt < 70) return;
     lastHoverSoundAt = now;

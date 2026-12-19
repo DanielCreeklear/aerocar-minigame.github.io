@@ -3,7 +3,7 @@ import { HUD_FONTS } from "../../constants/index.js";
 export function drawSpeedometer(ctx, speed, width, height) {
   const isCompact = height > width || width < 540 || height < 500;
   const radius = isCompact
-    ? Math.max(38, Math.min(54, width * 0.125, height * 0.135))
+    ? Math.max(46, Math.min(60, width * 0.14, height * 0.15))
     : Math.min(78, width * 0.105, height * 0.15);
   const margin = isCompact ? 10 : 16;
   const start = Math.PI * 0.79;
@@ -36,8 +36,8 @@ export function drawSpeedometer(ctx, speed, width, height) {
   ctx.fillText(Math.round(speed), 1.5, radius * 0.36 + 1.5);
   ctx.fillStyle = "#FFFFFF";
   ctx.fillText(Math.round(speed), 0, radius * 0.36);
-  ctx.font = `${HUD_FONTS.bold} ${Math.max(10, Math.round(radius * 0.2))}px ${HUD_FONTS.family}`;
-  ctx.fillStyle = "rgba(243,238,220,0.75)";
+  ctx.font = `${HUD_FONTS.bold} ${Math.max(11, Math.round(radius * 0.21))}px ${HUD_FONTS.family}`;
+  ctx.fillStyle = "rgba(243,238,220,0.92)";
   ctx.fillText("KM/H", 0, radius * 0.78);
   ctx.restore();
 }
