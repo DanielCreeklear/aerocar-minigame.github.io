@@ -4,6 +4,7 @@
  */
 export function createRaceOverlays({
   initialMuted = false,
+  initialMusicEnabled = true,
   initialDifficulty = "easy",
   onTogglePause,
   onToggleCamera,
@@ -11,6 +12,7 @@ export function createRaceOverlays({
   onCalibrateGyro,
   onRestartRace,
   onToggleMute,
+  onToggleMusic,
   onReturnToMenu,
   onOpenTeamSelect,
 } = {}) {
@@ -23,12 +25,17 @@ export function createRaceOverlays({
   const calibrateBtn = document.getElementById("btn-calibrate-gyro");
   const resetBtn = document.getElementById("btn-reset");
   const muteBtn = document.getElementById("btn-mute");
+  const musicBtn = document.getElementById("btn-music");
   const backMenuBtn = document.getElementById("btn-back-menu");
   const resultsTeamBtn = document.getElementById("btn-results-team");
   const resultsMenuBtn = document.getElementById("btn-results-menu");
 
   function setMuted(muted) {
     if (muteBtn) muteBtn.textContent = muted ? "SOM: OFF [M]" : "SOM: ON [M]";
+  }
+
+  function setMusicEnabled(enabled) {
+    if (musicBtn) musicBtn.textContent = enabled ? "MÚSICA: ON" : "MÚSICA: OFF";
   }
 
   function setDifficulty(mode) {
@@ -72,6 +79,7 @@ export function createRaceOverlays({
   }
 
   setMuted(initialMuted);
+  setMusicEnabled(initialMusicEnabled);
   setDifficulty(initialDifficulty);
 
   const bindings = [
@@ -82,6 +90,7 @@ export function createRaceOverlays({
     [calibrateBtn, onCalibrateGyro],
     [resetBtn, onRestartRace],
     [muteBtn, onToggleMute],
+    [musicBtn, onToggleMusic],
     [backMenuBtn, onReturnToMenu],
     [resultsTeamBtn, onOpenTeamSelect],
     [resultsMenuBtn, onReturnToMenu],
@@ -93,6 +102,7 @@ export function createRaceOverlays({
 
   return {
     setMuted,
+    setMusicEnabled,
     setDifficulty,
     setCalibrateFeedback,
     setPaused,

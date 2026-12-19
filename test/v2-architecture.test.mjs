@@ -14,6 +14,7 @@ import { HybridRankingRepository } from "../src/ranking/HybridRankingRepository.
 import { RankingService } from "../src/ranking/RankingService.js";
 import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS } from "../src/ranking/validation.js";
 import { createInputController } from "../src/v2/input/input.js";
+import { createPsytranceMusic, getPsytranceSection } from "../src/v2/audio/psytrance-music.js";
 import {
   DeviceSteering,
   TILT_PRESETS,
@@ -128,6 +129,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
       teamId: "apex",
       trackId: "aurora-prototype",
       muted: false,
+      musicEnabled: true,
       cameraMode: "chase",
       touchControls: "auto",
       steeringMode: "tilt",
@@ -141,6 +143,8 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
   assert.equal(sanitizeSettings({ steeringMode: "unsupported" }).steeringMode, "tilt");
   assert.equal(sanitizeSettings({ tiltSensitivity: "high" }).tiltSensitivity, "high");
   assert.equal(sanitizeSettings({ tiltSensitivity: "invalid" }).tiltSensitivity, "medium");
+  assert.equal(sanitizeSettings({ musicEnabled: false }).musicEnabled, false);
+  assert.equal(sanitizeSettings({ musicEnabled: "bad" }).musicEnabled, true);
 
   assert.deepEqual(sanitizeRecords({ bestLapSeconds: NaN, racesCompleted: -4, wins: "bad" }), {
     bestLapSeconds: null,
@@ -443,4 +447,51 @@ test("arcade touch pad supports slide-thumb steering and independent brake/ERS b
   assert.equal(input.read().boost, false);
 
   input.destroy();
+});
+
+test("psytrance section map covers intro, groove, breakdown, build and peak cleanly", () => {
+  const intro = getPsytranceSection(0);
+  assert.equal(intro.name, "intro");
+  assert.equal(intro.kick, true);
+  assert.equal(intro.acid, false);
+
+  const groove = getPsytranceSection(16);
+  assert.equal(groove.name, "groove");
+  assert.equal(groove.acid, true);
+  assert.equal(groove.dropCrash, true);
+
+  const breakdown = getPsytranceSection(32);
+  assert.equal(breakdown.name, "breakdown");
+  assert.equal(breakdown.kick, false);
+  assert.equal(breakdown.arp, true);
+
+  const build = getPsytranceSection(44);
+  assert.equal(build.name, "build");
+  assert.equal(build.riser, true);
+
+  const breath = getPsytranceSection(47);
+  assert.equal(breath.kick, false);
+  assert.equal(breath.bass, false);
+
+  const peak = getPsytranceSection(48);
+  assert.equal(peak.name, "peak");
+  assert.equal(peak.intensity, 1.0);
+  assert.equal(peak.arp, true);
+  assert.equal(peak.acid, true);
+  assert.equal(peak.dropCrash, true);
+
+  const wrapped = getPsytranceSection(64);
+  assert.equal(wrapped.bar, 0);
+  assert.equal(wrapped.name, "intro");
+
+  const music = createPsytranceMusic({
+    getContext: () => null,
+    getNoiseBuffer: () => null,
+    initialEnabled: true,
+    initialMuted: false,
+  });
+  assert.equal(music.isEnabled(), true);
+  assert.equal(music.setEnabled(false), false);
+  assert.equal(music.isEnabled(), false);
+  music.destroy();
 });

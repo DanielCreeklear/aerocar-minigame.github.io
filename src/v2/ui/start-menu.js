@@ -18,6 +18,7 @@ export function createStartMenu({
   onSelectTeam,
   onSelectTrack,
   onToggleMute,
+  onToggleMusic,
   onToggleCamera,
   onCycleTouchControls,
   onToggleSteeringMode,
@@ -529,6 +530,12 @@ export function createStartMenu({
         isAccent: !currentSettings.muted,
       }),
       buildHardwareOptionRow({
+        id: "sub-toggle-music",
+        label: t("settings.music"),
+        value: currentSettings.musicEnabled !== false ? t("settings.on") : t("settings.off"),
+        isAccent: currentSettings.musicEnabled !== false,
+      }),
+      buildHardwareOptionRow({
         id: "sub-toggle-cam",
         label: t("settings.camera"),
         value:
@@ -745,6 +752,12 @@ export function createStartMenu({
     }
     if (e.target.closest("#sub-toggle-mute")) {
       currentSettings.muted = onToggleMute?.() ?? !currentSettings.muted;
+      onMenuSound?.("confirm");
+      renderSettingsSubpanel();
+      return;
+    }
+    if (e.target.closest("#sub-toggle-music")) {
+      currentSettings.musicEnabled = onToggleMusic?.() ?? !(currentSettings.musicEnabled !== false);
       onMenuSound?.("confirm");
       renderSettingsSubpanel();
       return;

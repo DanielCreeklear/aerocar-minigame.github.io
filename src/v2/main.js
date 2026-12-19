@@ -293,7 +293,10 @@ export function mountPrototypeApp(canvas) {
   const renderer = createRenderer3D(canvas, track, session.getRace().cars, {
     cameraMode: settings.cameraMode,
   });
-  const audio = createEngineAudio({ initialMuted: settings.muted });
+  const audio = createEngineAudio({
+    initialMuted: settings.muted,
+    initialMusicEnabled: settings.musicEnabled,
+  });
   const hud = createHud({
     track,
     initialDifficulty: settings.difficulty,
@@ -387,6 +390,15 @@ export function mountPrototypeApp(canvas) {
     return muted;
   }
 
+  function handleMusicToggle() {
+    audio.unlock();
+    const musicEnabled = audio.toggleMusic();
+    settings.musicEnabled = musicEnabled;
+    settingsRepo.save({ musicEnabled });
+    overlays.setMusicEnabled(musicEnabled);
+    return musicEnabled;
+  }
+
   function handleCameraToggle() {
     const cameraMode = renderer.toggleCamera();
     settingsRepo.save({ cameraMode });
@@ -395,6 +407,7 @@ export function mountPrototypeApp(canvas) {
 
   const overlays = createRaceOverlays({
     initialMuted: settings.muted,
+    initialMusicEnabled: settings.musicEnabled,
     initialDifficulty: settings.difficulty,
     onTogglePause: handlePauseToggle,
     onToggleCamera: handleCameraToggle,
@@ -403,6 +416,7 @@ export function mountPrototypeApp(canvas) {
     onRestartRace: () =>
       session.getMode() === "time_trial" ? startTimeTrial({ keepGhost: true }) : startRace(),
     onToggleMute: handleMuteToggle,
+    onToggleMusic: handleMusicToggle,
     onReturnToMenu: returnToMenu,
     onOpenTeamSelect: openTeamFromResults,
   });
@@ -505,6 +519,7 @@ export function mountPrototypeApp(canvas) {
     },
     onSelectTrack: handleSelectTrack,
     onToggleMute: handleMuteToggle,
+    onToggleMusic: handleMusicToggle,
     onToggleCamera: handleCameraToggle,
     onCycleTouchControls: handleCycleTouchControls,
     onToggleSteeringMode: handleToggleSteeringMode,

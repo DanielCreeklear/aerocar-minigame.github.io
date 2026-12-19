@@ -54,6 +54,7 @@ const MESSAGES = {
 
     "settings.track": "CIRCUITO",
     "settings.audio": "ÁUDIO DO MOTOR",
+    "settings.music": "MÚSICA",
     "settings.camera": "CÂMERA",
     "settings.difficulty": "AUTO-FREIO / ASSIST.",
     "settings.touch": "CONTROLES TOQUE",

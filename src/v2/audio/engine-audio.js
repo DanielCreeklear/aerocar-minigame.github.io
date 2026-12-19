@@ -1,6 +1,7 @@
 import { clamp } from "../../utils/math.js";
 import { createSfxPlayer } from "./audio-sfx.js";
 import { ENGINE_WORKLET_SOURCE } from "./combustion-worklet.js";
+import { createPsytranceMusic } from "./psytrance-music.js";
 
 const MASTER_VOLUME = 0.48;
 
@@ -309,7 +310,7 @@ function buildAuxiliaryLayers(ctx, noiseSrc, engineMix, masterGain) {
  * PeriodicWave fallback), sequential gearbox whine, MGU-K inverter, tunnel acoustics,
  * surface feedback, and one-shot racing chimes.
  */
-export function createEngineAudio({ initialMuted = false } = {}) {
+export function createEngineAudio({ initialMuted = false, initialMusicEnabled = true } = {}) {
   let ctx = null;
   let masterGain = null;
   let noiseBuffer = null;
@@ -341,6 +342,13 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     getMasterGain: () => masterGain,
     getNoiseBuffer: () => noiseBuffer,
     isMuted: () => muted,
+  });
+
+  const music = createPsytranceMusic({
+    getContext: () => ctx,
+    getNoiseBuffer: () => noiseBuffer,
+    initialEnabled: initialMusicEnabled,
+    initialMuted: muted,
   });
 
   function initAudioWorkletEngine() {
@@ -478,6 +486,9 @@ export function createEngineAudio({ initialMuted = false } = {}) {
       playSilentUnlockBuffer();
     }
     started = true;
+    if (!muted && music.isEnabled()) {
+      music.unlock();
+    }
   }
 
   function onGlobalResumeGesture() {
@@ -687,6 +698,8 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     }
     lastFinished = isFinished;
 
+    music.update(car, uiState);
+
     const blockedByUi =
       isFinished || phase === "menu" || phase === "paused" || (!phase && isOverlayBlockingAudio());
     if (blockedByUi) {
@@ -709,7 +722,20 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     if (masterGain && ctx) {
       masterGain.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, ctx.currentTime, 0.02);
     }
+    music.setMuted(muted);
     return muted;
+  }
+
+  function toggleMusic() {
+    const next = music.setEnabled(!music.isEnabled());
+    if (next && !muted) init();
+    return next;
+  }
+
+  function setMusicEnabled(enabled) {
+    const next = music.setEnabled(enabled);
+    if (next && !muted) init();
+    return next;
   }
 
   function playChime(kind) {
@@ -720,6 +746,7 @@ export function createEngineAudio({ initialMuted = false } = {}) {
   }
 
   function destroy() {
+    music.destroy();
     for (const ev of RESUME_EVENTS) {
       globalThis.document?.removeEventListener(ev, onGlobalResumeGesture, { capture: true });
     }
@@ -744,6 +771,9 @@ export function createEngineAudio({ initialMuted = false } = {}) {
     update,
     playChime,
     toggleMute,
+    toggleMusic,
+    setMusicEnabled,
+    isMusicEnabled: () => music.isEnabled(),
     destroy,
     isMuted: () => muted,
   };
