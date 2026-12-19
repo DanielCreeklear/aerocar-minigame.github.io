@@ -34,8 +34,8 @@ export const F1_2026_RULES = {
   minElectricTaper: 0.28,
   apexXRegenBonus: 0.08,
   apexXSpeedImpulse: 3.5,
-  launchPerfectWindow: 0.45,
-  launchPerfectImpulse: 8.5,
+  launchPerfectWindow: 0.48,
+  launchPerfectImpulse: 9.0,
   launchBogErsPenalty: 0.08,
   slipstreamGainFactor: 0.8,
 };
@@ -46,5 +46,5 @@ export const RACE_DEFAULTS = {
   rivalCount: 5,
   totalLaps: 3,
   seed: 42,
-  countdownDuration: 1.65,
+  countdownDuration: 2.65,
 };

@@ -3548,3 +3548,110 @@ body[data-touch-controls="on"] .modal-controls {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Dramatic F1 / RRT4 5-Light Start Gantry HUD */
+.start-lights-hud {
+  position: fixed;
+  top: clamp(72px, 13vh, 118px);
+  left: 50%;
+  transform: translateX(-50%) skewX(-6deg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 12;
+  transition:
+    opacity 0.22s ease,
+    transform 0.22s ease;
+}
+
+.start-lights-hud.hidden {
+  opacity: 0;
+  transform: translateX(-50%) skewX(-6deg) translateY(-10px) scale(0.94);
+  visibility: hidden;
+}
+
+.start-lights-gantry {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 1.4vw, 14px);
+  padding: 10px 18px;
+  background: rgba(16, 18, 26, 0.92);
+  border: 2px solid rgba(255, 185, 0, 0.8);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.08);
+}
+
+.sl-pod {
+  width: clamp(26px, 3.6vw, 40px);
+  height: clamp(26px, 3.6vw, 40px);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #14080a;
+  border: 2px solid #2f3542;
+}
+
+.sl-lens {
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+  background: #2f1012;
+  transition:
+    background-color 0.06s linear,
+    box-shadow 0.06s linear,
+    transform 0.08s ease;
+}
+
+.sl-pod.lit .sl-lens {
+  background: #ff2424;
+  box-shadow:
+    0 0 12px #ff2424,
+    0 0 26px rgba(255, 36, 36, 0.8);
+  transform: scale(1.06);
+}
+
+.start-lights-hud.is-go .start-lights-gantry {
+  border-color: #28e070;
+  box-shadow:
+    0 0 28px rgba(40, 224, 112, 0.5),
+    0 12px 28px rgba(0, 0, 0, 0.5);
+}
+
+.start-lights-hud.is-go .sl-pod .sl-lens {
+  background: #28e070;
+  box-shadow:
+    0 0 14px #28e070,
+    0 0 28px rgba(40, 224, 112, 0.85);
+}
+
+.start-lights-label {
+  padding: 4px 16px;
+  font-family: "Barlow Condensed", sans-serif;
+  font-style: italic;
+  font-weight: 700;
+  font-size: clamp(16px, 2.3vw, 24px);
+  letter-spacing: 0.14em;
+  color: #12151f;
+  background: var(--rrt4-gold);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  text-transform: uppercase;
+}
+
+.start-lights-hud.is-go .start-lights-label {
+  background: #28e070;
+  color: #09180f;
+  font-size: clamp(20px, 3vw, 32px);
+}
+
+.start-lights-hud.is-perfect .start-lights-label {
+  background: var(--rrt4-gold);
+  color: #12151f;
+}
+
+.start-lights-hud.is-bogged .start-lights-label {
+  background: #e52222;
+  color: #ffffff;
+}

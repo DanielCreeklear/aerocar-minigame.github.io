@@ -107,17 +107,42 @@ function addStartGantryAndGrandstand(group, track) {
   gantry.add(pillarL, pillarR, beam, trim, banner);
 
   const startLights = [];
+  const podHousing = new THREE.Mesh(
+    new THREE.BoxGeometry(6.8, 1.48, 0.42),
+    new THREE.MeshStandardMaterial({ color: 0x111319, roughness: 0.48, metalness: 0.25 }),
+  );
+  podHousing.position.set(0, 4.45, 0.62);
+  gantry.add(podHousing);
+  const bezelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16);
+  bezelGeo.rotateX(Math.PI / 2);
+  const lensGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.16, 16);
+  lensGeo.rotateX(Math.PI / 2);
+  const bezelMat = new THREE.MeshStandardMaterial({
+    color: 0x2a2f3a,
+    roughness: 0.4,
+    metalness: 0.6,
+  });
   for (let i = -2; i <= 2; i++) {
+    const bezel = new THREE.Mesh(bezelGeo, bezelMat);
+    bezel.position.set(i * 1.25, 4.45, 0.8);
     const bulbMat = new THREE.MeshStandardMaterial({
       color: RRT4_PALETTE.RACING_RED,
       emissive: 0xe52222,
-      emissiveIntensity: 0.15,
+      emissiveIntensity: 0.2,
     });
-    const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.15), bulbMat);
-    bulb.position.set(i * 1.0, 4.9, 0.52);
-    gantry.add(bulb);
+    const bulb = new THREE.Mesh(lensGeo, bulbMat);
+    bulb.position.set(i * 1.25, 4.45, 0.83);
+    gantry.add(bezel, bulb);
     startLights.push(bulbMat);
   }
+  // Secondary lower twin truss strut & vertical gold edge beacons
+  const trussBar = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 0.8, 0.22, 0.35), darkMat);
+  trussBar.position.set(0, 6.28, -0.35);
+  const beaconL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.28), goldMat);
+  beaconL.position.set(-spanHalf + 0.42, 3.1, 0.5);
+  const beaconR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.28), goldMat);
+  beaconR.position.set(spanHalf - 0.42, 3.1, 0.5);
+  gantry.add(trussBar, beaconL, beaconR);
   group.add(gantry);
 
   // Sloped stadium grandstands with crowd texture, press glass box, and truss roof ribs
@@ -462,6 +487,9 @@ function addBridgeAndTunnelStructures(group, track) {
   const cableTransforms = [];
   const stripTransforms = [];
   const portalTransforms = [];
+  const tunnelRibTransforms = [];
+  const tunnelMarkerTransforms = [];
+  const fencePostTransforms = [];
 
   const n = track.samples.length;
   for (let i = 0; i < n; i++) {
@@ -548,6 +576,33 @@ function addBridgeAndTunnelStructures(group, track) {
           z: s.position.z,
           ry: -syaw,
         });
+        // Vertical wall-mounted architectural steel rib & amber speed reflector
+        for (const side of [-1, 1]) {
+          const ribOff = side < 0 ? -(wallL + 0.28) : wallR + 0.28;
+          tunnelRibTransforms.push({
+            x: s.position.x + s.right.x * ribOff,
+            y: s.position.y + 2.2,
+            z: s.position.z + s.right.z * ribOff,
+            ry: -syaw,
+          });
+          tunnelMarkerTransforms.push({
+            x: s.position.x + s.right.x * (ribOff - side * 0.22),
+            y: s.position.y + 1.15,
+            z: s.position.z + s.right.z * (ribOff - side * 0.22),
+            ry: -syaw,
+          });
+        }
+      }
+    } else if (i % 8 === 0 && s.surface !== "bridge") {
+      // Subtle FIA outer catch-fence stanchions along main circuit barriers (not on bridges/tunnels)
+      for (const side of [-1, 1]) {
+        const fOff = side < 0 ? -(wallL + 0.12) : wallR + 0.12;
+        fencePostTransforms.push({
+          x: s.position.x + s.right.x * fOff,
+          y: s.position.y + 2.05,
+          z: s.position.z + s.right.z * fOff,
+          ry: -syaw,
+        });
       }
     }
   }
@@ -610,6 +665,24 @@ function addBridgeAndTunnelStructures(group, track) {
   }
   addInstancedCollection(group, new THREE.BoxGeometry(27.8, 2.2, 2.4), portalMat, portalTransforms);
   addInstancedCollection(group, new THREE.BoxGeometry(5.2, 0.14, 0.45), stripMat, stripTransforms);
+  addInstancedCollection(
+    group,
+    new THREE.BoxGeometry(0.38, 4.4, 0.48),
+    steelMat,
+    tunnelRibTransforms,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.BoxGeometry(0.14, 0.22, 1.35),
+    stripMat,
+    tunnelMarkerTransforms,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.BoxGeometry(0.11, 1.9, 0.11),
+    new THREE.MeshStandardMaterial({ color: 0x3b414f, roughness: 0.52, metalness: 0.45 }),
+    fencePostTransforms,
+  );
 }
 
 function findBrakingApexes(samples) {

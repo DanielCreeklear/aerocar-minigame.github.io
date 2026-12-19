@@ -2,7 +2,7 @@ import { formatTime, hexToCss, wrapDelta } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
 import {
   EASY_BRAKE_ASSIST_MARGIN,
-  getBrakeWarning,
+  getAssistCornerWarning,
   getUpcomingCurveSamples,
 } from "../simulation/curve-warning.js";
 import { createCalloutScheduler } from "./callout-scheduler.js";
@@ -109,6 +109,11 @@ export function createHud({
   const proxLeftEl = document.getElementById("prox-left");
   const proxRightEl = document.getElementById("prox-right");
   const proxRearEl = document.getElementById("prox-rear");
+  const startLightsHudEl = document.getElementById("start-lights-hud");
+  const startLightPods = startLightsHudEl
+    ? Array.from(startLightsHudEl.querySelectorAll(".sl-pod"))
+    : [];
+  const startLightsLabelEl = document.getElementById("start-lights-label");
   const resultsOverlay = document.getElementById("results-overlay");
   const resultsTable = document.getElementById("results-table");
   const resultsTitle = document.getElementById("results-title");
@@ -150,6 +155,7 @@ export function createHud({
     railBrake: null,
     railErs: null,
     tiltFillKey: "",
+    startLightsKey: "",
     minimapTimer: 0.05,
   };
 
@@ -425,10 +431,9 @@ export function createHud({
       return;
     }
     const samples = getUpcomingCurveSamples(race.track, p.s);
-    const warning = getBrakeWarning(
+    const warning = getAssistCornerWarning(
       samples,
       p.speed,
-      p.aeroMode,
       difficulty === "guided" ? 9 : EASY_BRAKE_ASSIST_MARGIN,
     );
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
@@ -684,14 +689,6 @@ export function createHud({
             tvTabEl.className = `f1-tv-tab visible tone-${meta.tone}`;
           }
         }
-      } else if (countdown?.phase === "countdown") {
-        const tvKey = "countdown:LARGADA:ERS NO VERDE!";
-        if (cache.tvKey !== tvKey) {
-          cache.tvKey = tvKey;
-          tvTagEl.textContent = "LARGADA";
-          tvMsgEl.textContent = "ERS NO VERDE!";
-          tvTabEl.className = "f1-tv-tab visible tone-gold";
-        }
       } else if (cache.tvKey !== "") {
         cache.tvKey = "";
         tvTabEl.classList.remove("visible");
@@ -713,6 +710,40 @@ export function createHud({
     }
   }
 
+  function updateStartLightsHud(countdown) {
+    if (!startLightsHudEl) return;
+    const isCountdown = countdown?.phase === "countdown";
+    const isGoFlash = countdown?.phase === "racing" && (countdown?.goFlashTimer || 0) > 0;
+    const show = isCountdown || isGoFlash;
+    const lit = isCountdown ? countdown.litCount || 0 : 0;
+    const result = isGoFlash ? countdown.launchResult || "" : "";
+    const key = `${show ? 1 : 0}:${isGoFlash ? 1 : 0}:${lit}:${result}`;
+    if (cache.startLightsKey === key) return;
+    cache.startLightsKey = key;
+
+    startLightsHudEl.classList.toggle("hidden", !show);
+    startLightsHudEl.classList.toggle("is-go", isGoFlash && result !== "bogged");
+    startLightsHudEl.classList.toggle("is-perfect", isGoFlash && result === "perfect");
+    startLightsHudEl.classList.toggle("is-bogged", isGoFlash && result === "bogged");
+    for (let i = 0; i < startLightPods.length; i++) {
+      startLightPods[i].classList.toggle("lit", isCountdown && i < lit);
+    }
+    if (startLightsLabelEl) {
+      if (isGoFlash) {
+        startLightsLabelEl.textContent =
+          result === "perfect"
+            ? "LARGADA PERFEITA! +IMPULSO"
+            : result === "bogged"
+              ? "QUEIMOU LARGADA · -ERS"
+              : "GO!";
+      } else if (lit >= 5) {
+        startLightsLabelEl.textContent = "PREPARE O ERS...";
+      } else {
+        startLightsLabelEl.textContent = "ERS QUANDO APAGAR!";
+      }
+    }
+  }
+
   function update(race, perfInfo, dt = 1 / 60, countdown = null, saveResult = null) {
     const inMenu = countdown?.phase === "menu";
     if (cache.inMenu !== inMenu) {
@@ -721,9 +752,13 @@ export function createHud({
       if (inMenu) {
         cache.speedLines = false;
         speedLinesEl?.classList.remove("active");
+        cache.startLightsKey = "";
+        startLightsHudEl?.classList.add("hidden");
       }
     }
     if (inMenu) return;
+
+    updateStartLightsHud(countdown);
 
     const p = race.player;
     const totalCars = race.cars.length;
@@ -828,6 +863,10 @@ export function createHud({
     cache.bestEmpty = null;
     cache.railBrake = null;
     cache.railErs = null;
+    cache.tiltFillKey = "";
+    cache.startLightsKey = "";
+    startLightsHudEl?.classList.add("hidden");
+    startLightsHudEl?.classList.remove("is-go", "is-perfect", "is-bogged");
     cache.vignetteMode = "";
     cache.proxMask = -1;
     cache.minimapTimer = 0.05;

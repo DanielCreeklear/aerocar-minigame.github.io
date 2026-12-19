@@ -5,6 +5,8 @@ const MIN_SPEED = 22;
 const MIN_SPEED_EXCESS = 3.5;
 const LOOKAHEAD_DISTANCES = [14, 22, 32, 46, 64, 86, 112, 140];
 export const EASY_BRAKE_ASSIST_MARGIN = 11;
+/** Curves gentler than ~139m radius do not justify forcing high-downforce Mode Z in assists. */
+export const MIN_ASSIST_Z_CURVATURE = 0.0072;
 
 export function getUpcomingCurveSamples(track, s) {
   return LOOKAHEAD_DISTANCES.map((distance) => ({
@@ -41,6 +43,7 @@ export function getBrakeWarning(samples, speed, aeroMode, maxBrakingMargin = 8) 
         speedExcess,
         targetSpeed,
         brakingMargin,
+        distance: sample.distance,
       };
     }
   }
@@ -48,21 +51,48 @@ export function getBrakeWarning(samples, speed, aeroMode, maxBrakingMargin = 8) 
   return warning;
 }
 
+/**
+ * Evaluates whether a curve genuinely requires high-downforce Mode Z (and braking)
+ * so fast sweeping bends that are flat-out in Mode Z never trigger needless wing flips.
+ */
+export function getAssistCornerWarning(
+  samples,
+  speed,
+  maxBrakingMargin = EASY_BRAKE_ASSIST_MARGIN,
+) {
+  if (!Number.isFinite(speed) || speed < MIN_SPEED) return null;
+  const zWarning = getBrakeWarning(samples, speed, "Z", maxBrakingMargin);
+  if (zWarning) return zWarning;
+  const sharpSamples = samples.filter((s) => Math.abs(s.curvature || 0) >= MIN_ASSIST_Z_CURVATURE);
+  if (sharpSamples.length === 0) return null;
+  return getBrakeWarning(sharpSamples, speed, "X", maxBrakingMargin);
+}
+
+export function shouldAssistCloseAero(warningOrFlag) {
+  if (!warningOrFlag) return false;
+  if (typeof warningOrFlag !== "object") return true;
+  if (!Number.isFinite(warningOrFlag.curvature)) return true;
+  return Math.abs(warningOrFlag.curvature) >= MIN_ASSIST_Z_CURVATURE;
+}
+
 export function applyCornerBrakeAssist(controls, warningOrFlag, mode = "easy") {
   if (!warningOrFlag || mode === "pro") return controls;
   const isObject = typeof warningOrFlag === "object";
+  const closeAero = shouldAssistCloseAero(warningOrFlag);
+  const nextAero = closeAero && controls.aeroMode === "X" ? "Z" : controls.aeroMode;
   if (mode === "guided") {
+    if (nextAero === controls.aeroMode) return controls;
     return {
       ...controls,
-      aeroMode: controls.aeroMode === "X" ? "Z" : controls.aeroMode,
+      aeroMode: nextAero,
     };
   }
   const autoBrake = isObject
-    ? Math.min(0.85, Math.max(0.14, (warningOrFlag.speedExcess || 0) / 16))
+    ? Math.min(0.85, Math.max(0.12, ((warningOrFlag.speedExcess || 0) - 1.0) / 16.5))
     : 0.72;
   return {
     ...controls,
     brake: Math.max(controls.brake, autoBrake),
-    aeroMode: controls.aeroMode === "X" ? "Z" : controls.aeroMode,
+    aeroMode: nextAero,
   };
 }

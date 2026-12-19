@@ -240,30 +240,36 @@ export function updateChaseCamera(
 
   if (phase === "countdown" && camRig.mode !== "hood") {
     const litRatio = clamp((countdownState?.litCount || 0) / 5, 0, 1);
-    const tensionDist = 8.1 - litRatio * 1.15;
-    const tensionHeight = 2.05 - litRatio * 0.2;
+    const sweepEase = Math.pow(1 - litRatio, 1.45);
+    const sideSwing = sweepEase * 2.6;
+    const tensionDist = 6.75 + sweepEase * 2.65;
+    const tensionHeight = 1.88 - litRatio * 0.16;
     camRig.smoothCamYaw =
       camRig.smoothCamYaw +
-      wrapAngle(playerCar.yaw - camRig.smoothCamYaw) * (1 - Math.exp(-8 * dt));
+      wrapAngle(playerCar.yaw - camRig.smoothCamYaw) * (1 - Math.exp(-7 * dt));
     camRig.smoothLookYaw =
       camRig.smoothLookYaw +
-      wrapAngle(playerCar.yaw - camRig.smoothLookYaw) * (1 - Math.exp(-8 * dt));
-    camRig.smoothDist += (tensionDist - camRig.smoothDist) * (1 - Math.exp(-5.5 * dt));
-    camRig.smoothHeight += (tensionHeight - camRig.smoothHeight) * (1 - Math.exp(-5.5 * dt));
+      wrapAngle(playerCar.yaw - camRig.smoothLookYaw) * (1 - Math.exp(-7 * dt));
+    camRig.smoothDist += (tensionDist - camRig.smoothDist) * (1 - Math.exp(-5.0 * dt));
+    camRig.smoothHeight += (tensionHeight - camRig.smoothHeight) * (1 - Math.exp(-5.0 * dt));
     const sy = Math.sin(camRig.smoothCamYaw);
     const cz = -Math.cos(camRig.smoothCamYaw);
     camRightX = Math.cos(camRig.smoothCamYaw);
     camRightZ = Math.sin(camRig.smoothCamYaw);
-    const revBuzz = litRatio * 0.011;
+    const revBuzz = 0.005 + litRatio * 0.018;
     targetPos.set(
-      playerCar.x - sy * camRig.smoothDist + Math.sin(elapsedTime * 42) * revBuzz * camRightX,
-      playerCar.y + camRig.smoothHeight + Math.cos(elapsedTime * 51) * revBuzz,
-      playerCar.z - cz * camRig.smoothDist + Math.sin(elapsedTime * 42) * revBuzz * camRightZ,
+      playerCar.x -
+        sy * camRig.smoothDist +
+        camRightX * (sideSwing + Math.sin(elapsedTime * 46) * revBuzz),
+      playerCar.y + camRig.smoothHeight + Math.cos(elapsedTime * 54) * revBuzz,
+      playerCar.z -
+        cz * camRig.smoothDist +
+        camRightZ * (sideSwing + Math.sin(elapsedTime * 46) * revBuzz),
     );
     targetLookAt.set(
-      playerCar.x + sy * 18,
-      playerCar.y + 3.4 - litRatio * 0.65,
-      playerCar.z + cz * 18,
+      playerCar.x + sy * 20 - camRightX * sweepEase * 0.9,
+      playerCar.y + 3.2 - litRatio * 0.85,
+      playerCar.z + cz * 20 - camRightZ * sweepEase * 0.9,
     );
   } else if (camRig.mode === "hood") {
     const hoodDip = camRig.currentPitchDip * 0.32;

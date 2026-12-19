@@ -31,7 +31,7 @@ function driveOneLapRecording(trackId, teamId = "apex", seed = 42) {
   session.startCountdown();
 
   // Finish countdown
-  for (let i = 0; i < 120 && session.getPhase() === "countdown"; i++) {
+  for (let i = 0; i < 200 && session.getPhase() === "countdown"; i++) {
     session.stepFixed(
       { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
       REPLAY_FIXED_DT,
@@ -494,7 +494,7 @@ test("Finishing a session snaps previous car pose and clears shake timers", () =
     seed: 42,
   });
   session.startCountdown();
-  for (let i = 0; i < 120 && session.getPhase() === "countdown"; i++) {
+  for (let i = 0; i < 200 && session.getPhase() === "countdown"; i++) {
     session.stepFixed(
       { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
       REPLAY_FIXED_DT,

@@ -20,11 +20,11 @@ const AURORA_CONTROL_POINTS = [
   { x: 365, y: 11.5, z: 20, banking: 0, width: 13.5, runoff: 3.0 },
   { x: 332, y: 5.2, z: 155, banking: 0, width: 14, runoff: 7.0 },
   { x: 280, y: 1.0, z: 265, banking: 0.04, width: 14.5, runoff: 8.0 },
-  { x: 205, y: 0.5, z: 255, banking: 0.05, width: 14.5, runoff: 7.5 },
-  { x: 175, y: 0.5, z: 165, banking: 0, width: 13.5, runoff: 4.0 },
-  { x: 115, y: 0.5, z: 155, banking: 0, width: 13.5, runoff: 5.5 },
-  { x: 82, y: 0.5, z: 225, banking: -0.02, width: 13.5, runoff: 6.0 },
-  { x: 12, y: 0.2, z: 245, banking: 0.03, width: 14, runoff: 6.5 },
+  { x: 208, y: 0.5, z: 262, banking: 0.05, width: 14.5, runoff: 7.5 },
+  { x: 168, y: 0.5, z: 175, banking: 0, width: 13.5, runoff: 4.5 },
+  { x: 112, y: 0.5, z: 165, banking: 0, width: 13.5, runoff: 5.5 },
+  { x: 78, y: 0.5, z: 228, banking: -0.02, width: 13.5, runoff: 6.0 },
+  { x: 14, y: 0.2, z: 248, banking: 0.03, width: 14, runoff: 6.5 },
   { x: 0, y: 0, z: 165, banking: 0, width: 14, runoff: 4.5 },
 ];
 

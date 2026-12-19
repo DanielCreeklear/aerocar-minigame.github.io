@@ -4,6 +4,7 @@ import { createCalloutScheduler } from "../src/v2/ui/callout-scheduler.js";
 import {
   applyCornerBrakeAssist,
   EASY_BRAKE_ASSIST_MARGIN,
+  getAssistCornerWarning,
   getBrakeWarning,
 } from "../src/v2/simulation/curve-warning.js";
 
@@ -125,4 +126,13 @@ test("proportional assist scales brake with speed excess and respects guided and
 
   // Pro leaves everything 100% manual
   assert.deepEqual(applyCornerBrakeAssist(controls, hardWarning, "pro"), controls);
+});
+
+test("gentle fast sweepers do not force Mode Z or auto-brake in assists", () => {
+  const controls = { steering: 0.15, brake: 0, boost: true, aeroMode: "X" };
+  const fastSweep = [{ curvature: 0.0055, distance: 35 }];
+  assert.equal(getAssistCornerWarning(fastSweep, 86, EASY_BRAKE_ASSIST_MARGIN), null);
+  const gentleWarning = { speedExcess: 4.5, brakingMargin: 2, curvature: 0.0055, distance: 35 };
+  assert.equal(applyCornerBrakeAssist(controls, gentleWarning, "guided").aeroMode, "X");
+  assert.equal(applyCornerBrakeAssist(controls, gentleWarning, "easy").aeroMode, "X");
 });

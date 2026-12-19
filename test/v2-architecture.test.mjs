@@ -98,8 +98,8 @@ test("RaceSession manages menu -> countdown -> racing -> rematch transitions cle
   session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: true, aeroMode: "X" }, 1 / 60);
   assert.equal(session.getRace().elapsedTime, 0);
 
-  // Step through 1.7s of countdown
-  for (let i = 0; i < 105; i++) {
+  // Step through 2.7s of 5-light countdown
+  for (let i = 0; i < 162; i++) {
     session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, 1 / 60);
   }
   assert.equal(session.getPhase(), "racing");
@@ -275,7 +275,7 @@ test("RaceSession launch timing rewards timely ERS on GO and penalizes holding e
 
   // Case 1: Clean press right after lights out -> perfect launch burst
   session.startCountdown();
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 160; i++) {
     session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, 1 / 60);
   }
   assert.equal(session.getPhase(), "racing");
@@ -285,7 +285,7 @@ test("RaceSession launch timing rewards timely ERS on GO and penalizes holding e
 
   // Case 2: Holding ERS continuously before lights out -> bogged launch (-ERS)
   session.startCountdown();
-  for (let i = 0; i < 105; i++) {
+  for (let i = 0; i < 165; i++) {
     session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: true, aeroMode: "Z" }, 1 / 60);
   }
   assert.equal(session.getCountdownView().launchResult, "bogged");

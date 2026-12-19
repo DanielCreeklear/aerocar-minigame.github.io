@@ -462,6 +462,23 @@ function createBayLandmarks(isClearOfAllTracks) {
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd275 });
   const hullMat = new THREE.MeshStandardMaterial({ color: 0x1d2d4a, roughness: 0.65 });
 
+  // Marina pier extending from the island into the sunset bay near moored sailboats
+  if (isClearOfAllTracks(468, 45, 22)) {
+    const pierMat = new THREE.MeshStandardMaterial({ color: 0x3b3532, roughness: 0.88 });
+    const pierDeck = new THREE.Mesh(new THREE.BoxGeometry(58, 0.7, 6.2), pierMat);
+    pierDeck.position.set(468, -0.5, 45);
+    const pierHead = new THREE.Mesh(new THREE.BoxGeometry(10, 0.8, 22), pierMat);
+    pierHead.position.set(496, -0.5, 45);
+    group.add(pierDeck, pierHead);
+    for (let px = 444; px <= 494; px += 12) {
+      for (const pz of [42.4, 47.6]) {
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 3.6, 6), pierMat);
+        pile.position.set(px, -1.8, pz);
+        group.add(pile);
+      }
+    }
+  }
+
   // Coastal Lighthouse perched off the outer sunset headland
   if (isClearOfAllTracks(525, -240, 20)) {
     const lh = new THREE.Group();
@@ -479,7 +496,20 @@ function createBayLandmarks(isClearOfAllTracks) {
     lantern.position.y = 33.5;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(3.0, 4.5, 10), redMat);
     roof.position.y = 37.5;
-    lh.add(rock, lower, stripe, lantern, roof);
+    // Soft golden sunset beacon beam pointing out across the bay
+    const beamMat = new THREE.MeshBasicMaterial({
+      color: 0xffd275,
+      transparent: true,
+      opacity: 0.16,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(16, 130, 12, 1, true), beamMat);
+    beam.rotation.z = -Math.PI / 2;
+    beam.rotation.y = 0.45;
+    beam.position.set(-58, 33.5, 28);
+    lh.add(rock, lower, stripe, lantern, roof, beam);
     group.add(lh);
   }
 

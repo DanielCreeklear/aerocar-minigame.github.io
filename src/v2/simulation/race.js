@@ -146,6 +146,7 @@ export function createRace({
 
   const cars = [];
   const totalCars = 1 + rivalTeams.length;
+  const rng = createSeededRng(seed);
 
   for (let slot = 0; slot < rivalTeams.length; slot++) {
     const team = rivalTeams[slot];
@@ -164,6 +165,8 @@ export function createRace({
       personality: team.personality,
     });
     car.laneBias = laneSign * (2.2 + (slot % 3) * 0.55);
+    car.launchReactionDelay = 0.04 + rng() * 0.24;
+    car.launchBurst = rng();
     cars.push(car);
   }
 
@@ -189,7 +192,7 @@ export function createRace({
     totalLaps,
     elapsedTime: 0,
     finishedCount: 0,
-    rng: createSeededRng(seed),
+    rng,
     ghostTracker: createGhostTracker(),
     ghostSample: null,
     sectorStartTime: 0,
@@ -222,9 +225,9 @@ export function updateRubberBanding(race, playerInput) {
   if (playerActive) {
     const offTrackDip = p.surfaceType === "runoff" ? -0.14 : p.wallHitTimer > 0 ? -0.1 : 0;
     const rawPace = Math.min(1.06, Math.max(0.84, p.speed / 68 + offTrackDip));
-    race.adaptivePlayerPace = (race.adaptivePlayerPace ?? 0.98) * 0.992 + rawPace * 0.008;
+    race.adaptivePlayerPace = (race.adaptivePlayerPace ?? 0.98) * 0.986 + rawPace * 0.014;
   }
-  const skillBias = playerActive ? ((race.adaptivePlayerPace ?? 0.98) - 0.98) * 0.45 : 0;
+  const skillBias = playerActive ? ((race.adaptivePlayerPace ?? 0.98) - 0.98) * 0.52 : 0;
 
   let slotIdx = 0;
   for (const car of race.cars) {
@@ -267,7 +270,7 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
   for (const car of race.cars) {
     const input = car.isPlayer
       ? playerInput
-      : computeRivalInput(car, race.cars, race.track, race.rng);
+      : computeRivalInput(car, race.cars, race.track, race.rng, race);
 
     const { lapCompleted, hitWall } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
     if (hitWall && car.wallHitTimer > 0.34) {

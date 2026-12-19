@@ -93,7 +93,8 @@ export function createRaceSession({
   }
 
   function setExternalGhost(ghost) {
-    externalGhost = ghost && Array.isArray(ghost.samples) && ghost.samples.length >= 2 ? ghost : null;
+    externalGhost =
+      ghost && Array.isArray(ghost.samples) && ghost.samples.length >= 2 ? ghost : null;
     if (mode === "time_trial" && externalGhost) {
       race.ghostTracker.loadExternalSamples(externalGhost.samples, externalGhost.lapSeconds);
     }
@@ -134,14 +135,21 @@ export function createRaceSession({
     }
 
     countdownTimer -= dt;
-    if (countdownTimer < 0.5 && controls?.boost) {
+    if (countdownTimer < 0.65 && controls?.boost) {
       boostHeldBeforeGo = true;
     }
 
-    if (countdownTimer > 1.1) {
-      displayNumber = 3;
+    // Authentic F1 5-light sequence: 1 -> 2 -> 3 -> 4 -> 5 red lights, dramatic hold, then lights out!
+    if (countdownTimer > 2.2) {
+      displayNumber = 5;
+      litCount = 1;
+    } else if (countdownTimer > 1.78) {
+      displayNumber = 4;
       litCount = 2;
-    } else if (countdownTimer > 0.55) {
+    } else if (countdownTimer > 1.36) {
+      displayNumber = 3;
+      litCount = 3;
+    } else if (countdownTimer > 0.94) {
       displayNumber = 2;
       litCount = 4;
     } else if (countdownTimer > 0) {
@@ -149,7 +157,7 @@ export function createRaceSession({
       litCount = 5;
     } else {
       litCount = 0;
-      goFlashTimer = 0.7;
+      goFlashTimer = 0.95;
       launchWindowElapsed = 0;
       setPhase("racing");
     }
@@ -279,6 +287,7 @@ export function createRaceSession({
       phase,
       litCount,
       displayNumber,
+      isGo: phase === "racing" && goFlashTimer > 0,
       goFlashTimer,
       launchResult,
       launchBannerTimer,

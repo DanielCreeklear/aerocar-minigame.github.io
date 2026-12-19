@@ -333,6 +333,40 @@ export function createEffects3D(scene) {
         }
       }
 
+      // Launch tire smoke + golden burnout sparks off the grid
+      const perfectLaunch = (car.launchFlashTimer || 0) > 0.35;
+      const launchWheelspin = car.speed > 1.5 && car.speed < 26 && (car.throttle || 1) > 0.5;
+      if ((perfectLaunch || launchWheelspin) && Math.random() < (perfectLaunch ? 0.92 : 0.42)) {
+        for (const side of [-0.82, 0.82]) {
+          const wx = car.x - fwdX * 1.48 + rightX * side;
+          const wz = car.z - fwdZ * 1.48 + rightZ * side;
+          puffs.spawn(
+            wx + (Math.random() - 0.5) * 0.25,
+            car.y + 0.16,
+            wz + (Math.random() - 0.5) * 0.25,
+            -fwdX * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.4,
+            0.6 + Math.random() * 0.9,
+            -fwdZ * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.4,
+            perfectLaunch ? 0xffe4a8 : 0xd0d4de,
+            perfectLaunch ? 1.15 : 0.8,
+            0.34,
+          );
+          if (perfectLaunch) {
+            sparks.spawn(
+              wx,
+              car.y + 0.16,
+              wz,
+              -fwdX * (8 + Math.random() * 6) + (Math.random() - 0.5) * 2.5,
+              1.6 + Math.random() * 2.6,
+              -fwdZ * (8 + Math.random() * 6) + (Math.random() - 0.5) * 2.5,
+              0xffd24a,
+              1.05,
+              0.24,
+            );
+          }
+        }
+      }
+
       // Titanium skid block sparks under rear floor at high downforce load / kerbs
       const highLoadSparks =
         (car.speed > 65 && car.aeroMode === "Z") || (car.kerbIntensity > 0.3 && car.speed > 32);

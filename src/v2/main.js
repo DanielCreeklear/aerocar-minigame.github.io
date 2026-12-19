@@ -16,8 +16,9 @@ import { createRenderer3D } from "./rendering/renderer-3d.js";
 import {
   EASY_BRAKE_ASSIST_MARGIN,
   applyCornerBrakeAssist,
-  getBrakeWarning,
+  getAssistCornerWarning,
   getUpcomingCurveSamples,
+  shouldAssistCloseAero,
 } from "./simulation/curve-warning.js";
 import { createReplayRecorder, packInput, unpackInput } from "./simulation/replay.js";
 import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
@@ -609,39 +610,39 @@ export function mountPrototypeApp(canvas) {
           ? getUpcomingCurveSamples(track, player.s)
           : null;
       const warning = upcoming
-        ? getBrakeWarning(
+        ? getAssistCornerWarning(
             upcoming,
             player.speed,
-            player.aeroMode,
             settings.difficulty === "guided" ? 9 : EASY_BRAKE_ASSIST_MARGIN,
           )
         : null;
       // Short 60ms hysteresis stops 1-frame flicker without dragging brakes out of corners
       brakeAssistHold = warning ? 0.06 : Math.max(0, brakeAssistHold - dt);
       const assistActive = Boolean(warning) || brakeAssistHold > 0;
+      const shouldCloseAero = Boolean(warning && shouldAssistCloseAero(warning));
       const nextControls = applyCornerBrakeAssist(
         controls,
-        warning || (brakeAssistHold > 0 ? { speedExcess: 4.5 } : null),
+        warning || (brakeAssistHold > 0 ? { speedExcess: 4.0, curvature: 0 } : null),
         settings.difficulty,
       );
 
-      // In ARCADE (easy) mode, reopen Aero X automatically on straights if auto-brake closed it.
+      // In ARCADE (easy) mode, only close Aero X on genuine tight corners and reopen cleanly on exits.
       if (settings.difficulty === "easy" && upcoming) {
-        if (assistActive && controls.aeroMode === "X") {
+        if (shouldCloseAero && controls.aeroMode === "X") {
           autoClosedAero = true;
           input.setAeroMode?.("Z");
         } else if (
           autoClosedAero &&
           !assistActive &&
           !controls.brake &&
-          Math.abs(controls.steering) < 0.25 &&
+          Math.abs(controls.steering) < 0.3 &&
           player.aeroMode === "Z"
         ) {
           let maxCurv = 0;
           for (const s of upcoming) {
-            if (s.distance <= 86) maxCurv = Math.max(maxCurv, Math.abs(s.curvature || 0));
+            if (s.distance <= 74) maxCurv = Math.max(maxCurv, Math.abs(s.curvature || 0));
           }
-          if (maxCurv < 0.0032) {
+          if (maxCurv < 0.0056) {
             autoClosedAero = false;
             input.setAeroMode?.("X");
             nextControls.aeroMode = "X";

@@ -106,6 +106,7 @@ function interpolateRawAtS(raw, totalLength, targetS) {
 function computeFramesAndCurvature(samples, totalLength, resolveMetadata) {
   const n = samples.length;
   const worldUp = { x: 0, y: 1, z: 0 };
+  const rawCurvature = new Array(n);
 
   for (let i = 0; i < n; i++) {
     const prev = samples[(i - 1 + n) % n];
@@ -136,17 +137,30 @@ function computeFramesAndCurvature(samples, totalLength, resolveMetadata) {
     while (dYaw > Math.PI) dYaw -= Math.PI * 2;
     while (dYaw < -Math.PI) dYaw += Math.PI * 2;
     const ds = totalLength / n;
-    const curvature = dYaw / ds;
+    rawCurvature[i] = dYaw / ds;
+
+    curr.position = { x: curr.x, y: curr.y, z: curr.z };
+    curr.tangent = tangent;
+    curr.right = right;
+    curr.normal = normal;
+  }
+
+  // Smooth discrete Catmull-Rom junction spikes so AI, kerbs, and assists read true corner radius.
+  for (let i = 0; i < n; i++) {
+    const curr = samples[i];
+    const curvature =
+      (rawCurvature[(i - 2 + n) % n] +
+        rawCurvature[(i - 1 + n) % n] * 2 +
+        rawCurvature[i] * 3 +
+        rawCurvature[(i + 1) % n] * 2 +
+        rawCurvature[(i + 2) % n]) /
+      9;
 
     const meta = resolveMetadata ? resolveMetadata(curr.s, totalLength, curvature) : {};
     const absCurv = Math.abs(curvature);
     const autoKerbLeft = curvature > 0.0045 || absCurv > 0.011 ? 1.4 : 0;
     const autoKerbRight = curvature < -0.0045 || absCurv > 0.011 ? 1.4 : 0;
 
-    curr.position = { x: curr.x, y: curr.y, z: curr.z };
-    curr.tangent = tangent;
-    curr.right = right;
-    curr.normal = normal;
     curr.curvature = curvature;
     curr.kerbLeft = meta.kerbLeft ?? autoKerbLeft;
     curr.kerbRight = meta.kerbRight ?? autoKerbRight;
