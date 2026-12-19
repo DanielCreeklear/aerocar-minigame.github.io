@@ -14,6 +14,7 @@ import { mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 
 let sharedBlobTex = null;
 let sharedHaloTex = null;
+let sharedCarbonTex = null;
 const _trackNormal = new THREE.Vector3();
 const _carForward = new THREE.Vector3();
 const _carRight = new THREE.Vector3();
@@ -31,6 +32,74 @@ function createRadialTexture(innerRgba, outerRgba, w = 64, h = 64) {
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, w, h);
   return new THREE.CanvasTexture(canvas);
+}
+
+function createCarbonWeaveTexture() {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#1a1d26";
+  ctx.fillRect(0, 0, size, size);
+
+  // Subtle 90s arcade diagonal twill carbon weave (6-8% contrast so satin sheen stays clean)
+  const step = 8;
+  for (let y = 0; y < size; y += step) {
+    for (let x = 0; x < size; x += step) {
+      const parity = ((x + y) / step) % 2 === 0;
+      ctx.fillStyle = parity ? "#252936" : "#14161e";
+      ctx.fillRect(x, y, step * 0.5, step * 0.5);
+      ctx.fillStyle = parity ? "#1e212c" : "#2b3040";
+      ctx.fillRect(x + step * 0.5, y + step * 0.5, step * 0.5, step * 0.5);
+    }
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createSidepodDecalTexture(team) {
+  const w = 256;
+  const h = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, w, h);
+
+  const fg = `#${team.secondary.toString(16).padStart(6, "0")}`;
+  const hi = `#${(team.accent === 0x25252b ? team.secondary : team.accent).toString(16).padStart(6, "0")}`;
+
+  // Bold angled RRT4 arcade graphic plate: slanted accent bar + racing number + team wordmark
+  ctx.fillStyle = hi;
+  ctx.beginPath();
+  ctx.moveTo(10, 52);
+  ctx.lineTo(26, 12);
+  ctx.lineTo(42, 12);
+  ctx.lineTo(26, 52);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = fg;
+  ctx.font = "italic 700 34px 'Barlow Condensed', sans-serif";
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.fillText(`#${team.number}`, 46, 33);
+
+  ctx.fillStyle = "rgba(18, 19, 24, 0.72)";
+  ctx.fillRect(102, 46, 140, 5);
+
+  ctx.fillStyle = fg;
+  ctx.font = "italic 700 32px 'Barlow Condensed', sans-serif";
+  ctx.fillText(team.name.toUpperCase(), 102, 30);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  return tex;
 }
 
 function createTextDecalTexture(text, bgHex, fgHex, w = 128, h = 64, fontSize = 32) {
@@ -74,8 +143,11 @@ function createCarMaterials(team, ghostMode) {
       brakeDisc: ghostMat,
       numberMat: ghostMat,
       wingBrandMat: ghostMat,
+      sidepodDecalMat: ghostMat,
     };
   }
+
+  if (!sharedCarbonTex) sharedCarbonTex = createCarbonWeaveTexture();
 
   return {
     paint: new THREE.MeshStandardMaterial({
@@ -95,7 +167,12 @@ function createCarMaterials(team, ghostMode) {
       roughness: 0.26,
       metalness: 0.34,
     }),
-    carbon: new THREE.MeshStandardMaterial({ color: 0x1d1f27, roughness: 0.48, metalness: 0.28 }),
+    carbon: new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: sharedCarbonTex,
+      roughness: 0.44,
+      metalness: 0.3,
+    }),
     helmet: new THREE.MeshStandardMaterial({
       color: team.helmet,
       roughness: 0.14,
@@ -128,6 +205,12 @@ function createCarMaterials(team, ghostMode) {
         42,
       ),
     }),
+    sidepodDecalMat: new THREE.MeshBasicMaterial({
+      map: createSidepodDecalTexture(team),
+      transparent: true,
+      alphaTest: 0.05,
+      depthWrite: false,
+    }),
   };
 }
 
@@ -152,6 +235,15 @@ function createWheelAssembly(radius, width, mats, side = 1, ghostMode = false) {
   const lipRing = new THREE.Mesh(lipRingGeo, mats.rim);
   lipRing.position.x = side * (width * 0.42);
   spinGroup.add(lipRing);
+
+  // Bold minimal arcade compound sidewall ring on outer tire face (F1/RRT4 motion read)
+  if (!ghostMode) {
+    const sidewallRingGeo = new THREE.TorusGeometry(radius * 0.77, 0.011, 6, 28);
+    sidewallRingGeo.rotateY(Math.PI / 2);
+    const sidewallRing = new THREE.Mesh(sidewallRingGeo, mats.accent);
+    sidewallRing.position.x = side * (width * 0.482);
+    spinGroup.add(sidewallRing);
+  }
 
   // Subtle 5-spoke center dish facing outward
   for (let i = 0; i < 5; i++) {
@@ -392,6 +484,14 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
       gill.position.set(side * (0.48 - g * 0.012), 0.485 - g * 0.012, 0.14 + g * 0.11);
       gill.rotation.x = 0.25;
       body.add(gill);
+    }
+
+    // Crisp arcade RRT4 number + fictional sponsor graphic decal along both outer sidepod flanks
+    if (!ghostMode) {
+      const decal = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.135), mats.sidepodDecalMat);
+      decal.position.set(side * 0.785, 0.302, 0.22);
+      decal.rotation.y = side * (Math.PI / 2 - 0.1);
+      body.add(decal);
     }
   }
 
