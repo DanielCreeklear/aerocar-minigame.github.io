@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { RRT4_PALETTE, TEAMS } from "../config/palette.js";
 import {
+  createAeroWishboneMesh,
   createCurvedHaloGeometry,
   createExtrudedProfile,
   createLoftedHullGeometry,
@@ -265,21 +266,54 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     pod.castShadow = isPlayer && !ghostMode;
     body.add(pod);
 
-    // Recessed radiator intake cowl seated cleanly inside capped sidepod nose
-    const intakeGeo = createExtrudedProfile(
+    // Sculpted wide F1 radiator scoop: overhanging painted brow lip above dark recessed inlet cavity
+    const intakeCavityGeo = createExtrudedProfile(
       [
-        [-0.175, -0.075],
-        [0.175, -0.04],
-        [0.15, 0.095],
-        [-0.15, 0.1],
+        [-0.205, -0.068],
+        [0.205, -0.048],
+        [0.185, 0.056],
+        [-0.185, 0.06],
       ],
-      0.1,
-      0.012,
+      0.09,
+      0.008,
     );
-    const intake = new THREE.Mesh(intakeGeo, mats.carbon);
-    intake.position.set(side * 0.445, 0.345, -0.43);
-    intake.rotation.y = side * 0.1;
+    const intake = new THREE.Mesh(intakeCavityGeo, mats.carbon);
+    intake.position.set(side * 0.465, 0.345, -0.435);
+    intake.rotation.y = side * 0.08;
     body.add(intake);
+
+    const browGeo = createExtrudedProfile(
+      [
+        [-0.225, -0.02],
+        [0.225, -0.015],
+        [0.21, 0.03],
+        [-0.21, 0.034],
+      ],
+      0.14,
+      0.01,
+    );
+    const intakeBrow = new THREE.Mesh(browGeo, mats.paint);
+    intakeBrow.position.set(side * 0.465, 0.422, -0.455);
+    intakeBrow.rotation.y = side * 0.08;
+    intakeBrow.rotation.x = 0.08;
+    body.add(intakeBrow);
+
+    // Sidepod undercut floor bargeboard vane framing the cooling mouth
+    const vaneGeo = createExtrudedProfile(
+      [
+        [-0.16, -0.14],
+        [0.14, -0.14],
+        [0.08, 0.14],
+        [-0.08, 0.12],
+      ],
+      0.02,
+      0.005,
+    );
+    vaneGeo.rotateY(Math.PI / 2);
+    const vane = new THREE.Mesh(vaneGeo, mats.carbon);
+    vane.position.set(side * 0.675, 0.255, -0.53);
+    vane.rotation.y = -side * 0.14;
+    body.add(vane);
 
     // Closed lofted sidepod livery stripe hugging flush along the outer curved flank
     const stripeStations = subdivideHullStations(
@@ -330,16 +364,28 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     );
     body.add(edgeWing);
 
-    // Sculpted rear mirror pods on angled stalks + sidepod cooling louver vents
-    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.09), mats.paint);
-    mirror.position.set(side * 0.47, 0.61, -0.42);
-    const stalk = createStrutMesh(
-      [side * 0.31, 0.5, -0.4],
-      [side * 0.46, 0.59, -0.42],
-      0.012,
+    // Sculpted teardrop aero mirror pod on dual vane stays + sidepod cooling louver vents
+    const mirrorGeo = new THREE.SphereGeometry(0.068, 12, 8);
+    mirrorGeo.scale(1.25, 0.48, 0.72);
+    const mirror = new THREE.Mesh(mirrorGeo, mats.paint);
+    mirror.position.set(side * 0.49, 0.615, -0.42);
+    const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.028, 0.014), mats.carbon);
+    mirrorGlass.position.set(side * 0.49, 0.615, -0.376);
+    const stalk = createAeroWishboneMesh(
+      [side * 0.31, 0.51, -0.4],
+      [side * 0.48, 0.6, -0.42],
+      0.018,
+      0.008,
       mats.carbon,
     );
-    body.add(mirror, stalk);
+    const outerVane = createAeroWishboneMesh(
+      [side * 0.56, 0.455, -0.42],
+      [side * 0.5, 0.6, -0.42],
+      0.016,
+      0.007,
+      mats.carbon,
+    );
+    body.add(mirror, mirrorGlass, stalk, outerVane);
 
     for (let g = 0; g < 4; g++) {
       const gill = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.016, 0.045), mats.carbon);
@@ -349,14 +395,29 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     }
   }
 
-  // Recessed airbox intake cavity flush inside roll-hoop brow
-  const airboxHole = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.078, 0.082, 0.09, 12),
-    mats.carbon,
-  );
+  // Sculpted overhead airbox inlet brow arch framing the dark triangular intake opening
+  const airboxHole = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.094, 0.1, 14), mats.carbon);
   airboxHole.rotation.x = Math.PI / 2;
-  airboxHole.position.set(0, 0.815, 0.255);
-  body.add(airboxHole);
+  airboxHole.scale.set(1.08, 0.9, 1.0);
+  airboxHole.position.set(0, 0.818, 0.255);
+  const airboxArch = new THREE.Mesh(
+    new THREE.TorusGeometry(0.105, 0.022, 8, 16, Math.PI),
+    mats.paint,
+  );
+  airboxArch.position.set(0, 0.808, 0.228);
+  airboxArch.rotation.x = -0.18;
+  body.add(airboxHole, airboxArch);
+
+  // Protective padded cockpit headrest horseshoe nested around driver's helmet
+  const headrest = new THREE.Mesh(
+    new THREE.TorusGeometry(0.185, 0.036, 8, 16, Math.PI),
+    mats.secondary,
+  );
+  headrest.rotation.x = Math.PI / 2;
+  headrest.rotation.z = Math.PI;
+  headrest.scale.set(0.95, 1.25, 0.85);
+  headrest.position.set(0, 0.575, 0.06);
+  body.add(headrest);
 
   // Sleek tapered dorsal fin crowning the engine cover spine from airbox (z=0.44) to tail (z=1.42)
   const finGeo = createExtrudedProfile(
@@ -524,22 +585,37 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   fwFlap.add(new THREE.Mesh(fwFlapGeo, mats.accent));
   frontWing.add(fwFlap);
 
+  // Sculpted F1 2026 front wing endplates with upturned curved profile & outer diveplanes
   const fwEndGeo = createExtrudedProfile(
     [
-      [-0.32, -0.09],
+      [-0.36, -0.09],
       [0.24, -0.09],
-      [0.28, 0.12],
-      [-0.08, 0.1],
+      [0.32, 0.04],
+      [0.28, 0.16],
+      [-0.04, 0.135],
+      [-0.24, 0.05],
     ],
-    0.024,
+    0.026,
     0.01,
   );
   fwEndGeo.rotateY(Math.PI / 2);
   for (const side of [-1, 1]) {
     const endplate = new THREE.Mesh(fwEndGeo, mats.paint);
-    endplate.position.set(side * 0.95, 0.2, -2.24);
-    endplate.rotation.z = -side * 0.12;
-    frontWing.add(endplate);
+    endplate.position.set(side * 0.945, 0.205, -2.24);
+    endplate.rotation.z = -side * 0.1;
+    const diveplane = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.016, 0.28), mats.accent);
+    diveplane.position.set(side * 0.985, 0.23, -2.22);
+    diveplane.rotation.x = 0.22;
+    diveplane.rotation.z = side * 0.14;
+    // Sculpted vertical pylon joining nosecone underside directly to mainplane
+    const fwPylon = createAeroWishboneMesh(
+      [side * 0.075, 0.185, -2.26],
+      [side * 0.085, 0.125, -2.36],
+      0.018,
+      0.055,
+      mats.carbon,
+    );
+    frontWing.add(endplate, diveplane, fwPylon);
   }
 
   // Sculpted Rear Wing + Lower Beam Wing + Twin Swan-Neck Pylons
@@ -581,40 +657,85 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     rwFlap.add(rwBrandBacking);
   }
 
+  // Swept modern F1 2026 rear wing endplates with tapered lower waist flanking the beam wing
   const rwEndGeo = createExtrudedProfile(
     [
-      [-0.24, -0.46],
-      [0.24, -0.34],
-      [0.26, 0.22],
-      [-0.2, 0.22],
+      [-0.18, -0.46],
+      [0.2, -0.44],
+      [0.26, -0.1],
+      [0.29, 0.22],
+      [0.14, 0.27],
+      [-0.16, 0.25],
+      [-0.25, 0.08],
+      [-0.22, -0.2],
     ],
-    0.024,
+    0.026,
     0.01,
   );
   rwEndGeo.rotateY(Math.PI / 2);
 
   for (const side of [-1, 1]) {
-    const pylon = createStrutMesh(
+    const pylon = createAeroWishboneMesh(
       [side * 0.075, 0.42, 1.76],
       [side * 0.09, 0.87, 2.01],
       0.018,
+      0.048,
       mats.carbon,
     );
     const endplate = new THREE.Mesh(rwEndGeo, mats.secondary);
     endplate.position.set(side * 0.59, 0.72, 2.0);
-    rearWing.add(pylon, endplate);
+    const trimBand = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.038, 0.34), mats.accent);
+    trimBand.position.set(side * 0.592, 0.86, 2.02);
+    rearWing.add(pylon, endplate, trimBand);
   }
   rearWing.add(rwMain, rwFlap);
 
-  // Clean double-wishbone diagonal carbon suspension A-arms & front pushrods
+  // Flattened carbon airfoil double-wishbone A-arms, front pushrods, and rear pull-rods
   const suspension = new THREE.Group();
   for (const side of [-1, 1]) {
     suspension.add(
-      createStrutMesh([side * 0.22, 0.34, -1.28], [side * 0.74, 0.35, -1.48], 0.019, mats.carbon),
-      createStrutMesh([side * 0.22, 0.22, -1.64], [side * 0.74, 0.32, -1.48], 0.019, mats.carbon),
-      createStrutMesh([side * 0.2, 0.4, -1.36], [side * 0.72, 0.26, -1.48], 0.014, mats.carbon),
-      createStrutMesh([side * 0.14, 0.34, 1.32], [side * 0.73, 0.36, 1.52], 0.021, mats.carbon),
-      createStrutMesh([side * 0.14, 0.21, 1.7], [side * 0.73, 0.33, 1.52], 0.021, mats.carbon),
+      createAeroWishboneMesh(
+        [side * 0.22, 0.34, -1.28],
+        [side * 0.74, 0.35, -1.48],
+        0.028,
+        0.012,
+        mats.carbon,
+      ),
+      createAeroWishboneMesh(
+        [side * 0.22, 0.22, -1.64],
+        [side * 0.74, 0.32, -1.48],
+        0.028,
+        0.012,
+        mats.carbon,
+      ),
+      createAeroWishboneMesh(
+        [side * 0.2, 0.4, -1.36],
+        [side * 0.72, 0.26, -1.48],
+        0.018,
+        0.009,
+        mats.carbon,
+      ),
+      createAeroWishboneMesh(
+        [side * 0.14, 0.34, 1.32],
+        [side * 0.73, 0.36, 1.52],
+        0.03,
+        0.013,
+        mats.carbon,
+      ),
+      createAeroWishboneMesh(
+        [side * 0.14, 0.21, 1.7],
+        [side * 0.73, 0.33, 1.52],
+        0.03,
+        0.013,
+        mats.carbon,
+      ),
+      createAeroWishboneMesh(
+        [side * 0.16, 0.22, 1.48],
+        [side * 0.72, 0.39, 1.52],
+        0.017,
+        0.009,
+        mats.carbon,
+      ),
     );
   }
 

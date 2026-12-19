@@ -290,3 +290,22 @@ export function createStrutMesh(from, to, radius, material) {
   mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
   return mesh;
 }
+
+/**
+ * Builds a flattened F1 airfoil suspension wishbone blade that catches crisp highlights
+ * instead of reading like a thin round stick.
+ */
+export function createAeroWishboneMesh(from, to, halfChord, halfThick, material) {
+  const start = new THREE.Vector3(from[0], from[1], from[2]);
+  const end = new THREE.Vector3(to[0], to[1], to[2]);
+  const diff = end.clone().sub(start);
+  const length = diff.length();
+  const mid = start.clone().addScaledVector(diff, 0.5);
+
+  const geo = new THREE.CylinderGeometry(1, 0.92, length, 8);
+  geo.scale(halfChord, 1, halfThick);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.copy(mid);
+  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), diff.normalize());
+  return mesh;
+}
