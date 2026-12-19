@@ -690,30 +690,31 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
 }
 
 function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
-  // Cambered swept gull-wing multi-element Front Wing
+  // Inverted-camber swept gull-wing multi-element F1 Front Wing (downforce rake: low front, high rear)
   const frontWing = new THREE.Group();
   const fwMainGeo = createLoftedWingGeometry([
-    { x: -0.94, y: 0.135, z: -2.28, chord: 0.36, thickness: 0.026, camber: 0.02 },
-    { x: -0.45, y: 0.115, z: -2.38, chord: 0.42, thickness: 0.03, camber: 0.024 },
-    { x: 0.0, y: 0.105, z: -2.44, chord: 0.46, thickness: 0.032, camber: 0.026 },
-    { x: 0.45, y: 0.115, z: -2.38, chord: 0.42, thickness: 0.03, camber: 0.024 },
-    { x: 0.94, y: 0.135, z: -2.28, chord: 0.36, thickness: 0.026, camber: 0.02 },
+    { x: -0.94, y: 0.14, z: -2.28, chord: 0.36, thickness: 0.026, camber: -0.016 },
+    { x: -0.45, y: 0.125, z: -2.38, chord: 0.42, thickness: 0.03, camber: -0.02 },
+    { x: 0.0, y: 0.118, z: -2.44, chord: 0.46, thickness: 0.032, camber: -0.022 },
+    { x: 0.45, y: 0.125, z: -2.38, chord: 0.42, thickness: 0.03, camber: -0.02 },
+    { x: 0.94, y: 0.14, z: -2.28, chord: 0.36, thickness: 0.026, camber: -0.016 },
   ]);
   const fwMain = new THREE.Mesh(fwMainGeo, mats.secondary);
   frontWing.add(fwMain);
 
-  // Split upper front wing flaps flanking the nosecone cleanly (zero pass-through)
+  // Split upper front wing flaps flanking the nosecone (front low, rear pitched UP for downforce)
   const fwFlap = new THREE.Group();
-  fwFlap.position.set(0, 0.172, -2.18);
+  fwFlap.position.set(0, 0.178, -2.18);
+  fwFlap.rotation.x = -0.24;
   const fwFlapLeftGeo = createLoftedWingGeometry([
-    { x: -0.945, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: 0.018 },
-    { x: -0.42, y: 0.0, z: -0.04, chord: 0.22, thickness: 0.022, camber: 0.02 },
-    { x: -0.105, y: -0.005, z: -0.05, chord: 0.17, thickness: 0.018, camber: 0.014 },
+    { x: -0.945, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: -0.016 },
+    { x: -0.42, y: 0.0, z: -0.04, chord: 0.22, thickness: 0.022, camber: -0.018 },
+    { x: -0.105, y: -0.005, z: -0.05, chord: 0.17, thickness: 0.018, camber: -0.012 },
   ]);
   const fwFlapRightGeo = createLoftedWingGeometry([
-    { x: 0.105, y: -0.005, z: -0.05, chord: 0.17, thickness: 0.018, camber: 0.014 },
-    { x: 0.42, y: 0.0, z: -0.04, chord: 0.22, thickness: 0.022, camber: 0.02 },
-    { x: 0.945, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: 0.018 },
+    { x: 0.105, y: -0.005, z: -0.05, chord: 0.17, thickness: 0.018, camber: -0.012 },
+    { x: 0.42, y: 0.0, z: -0.04, chord: 0.22, thickness: 0.022, camber: -0.018 },
+    { x: 0.945, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: -0.016 },
   ]);
   fwFlap.add(
     new THREE.Mesh(fwFlapLeftGeo, mats.accent),
@@ -721,7 +722,7 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   );
   frontWing.add(fwFlap);
 
-  // Sculpted F1 2026 front wing endplates with upturned curved profile & outer diveplanes
+  // Sculpted F1 2026 front wing endplates: low swept leading edge (-Z), tall upright trailing edge (+Z)
   const fwEndGeo = createExtrudedProfile(
     [
       [-0.36, -0.09],
@@ -734,14 +735,14 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     0.026,
     0.01,
   );
-  fwEndGeo.rotateY(Math.PI / 2);
+  fwEndGeo.rotateY(-Math.PI / 2);
   for (const side of [-1, 1]) {
     const endplate = new THREE.Mesh(fwEndGeo, mats.paint);
     endplate.position.set(side * 0.945, 0.205, -2.24);
     endplate.rotation.z = -side * 0.1;
     const diveplane = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.014, 0.25), mats.accent);
-    diveplane.position.set(side * 0.968, 0.218, -2.23);
-    diveplane.rotation.x = 0.08;
+    diveplane.position.set(side * 0.968, 0.21, -2.22);
+    diveplane.rotation.x = -0.14;
     diveplane.rotation.z = -side * 0.1;
     // Slim vertical blade pylons tucked cleanly beneath the narrow nose tip (never bulging out the sides)
     const fwPylon = createAeroWishboneMesh(
@@ -1065,7 +1066,7 @@ export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
   rig.wheels.rearRight.spinGroup.rotation.x = spin;
 
   const targetRearFlap = carState.aeroMode === "X" ? 0.56 : 0;
-  const targetFrontFlap = carState.aeroMode === "X" ? 0.08 : -0.02;
+  const targetFrontFlap = carState.aeroMode === "X" ? -0.06 : -0.24;
   rig.rwFlap.rotation.x += (targetRearFlap - rig.rwFlap.rotation.x) * 0.24;
   rig.fwFlap.rotation.x += (targetFrontFlap - rig.fwFlap.rotation.x) * 0.24;
 
