@@ -489,6 +489,7 @@ export function mountPrototypeApp(canvas) {
     renderer.syncCars(session.getRace().cars);
     hud.setTrack(nextTrack);
     startMenu.setTrack(nextTrack);
+    audio.triggerMusicEvent?.("track_switch", nextTrack.id);
   }
 
   const startMenu = createStartMenu({
@@ -517,6 +518,7 @@ export function mountPrototypeApp(canvas) {
     onSelectTeam: (teamId) => {
       settingsRepo.save({ teamId });
       session.selectTeam(teamId);
+      audio.triggerMusicEvent?.("team_switch", teamId);
     },
     onSelectTrack: handleSelectTrack,
     onToggleMute: handleMuteToggle,

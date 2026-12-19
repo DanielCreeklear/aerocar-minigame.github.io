@@ -543,7 +543,10 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     if (car.gear > lastGear && car.speed > 15) {
       shiftCutUntil = now + 0.052;
       sfx.playNoiseBurst(155, 1.4, 0.055, 0.13, "lowpass");
-      if (car.gear >= 3) sfx.playWastegateChirp();
+      if (car.gear >= 3) {
+        sfx.playWastegateChirp();
+        music.triggerEvent("shift");
+      }
     } else if (
       (car.gear < lastGear && car.speed > 12) ||
       (car.downshiftPopTimer > lastDownshiftTimer + 0.02 && car.speed > 12)
@@ -558,14 +561,19 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     lastDownshiftTimer = car.downshiftPopTimer || 0;
 
     if (car.aeroMode && car.aeroMode !== lastAeroMode) {
-      if (car.speed > 5) sfx.playAeroActuator(car.aeroMode);
+      if (car.speed > 5) {
+        sfx.playAeroActuator(car.aeroMode);
+        music.triggerEvent(car.aeroMode === "X" ? "aero_x" : "aero_z");
+      }
       lastAeroMode = car.aeroMode;
     }
 
     if ((car.wallHitTimer || 0) > lastWallTimer + 0.08) {
       sfx.playCollision(1.0);
+      music.triggerEvent("collision");
     } else if ((car.carHitTimer || 0) > lastCarTimer + 0.08) {
       sfx.playCollision(0.7);
+      music.triggerEvent("collision");
     }
     lastWallTimer = car.wallHitTimer || 0;
     lastCarTimer = car.carHitTimer || 0;
@@ -578,6 +586,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     const lap = car.lap || 0;
     if (lastLap >= 1 && lap > lastLap) {
       sfx.playChime("lap");
+      music.triggerEvent("lap");
     }
     lastLap = lap;
   }
@@ -695,6 +704,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     const isFinished = Boolean(car.finished) || phase === "finished";
     if (isFinished && !lastFinished) {
       sfx.playChime("finish");
+      music.triggerEvent("finish");
     }
     lastFinished = isFinished;
 
@@ -743,6 +753,14 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       resumeContext();
     }
     sfx.playChime(kind);
+    music.triggerEvent(kind);
+  }
+
+  function triggerMusicEvent(kind, meta = null) {
+    if (!muted && started && ctx && ctx.state !== "running") {
+      resumeContext();
+    }
+    music.triggerEvent(kind, meta);
   }
 
   function destroy() {
@@ -770,6 +788,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     unlock: init,
     update,
     playChime,
+    triggerMusicEvent,
     toggleMute,
     toggleMusic,
     setMusicEnabled,
