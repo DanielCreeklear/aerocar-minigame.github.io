@@ -427,6 +427,10 @@ export function mountPrototypeApp(canvas) {
     onStartRace: startRace,
     onStartTimeTrial: () => startTimeTrial(),
     onChallengeGhost: handleChallengeGhost,
+    onMenuSound: (kind) => {
+      audio.unlock();
+      audio.playChime(kind === "confirm" ? "menu_confirm" : "menu_move");
+    },
     onSelectTeam: (teamId) => {
       settingsRepo.save({ teamId });
       session.selectTeam(teamId);

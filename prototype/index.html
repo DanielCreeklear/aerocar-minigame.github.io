@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,700&family=IBM+Plex+Mono:wght@500;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
@@ -175,6 +175,7 @@
     <!-- RRT4 Start Menu (matches original 2D start-screen.js layout) -->
     <div id="start-overlay" class="rrt4-start">
       <div class="rrt4-frame">
+        <div id="menu-bg-num" class="rrt4-bg-num" aria-hidden="true">07</div>
         <header class="rrt4-header">
           <div class="rrt4-brand">
             <img
@@ -202,9 +203,10 @@
               <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
             </button>
             <button id="btn-menu-team" class="rrt4-btn" type="button">
-              <span class="rrt4-btn-label"
-                >Equipe · <span id="menu-team-label">#07 APEX</span></span
-              >
+              <span class="rrt4-btn-label">
+                <span>Equipe</span>
+                <span id="menu-team-label" class="rrt4-btn-meta">#07</span>
+              </span>
               <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
             </button>
             <button id="btn-menu-ranking" class="rrt4-btn" type="button">
@@ -220,7 +222,6 @@
           <section class="rrt4-art-col">
             <div id="menu-showcase" class="rrt4-showcase">
               <div class="rrt4-halftone"></div>
-              <div class="rrt4-showcase-tag">LIVE 3D · F1 2026</div>
             </div>
 
             <div class="rrt4-info-box">
@@ -243,13 +244,12 @@
                       />
                     </svg>
                   </button>
-                  <span class="rrt4-info-sep">·</span>
+                  <span class="rrt4-info-sep">/</span>
                   <span id="menu-spec-team">#07 APEX</span>
                 </div>
                 <div id="menu-track-sub" class="rrt4-info-sub">
-                  6 pilotos &nbsp;/&nbsp; 3 voltas
+                  6 pilotos · 3 voltas · 1.95 km
                 </div>
-                <div id="menu-spec-bars" class="rrt4-spec-bars"></div>
               </div>
               <canvas id="menu-minimap" class="rrt4-info-map" width="120" height="84"></canvas>
             </div>
@@ -276,7 +276,7 @@
             <nav class="rrt4-sub-tabs" aria-label="Abas do menu">
               <button class="rrt4-sub-tab" data-sub-tab="team" type="button">EQUIPE</button>
               <button class="rrt4-sub-tab" data-sub-tab="ranking" type="button">RANKING</button>
-              <button class="rrt4-sub-tab" data-sub-tab="settings" type="button">CONFIG</button>
+              <button class="rrt4-sub-tab" data-sub-tab="settings" type="button">AJUSTES</button>
             </nav>
           </div>
           <div id="menu-sub-body" class="rrt4-sub-body"></div>
@@ -295,7 +295,7 @@
               </svg>
               <span>VOLTAR</span>
             </button>
-            <span class="rrt4-sub-keyhint">ESC VOLTAR · ←/→ ABAS · ENTER OK</span>
+            <span class="rrt4-sub-keyhint">ESC Voltar · ←/→ Abas · Enter OK</span>
           </div>
         </div>
       </div>

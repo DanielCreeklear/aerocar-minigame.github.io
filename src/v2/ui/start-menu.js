@@ -1,5 +1,6 @@
 import { formatTime, hexToCss } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
+import { t } from "../i18n/index.js";
 import { createTrack, listTrackDefinitions } from "../tracks/index.js";
 import { createTrackMinimap } from "./minimap.js";
 
@@ -13,6 +14,7 @@ export function createStartMenu({
   onStartRace,
   onStartTimeTrial,
   onChallengeGhost,
+  onMenuSound,
   onSelectTeam,
   onSelectTrack,
   onToggleMute,
@@ -24,12 +26,12 @@ export function createStartMenu({
   const trackList = listTrackDefinitions();
   const rootEl = document.getElementById("start-overlay");
   const showcaseEl = document.getElementById("menu-showcase");
+  const bgNumEl = document.getElementById("menu-bg-num");
   const teamLabelEl = document.getElementById("menu-team-label");
   const trackNameEl = document.getElementById("menu-track-name");
   const trackSubEl = document.getElementById("menu-track-sub");
   const btnCycleTrack = document.getElementById("btn-cycle-track");
   const specTeamEl = document.getElementById("menu-spec-team");
-  const specBarsEl = document.getElementById("menu-spec-bars");
   const subpanelEl = document.getElementById("menu-subpanel");
   const subTitleEl = document.getElementById("menu-sub-title");
   const subBodyEl = document.getElementById("menu-sub-body");
@@ -47,13 +49,37 @@ export function createStartMenu({
 
   let activeTeamId = initialTeamId;
   let activeTrackId = initialTrack?.id || trackList[0].id;
+  let currentTrackLengthKm = initialTrack?.length
+    ? (initialTrack.length / 1000).toFixed(2)
+    : "1.95";
   let currentSettings = { ...initialSettings };
   let activeSubpanel = null;
+  let teamShowcaseEl = null;
   let rankingScope = "weekly";
   let rankingTrackId = initialTrack?.id || trackList[0].id;
   let rankFetchSeq = 0;
   let menuFocusIdx = 0;
   let visible = true;
+
+  function makeEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function sanitizePilot(raw) {
+    return (
+      String(raw ?? "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 8) || "ACE"
+    );
+  }
+
+  function formatSectorShort(ms) {
+    return Number.isFinite(ms) && ms > 0 ? `${(ms / 1000).toFixed(2)}s` : null;
+  }
 
   function drawRankingMap(canvasEl, trackObj) {
     if (!canvasEl || !trackObj?.samples?.length) return;
@@ -104,44 +130,38 @@ export function createStartMenu({
     const s0 = samples[0];
     ctx.fillStyle = "#f3eedc";
     ctx.beginPath();
-    ctx.arc((s0.position?.x ?? s0.x) * scale + ox, (s0.position?.z ?? s0.z) * scale + oy, 4.5, 0, Math.PI * 2);
+    ctx.arc(
+      (s0.position?.x ?? s0.x) * scale + ox,
+      (s0.position?.z ?? s0.z) * scale + oy,
+      4.5,
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
     ctx.restore();
   }
 
-  function makeEl(tag, className, text) {
-    const el = document.createElement(tag);
-    if (className) el.className = className;
-    if (text !== undefined) el.textContent = text;
-    return el;
-  }
-
-  function sanitizePilot(raw) {
-    return (
-      String(raw ?? "")
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "")
-        .slice(0, 8) || "ACE"
-    );
-  }
-
-  function formatSectorShort(ms) {
-    return Number.isFinite(ms) && ms > 0 ? `${(ms / 1000).toFixed(2)}s` : null;
-  }
-
   function syncTrackBadge() {
-    const def = trackList.find((t) => t.id === activeTrackId) ?? trackList[0];
+    const def = trackList.find((tDef) => tDef.id === activeTrackId) ?? trackList[0];
     if (trackNameEl) trackNameEl.textContent = def.name;
-    if (trackSubEl)
-      trackSubEl.textContent = `6 pilotos · 3 voltas · ${def.subtitle.split("·")[0].trim()}`;
+    if (trackSubEl) {
+      trackSubEl.textContent = t("menu.trackSummary", {
+        cars: 6,
+        laps: 3,
+        km: currentTrackLengthKm,
+      });
+    }
   }
 
   function cycleTrack() {
-    const idx = trackList.findIndex((t) => t.id === activeTrackId);
+    const idx = trackList.findIndex((tDef) => tDef.id === activeTrackId);
     const nextDef = trackList[(idx + 1) % trackList.length];
     activeTrackId = nextDef.id;
     currentSettings.trackId = activeTrackId;
+    const nextObj = createTrack(activeTrackId);
+    currentTrackLengthKm = (nextObj.length / 1000).toFixed(2);
     syncTrackBadge();
+    onMenuSound?.("confirm");
     onSelectTrack?.(activeTrackId);
   }
 
@@ -158,94 +178,112 @@ export function createStartMenu({
   }
 
   function syncTeamBadge() {
-    const team = TEAMS.find((t) => t.id === activeTeamId) ?? TEAMS[0];
-    const tag = `#${team.number} ${team.name.toUpperCase()}`;
-    if (teamLabelEl) teamLabelEl.textContent = tag;
-    if (specTeamEl) specTeamEl.textContent = tag;
-    if (specBarsEl) {
-      const p = team.personality;
-      const velPct = Math.round(((p.topSpeedBias - 0.99) / 0.03) * 55 + 45);
-      const brakePct = Math.round(((p.brakingSkill - 0.9) / 0.14) * 60 + 38);
-      const aggPct = Math.round(p.aggression * 100);
-      specBarsEl.innerHTML = [
-        ["VEL", velPct],
-        ["FREIO", brakePct],
-        ["AGRESS", aggPct],
-      ]
-        .map(
-          ([lbl, pct]) => `<div class="rrt4-spec-item">
-            <div>${lbl}</div>
-            <div class="rrt4-spec-track"><div class="rrt4-spec-fill" style="width:${Math.min(100, Math.max(20, pct))}%"></div></div>
-          </div>`,
-        )
-        .join("");
-    }
+    const team = TEAMS.find((item) => item.id === activeTeamId) ?? TEAMS[0];
+    if (teamLabelEl) teamLabelEl.textContent = `#${team.number}`;
+    if (specTeamEl) specTeamEl.textContent = `#${team.number} ${team.name.toUpperCase()}`;
+    if (bgNumEl) bgNumEl.textContent = String(team.number).padStart(2, "0");
   }
 
   function closeSubpanel() {
     activeSubpanel = null;
+    teamShowcaseEl = null;
     syncSubTabs();
+    rootEl?.classList.remove("subpanel-open");
+    subpanelEl?.classList.remove("is-team-showroom");
     subpanelEl?.classList.add("hidden");
   }
 
-  function formatTeamSpecHtml(team) {
-    const p = team.personality;
-    const velPct = Math.round(((p.topSpeedBias - 0.99) / 0.03) * 55 + 45);
-    const brakePct = Math.round(((p.brakingSkill - 0.9) / 0.14) * 60 + 38);
-    const aggPct = Math.round(p.aggression * 100);
-    const stratLabels = {
-      attack: "ATAQUE EM RETA",
-      exit_boost: "SAÍDA DE CURVA",
-      balanced: "EQUILIBRADO",
-    };
-    const strat = stratLabels[p.ersStrategy] || "EQUILIBRADO";
-    const bars = [
-      ["VELOCIDADE", velPct],
-      ["FRENAGEM", brakePct],
-      ["AGRESSIVIDADE", aggPct],
-    ]
-      .map(
-        ([lbl, pct]) => `<div class="rrt4-detail-stat">
-          <div class="rrt4-detail-stat-head"><span>${lbl}</span><span>${Math.min(100, Math.max(20, pct))}%</span></div>
-          <div class="rrt4-spec-track"><div class="rrt4-spec-fill" style="width:${Math.min(100, Math.max(20, pct))}%"></div></div>
-        </div>`,
-      )
-      .join("");
-    return `<aside class="rrt4-detail-card">
-      <div class="rrt4-detail-stripe" style="background:${hexToCss(team.primary)}"></div>
-      <div class="rrt4-detail-kicker">ESCUDERIA SELECIONADA</div>
-      <div class="rrt4-detail-title">#${team.number} ${team.name.toUpperCase()}</div>
-      <div class="rrt4-detail-sub">ESTRATÉGIA ERS · ${strat}</div>
-      <div class="rrt4-detail-stats">${bars}</div>
-    </aside>`;
+  function buildSegmentedBar(label, ratio01, accentHex) {
+    const total = 10;
+    const lit = Math.max(2, Math.min(total, Math.round(ratio01 * total)));
+    const row = makeEl("div", "tm-stat");
+    row.append(makeEl("span", "tm-stat-label", label));
+    const segs = makeEl("div", "tm-segs");
+    for (let i = 0; i < total; i++) {
+      const pip = makeEl("span", `tm-seg${i < lit ? " on" : ""}`);
+      if (i < lit && accentHex) pip.style.background = accentHex;
+      segs.append(pip);
+    }
+    row.append(segs);
+    return row;
   }
 
   function renderTeamSubpanel() {
-    subTitleEl.textContent = "01 / EQUIPE";
-    const activeTeam = TEAMS.find((t) => t.id === activeTeamId) ?? TEAMS[0];
-    subBodyEl.innerHTML = `<div class="rrt4-sub-split">
-      <div class="rrt4-team-grid">
-        ${TEAMS.map((t) => {
-          const selected = t.id === activeTeamId ? " selected" : "";
-          return `<button class="rrt4-opt-btn${selected}" data-pick-team="${t.id}" type="button">
-            <span class="rrt4-opt-swatch" style="background:${hexToCss(t.primary)}"></span>
-            <span>#${t.number} ${t.name.toUpperCase()}</span>
-            <span class="rrt4-opt-box"></span>
-          </button>`;
-        }).join("")}
-      </div>
-      ${formatTeamSpecHtml(activeTeam)}
-    </div>`;
+    subTitleEl.textContent = t("header.team");
+    subpanelEl?.classList.add("is-team-showroom");
+    const activeTeam = TEAMS.find((item) => item.id === activeTeamId) ?? TEAMS[0];
+    const p = activeTeam.personality;
+    const velRatio = (p.topSpeedBias - 0.99) / 0.03 * 0.55 + 0.45;
+    const brakeRatio = (p.brakingSkill - 0.9) / 0.14 * 0.6 + 0.38;
+    const aggRatio = p.aggression;
+    const stratKey = `team.strategy.${p.ersStrategy || "balanced"}`;
+
+    const grid = makeEl("div", "tm-grid");
+
+    // Left: flat team plates (no checkboxes!)
+    const list = makeEl("div", "tm-list");
+    for (const item of TEAMS) {
+      const selected = item.id === activeTeamId;
+      const btn = makeEl("button", `tm-item${selected ? " selected" : ""}`);
+      btn.type = "button";
+      btn.dataset.pickTeam = item.id;
+
+      const stripe = makeEl("span", "tm-item-stripe");
+      stripe.style.background = hexToCss(item.primary);
+      const num = makeEl("span", "tm-item-num", String(item.number).padStart(2, "0"));
+      const name = makeEl("span", "tm-item-name", item.name.toUpperCase());
+      btn.append(stripe, num, name);
+      list.append(btn);
+    }
+
+    // Right: transparent 3D showroom cutout + segmented RRT4 spec strip
+    const stage = makeEl("div", "tm-stage");
+    const showcase = makeEl("div", "tm-showcase");
+    showcase.id = "team-showcase";
+    const halftone = makeEl("div", "rrt4-halftone");
+    const watermark = makeEl("div", "tm-wm-num", String(activeTeam.number).padStart(2, "0"));
+    watermark.style.color = hexToCss(activeTeam.primary);
+    showcase.append(halftone, watermark);
+    teamShowcaseEl = showcase;
+
+    const infoBar = makeEl("div", "tm-spec-bar");
+    const infoLeft = makeEl("div", "tm-spec-head");
+    const teamTitle = makeEl(
+      "div",
+      "tm-spec-title",
+      `#${activeTeam.number} ${activeTeam.name.toUpperCase()}`,
+    );
+    const stratLine = makeEl(
+      "div",
+      "tm-spec-sub",
+      `${t("team.ersStrategy")} / ${t(stratKey)}`,
+    );
+    infoLeft.append(teamTitle, stratLine);
+
+    const accentHex = hexToCss(activeTeam.primary);
+    const stats = makeEl("div", "tm-stats");
+    stats.append(
+      buildSegmentedBar(t("team.stat.speed"), velRatio, accentHex),
+      buildSegmentedBar(t("team.stat.brake"), brakeRatio, accentHex),
+      buildSegmentedBar(t("team.stat.aggression"), aggRatio, accentHex),
+    );
+    infoBar.append(infoLeft, stats);
+    stage.append(showcase, infoBar);
+
+    grid.append(list, stage);
+    subBodyEl.replaceChildren(grid);
   }
 
   async function renderRankingSubpanel() {
-    subTitleEl.textContent = "02 / RANKING";
+    subTitleEl.textContent = t("header.ranking");
+    subpanelEl?.classList.remove("is-team-showroom");
+    teamShowcaseEl = null;
+
     const seq = ++rankFetchSeq;
     const records = recordsRepo.load().data;
-    const activeTrackDef = trackList.find((t) => t.id === rankingTrackId) ?? trackList[0];
+    const activeTrackDef = trackList.find((item) => item.id === rankingTrackId) ?? trackList[0];
     const trackObj = createTrack(activeTrackDef.id);
 
-    // Flat RRT4 key bar: tracks on left, scope on right (zero SaaS pills/dots)
     const bar = makeEl("div", "rk-bar");
     const trackTabs = makeEl("div", "rk-tabs");
     for (const def of trackList) {
@@ -258,8 +296,8 @@ export function createStartMenu({
 
     const scopeTabs = makeEl("div", "rk-tabs");
     for (const [scope, label] of [
-      ["weekly", "WEEK"],
-      ["all", "ALL"],
+      ["weekly", t("rank.scope.weekly")],
+      ["all", t("rank.scope.all")],
     ]) {
       const key = makeEl("button", `rk-key${rankingScope === scope ? " active" : ""}`, label);
       key.type = "button";
@@ -272,17 +310,16 @@ export function createStartMenu({
 
     const grid = makeEl("div", "rk-grid");
 
-    // Left: classic 10-row arcade timing sheet
     const sheet = makeEl("div", "rk-sheet");
     const head = makeEl("div", "rk-head");
-    const hTime = makeEl("span", "", "TIME");
+    const hTime = makeEl("span", "", t("rank.col.time"));
     hTime.style.textAlign = "right";
-    const hGap = makeEl("span", "rk-head-gap", "GAP");
+    const hGap = makeEl("span", "rk-head-gap", t("rank.col.gap"));
     hGap.style.textAlign = "right";
     head.append(
-      makeEl("span", "", "NO."),
-      makeEl("span", "", "DRIVER"),
-      makeEl("span", "rk-head-sec", "S1 / S2 / S3"),
+      makeEl("span", "", t("rank.col.pos")),
+      makeEl("span", "", t("rank.col.driver")),
+      makeEl("span", "rk-head-sec", t("rank.col.sectors")),
       hTime,
       hGap,
       makeEl("span", "", ""),
@@ -309,7 +346,7 @@ export function createStartMenu({
         const actsEl = makeEl("span", "rk-acts");
 
         if (entry) {
-          const team = TEAMS.find((t) => t.id === entry.teamId) ?? TEAMS[0];
+          const team = TEAMS.find((item) => item.id === entry.teamId) ?? TEAMS[0];
           const swatch = makeEl("span", "rk-swatch");
           swatch.style.background = hexToCss(team.primary);
           driverEl.append(swatch, makeEl("span", "rk-driver-name", sanitizePilot(entry.name)));
@@ -321,16 +358,16 @@ export function createStartMenu({
 
           timeEl.textContent = formatTime(entry.time);
           gapEl.textContent =
-            rank === 1 ? "TOP" : `+${((entry.time - leaderTime) / 1000).toFixed(3)}`;
+            rank === 1 ? t("rank.top") : `+${((entry.time - leaderTime) / 1000).toFixed(3)}`;
 
           if (isRemote && entry.id && onChallengeGhost) {
-            const gBtn = makeEl("button", "rk-act", "GHOST");
+            const gBtn = makeEl("button", "rk-act", t("rank.ghost"));
             gBtn.type = "button";
             gBtn.dataset.ghostId = String(entry.id);
             actsEl.append(gBtn);
           }
           if (isRemote && entry.id && rank === 1) {
-            const lBtn = makeEl("button", "rk-act alt", "LINK");
+            const lBtn = makeEl("button", "rk-act alt", t("rank.link"));
             lBtn.type = "button";
             lBtn.dataset.copyChallenge = String(entry.id);
             lBtn.dataset.copyTrack = activeTrackDef.id;
@@ -351,7 +388,6 @@ export function createStartMenu({
     renderSheetRows([], false);
     sheet.append(bodyRows);
 
-    // Right: RRT4 flat track sheet (same family as 01 / EQUIPE detail card)
     const spec = makeEl("aside", "rk-spec");
     const mapWrap = makeEl("div", "rk-map-wrap");
     const mapCanvas = makeEl("canvas", "rk-map");
@@ -373,24 +409,24 @@ export function createStartMenu({
       r.append(makeEl("span", "", k), valNode);
       kv.append(r);
     };
-    addKv("BEST", pbVal);
-    addKv("GAP", gapVal);
-    addKv("RACES", makeEl("span", "", String(records.racesCompleted).padStart(2, "0")));
+    addKv(t("rank.best"), pbVal);
+    addKv(t("rank.gap"), gapVal);
+    addKv(t("rank.races"), makeEl("span", "", String(records.racesCompleted).padStart(2, "0")));
 
     const launchBtn = makeEl("button", "rk-launch");
     launchBtn.type = "button";
     launchBtn.dataset.rankAction = "timetrial";
     const lCap = makeEl("span", "rk-launch-cap");
     lCap.append(makeEl("span", "rk-launch-dot"));
-    launchBtn.append(makeEl("span", "rk-launch-label", "TIME TRIAL"), lCap);
+    launchBtn.append(makeEl("span", "rk-launch-label", t("rank.startTimeTrial")), lCap);
 
-    const copyBtn = makeEl("button", "rk-link-btn", "COPIAR LINK");
+    const copyBtn = makeEl("button", "rk-link-btn", t("rank.copyLink"));
     copyBtn.type = "button";
     copyBtn.dataset.rankAction = "copy-game";
 
     specBody.append(
       makeEl("div", "rk-spec-title", activeTrackDef.name.toUpperCase()),
-      makeEl("div", "rk-spec-meta", `${(trackObj.length / 1000).toFixed(2)} KM / 3 SEC / 1 LAP`),
+      makeEl("div", "rk-spec-meta", t("rank.specMeta", { km: (trackObj.length / 1000).toFixed(2) })),
       kv,
       launchBtn,
       copyBtn,
@@ -422,7 +458,11 @@ export function createStartMenu({
       if (seq !== rankFetchSeq) return;
     }
 
-    modeTag.textContent = isRemote ? (rankingScope === "weekly" && weekLabel ? weekLabel : "GLOBAL") : "LOCAL";
+    modeTag.textContent = isRemote
+      ? rankingScope === "weekly" && weekLabel
+        ? weekLabel
+        : t("rank.global")
+      : t("rank.local");
     if (entries.length > 0 && pbSeconds !== null && Number.isFinite(entries[0].time)) {
       const dMs = Math.round(pbSeconds * 1000) - entries[0].time;
       gapVal.textContent = dMs <= 0 ? "0.000" : `+${(dMs / 1000).toFixed(3)}`;
@@ -430,62 +470,108 @@ export function createStartMenu({
     renderSheetRows(entries, isRemote);
   }
 
+  function buildHardwareOptionRow({ id, label, value, isAccent = false }) {
+    const row = makeEl("button", "hw-row");
+    row.type = "button";
+    row.id = id;
+    const lbl = makeEl("span", "hw-label", label);
+    const dial = makeEl("span", `hw-dial${isAccent ? " accent" : ""}`);
+    dial.append(
+      makeEl("span", "hw-arrow", "‹"),
+      makeEl("span", "hw-value", value),
+      makeEl("span", "hw-arrow", "›"),
+    );
+    row.append(lbl, dial);
+    return row;
+  }
+
   function renderSettingsSubpanel() {
-    subTitleEl.textContent = "03 / CONFIG";
-    const touchLabels = { auto: "AUTOMÁTICO", on: "SEMPRE LIGADO", off: "DESLIGADO" };
+    subTitleEl.textContent = t("header.settings");
+    subpanelEl?.classList.remove("is-team-showroom");
+    teamShowcaseEl = null;
+
     const touchMode = currentSettings.touchControls || "auto";
     const steeringMode = currentSettings.steeringMode || "tilt";
     const isEasy = (currentSettings.difficulty || "easy") === "easy";
-    const activeTrackDef = trackList.find((t) => t.id === activeTrackId) ?? trackList[0];
-    subBodyEl.innerHTML = `<div class="rrt4-sub-split">
-      <div class="rrt4-settings-stack">
-        <button id="sub-cycle-track" class="rrt4-opt-btn selected" type="button">
-          <span>CIRCUITO: ${activeTrackDef.name.toUpperCase()}</span>
-          <span class="rrt4-opt-box"></span>
-        </button>
-        <button id="sub-toggle-mute" class="rrt4-opt-btn${!currentSettings.muted ? " selected" : ""}" type="button">
-          <span>ÁUDIO DO MOTOR: ${currentSettings.muted ? "DESLIGADO" : "LIGADO"}</span>
-          <span class="rrt4-opt-box"></span>
-        </button>
-        <button id="sub-toggle-cam" class="rrt4-opt-btn${currentSettings.cameraMode === "chase" ? " selected" : ""}" type="button">
-          <span>CÂMERA PADRÃO: ${currentSettings.cameraMode === "hood" ? "CAPÔ / T-CAM" : "PERSEGUIÇÃO"}</span>
-          <span class="rrt4-opt-box"></span>
-        </button>
-        <button id="sub-toggle-difficulty" class="rrt4-opt-btn${isEasy ? " selected" : ""}" type="button">
-          <span>CURVA: ${isEasy ? "FÁCIL · AUTO-FREIO" : "PRO · SEM ASSIST."}</span>
-          <span class="rrt4-opt-box"></span>
-        </button>
-        <button id="sub-toggle-touch" class="rrt4-opt-btn${touchMode !== "off" ? " selected" : ""}" type="button">
-          <span>CONTROLES TOUCH: ${touchLabels[touchMode] || "AUTOMÁTICO"}</span>
-          <span class="rrt4-opt-box"></span>
-        </button>
-        <button id="sub-toggle-steering" class="rrt4-opt-btn${steeringMode === "tilt" ? " selected" : ""}" type="button">
-          <span>DIREÇÃO MOBILE: ${steeringMode === "tilt" ? "INCLINAÇÃO" : "TOQUE"}</span>
-          <span class="rrt4-opt-box"></span>
-        </button>
-        <a class="rrt4-opt-btn" href="../play/">
-          <span>ABRIR VERSÃO CLÁSSICA 2D</span>
-          <span class="rrt4-opt-arrow" aria-hidden="true">↗</span>
-        </a>
-      </div>
-      <aside class="rrt4-detail-card">
-        <div class="rrt4-detail-stripe" style="background:var(--rrt4-gold)"></div>
-        <div class="rrt4-detail-kicker">REGRAS F1 2026 · ARCADE</div>
-        <div class="rrt4-detail-title">GUIA RÁPIDO</div>
-        <div class="rrt4-guide-list">
-          <div><strong>LARGADA:</strong> Pressione ERS logo ao apagar as luzes para impulso extra.</div>
-          <div><strong>AERO X / Z:</strong> X acelera nas retas; frear fecha automaticamente para Z nas curvas.</div>
-          <div><strong>APEX X:</strong> Trocar de Z → X saindo da curva dá +ERS e impulso.</div>
-          <div><strong>OVERTAKE:</strong> A menos de 1.0s do rival libera potência elétrica máxima.</div>
-          <div><strong>MOBILE:</strong> Incline para esterçar ou arraste no centro; segure a esquerda para frear e a direita para ERS.</div>
-        </div>
-      </aside>
-    </div>`;
+    const activeTrackDef = trackList.find((item) => item.id === activeTrackId) ?? trackList[0];
+
+    const split = makeEl("div", "cfg-grid");
+
+    // Left: 90s stereo/arcade hardware selectors (`‹ VALUE ›`, zero fake checkboxes!)
+    const stack = makeEl("div", "hw-stack");
+    stack.append(
+      buildHardwareOptionRow({
+        id: "sub-cycle-track",
+        label: t("settings.track"),
+        value: activeTrackDef.name.replace(/^Circuito\s+/i, "").toUpperCase(),
+        isAccent: true,
+      }),
+      buildHardwareOptionRow({
+        id: "sub-toggle-mute",
+        label: t("settings.audio"),
+        value: currentSettings.muted ? t("settings.off") : t("settings.on"),
+        isAccent: !currentSettings.muted,
+      }),
+      buildHardwareOptionRow({
+        id: "sub-toggle-cam",
+        label: t("settings.camera"),
+        value:
+          currentSettings.cameraMode === "hood" ? t("settings.cam.hood") : t("settings.cam.chase"),
+      }),
+      buildHardwareOptionRow({
+        id: "sub-toggle-difficulty",
+        label: t("settings.difficulty"),
+        value: isEasy ? t("settings.diff.easy") : t("settings.diff.pro"),
+        isAccent: !isEasy,
+      }),
+      buildHardwareOptionRow({
+        id: "sub-toggle-touch",
+        label: t("settings.touch"),
+        value: t(`settings.touch.${touchMode}`),
+      }),
+      buildHardwareOptionRow({
+        id: "sub-toggle-steering",
+        label: t("settings.steering"),
+        value:
+          steeringMode === "tilt" ? t("settings.steer.tilt") : t("settings.steer.touch"),
+      }),
+    );
+
+    const classicLink = makeEl("a", "hw-row hw-link");
+    classicLink.href = "../play/";
+    classicLink.append(
+      makeEl("span", "hw-label", t("settings.classic2d")),
+      makeEl("span", "hw-ext", "↗"),
+    );
+    stack.append(classicLink);
+
+    // Right: dry PS1 manual key chart (zero paragraphs / zero AI blurbs)
+    const manual = makeEl("aside", "cfg-manual");
+    manual.append(makeEl("div", "cfg-manual-title", t("settings.controlsTitle")));
+    const keyRows = [
+      ["A / D · ← / →", t("settings.ctrl.steer")],
+      ["S / ↓", t("settings.ctrl.brake")],
+      ["ESPAÇO / ↑", t("settings.ctrl.ers")],
+      ["E / SHIFT", t("settings.ctrl.aero")],
+      ["C", t("settings.ctrl.camera")],
+      ["M", t("settings.ctrl.mute")],
+      ["R", t("settings.ctrl.reset")],
+      ["ESC", t("settings.ctrl.pause")],
+    ];
+    for (const [keys, action] of keyRows) {
+      const r = makeEl("div", "cfg-key-row");
+      r.append(makeEl("kbd", "cfg-kbd", keys), makeEl("span", "cfg-key-act", action));
+      manual.append(r);
+    }
+
+    split.append(stack, manual);
+    subBodyEl.replaceChildren(split);
   }
 
   function openSubpanel(kind) {
     activeSubpanel = kind;
     syncSubTabs();
+    rootEl?.classList.add("subpanel-open");
     subpanelEl?.classList.remove("hidden");
     if (kind === "team") renderTeamSubpanel();
     else if (kind === "ranking") renderRankingSubpanel();
@@ -496,7 +582,10 @@ export function createStartMenu({
 
   function onSubTabClick(e) {
     const kind = e.currentTarget?.dataset?.subTab;
-    if (kind && SUB_ORDER.includes(kind)) openSubpanel(kind);
+    if (kind && SUB_ORDER.includes(kind)) {
+      onMenuSound?.("move");
+      openSubpanel(kind);
+    }
   }
 
   function onMenuKeyDown(e) {
@@ -504,11 +593,13 @@ export function createStartMenu({
     if (activeSubpanel) {
       if (e.code === "Escape") {
         e.preventDefault();
+        onMenuSound?.("move");
         closeSubpanel();
         return;
       }
       if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
         e.preventDefault();
+        onMenuSound?.("move");
         const cur = SUB_ORDER.indexOf(activeSubpanel);
         const dir = e.code === "ArrowRight" ? 1 : -1;
         openSubpanel(SUB_ORDER[(cur + dir + SUB_ORDER.length) % SUB_ORDER.length]);
@@ -518,8 +609,10 @@ export function createStartMenu({
         const opts = Array.from(subBodyEl?.querySelectorAll("button, a") ?? []);
         if (opts.length === 0) return;
         e.preventDefault();
+        onMenuSound?.("move");
         const curIdx = Math.max(0, opts.indexOf(document.activeElement));
-        const nextIdx = (curIdx + (e.code === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+        const nextIdx =
+          (curIdx + (e.code === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
         opts[nextIdx].focus?.({ preventScroll: true });
       }
       return;
@@ -528,10 +621,12 @@ export function createStartMenu({
     if (e.code === "ArrowDown" || e.code === "KeyS") {
       e.preventDefault();
       menuFocusIdx = (menuFocusIdx + 1) % mainButtons.length;
+      onMenuSound?.("move");
       syncMainFocus();
     } else if (e.code === "ArrowUp" || e.code === "KeyW") {
       e.preventDefault();
       menuFocusIdx = (menuFocusIdx - 1 + mainButtons.length) % mainButtons.length;
+      onMenuSound?.("move");
       syncMainFocus();
     } else if (e.code === "Enter") {
       const targetBtn = mainButtons[menuFocusIdx];
@@ -546,12 +641,14 @@ export function createStartMenu({
     const trackChip = e.target.closest("[data-rank-track]");
     if (trackChip) {
       rankingTrackId = trackChip.dataset.rankTrack;
+      onMenuSound?.("move");
       renderRankingSubpanel();
       return;
     }
     const scopeBtn = e.target.closest("[data-rank-scope]");
     if (scopeBtn) {
       rankingScope = scopeBtn.dataset.rankScope === "all" ? "all" : "weekly";
+      onMenuSound?.("move");
       renderRankingSubpanel();
       return;
     }
@@ -562,7 +659,8 @@ export function createStartMenu({
       url.searchParams.set("track", copyChallengeBtn.dataset.copyTrack || rankingTrackId);
       const prev = copyChallengeBtn.textContent;
       globalThis.navigator?.clipboard?.writeText(url.toString()).catch(() => {});
-      copyChallengeBtn.textContent = "LINK COPIADO!";
+      copyChallengeBtn.textContent = t("rank.copied");
+      onMenuSound?.("confirm");
       setTimeout(() => {
         copyChallengeBtn.textContent = prev;
       }, 1500);
@@ -572,6 +670,7 @@ export function createStartMenu({
     if (rankActionBtn) {
       const act = rankActionBtn.dataset.rankAction;
       if (act === "timetrial") {
+        onMenuSound?.("confirm");
         if (rankingTrackId !== activeTrackId) {
           activeTrackId = rankingTrackId;
           onSelectTrack?.(rankingTrackId);
@@ -584,7 +683,8 @@ export function createStartMenu({
         url.searchParams.set("track", rankingTrackId);
         const prev = rankActionBtn.textContent;
         globalThis.navigator?.clipboard?.writeText(url.toString()).catch(() => {});
-        rankActionBtn.textContent = "LINK COPIADO!";
+        rankActionBtn.textContent = t("rank.copied");
+        onMenuSound?.("confirm");
         setTimeout(() => {
           rankActionBtn.textContent = prev;
         }, 1500);
@@ -593,6 +693,7 @@ export function createStartMenu({
     }
     const ghostBtn = e.target.closest("[data-ghost-id]");
     if (ghostBtn && onChallengeGhost) {
+      onMenuSound?.("confirm");
       const runId = ghostBtn.dataset.ghostId;
       closeSubpanel();
       onChallengeGhost(runId);
@@ -601,6 +702,7 @@ export function createStartMenu({
     const teamBtn = e.target.closest("[data-pick-team]");
     if (teamBtn) {
       activeTeamId = teamBtn.dataset.pickTeam;
+      onMenuSound?.("confirm");
       onSelectTeam?.(activeTeamId);
       syncTeamBadge();
       renderTeamSubpanel();
@@ -613,43 +715,63 @@ export function createStartMenu({
     }
     if (e.target.closest("#sub-toggle-mute")) {
       currentSettings.muted = onToggleMute?.() ?? !currentSettings.muted;
+      onMenuSound?.("confirm");
       renderSettingsSubpanel();
       return;
     }
     if (e.target.closest("#sub-toggle-cam")) {
       currentSettings.cameraMode = onToggleCamera?.() ?? currentSettings.cameraMode;
+      onMenuSound?.("confirm");
       renderSettingsSubpanel();
       return;
     }
     if (e.target.closest("#sub-toggle-difficulty")) {
       currentSettings.difficulty = onToggleDifficulty?.() ?? currentSettings.difficulty;
+      onMenuSound?.("confirm");
       renderSettingsSubpanel();
       return;
     }
     if (e.target.closest("#sub-toggle-touch")) {
       currentSettings.touchControls =
         onCycleTouchControls?.() ?? currentSettings.touchControls ?? "auto";
+      onMenuSound?.("confirm");
       renderSettingsSubpanel();
       return;
     }
     if (e.target.closest("#sub-toggle-steering")) {
       currentSettings.steeringMode =
         onToggleSteeringMode?.() ?? currentSettings.steeringMode ?? "tilt";
+      onMenuSound?.("confirm");
       renderSettingsSubpanel();
     }
   }
 
   const onCorrer = () => {
+    onMenuSound?.("confirm");
     closeSubpanel();
     onStartRace?.();
   };
   const onTimeTrial = () => {
+    onMenuSound?.("confirm");
     closeSubpanel();
     (onStartTimeTrial ?? onStartRace)?.();
   };
-  const onEquipe = () => openSubpanel("team");
-  const onRanking = () => openSubpanel("ranking");
-  const onAjustes = () => openSubpanel("settings");
+  const onEquipe = () => {
+    onMenuSound?.("confirm");
+    openSubpanel("team");
+  };
+  const onRanking = () => {
+    onMenuSound?.("confirm");
+    openSubpanel("ranking");
+  };
+  const onAjustes = () => {
+    onMenuSound?.("confirm");
+    openSubpanel("settings");
+  };
+  const onBackClick = () => {
+    onMenuSound?.("move");
+    closeSubpanel();
+  };
 
   btnCorrer?.addEventListener("click", onCorrer);
   btnTimeTrial?.addEventListener("click", onTimeTrial);
@@ -657,7 +779,7 @@ export function createStartMenu({
   btnRanking?.addEventListener("click", onRanking);
   btnAjustes?.addEventListener("click", onAjustes);
   btnCycleTrack?.addEventListener("click", cycleTrack);
-  backBtn?.addEventListener("click", closeSubpanel);
+  backBtn?.addEventListener("click", onBackClick);
   subBodyEl?.addEventListener("click", onSubBodyClick);
   for (const el of subTabEls) el.addEventListener("click", onSubTabClick);
   globalThis.window?.addEventListener("keydown", onMenuKeyDown);
@@ -673,8 +795,11 @@ export function createStartMenu({
   }
 
   function getShowcaseRect() {
-    if (!visible || activeSubpanel || !showcaseEl) return null;
-    const rect = showcaseEl.getBoundingClientRect();
+    if (!visible) return null;
+    const targetEl =
+      activeSubpanel === "team" ? teamShowcaseEl : activeSubpanel === null ? showcaseEl : null;
+    if (!targetEl) return null;
+    const rect = targetEl.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return null;
     return {
       left: rect.left,
@@ -704,7 +829,7 @@ export function createStartMenu({
     btnRanking?.removeEventListener("click", onRanking);
     btnAjustes?.removeEventListener("click", onAjustes);
     btnCycleTrack?.removeEventListener("click", cycleTrack);
-    backBtn?.removeEventListener("click", closeSubpanel);
+    backBtn?.removeEventListener("click", onBackClick);
     subBodyEl?.removeEventListener("click", onSubBodyClick);
     for (const el of subTabEls) el.removeEventListener("click", onSubTabClick);
     globalThis.window?.removeEventListener("keydown", onMenuKeyDown);
@@ -715,6 +840,7 @@ export function createStartMenu({
     activeTrackId = nextTrack.id;
     rankingTrackId = nextTrack.id;
     currentSettings.trackId = nextTrack.id;
+    currentTrackLengthKm = nextTrack.length ? (nextTrack.length / 1000).toFixed(2) : "1.95";
     minimap.setTrack(nextTrack);
     syncTrackBadge();
   }
