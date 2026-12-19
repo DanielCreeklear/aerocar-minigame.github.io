@@ -71,6 +71,8 @@ export function createHud({
   const posEl = document.getElementById("hud-pos");
   const totalEl = document.getElementById("hud-total");
   const gapEl = document.getElementById("hud-gap");
+  const gapRivalEl = document.getElementById("hud-gap-rival");
+  const gapDeltaEl = document.getElementById("hud-gap-delta");
   const lapEl = document.getElementById("hud-lap");
   const timeEl = document.getElementById("hud-time");
   const bestEl = document.getElementById("hud-best");
@@ -82,6 +84,10 @@ export function createHud({
   const aeroPanelEl = document.querySelector(".aero-panel");
   const aeroEl = document.getElementById("hud-aero");
   const aeroBtnEl = document.getElementById("btn-aero");
+  const aeroBtnModeEl = document.getElementById("btn-aero-mode");
+  const aeroBtnSubEl = document.getElementById("btn-aero-sub");
+  const touchRailBrakeEl = document.getElementById("touch-rail-brake");
+  const touchRailErsEl = document.getElementById("touch-rail-ers");
   const sectorEl = document.getElementById("hud-sector");
   const curveWarnEl = document.getElementById("hud-curve-warn");
   const debugEl = document.getElementById("hud-debug");
@@ -117,9 +123,12 @@ export function createHud({
     pos: "",
     total: "",
     gap: "",
+    gapRival: "",
+    gapDelta: "",
     lap: "",
     time: "",
     best: "",
+    bestEmpty: null,
     speed: "",
     gear: "",
     ersTag: "",
@@ -134,6 +143,8 @@ export function createHud({
     tvKey: "",
     vignette: null,
     speedLines: null,
+    railBrake: null,
+    railErs: null,
     minimapTimer: 0.05,
   };
 
@@ -302,25 +313,39 @@ export function createHud({
     posEl.classList.toggle("drum", posDrumTimer > 0);
     setText(totalEl, "total", `/ ${pad2(totalCars)}`);
 
-    let nextGap;
+    let nextGapRival = "";
+    let nextGapDelta = "";
     if (rank === 1) {
       const second = race.standings[1];
-      nextGap = second ? `LÍDER · -${second.gapAhead.toFixed(2)}s` : "LÍDER";
+      nextGapRival = "LÍDER";
+      nextGapDelta = second ? `-${second.gapAhead.toFixed(2)}s` : "";
     } else {
       const ahead = race.standings[rank - 2];
-      nextGap = ahead
-        ? `#${ahead.number} ${ahead.name.toUpperCase()} · +${p.gapAhead.toFixed(2)}s`
-        : `+${p.gapAhead.toFixed(2)}s`;
+      nextGapRival = ahead ? `#${ahead.number} ${ahead.name.toUpperCase()}` : "";
+      nextGapDelta = `+${p.gapAhead.toFixed(2)}s`;
     }
-    setText(gapEl, "gap", nextGap);
+    if (gapRivalEl && gapDeltaEl) {
+      const rivalPrefix = nextGapRival && nextGapDelta ? `${nextGapRival} · ` : nextGapRival;
+      setText(gapRivalEl, "gapRival", rivalPrefix);
+      setText(gapDeltaEl, "gapDelta", nextGapDelta);
+    } else {
+      const nextGap =
+        nextGapRival && nextGapDelta ? `${nextGapRival} · ${nextGapDelta}` : nextGapRival || nextGapDelta;
+      setText(gapEl, "gap", nextGap);
+    }
 
     setText(lapEl, "lap", `LAP ${displayLap}/${race.totalLaps}`);
     const currentLapMs = Math.max(0, (race.elapsedTime - p.lapStartTime) * 1000);
     setText(timeEl, "time", formatTime(currentLapMs));
+    const hasBest = p.bestLapTime !== null;
+    if (cache.bestEmpty !== !hasBest) {
+      cache.bestEmpty = !hasBest;
+      bestEl?.classList.toggle("is-empty", !hasBest);
+    }
     setText(
       bestEl,
       "best",
-      p.bestLapTime !== null ? `BEST ${formatTime(p.bestLapTime * 1000)}` : "BEST --:--.---",
+      hasBest ? `BEST ${formatTime(p.bestLapTime * 1000)}` : "BEST --:--.---",
     );
 
     const kmh = Math.round(p.speed * 3.6);
@@ -389,7 +414,12 @@ export function createHud({
       aeroEl.classList.toggle("mode-x", isModeX);
       aeroPanelEl?.classList.toggle("mode-x", isModeX);
       if (aeroBtnEl) {
-        aeroBtnEl.textContent = `AERO ${p.aeroMode}`;
+        if (aeroBtnModeEl && aeroBtnSubEl) {
+          aeroBtnModeEl.textContent = p.aeroMode;
+          aeroBtnSubEl.textContent = isModeX ? "LOW DRAG" : "DOWNFORCE";
+        } else {
+          aeroBtnEl.textContent = `AERO ${p.aeroMode}`;
+        }
         aeroBtnEl.classList.toggle("mode-x", isModeX);
       }
     }
@@ -428,7 +458,7 @@ export function createHud({
       }
     }
 
-    // F1 TV style DRS/Overtake green box under ERS bar
+    // F1 TV style DRS/Overtake green badge inline with ERS readout
     if (overtakeBoxEl && overtakeLabelEl) {
       const overtakeActive = Boolean(p.overtakeReady && p.isBoosting);
       const oKey = `${p.overtakeReady ? 1 : 0}:${overtakeActive ? 1 : 0}`;
@@ -436,8 +466,19 @@ export function createHud({
         cache.overtakeKey = oKey;
         overtakeBoxEl.classList.toggle("ready", Boolean(p.overtakeReady));
         overtakeBoxEl.classList.toggle("active", overtakeActive);
-        overtakeLabelEl.textContent = overtakeActive ? "OVERTAKE · ATIVO" : "OVERTAKE · PRONTO";
+        overtakeLabelEl.textContent = overtakeActive ? "OVERTAKE!" : "OVERTAKE";
       }
+    }
+
+    const brakeActive = Boolean(p.isBraking);
+    if (cache.railBrake !== brakeActive) {
+      cache.railBrake = brakeActive;
+      touchRailBrakeEl?.classList.toggle("active", brakeActive);
+    }
+    const ersActive = Boolean(p.isBoosting);
+    if (cache.railErs !== ersActive) {
+      cache.railErs = ersActive;
+      touchRailErsEl?.classList.toggle("active", ersActive);
     }
 
     // F1 TV style sector pips + slide-in split tab under the lap timer
@@ -632,10 +673,16 @@ export function createHud({
     cache.splitVisible = false;
     cache.tvKey = "";
     cache.overtakeKey = "";
+    cache.bestEmpty = null;
+    cache.railBrake = null;
+    cache.railErs = null;
     cache.minimapTimer = 0.05;
     splitEl?.classList.remove("visible", "purple", "green", "yellow");
     tvTabEl?.classList.remove("visible");
     overtakeBoxEl?.classList.remove("ready", "active");
+    bestEl?.classList.add("is-empty");
+    touchRailBrakeEl?.classList.remove("active");
+    touchRailErsEl?.classList.remove("active");
     for (const pip of secPipEls) pip?.classList.remove("purple", "green", "yellow");
     callouts.reset();
   }

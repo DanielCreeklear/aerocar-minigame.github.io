@@ -102,6 +102,26 @@ function createSidepodDecalTexture(team) {
   return tex;
 }
 
+function createNoseNumberTexture(text, fgHex) {
+  const size = 96;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, size, size);
+  ctx.lineWidth = 8;
+  ctx.strokeStyle = "rgba(18, 19, 24, 0.82)";
+  ctx.font = "italic 700 64px 'Barlow Condensed', sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.strokeText(text, size / 2, size / 2 + 2);
+  ctx.fillStyle = `#${fgHex.toString(16).padStart(6, "0")}`;
+  ctx.fillText(text, size / 2, size / 2 + 2);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function createTextDecalTexture(text, bgHex, fgHex, w = 128, h = 64, fontSize = 32) {
   const canvas = document.createElement("canvas");
   canvas.width = w;
@@ -193,7 +213,10 @@ function createCarMaterials(team, ghostMode) {
       metalness: 0.75,
     }),
     numberMat: new THREE.MeshBasicMaterial({
-      map: createTextDecalTexture(team.number, team.primary, team.secondary, 64, 64, 42),
+      map: createNoseNumberTexture(team.number, 0xf3eedc),
+      transparent: true,
+      alphaTest: 0.08,
+      depthWrite: false,
     }),
     wingBrandMat: new THREE.MeshBasicMaterial({
       map: createTextDecalTexture(
@@ -336,9 +359,10 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   body.add(new THREE.Mesh(createLoftedHullGeometry(noseStripeStations, 14), mats.secondary));
 
   if (!ghostMode) {
-    const noseBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), mats.numberMat);
-    noseBadge.rotation.x = -Math.PI / 2 + 0.21;
-    noseBadge.position.set(0, 0.418, -1.56);
+    const noseBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.18), mats.numberMat);
+    // Negative pitch tilt aligns plane normal [0, +0.975, -0.223] parallel to rising nosecone slope
+    noseBadge.rotation.x = -Math.PI / 2 - 0.225;
+    noseBadge.position.set(0, 0.412, -1.56);
     body.add(noseBadge);
   }
 
@@ -461,8 +485,8 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     mirrorGeo.scale(1.25, 0.48, 0.72);
     const mirror = new THREE.Mesh(mirrorGeo, mats.paint);
     mirror.position.set(side * 0.49, 0.615, -0.42);
-    const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.028, 0.014), mats.carbon);
-    mirrorGlass.position.set(side * 0.49, 0.615, -0.376);
+    const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.026, 0.014), mats.carbon);
+    mirrorGlass.position.set(side * 0.49, 0.615, -0.37);
     const stalk = createAeroWishboneMesh(
       [side * 0.31, 0.51, -0.4],
       [side * 0.48, 0.6, -0.42],
@@ -535,8 +559,11 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   fin.position.set(0, 0.79, 0.94);
   body.add(fin);
 
+  // T-Cam mounted directly onto airbox roll-hoop with zero air gap
+  const tCamStalk = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.048, 0.068), mats.carbon);
+  tCamStalk.position.set(0, 0.928, 0.38);
   const tCamPod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.036, 0.09), mats.carbon);
-  tCamPod.position.set(0, 0.97, 0.38);
+  tCamPod.position.set(0, 0.955, 0.38);
   const tCamLedMat = ghostMode
     ? mats.paint
     : new THREE.MeshStandardMaterial({
@@ -545,8 +572,8 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
         emissiveIntensity: 1.6,
       });
   const tCamLed = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.044, 0.1), tCamLedMat);
-  tCamLed.position.set(0, 0.97, 0.38);
-  body.add(tCamPod, tCamLed);
+  tCamLed.position.set(0, 0.955, 0.38);
+  body.add(tCamStalk, tCamPod, tCamLed);
 
   // Integrated recessed cockpit opening + spline teardrop Halo
   const cockpitRim = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.042, 8, 22), mats.carbon);
@@ -676,11 +703,11 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   const fwFlap = new THREE.Group();
   fwFlap.position.set(0, 0.172, -2.18);
   const fwFlapGeo = createLoftedWingGeometry([
-    { x: -0.9, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: 0.018 },
+    { x: -0.945, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: 0.018 },
     { x: -0.42, y: 0.0, z: -0.04, chord: 0.22, thickness: 0.022, camber: 0.02 },
     { x: 0.0, y: -0.005, z: -0.06, chord: 0.16, thickness: 0.02, camber: 0.015 },
     { x: 0.42, y: 0.0, z: -0.04, chord: 0.22, thickness: 0.022, camber: 0.02 },
-    { x: 0.9, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: 0.018 },
+    { x: 0.945, y: 0.008, z: 0.04, chord: 0.2, thickness: 0.02, camber: 0.018 },
   ]);
   fwFlap.add(new THREE.Mesh(fwFlapGeo, mats.accent));
   frontWing.add(fwFlap);
@@ -722,16 +749,16 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   const rearWing = new THREE.Group();
 
   const beamGeo = createLoftedWingGeometry([
-    { x: -0.44, y: 0.37, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
+    { x: -0.585, y: 0.37, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
     { x: 0.0, y: 0.39, z: 2.02, chord: 0.24, thickness: 0.026, camber: 0.022 },
-    { x: 0.44, y: 0.37, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
+    { x: 0.585, y: 0.37, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
   ]);
   rearWing.add(new THREE.Mesh(beamGeo, mats.carbon));
 
   const rwMainGeo = createLoftedWingGeometry([
-    { x: -0.58, y: 0.85, z: 2.02, chord: 0.28, thickness: 0.032, camber: 0.028 },
+    { x: -0.59, y: 0.85, z: 2.02, chord: 0.28, thickness: 0.032, camber: 0.028 },
     { x: 0.0, y: 0.875, z: 2.05, chord: 0.32, thickness: 0.036, camber: 0.034 },
-    { x: 0.58, y: 0.85, z: 2.02, chord: 0.28, thickness: 0.032, camber: 0.028 },
+    { x: 0.59, y: 0.85, z: 2.02, chord: 0.28, thickness: 0.032, camber: 0.028 },
   ]);
   const rwMain = new THREE.Mesh(rwMainGeo, mats.paint);
   rwMain.castShadow = isPlayer && !ghostMode;
@@ -739,19 +766,19 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   const rwFlap = new THREE.Group();
   rwFlap.position.set(0, 0.91, 2.08);
   const rwFlapGeo = createLoftedWingGeometry([
-    { x: -0.56, y: 0.005, z: -0.01, chord: 0.2, thickness: 0.02, camber: 0.014 },
+    { x: -0.585, y: 0.005, z: -0.01, chord: 0.2, thickness: 0.02, camber: 0.014 },
     { x: 0.0, y: 0.012, z: 0.01, chord: 0.22, thickness: 0.022, camber: 0.016 },
-    { x: 0.56, y: 0.005, z: -0.01, chord: 0.2, thickness: 0.02, camber: 0.014 },
+    { x: 0.585, y: 0.005, z: -0.01, chord: 0.2, thickness: 0.02, camber: 0.014 },
   ]);
   const rwFlapMesh = new THREE.Mesh(rwFlapGeo, mats.accent);
   rwFlapMesh.rotation.x = -0.82;
   rwFlap.add(rwFlapMesh);
   if (!ghostMode) {
-    // Parent decal directly flush in front of the flap's rear/upper face so DRS rotation never clips it
-    const rwBrandBacking = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.145, 0.014), mats.carbon);
+    // Span full gap cleanly between rear endplates so DRS flap backing never shows side gaps
+    const rwBrandBacking = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.145, 0.014), mats.carbon);
     rwBrandBacking.position.set(0, 0.055, 0.068);
     rwBrandBacking.rotation.x = -0.26;
-    const rwBrand = new THREE.Mesh(new THREE.PlaneGeometry(1.04, 0.138), mats.wingBrandMat);
+    const rwBrand = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.138), mats.wingBrandMat);
     rwBrand.position.set(0, 0, 0.009);
     rwBrandBacking.add(rwBrand);
     rwFlap.add(rwBrandBacking);
@@ -795,42 +822,42 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   for (const side of [-1, 1]) {
     suspension.add(
       createAeroWishboneMesh(
-        [side * 0.22, 0.34, -1.28],
+        [side * 0.18, 0.34, -1.28],
         [side * 0.74, 0.35, -1.48],
         0.028,
         0.012,
         mats.carbon,
       ),
       createAeroWishboneMesh(
-        [side * 0.22, 0.22, -1.64],
+        [side * 0.14, 0.22, -1.64],
         [side * 0.74, 0.32, -1.48],
         0.028,
         0.012,
         mats.carbon,
       ),
       createAeroWishboneMesh(
-        [side * 0.2, 0.4, -1.36],
+        [side * 0.17, 0.39, -1.36],
         [side * 0.72, 0.26, -1.48],
         0.018,
         0.009,
         mats.carbon,
       ),
       createAeroWishboneMesh(
-        [side * 0.14, 0.34, 1.32],
+        [side * 0.11, 0.34, 1.32],
         [side * 0.73, 0.36, 1.52],
         0.03,
         0.013,
         mats.carbon,
       ),
       createAeroWishboneMesh(
-        [side * 0.14, 0.21, 1.7],
+        [side * 0.08, 0.21, 1.7],
         [side * 0.73, 0.33, 1.52],
         0.03,
         0.013,
         mats.carbon,
       ),
       createAeroWishboneMesh(
-        [side * 0.16, 0.22, 1.48],
+        [side * 0.12, 0.22, 1.48],
         [side * 0.72, 0.39, 1.52],
         0.017,
         0.009,

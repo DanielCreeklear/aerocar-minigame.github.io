@@ -539,10 +539,20 @@ export function createStartMenu({
 
     const classicLink = makeEl("a", "hw-row hw-link");
     classicLink.href = "../play/";
-    classicLink.append(
-      makeEl("span", "hw-label", t("settings.classic2d")),
-      makeEl("span", "hw-ext", "↗"),
-    );
+    const extWrap = makeEl("span", "hw-ext");
+    const extSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    extSvg.setAttribute("class", "ui-icon");
+    extSvg.setAttribute("viewBox", "0 0 12 12");
+    extSvg.setAttribute("aria-hidden", "true");
+    const extPath = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    extPath.setAttribute("d", "M3 9L9 3M4.5 3H9v4.5");
+    extPath.setAttribute("fill", "none");
+    extPath.setAttribute("stroke", "currentColor");
+    extPath.setAttribute("stroke-width", "1.7");
+    extPath.setAttribute("stroke-linecap", "square");
+    extSvg.appendChild(extPath);
+    extWrap.appendChild(extSvg);
+    classicLink.append(makeEl("span", "hw-label", t("settings.classic2d")), extWrap);
     stack.append(classicLink);
 
     // Right: dry PS1 manual key chart (zero paragraphs / zero AI blurbs)

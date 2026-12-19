@@ -34,24 +34,29 @@ function drawContactFlash(ctx, gameState, width, height) {
 }
 
 const BACK_BTN_LABEL = "MENU";
-function _backBtnRect(width, height) {
-  const sz = Math.max(10, Math.min(13, width * 0.028));
-  const pad = Math.max(6, Math.min(10, width * 0.018));
-  const bh = sz + pad * 2;
-  const bw = Math.round(width * 0.28);
-  const panelH = Math.max(78, Math.min(94, height * 0.11));
-  const bx = width - bw - pad;
-  const by = pad + panelH + 8;
-  return { bx, by, bw, bh, sz };
+function _backBtnRect(width, height, lapRect = null) {
+  const isCompact = height > width || width < 560 || height < 500;
+  const sz = isCompact ? 10 : Math.max(10, Math.min(13, width * 0.028));
+  const padX = isCompact ? 8 : Math.max(6, Math.min(10, width * 0.018));
+  const padY = isCompact ? 5 : Math.max(6, Math.min(8, width * 0.015));
+  const bh = sz + padY * 2;
+  const bw = isCompact ? Math.max(54, Math.min(70, width * 0.16)) : Math.round(width * 0.18);
+  const edgePad = Math.max(8, Math.min(14, width * 0.022));
+  const bx = width - bw - edgePad;
+  const panelBottom = lapRect
+    ? lapRect.y + lapRect.h
+    : edgePad + Math.max(78, Math.min(94, height * 0.11));
+  const by = panelBottom + 6;
+  return { bx, by, bw, bh, sz, padX };
 }
-function drawBackButton(ctx, gameState, width, height, pressed) {
-  const { bx, by, bw, bh, sz } = _backBtnRect(width, height);
+function drawBackButton(ctx, gameState, width, height, pressed, lapRect = null) {
+  const { bx, by, bw, bh, sz } = _backBtnRect(width, height, lapRect);
   const lapFlashOffset = gameState.lastLapFlashTimer > 0 ? 26 : 0;
   const buttonY = by + lapFlashOffset;
   ctx.save();
-  ctx.globalAlpha = pressed ? 0.85 : 0.55;
-  ctx.fillStyle = pressed ? "#CC0000" : "#1a1a1a";
-  const r = 6;
+  ctx.globalAlpha = pressed ? 0.92 : 0.62;
+  ctx.fillStyle = pressed ? "#CC0000" : "rgba(16, 18, 24, 0.85)";
+  const r = 3;
   ctx.beginPath();
   ctx.moveTo(bx + r, buttonY);
   ctx.lineTo(bx + bw - r, buttonY);
@@ -64,11 +69,11 @@ function drawBackButton(ctx, gameState, width, height, pressed) {
   ctx.quadraticCurveTo(bx, buttonY, bx + r, buttonY);
   ctx.closePath();
   ctx.fill();
-  ctx.strokeStyle = pressed ? "#FF4444" : "#555555";
+  ctx.strokeStyle = pressed ? "#FF4444" : "rgba(253, 184, 11, 0.65)";
   ctx.lineWidth = 1;
   ctx.stroke();
-  ctx.globalAlpha = pressed ? 1.0 : 0.75;
-  ctx.fillStyle = "#FFFFFF";
+  ctx.globalAlpha = pressed ? 1.0 : 0.88;
+  ctx.fillStyle = pressed ? "#FFFFFF" : "#FDB80B";
   ctx.font = `bold ${sz}px ${R4_FONT}`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
@@ -79,50 +84,32 @@ function drawBackButton(ctx, gameState, width, height, pressed) {
 
 function drawInputBars(ctx, gameState, width, height) {
   const { isBoosting, isBraking } = gameState;
-  const barW = Math.max(6, Math.min(10, width * 0.015));
-  const barH = Math.max(54, Math.min(96, height * 0.14));
-  const margin = Math.max(8, Math.min(14, width * 0.022));
-  const barY = Math.max(margin + 100, height * 0.54 - barH * 0.5);
-  const lblSz = Math.max(8, Math.min(11, width * 0.018));
+  const barW = Math.max(4, Math.min(6, width * 0.011));
+  const barH = Math.max(46, Math.min(72, height * 0.1));
+  const margin = Math.max(5, Math.min(8, width * 0.015));
+  const barY = Math.max(margin + 96, height * 0.5 - barH * 0.5);
+  const lblSz = Math.max(8, Math.min(10, width * 0.022));
 
   ctx.save();
 
   const brkX = margin;
-  ctx.fillStyle = "rgba(40,0,0,0.60)";
-  ctx.fillRect(brkX, barY, barW, barH);
-  if (isBraking) {
-    ctx.fillStyle = "#FF0000";
-    ctx.shadowColor = "#FF0000";
-    ctx.shadowBlur = 8;
-    ctx.fillRect(brkX, barY, barW, barH);
-    ctx.shadowBlur = 0;
-  } else {
-    ctx.fillStyle = "rgba(255,0,0,0.25)";
-    ctx.fillRect(brkX, barY, barW, barH);
-  }
-  ctx.font = `italic bold ${lblSz}px ${R4_FONT}`;
-  ctx.fillStyle = isBraking ? "#FF0000" : "rgba(255,0,0,0.45)";
-  ctx.textAlign = "center";
+  ctx.globalAlpha = isBraking ? 1 : 0.34;
+  ctx.fillStyle = isBraking ? "#E52222" : "rgba(243,238,220,0.8)";
+  ctx.fillRect(brkX, barY, isBraking ? barW : 2, barH);
+  ctx.font = `bold ${lblSz}px ${R4_FONT}`;
+  ctx.fillStyle = isBraking ? "#E52222" : "rgba(243,238,220,0.85)";
+  ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText("BRK", brkX + barW / 2, barY + barH + 3);
+  ctx.fillText("BRK", brkX, barY + barH + 3);
 
-  const bstX = width - margin - barW;
-  ctx.fillStyle = "rgba(0,20,40,0.60)";
-  ctx.fillRect(bstX, barY, barW, barH);
-  if (isBoosting) {
-    ctx.fillStyle = "#FDB80B";
-    ctx.shadowColor = "#FDB80B";
-    ctx.shadowBlur = 8;
-    ctx.fillRect(bstX, barY, barW, barH);
-    ctx.shadowBlur = 0;
-  } else {
-    ctx.fillStyle = "rgba(253,184,11,0.25)";
-    ctx.fillRect(bstX, barY, barW, barH);
-  }
-  ctx.fillStyle = isBoosting ? "#FDB80B" : "rgba(253,184,11,0.45)";
-  ctx.textAlign = "center";
+  const bstX = width - margin - (isBoosting ? barW : 2);
+  ctx.globalAlpha = isBoosting ? 1 : 0.34;
+  ctx.fillStyle = isBoosting ? "#FDB80B" : "rgba(243,238,220,0.8)";
+  ctx.fillRect(bstX, barY, isBoosting ? barW : 2, barH);
+  ctx.fillStyle = isBoosting ? "#FDB80B" : "rgba(243,238,220,0.85)";
+  ctx.textAlign = "right";
   ctx.textBaseline = "top";
-  ctx.fillText("BST", bstX + barW / 2, barY + barH + 3);
+  ctx.fillText("ERS", width - margin, barY + barH + 3);
 
   ctx.restore();
 }
@@ -215,13 +202,13 @@ class HudRenderer {
       this._caches,
     );
     drawContactFlash(ctx, gameState, width, height);
-    drawLapPanel(ctx, gameState, width, height);
+    const lapRect = drawLapPanel(ctx, gameState, width, height);
     drawBatteryBar(ctx, gameState, width, height);
     drawSpeedometer(ctx, this.displayedSpeedKmh, width, height, isPortrait, 0);
     drawAeroBadge(ctx, gameState, width, height);
     drawRescueBanner(ctx, gameState, width, height);
     if (isMobile) {
-      this._backBtnRect = drawBackButton(ctx, gameState, width, height, this._backBtnPressed);
+      this._backBtnRect = drawBackButton(ctx, gameState, width, height, this._backBtnPressed, lapRect);
     }
     drawScanlines(ctx, width, height);
   }

@@ -8,8 +8,11 @@ function drawBatteryBar(ctx, gameState, width, height) {
   const battery = Math.max(0, Math.min(100, gameState.battery || 0));
   const { isBoosting, isBraking } = gameState;
   const rank = gameState.racePosition ?? 1;
+  const isCompact = height > width || width < 560 || height < 500;
   const margin = Math.max(8, Math.min(14, width * 0.022));
-  const rankSz = Math.max(36, Math.min(52, width * 0.085));
+  const rankSz = isCompact
+    ? Math.max(32, Math.min(40, width * 0.09))
+    : Math.max(36, Math.min(52, width * 0.085));
   const rx = margin;
   const ry = margin;
   ctx.save();
@@ -19,42 +22,42 @@ function drawBatteryBar(ctx, gameState, width, height) {
     ctx.shadowBlur = 14;
   }
   ctx.fillStyle = R4_SHADOW;
-  ctx.fillRect(rx + 4, ry + 4, rankSz, rankSz);
+  ctx.fillRect(rx + 3, ry + 3, rankSz, rankSz);
   ctx.fillStyle = R4_ACCENT;
   ctx.fillRect(rx, ry, rankSz, rankSz);
-  const rankFontSz = Math.max(16, Math.min(26, rankSz * 0.54));
+  const rankFontSz = Math.max(15, Math.min(26, rankSz * 0.54));
   ctx.font = `italic bold ${rankFontSz}px ${R4_FONT}`;
   ctx.fillStyle = "#000000";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(gameState.isTutorial ? "T" : `P${rank}`, rx + rankSz / 2, ry + rankSz / 2);
   ctx.restore();
-  const ersGap = 6;
-  const ersX = margin;
-  const ersY = ry + rankSz + ersGap;
-  const ersBarW = Math.max(80, Math.min(140, width * 0.22));
-  const ersBarH = Math.max(12, Math.min(18, height * 0.028));
+  const ersGap = isCompact ? 5 : 6;
+  const ersX = isCompact && height < 500 ? rx + rankSz + 8 : margin;
+  const ersY = isCompact && height < 500 ? ry + 4 : ry + rankSz + ersGap;
+  const ersBarW = isCompact
+    ? Math.max(84, Math.min(116, width * 0.25))
+    : Math.max(80, Math.min(140, width * 0.22));
+  const ersBarH = isCompact
+    ? Math.max(10, Math.min(13, height * 0.026))
+    : Math.max(12, Math.min(18, height * 0.028));
   const segGap = 2;
   const segW = (ersBarW - segGap * (ERS_SEGMENTS - 1)) / ERS_SEGMENTS;
   const filledSegments = Math.round((battery / 100) * ERS_SEGMENTS);
   ctx.save();
-  ctx.fillStyle = R4_SHADOW;
-  ctx.fillRect(ersX + 4, ersY + 4, ersBarW, ersBarH);
-  ctx.fillStyle = R4_BG;
+  ctx.fillStyle = "rgba(14,15,19,0.72)";
   ctx.fillRect(ersX, ersY, ersBarW, ersBarH);
-  ctx.fillStyle = R4_ACCENT;
-  ctx.fillRect(ersX, ersY, 3, ersBarH);
   let fillColor;
   if (isBraking && !isBoosting) {
-    fillColor = "#00E5FF";
+    fillColor = "#38BDF8";
   } else if (battery < 25) {
-    fillColor = "#FF3300";
+    fillColor = "#E52222";
   } else {
     fillColor = R4_ACCENT;
   }
   const now = performance.now();
   for (let i = 0; i < ERS_SEGMENTS; i++) {
-    const sx = ersX + 3 + i * (segW + segGap) + 1;
+    const sx = ersX + i * (segW + segGap) + 1;
     const sw = segW - 1;
     if (i < filledSegments) {
       const isActiveSegment = i === filledSegments - 1 && isBoosting;
@@ -64,16 +67,16 @@ function drawBatteryBar(ctx, gameState, width, height) {
         ctx.fillStyle = fillColor;
       }
     } else {
-      ctx.fillStyle = "rgba(60,60,60,0.85)";
+      ctx.fillStyle = "rgba(42,44,50,0.85)";
     }
     ctx.fillRect(sx, ersY + 1, sw, ersBarH - 2);
   }
-  ctx.strokeStyle = "rgba(255,255,255,0.15)";
+  ctx.strokeStyle = "rgba(243,238,220,0.28)";
   ctx.lineWidth = 1;
-  ctx.strokeRect(ersX + 3, ersY, ersBarW - 3, ersBarH);
+  ctx.strokeRect(ersX, ersY, ersBarW, ersBarH);
   const lblSz = Math.max(8, Math.min(11, width * 0.018));
-  ctx.font = `italic bold ${lblSz}px ${R4_FONT}`;
-  ctx.fillStyle = "rgba(253,184,11,0.70)";
+  ctx.font = `bold ${lblSz}px ${R4_FONT}`;
+  ctx.fillStyle = "rgba(243,238,220,0.82)";
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
   const tag =
@@ -82,7 +85,7 @@ function drawBatteryBar(ctx, gameState, width, height) {
       : isBoosting
         ? "ERS  BOOST"
         : `ERS  ${Math.floor(battery)}%`;
-  ctx.fillText(tag, ersX + 4, ersY + ersBarH + 3);
+  ctx.fillText(tag, ersX + 1, ersY + ersBarH + 3);
   ctx.restore();
 
   if (gameState && gameState._tutorialHighlight) delete gameState._tutorialHighlight;
