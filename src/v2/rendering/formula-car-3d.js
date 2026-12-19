@@ -828,52 +828,42 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   rearWing.add(rwMain, rwFlap);
 
   // Flattened carbon airfoil double-wishbone A-arms, front pushrods, and rear pull-rods
+  // Grouped into 4 corner pivots anchored at the monocoque mount so arms articulate live with wheel travel.
   const suspension = new THREE.Group();
+  const suspArms = {};
+
+  function buildCornerArmPivot(key, side, pivotX, pivotY, pivotZ, span, struts) {
+    const pivot = new THREE.Group();
+    pivot.position.set(pivotX, pivotY, pivotZ);
+    for (const [from, to, width, height] of struts) {
+      pivot.add(
+        createAeroWishboneMesh(
+          [from[0] - pivotX, from[1] - pivotY, from[2] - pivotZ],
+          [to[0] - pivotX, to[1] - pivotY, to[2] - pivotZ],
+          width,
+          height,
+          mats.carbon,
+        ),
+      );
+    }
+    mergeStaticMeshesByMaterial(pivot);
+    suspension.add(pivot);
+    suspArms[key] = { pivot, side, span };
+    return pivot;
+  }
+
   for (const side of [-1, 1]) {
-    suspension.add(
-      createAeroWishboneMesh(
-        [side * 0.18, 0.34, -1.28],
-        [side * 0.665, 0.35, -1.48],
-        0.028,
-        0.012,
-        mats.carbon,
-      ),
-      createAeroWishboneMesh(
-        [side * 0.14, 0.22, -1.64],
-        [side * 0.665, 0.32, -1.48],
-        0.028,
-        0.012,
-        mats.carbon,
-      ),
-      createAeroWishboneMesh(
-        [side * 0.17, 0.39, -1.36],
-        [side * 0.66, 0.26, -1.48],
-        0.018,
-        0.009,
-        mats.carbon,
-      ),
-      createAeroWishboneMesh(
-        [side * 0.11, 0.34, 1.32],
-        [side * 0.63, 0.36, 1.52],
-        0.03,
-        0.013,
-        mats.carbon,
-      ),
-      createAeroWishboneMesh(
-        [side * 0.08, 0.21, 1.7],
-        [side * 0.63, 0.33, 1.52],
-        0.03,
-        0.013,
-        mats.carbon,
-      ),
-      createAeroWishboneMesh(
-        [side * 0.12, 0.22, 1.48],
-        [side * 0.625, 0.39, 1.52],
-        0.017,
-        0.009,
-        mats.carbon,
-      ),
-    );
+    const sideKey = side < 0 ? "Left" : "Right";
+    buildCornerArmPivot(`front${sideKey}`, side, side * 0.16, 0.31, -1.48, 0.5, [
+      [[side * 0.18, 0.34, -1.28], [side * 0.665, 0.35, -1.48], 0.028, 0.012],
+      [[side * 0.14, 0.22, -1.64], [side * 0.665, 0.32, -1.48], 0.028, 0.012],
+      [[side * 0.17, 0.39, -1.36], [side * 0.66, 0.26, -1.48], 0.018, 0.009],
+    ]);
+    buildCornerArmPivot(`rear${sideKey}`, side, side * 0.1, 0.28, 1.52, 0.53, [
+      [[side * 0.11, 0.34, 1.32], [side * 0.63, 0.36, 1.52], 0.03, 0.013],
+      [[side * 0.08, 0.21, 1.7], [side * 0.63, 0.33, 1.52], 0.03, 0.013],
+      [[side * 0.12, 0.22, 1.48], [side * 0.625, 0.39, 1.52], 0.017, 0.009],
+    ]);
   }
 
   const rearLightMat = ghostMode
@@ -903,6 +893,7 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     frontWing,
     rearWing,
     suspension,
+    suspArms,
     rearLight,
     lightHalo,
     fwFlap,
@@ -967,6 +958,10 @@ export function createFormulaCarMesh(
       aero.rwFlap,
       aero.rearLight,
       aero.lightHalo,
+      aero.suspArms.frontLeft.pivot,
+      aero.suspArms.frontRight.pivot,
+      aero.suspArms.rearLeft.pivot,
+      aero.suspArms.rearRight.pivot,
     ]),
   });
 
@@ -996,6 +991,17 @@ export function createFormulaCarMesh(
     rearLightMat: aero.rearLightMat,
     lightHaloMat: aero.lightHaloMat,
     wheels: { frontLeft, frontRight, rearLeft, rearRight },
+    suspArms: aero.suspArms,
+    susp: {
+      y: 0,
+      vy: 0,
+      pitch: 0,
+      vPitch: 0,
+      roll: 0,
+      vRoll: 0,
+      lastGear: 1,
+      lastTime: null,
+    },
     ghostMode,
   };
 }
@@ -1032,39 +1038,124 @@ export function updateFormulaCarVisual(
 
   if (rig.ghostMode) return;
 
-  // Stiff F1 suspension travel that never dips wings/floor below asphalt or kerbs
-  const kerbBump =
-    carState.kerbIntensity > 0
-      ? Math.abs(Math.sin(elapsedTime * 22)) * 0.014 * carState.kerbIntensity
+  // Spring-damped 4-corner F1 suspension travel (purely visual — never touches deterministic sim).
+  const susp = rig.susp;
+  const rawDt = susp.lastTime === null ? 1 / 60 : elapsedTime - susp.lastTime;
+  susp.lastTime = elapsedTime;
+  const sDt = rawDt > 0 && rawDt < 0.12 ? rawDt : 1 / 60;
+
+  const speedNorm = Math.min(1.1, Math.max(0, carState.speed / 90));
+  const kerbIntensity = carState.kerbIntensity || 0;
+  const onRunoff = carState.surfaceType === "runoff" && carState.speed > 6;
+
+  // Front-to-rear wheelbase phase offset makes the rear axle strike kerbs just after the front axle
+  const frontKerbPhase = elapsedTime * 34;
+  const rearKerbPhase = frontKerbPhase - 1.35;
+  const kerbHitFL =
+    kerbIntensity > 0 && carState.d < 0 ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
+  const kerbHitRL =
+    kerbIntensity > 0 && carState.d < 0 ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
+  const kerbHitFR =
+    kerbIntensity > 0 && carState.d > 0 ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
+  const kerbHitRR =
+    kerbIntensity > 0 && carState.d > 0 ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
+
+  // Independent high-frequency wheel chatter on gravel runoff
+  const gravelFL = onRunoff ? Math.sin(elapsedTime * 51) * 0.018 * speedNorm : 0;
+  const gravelFR = onRunoff ? Math.sin(elapsedTime * 47 + 1.4) * 0.018 * speedNorm : 0;
+  const gravelRL = onRunoff ? Math.sin(elapsedTime * 55 + 2.6) * 0.018 * speedNorm : 0;
+  const gravelRR = onRunoff ? Math.sin(elapsedTime * 49 + 4.1) * 0.018 * speedNorm : 0;
+
+  const wheelOffsetFL = kerbHitFL * 0.044 + gravelFL;
+  const wheelOffsetFR = kerbHitFR * 0.044 + gravelFR;
+  const wheelOffsetRL = kerbHitRL * 0.04 + gravelRL;
+  const wheelOffsetRR = kerbHitRR * 0.04 + gravelRR;
+
+  const kerbChassisPush = (wheelOffsetFL + wheelOffsetFR + wheelOffsetRL + wheelOffsetRR) * 0.19;
+  const downforceSquat = -speedNorm * (carState.aeroMode === "Z" ? 0.038 : 0.018);
+  const porpoise =
+    carState.aeroMode === "Z" && carState.speed > 70
+      ? Math.sin(elapsedTime * 22) * 0.006 * ((carState.speed - 70) / 20)
       : 0;
-  const downforceSquat = -Math.min(
-    0.016,
-    (carState.speed / 90) * (carState.aeroMode === "Z" ? 0.016 : 0.008),
-  );
-
   const revVib = isCountdown
-    ? beatPulse * 0.012 + Math.sin(elapsedTime * 74) * 0.0022 + Math.cos(elapsedTime * 118) * 0.001
+    ? beatPulse * 0.015 + Math.sin(elapsedTime * 74) * 0.0028 + Math.cos(elapsedTime * 118) * 0.0014
     : 0;
-  rig.sprungGroup.position.y = kerbBump + downforceSquat + revVib;
-  rig.sprungGroup.rotation.x = Math.max(
-    -0.032,
-    Math.min(0.032, carState.pitch * 0.65 + (carState.hitPitchImpulse || 0)),
+
+  // Gear-shift & launch/boost suspension pitch kicks
+  const currGear = carState.gear || 1;
+  if (!isCountdown && carState.speed > 10 && currGear !== susp.lastGear) {
+    susp.vPitch += currGear > susp.lastGear ? 0.42 : -0.34;
+    susp.vy += currGear > susp.lastGear ? -0.14 : 0.08;
+  }
+  susp.lastGear = currGear;
+
+  // Note: Right-hand rule around +X means NEGATIVE rotation.x dips the nose (-Z) DOWN under braking.
+  const boostSquat = carState.isBoosting ? 0.022 : 0;
+  const launchSquat =
+    (carState.launchFlashTimer || 0) > 0 ? 0.028 * (carState.launchFlashTimer / 0.9) : 0;
+  const targetY = downforceSquat + kerbChassisPush + porpoise + revVib;
+  const targetPitch = Math.max(
+    -0.056,
+    Math.min(
+      0.048,
+      -carState.pitch * 0.92 + boostSquat + launchSquat - (carState.hitPitchImpulse || 0) * 1.35,
+    ),
   );
-  rig.sprungGroup.rotation.z = Math.max(
-    -0.055,
-    Math.min(0.055, carState.roll * 0.42 + (carState.hitRollImpulse || 0)),
+  const targetRoll = Math.max(
+    -0.072,
+    Math.min(0.072, carState.roll * 0.95 + (carState.hitRollImpulse || 0) * 1.3),
   );
 
-  const wheelHopL = carState.kerbIntensity > 0 && carState.d < 0 ? Math.abs(kerbBump) * 0.7 : 0;
-  const wheelHopR = carState.kerbIntensity > 0 && carState.d > 0 ? Math.abs(kerbBump) * 0.7 : 0;
-  rig.wheels.frontLeft.steerPivot.position.y = 0.34 + wheelHopL;
-  rig.wheels.rearLeft.steerPivot.position.y = 0.36 + wheelHopL * 0.9;
-  rig.wheels.frontRight.steerPivot.position.y = 0.34 + wheelHopR;
-  rig.wheels.rearRight.steerPivot.position.y = 0.36 + wheelHopR * 0.9;
+  // Stiff slightly underdamped F1 coil/heave springs for crisp settle bounce
+  const stepSpring = (pos, vel, target, k, c) => {
+    const nextVel = vel + ((target - pos) * k - vel * c) * sDt;
+    return [pos + nextVel * sDt, nextVel];
+  };
+  [susp.y, susp.vy] = stepSpring(susp.y, susp.vy, targetY, 210, 17);
+  [susp.pitch, susp.vPitch] = stepSpring(susp.pitch, susp.vPitch, targetPitch, 165, 14);
+  [susp.roll, susp.vRoll] = stepSpring(susp.roll, susp.vRoll, targetRoll, 175, 14);
 
-  // Driver head leans actively toward the corner apex
+  const chassisY = Math.max(-0.046, Math.min(0.055, susp.y));
+  const chassisPitch = Math.max(-0.062, Math.min(0.054, susp.pitch));
+  const chassisRoll = Math.max(-0.078, Math.min(0.078, susp.roll));
+
+  rig.sprungGroup.position.y = chassisY;
+  rig.sprungGroup.rotation.x = chassisPitch;
+  rig.sprungGroup.rotation.z = chassisRoll;
+
+  rig.wheels.frontLeft.steerPivot.position.y = 0.34 + wheelOffsetFL;
+  rig.wheels.rearLeft.steerPivot.position.y = 0.36 + wheelOffsetRL;
+  rig.wheels.frontRight.steerPivot.position.y = 0.34 + wheelOffsetFR;
+  rig.wheels.rearRight.steerPivot.position.y = 0.36 + wheelOffsetRR;
+
+  // Dynamic negative camber + outside-wheel load flex during hard cornering
+  const camberLoad = chassisRoll * 0.42;
+  rig.wheels.frontLeft.steerPivot.rotation.z = -0.02 + camberLoad;
+  rig.wheels.frontRight.steerPivot.rotation.z = 0.02 + camberLoad;
+  rig.wheels.rearLeft.steerPivot.rotation.z = -0.014 + camberLoad * 0.7;
+  rig.wheels.rearRight.steerPivot.rotation.z = 0.014 + camberLoad * 0.7;
+
+  // Articulate wishbones, pushrods & pull-rods so inner ends stay glued to monocoque and outer ends track each hub
+  if (rig.suspArms) {
+    const cornerData = [
+      ["frontLeft", -0.81, -1.48, wheelOffsetFL],
+      ["frontRight", 0.81, -1.48, wheelOffsetFR],
+      ["rearLeft", -0.82, 1.52, wheelOffsetRL],
+      ["rearRight", 0.82, 1.52, wheelOffsetRR],
+    ];
+    for (const [key, wx, wz, wheelDY] of cornerData) {
+      const arm = rig.suspArms[key];
+      if (!arm) continue;
+      const chassisCornerDY = chassisY - chassisPitch * wz + chassisRoll * wx;
+      const relY = wheelDY - chassisCornerDY;
+      arm.pivot.rotation.z = Math.max(-0.22, Math.min(0.22, arm.side * Math.atan2(relY, arm.span)));
+    }
+  }
+
+  // Driver head counter-rolls slightly to hold level sightline and nods subtly with G-forces
   rig.driver.rotation.y = -carState.steerAngle * 0.55;
-  rig.driver.rotation.z = -carState.roll * 1.85;
+  rig.driver.rotation.z = -chassisRoll * 0.65;
+  rig.driver.rotation.x = chassisPitch * 0.45;
 
   rig.wheels.frontLeft.steerPivot.rotation.y = -carState.steerAngle;
   rig.wheels.frontRight.steerPivot.rotation.y = -carState.steerAngle;
