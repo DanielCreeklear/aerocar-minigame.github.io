@@ -429,7 +429,16 @@ export function mountPrototypeApp(canvas) {
     onChallengeGhost: handleChallengeGhost,
     onMenuSound: (kind) => {
       audio.unlock();
-      audio.playChime(kind === "confirm" ? "menu_confirm" : "menu_move");
+      if (kind === "unlock") return;
+      const valid = {
+        move: "menu_move",
+        tab: "menu_tab",
+        confirm: "menu_confirm",
+        back: "menu_back",
+        start: "menu_start",
+      };
+      const pattern = valid[kind] ?? "menu_move";
+      audio.playChime(pattern);
     },
     onSelectTeam: (teamId) => {
       settingsRepo.save({ teamId });

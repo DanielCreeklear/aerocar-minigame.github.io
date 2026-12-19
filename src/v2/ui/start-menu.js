@@ -593,7 +593,7 @@ export function createStartMenu({
   function onSubTabClick(e) {
     const kind = e.currentTarget?.dataset?.subTab;
     if (kind && SUB_ORDER.includes(kind)) {
-      onMenuSound?.("move");
+      onMenuSound?.("tab");
       openSubpanel(kind);
     }
   }
@@ -603,13 +603,13 @@ export function createStartMenu({
     if (activeSubpanel) {
       if (e.code === "Escape") {
         e.preventDefault();
-        onMenuSound?.("move");
+        onMenuSound?.("back");
         closeSubpanel();
         return;
       }
       if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
         e.preventDefault();
-        onMenuSound?.("move");
+        onMenuSound?.("tab");
         const cur = SUB_ORDER.indexOf(activeSubpanel);
         const dir = e.code === "ArrowRight" ? 1 : -1;
         openSubpanel(SUB_ORDER[(cur + dir + SUB_ORDER.length) % SUB_ORDER.length]);
@@ -651,14 +651,14 @@ export function createStartMenu({
     const trackChip = e.target.closest("[data-rank-track]");
     if (trackChip) {
       rankingTrackId = trackChip.dataset.rankTrack;
-      onMenuSound?.("move");
+      onMenuSound?.("tab");
       renderRankingSubpanel();
       return;
     }
     const scopeBtn = e.target.closest("[data-rank-scope]");
     if (scopeBtn) {
       rankingScope = scopeBtn.dataset.rankScope === "all" ? "all" : "weekly";
-      onMenuSound?.("move");
+      onMenuSound?.("tab");
       renderRankingSubpanel();
       return;
     }
@@ -680,7 +680,7 @@ export function createStartMenu({
     if (rankActionBtn) {
       const act = rankActionBtn.dataset.rankAction;
       if (act === "timetrial") {
-        onMenuSound?.("confirm");
+        onMenuSound?.("start");
         if (rankingTrackId !== activeTrackId) {
           activeTrackId = rankingTrackId;
           onSelectTrack?.(rankingTrackId);
@@ -703,7 +703,7 @@ export function createStartMenu({
     }
     const ghostBtn = e.target.closest("[data-ghost-id]");
     if (ghostBtn && onChallengeGhost) {
-      onMenuSound?.("confirm");
+      onMenuSound?.("start");
       const runId = ghostBtn.dataset.ghostId;
       closeSubpanel();
       onChallengeGhost(runId);
@@ -757,12 +757,12 @@ export function createStartMenu({
   }
 
   const onCorrer = () => {
-    onMenuSound?.("confirm");
+    onMenuSound?.("start");
     closeSubpanel();
     onStartRace?.();
   };
   const onTimeTrial = () => {
-    onMenuSound?.("confirm");
+    onMenuSound?.("start");
     closeSubpanel();
     (onStartTimeTrial ?? onStartRace)?.();
   };
@@ -779,10 +779,28 @@ export function createStartMenu({
     openSubpanel("settings");
   };
   const onBackClick = () => {
-    onMenuSound?.("move");
+    onMenuSound?.("back");
     closeSubpanel();
   };
 
+  let lastHoverSoundAt = 0;
+  const onPointerOverMenu = (e) => {
+    if (e.pointerType !== "mouse") return;
+    const target = e.target?.closest?.(
+      ".rrt4-btn, .rrt4-sub-tab, .tm-item, .hw-row, .rk-key, .rk-launch, .rk-act",
+    );
+    if (!target || target === e.relatedTarget?.closest?.("button, a")) return;
+    const now = performance.now();
+    if (now - lastHoverSoundAt < 70) return;
+    lastHoverSoundAt = now;
+    onMenuSound?.("move");
+  };
+  const onFirstPointerDown = () => {
+    onMenuSound?.("unlock");
+  };
+
+  rootEl?.addEventListener("pointerdown", onFirstPointerDown, { passive: true });
+  rootEl?.addEventListener("pointerover", onPointerOverMenu);
   btnCorrer?.addEventListener("click", onCorrer);
   btnTimeTrial?.addEventListener("click", onTimeTrial);
   btnEquipe?.addEventListener("click", onEquipe);
@@ -833,6 +851,8 @@ export function createStartMenu({
   }
 
   function destroy() {
+    rootEl?.removeEventListener("pointerdown", onFirstPointerDown);
+    rootEl?.removeEventListener("pointerover", onPointerOverMenu);
     btnCorrer?.removeEventListener("click", onCorrer);
     btnTimeTrial?.removeEventListener("click", onTimeTrial);
     btnEquipe?.removeEventListener("click", onEquipe);

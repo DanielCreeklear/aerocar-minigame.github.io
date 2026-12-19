@@ -7,8 +7,9 @@ export function createTrackMinimap(canvas, initialTrack) {
   }
 
   const ctx = canvas.getContext("2d");
-  const size = canvas.width;
-  const pad = 10;
+  const w = canvas.width;
+  const h = canvas.height;
+  const pad = 8;
 
   let minX = 0;
   let maxX = 1;
@@ -40,10 +41,11 @@ export function createTrackMinimap(canvas, initialTrack) {
       maxZ = Math.max(maxZ, s.position.z);
     }
 
-    const span = Math.max(1, maxX - minX, maxZ - minZ);
-    scale = (size - pad * 2) / span;
-    offsetX = (size - (maxX - minX) * scale) * 0.5;
-    offsetY = (size - (maxZ - minZ) * scale) * 0.5;
+    const spanX = Math.max(1, maxX - minX);
+    const spanZ = Math.max(1, maxZ - minZ);
+    scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
+    offsetX = (w - spanX * scale) * 0.5;
+    offsetY = (h - spanZ * scale) * 0.5;
 
     pathPoints = [];
     for (let i = 0; i < nextTrack.samples.length; i += 4) {
@@ -56,7 +58,7 @@ export function createTrackMinimap(canvas, initialTrack) {
   setTrack(initialTrack);
 
   function draw(cars) {
-    ctx.clearRect(0, 0, size, size);
+    ctx.clearRect(0, 0, w, h);
 
     ctx.lineJoin = "round";
     ctx.lineCap = "round";

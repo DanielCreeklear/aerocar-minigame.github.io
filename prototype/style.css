@@ -1471,6 +1471,9 @@ body[data-touch-controls="off"] .aero-panel {
 }
 
 @media (max-width: 760px) {
+  .rrt4-sub-keyhint {
+    display: none;
+  }
   .rrt4-header {
     align-items: center;
     padding-bottom: 8px;
@@ -2186,7 +2189,9 @@ body[data-gyro-active="false"] .gyro-only-btn {
     grid-template-columns: 1fr;
   }
   .hw-dial {
-    min-width: 132px;
+    min-width: 146px;
+    padding: 0 10px;
+    gap: 6px;
   }
 }
 
@@ -2693,14 +2698,47 @@ body[data-touch-controls="on"] .modal-controls {
   }
 }
 
-@media (max-width: 520px) {
-  .rk-head,
-  .rk-line {
-    grid-template-columns: 30px minmax(0, 1fr) 84px 56px;
+@media (max-width: 560px) {
+  .rk-head {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+  .rk-line,
+  .rk-line.is-first {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    height: auto;
+    min-height: 38px;
+    padding: 7px 10px;
+    row-gap: 6px;
+  }
+  .rk-line.is-first {
+    min-height: 44px;
+    padding: 9px 10px;
   }
   .rk-gap,
   .rk-head-gap {
     display: none;
+  }
+  .rk-acts {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+  .rk-acts:empty {
+    display: none;
+  }
+  .rk-act {
+    padding: 5px 10px;
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 480px) {
+  .rrt4-info-box {
+    min-height: 76px;
+    padding: 6px 12px;
+  }
+  .rrt4-info-map {
+    height: 64px;
+    width: 96px;
   }
 }
 

@@ -1,10 +1,26 @@
 import { clamp } from "../../utils/math.js";
 
 const CHIME_PATTERNS = {
-  menu_move: [[920, 920, 0.028, 0.028, 0]],
+  menu_move: [
+    [1046, 988, 0.024, 0.024, 0, "square"],
+  ],
+  menu_tab: [
+    [1318, 1318, 0.022, 0.022, 0, "triangle"],
+    [988, 988, 0.032, 0.022, 0.026, "triangle"],
+  ],
   menu_confirm: [
-    [660, 660, 0.032, 0.032, 0],
-    [990, 990, 0.055, 0.034, 0.036],
+    [659, 659, 0.032, 0.03, 0, "triangle"],
+    [988, 988, 0.055, 0.036, 0.034, "triangle"],
+  ],
+  menu_back: [
+    [880, 740, 0.028, 0.028, 0, "triangle"],
+    [587, 520, 0.05, 0.026, 0.03, "triangle"],
+  ],
+  menu_start: [
+    [659, 659, 0.04, 0.036, 0, "triangle"],
+    [831, 831, 0.04, 0.036, 0.04, "triangle"],
+    [988, 988, 0.045, 0.04, 0.08, "triangle"],
+    [1318, 1360, 0.14, 0.045, 0.125, "triangle"],
   ],
   overtake: [
     [587, 587, 0.05, 0.04, 0],
@@ -114,13 +130,18 @@ export function createSfxPlayer({ getContext, getMasterGain, getNoiseBuffer, isM
   function playChime(kind) {
     const ctx = getContext();
     if (!ctx || ctx.state !== "running" || isMuted()) return;
+    if (kind === "menu_move") {
+      playNoiseBurst(2600, 3.0, 0.018, 0.018, "bandpass", 0);
+    } else if (kind === "menu_confirm" || kind === "menu_start") {
+      playNoiseBurst(3200, 2.5, 0.022, 0.02, "highpass", 0);
+    }
     const notes = CHIME_PATTERNS[kind];
     if (!notes) {
       playTone(1046, 1120, 0.07, 0.04);
       return;
     }
-    for (const [f0, f1, dur, vol, delay] of notes) {
-      playTone(f0, f1, dur, vol, "triangle", delay);
+    for (const [f0, f1, dur, vol, delay, wave = "triangle"] of notes) {
+      playTone(f0, f1, dur, vol, wave, delay);
     }
   }
 
