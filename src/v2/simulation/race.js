@@ -222,13 +222,26 @@ export function updateRubberBanding(race, playerInput) {
   const L = race.track.length;
   const pProg = getRaceProgressMeters(p, L);
 
-  // Track smoothed player performance ratio (penalizes repeated wall/runoff errors, rewards clean pace)
+  // Track smoothed player performance ratio against real average circuit speed (~52 m/s = ~35.5s lap).
+  // Slow EMA prevents braking for a single corner from making rivals think the player is struggling.
   if (playerActive) {
-    const offTrackDip = p.surfaceType === "runoff" ? -0.14 : p.wallHitTimer > 0 ? -0.1 : 0;
-    const rawPace = Math.min(1.06, Math.max(0.84, p.speed / 68 + offTrackDip));
-    race.adaptivePlayerPace = (race.adaptivePlayerPace ?? 0.98) * 0.986 + rawPace * 0.014;
+    const offTrackDip = p.surfaceType === "runoff" ? -0.14 : p.wallHitTimer > 0 ? -0.09 : 0;
+    const rawPace = Math.min(1.12, Math.max(0.86, p.speed / 52 + offTrackDip));
+    race.adaptivePlayerPace = (race.adaptivePlayerPace ?? 1.0) * 0.994 + rawPace * 0.006;
   }
-  const skillBias = playerActive ? ((race.adaptivePlayerPace ?? 0.98) - 0.98) * 0.52 : 0;
+  const skillBias = playerActive ? ((race.adaptivePlayerPace ?? 1.0) - 1.0) * 0.55 : 0;
+
+  // Identify the closest rival trailing behind the player so one fierce hunter leads the chase
+  let closestChaserId = null;
+  let closestChaserGap = -Infinity;
+  for (const car of race.cars) {
+    if (car.isPlayer || car.finished) continue;
+    const gap = getRaceProgressMeters(car, L) - pProg;
+    if (gap < 0 && gap > closestChaserGap) {
+      closestChaserGap = gap;
+      closestChaserId = car.id;
+    }
+  }
 
   let slotIdx = 0;
   for (const car of race.cars) {
@@ -238,23 +251,31 @@ export function updateRubberBanding(race, playerInput) {
       continue;
     }
     const gapMeters = getRaceProgressMeters(car, L) - pProg;
-    let targetFactor = 1.0 + skillBias;
+    // Smoothly blend any negative skillBias across [-25m, +35m] so rivals never hit a sudden speed cliff
+    // right as they catch or pass the player.
+    const negBlend = Math.min(1, Math.max(0, (gapMeters + 25) / 60));
+    const effectiveSkillBias = skillBias < 0 ? skillBias * negBlend : skillBias;
+    let targetFactor = 1.0 + effectiveSkillBias;
     // Slight per-rival spread keeps duels staggered instead of forming one single-file train
-    const slotSpread = ((slotIdx % 3) - 1) * 0.012;
+    const slotSpread = ((slotIdx % 3) - 1) * 0.015;
     slotIdx += 1;
 
-    if (gapMeters > 34) {
-      // Ease leaders proportionally so active players can always hunt down the next battle
-      const t = Math.min(1, (gapMeters - 34) / 165);
-      targetFactor -= t * 0.075;
-    } else if (gapMeters < -36) {
-      // Lift trailing rivals so leading players stay pressured by a real challenger
-      const t = Math.min(1, (-gapMeters - 36) / 155);
-      targetFactor += t * 0.065;
+    if (gapMeters > 32) {
+      // Ease leaders proportionally so active players can recover from mistakes and stay in the fight
+      const t = Math.min(1, (gapMeters - 32) / 150);
+      targetFactor -= t * 0.095;
+    } else if (gapMeters < -24) {
+      // Stronger progressive catch-up when the player pulls far ahead (keeps pressure real & fair)
+      const distBehind = -gapMeters - 24;
+      const t = Math.min(1, distBehind / 140);
+      const hunterBonus = car.id === closestChaserId ? 0.03 : 0;
+      const deepGapBonus = distBehind > 120 ? Math.min(0.04, ((distBehind - 120) / 120) * 0.04) : 0;
+      targetFactor += t * 0.135 + hunterBonus + deepGapBonus;
     }
-    targetFactor = Math.min(1.075, Math.max(0.915, targetFactor + slotSpread));
+    targetFactor = Math.min(1.2, Math.max(0.895, targetFactor + slotSpread));
+    const lerpRate = gapMeters < -50 ? 0.08 : 0.055;
     car.aiPaceFactor =
-      (car.aiPaceFactor ?? 1.0) + (targetFactor - (car.aiPaceFactor ?? 1.0)) * 0.05;
+      (car.aiPaceFactor ?? 1.0) + (targetFactor - (car.aiPaceFactor ?? 1.0)) * lerpRate;
   }
 }
 

@@ -47,7 +47,7 @@ function resolvePair(a, b) {
 
   if (deepest <= 0) return false;
 
-  const sepPush = deepest * 0.52;
+  const sepPush = deepest * 0.58;
   a.x -= bestNx * sepPush;
   a.z -= bestNz * sepPush;
   b.x += bestNx * sepPush;
@@ -57,18 +57,30 @@ function resolvePair(a, b) {
   const rvz = b.vz - a.vz;
   const relNormalSpeed = rvx * bestNx + rvz * bestNz;
 
-  // Tangential wheel-to-wheel rub friction
+  // Light tangential wheel-to-wheel rub friction (kept low so cars don't weld velocities together)
   const tx = -bestNz;
   const tz = bestNx;
   const relTangentSpeed = rvx * tx + rvz * tz;
-  const rubImpulse = relTangentSpeed * 0.08;
+  const rubImpulse = relTangentSpeed * 0.045;
   a.vx += tx * rubImpulse;
   a.vz += tz * rubImpulse;
   b.vx -= tx * rubImpulse;
   b.vz -= tz * rubImpulse;
 
+  // Anti-stick lateral peel impulse when two cars hover side-by-side at matched speed
+  if (deepest > 0.015 && relNormalSpeed < 2.6) {
+    const peel = Math.min(2.6, 0.55 + deepest * 3.8);
+    const needed = (peel - Math.max(0, relNormalSpeed)) * 0.5;
+    if (needed > 0) {
+      a.vx -= bestNx * needed;
+      a.vz -= bestNz * needed;
+      b.vx += bestNx * needed;
+      b.vz += bestNz * needed;
+    }
+  }
+
   if (relNormalSpeed < 0) {
-    const restitution = 0.18;
+    const restitution = 0.28;
     const impulse = -(1 + restitution) * relNormalSpeed * 0.5;
     a.vx -= bestNx * impulse;
     a.vz -= bestNz * impulse;
@@ -91,7 +103,7 @@ function resolvePair(a, b) {
       a.hitPitchImpulse = -longSignA * sev * 0.032;
       a.hitSide = latSignA;
       // Subtle physical yaw kick based on which axle took the hit
-      a.yaw -= latSignA * hitOffsetA * sev * 0.042;
+      a.yaw -= latSignA * hitOffsetA * sev * 0.028;
 
       const bRightX = Math.cos(b.yaw);
       const bRightZ = Math.sin(b.yaw);
@@ -102,7 +114,7 @@ function resolvePair(a, b) {
       b.hitRollImpulse = latSignB * sev * 0.048;
       b.hitPitchImpulse = -longSignB * sev * 0.032;
       b.hitSide = latSignB;
-      b.yaw -= latSignB * hitOffsetB * sev * 0.042;
+      b.yaw -= latSignB * hitOffsetB * sev * 0.028;
     }
   }
 

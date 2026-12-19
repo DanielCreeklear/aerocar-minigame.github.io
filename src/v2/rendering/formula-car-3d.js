@@ -999,7 +999,12 @@ export function createFormulaCarMesh(
       vPitch: 0,
       roll: 0,
       vRoll: 0,
+      wheelY: { fl: 0, fr: 0, rl: 0, rr: 0 },
+      wheelVy: { fl: 0, fr: 0, rl: 0, rr: 0 },
+      rearSpinOffset: 0,
       lastGear: 1,
+      lastWallHit: 0,
+      lastCarHit: 0,
       lastTime: null,
     },
     ghostMode,
@@ -1044,80 +1049,133 @@ export function updateFormulaCarVisual(
   susp.lastTime = elapsedTime;
   const sDt = rawDt > 0 && rawDt < 0.12 ? rawDt : 1 / 60;
 
-  const speedNorm = Math.min(1.1, Math.max(0, carState.speed / 90));
+  const speedNorm = Math.min(1.15, Math.max(0, carState.speed / 90));
   const kerbIntensity = carState.kerbIntensity || 0;
   const onRunoff = carState.surfaceType === "runoff" && carState.speed > 6;
+  const isBoosting = Boolean(carState.isBoosting);
 
   // Front-to-rear wheelbase phase offset makes the rear axle strike kerbs just after the front axle
   const frontKerbPhase = elapsedTime * 34;
   const rearKerbPhase = frontKerbPhase - 1.35;
-  const kerbHitFL =
-    kerbIntensity > 0 && carState.d < 0 ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
-  const kerbHitRL =
-    kerbIntensity > 0 && carState.d < 0 ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
-  const kerbHitFR =
-    kerbIntensity > 0 && carState.d > 0 ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
-  const kerbHitRR =
-    kerbIntensity > 0 && carState.d > 0 ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
+  const leftKerb = kerbIntensity > 0 && carState.d <= 0.3;
+  const rightKerb = kerbIntensity > 0 && carState.d >= -0.3;
+  const kerbHitFL = leftKerb ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
+  const kerbHitRL = leftKerb ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
+  const kerbHitFR = rightKerb ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
+  const kerbHitRR = rightKerb ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
 
-  // Independent high-frequency wheel chatter on gravel runoff
-  const gravelFL = onRunoff ? Math.sin(elapsedTime * 51) * 0.018 * speedNorm : 0;
-  const gravelFR = onRunoff ? Math.sin(elapsedTime * 47 + 1.4) * 0.018 * speedNorm : 0;
-  const gravelRL = onRunoff ? Math.sin(elapsedTime * 55 + 2.6) * 0.018 * speedNorm : 0;
-  const gravelRR = onRunoff ? Math.sin(elapsedTime * 49 + 4.1) * 0.018 * speedNorm : 0;
+  // Gravel chatter only when actually off-track on runoff (wheels stay planted on smooth asphalt!)
+  const gravelFL = onRunoff ? Math.sin(elapsedTime * 46) * 0.022 * speedNorm : 0;
+  const gravelFR = onRunoff ? Math.sin(elapsedTime * 43 + 1.4) * 0.022 * speedNorm : 0;
+  const gravelRL = onRunoff ? Math.sin(elapsedTime * 49 + 2.6) * 0.022 * speedNorm : 0;
+  const gravelRR = onRunoff ? Math.sin(elapsedTime * 45 + 4.1) * 0.022 * speedNorm : 0;
 
-  const wheelOffsetFL = kerbHitFL * 0.044 + gravelFL;
-  const wheelOffsetFR = kerbHitFR * 0.044 + gravelFR;
-  const wheelOffsetRL = kerbHitRL * 0.04 + gravelRL;
-  const wheelOffsetRR = kerbHitRR * 0.04 + gravelRR;
+  // Impact impulse compresses the hit-side wheels firmly and settles through a damped spring
+  const wallHit = carState.wallHitTimer || 0;
+  const carHit = carState.carHitTimer || 0;
+  if (wallHit > susp.lastWallHit + 0.08 || carHit > susp.lastCarHit + 0.08) {
+    const sideSign = carState.hitSide || 1;
+    const hitKick = wallHit > susp.lastWallHit ? 1.05 : 0.78;
+    if (sideSign > 0) {
+      susp.wheelVy.fr += hitKick;
+      susp.wheelVy.rr += hitKick * 0.8;
+    } else {
+      susp.wheelVy.fl += hitKick;
+      susp.wheelVy.rl += hitKick * 0.8;
+    }
+    susp.vRoll += sideSign * 0.85;
+    susp.vy -= 0.24;
+  }
+  susp.lastWallHit = wallHit;
+  susp.lastCarHit = carHit;
 
-  const kerbChassisPush = (wheelOffsetFL + wheelOffsetFR + wheelOffsetRL + wheelOffsetRR) * 0.19;
-  const downforceSquat = -speedNorm * (carState.aeroMode === "Z" ? 0.038 : 0.018);
+  const targetWheelFL = kerbHitFL * 0.052 + gravelFL;
+  const targetWheelFR = kerbHitFR * 0.052 + gravelFR;
+  const targetWheelRL = kerbHitRL * 0.048 + gravelRL;
+  const targetWheelRR = kerbHitRR * 0.048 + gravelRR;
+
+  const stepSpring = (pos, vel, target, k, c) => {
+    const nextVel = vel + ((target - pos) * k - vel * c) * sDt;
+    return [pos + nextVel * sDt, nextVel];
+  };
+
+  // Near-critically damped wheel springs so kerbs/impacts compress crisply without bouncy jitter
+  [susp.wheelY.fl, susp.wheelVy.fl] = stepSpring(
+    susp.wheelY.fl,
+    susp.wheelVy.fl,
+    targetWheelFL,
+    420,
+    38,
+  );
+  [susp.wheelY.fr, susp.wheelVy.fr] = stepSpring(
+    susp.wheelY.fr,
+    susp.wheelVy.fr,
+    targetWheelFR,
+    420,
+    38,
+  );
+  [susp.wheelY.rl, susp.wheelVy.rl] = stepSpring(
+    susp.wheelY.rl,
+    susp.wheelVy.rl,
+    targetWheelRL,
+    400,
+    37,
+  );
+  [susp.wheelY.rr, susp.wheelVy.rr] = stepSpring(
+    susp.wheelY.rr,
+    susp.wheelVy.rr,
+    targetWheelRR,
+    400,
+    37,
+  );
+
+  const wheelOffsetFL = Math.max(-0.025, Math.min(0.068, susp.wheelY.fl));
+  const wheelOffsetFR = Math.max(-0.025, Math.min(0.068, susp.wheelY.fr));
+  const wheelOffsetRL = Math.max(-0.024, Math.min(0.064, susp.wheelY.rl));
+  const wheelOffsetRR = Math.max(-0.024, Math.min(0.064, susp.wheelY.rr));
+
+  const kerbChassisPush = (wheelOffsetFL + wheelOffsetFR + wheelOffsetRL + wheelOffsetRR) * 0.24;
+  const downforceSquat = -speedNorm * (carState.aeroMode === "Z" ? 0.052 : 0.026);
   const porpoise =
-    carState.aeroMode === "Z" && carState.speed > 70
-      ? Math.sin(elapsedTime * 22) * 0.006 * ((carState.speed - 70) / 20)
+    carState.aeroMode === "Z" && carState.speed > 72
+      ? Math.sin(elapsedTime * 22) * 0.006 * Math.min(1.0, (carState.speed - 72) / 18)
       : 0;
   const revVib = isCountdown
-    ? beatPulse * 0.015 + Math.sin(elapsedTime * 74) * 0.0028 + Math.cos(elapsedTime * 118) * 0.0014
+    ? beatPulse * 0.018 + Math.sin(elapsedTime * 74) * 0.0032 + Math.cos(elapsedTime * 118) * 0.0016
     : 0;
 
   // Gear-shift & launch/boost suspension pitch kicks
   const currGear = carState.gear || 1;
   if (!isCountdown && carState.speed > 10 && currGear !== susp.lastGear) {
-    susp.vPitch += currGear > susp.lastGear ? 0.42 : -0.34;
-    susp.vy += currGear > susp.lastGear ? -0.14 : 0.08;
+    susp.vPitch += currGear > susp.lastGear ? 0.62 : -0.48;
+    susp.vy += currGear > susp.lastGear ? -0.2 : 0.12;
   }
   susp.lastGear = currGear;
 
   // Note: Right-hand rule around +X means NEGATIVE rotation.x dips the nose (-Z) DOWN under braking.
-  const boostSquat = carState.isBoosting ? 0.022 : 0;
+  const boostSquat = isBoosting ? 0.032 : 0;
   const launchSquat =
-    (carState.launchFlashTimer || 0) > 0 ? 0.028 * (carState.launchFlashTimer / 0.9) : 0;
+    (carState.launchFlashTimer || 0) > 0 ? 0.038 * (carState.launchFlashTimer / 0.9) : 0;
   const targetY = downforceSquat + kerbChassisPush + porpoise + revVib;
   const targetPitch = Math.max(
-    -0.056,
+    -0.078,
     Math.min(
-      0.048,
-      -carState.pitch * 0.92 + boostSquat + launchSquat - (carState.hitPitchImpulse || 0) * 1.35,
+      0.068,
+      -carState.pitch * 1.15 + boostSquat + launchSquat - (carState.hitPitchImpulse || 0) * 1.6,
     ),
   );
   const targetRoll = Math.max(
-    -0.072,
-    Math.min(0.072, carState.roll * 0.95 + (carState.hitRollImpulse || 0) * 1.3),
+    -0.098,
+    Math.min(0.098, carState.roll * 1.2 + (carState.hitRollImpulse || 0) * 1.55),
   );
 
-  // Stiff slightly underdamped F1 coil/heave springs for crisp settle bounce
-  const stepSpring = (pos, vel, target, k, c) => {
-    const nextVel = vel + ((target - pos) * k - vel * c) * sDt;
-    return [pos + nextVel * sDt, nextVel];
-  };
-  [susp.y, susp.vy] = stepSpring(susp.y, susp.vy, targetY, 210, 17);
-  [susp.pitch, susp.vPitch] = stepSpring(susp.pitch, susp.vPitch, targetPitch, 165, 14);
-  [susp.roll, susp.vRoll] = stepSpring(susp.roll, susp.vRoll, targetRoll, 175, 14);
+  [susp.y, susp.vy] = stepSpring(susp.y, susp.vy, targetY, 200, 15.5);
+  [susp.pitch, susp.vPitch] = stepSpring(susp.pitch, susp.vPitch, targetPitch, 155, 13);
+  [susp.roll, susp.vRoll] = stepSpring(susp.roll, susp.vRoll, targetRoll, 165, 13);
 
-  const chassisY = Math.max(-0.046, Math.min(0.055, susp.y));
-  const chassisPitch = Math.max(-0.062, Math.min(0.054, susp.pitch));
-  const chassisRoll = Math.max(-0.078, Math.min(0.078, susp.roll));
+  const chassisY = Math.max(-0.062, Math.min(0.075, susp.y));
+  const chassisPitch = Math.max(-0.085, Math.min(0.072, susp.pitch));
+  const chassisRoll = Math.max(-0.105, Math.min(0.105, susp.roll));
 
   rig.sprungGroup.position.y = chassisY;
   rig.sprungGroup.rotation.x = chassisPitch;
@@ -1128,12 +1186,18 @@ export function updateFormulaCarVisual(
   rig.wheels.frontRight.steerPivot.position.y = 0.34 + wheelOffsetFR;
   rig.wheels.rearRight.steerPivot.position.y = 0.36 + wheelOffsetRR;
 
-  // Dynamic negative camber + outside-wheel load flex during hard cornering
-  const camberLoad = chassisRoll * 0.42;
-  rig.wheels.frontLeft.steerPivot.rotation.z = -0.02 + camberLoad;
-  rig.wheels.frontRight.steerPivot.rotation.z = 0.02 + camberLoad;
-  rig.wheels.rearLeft.steerPivot.rotation.z = -0.014 + camberLoad * 0.7;
-  rig.wheels.rearRight.steerPivot.rotation.z = 0.014 + camberLoad * 0.7;
+  // Clean static negative camber with subtle YXZ order so steering never wobbles or pitches the wheel hub
+  const steer = carState.steerAngle || 0;
+  const camberLoad = chassisRoll * 0.28;
+  rig.wheels.frontLeft.steerPivot.rotation.order = "YXZ";
+  rig.wheels.frontRight.steerPivot.rotation.order = "YXZ";
+  rig.wheels.rearLeft.steerPivot.rotation.order = "YXZ";
+  rig.wheels.rearRight.steerPivot.rotation.order = "YXZ";
+
+  rig.wheels.frontLeft.steerPivot.rotation.z = -0.024 + camberLoad;
+  rig.wheels.frontRight.steerPivot.rotation.z = 0.024 + camberLoad;
+  rig.wheels.rearLeft.steerPivot.rotation.z = -0.016 + camberLoad * 0.7;
+  rig.wheels.rearRight.steerPivot.rotation.z = 0.016 + camberLoad * 0.7;
 
   // Articulate wishbones, pushrods & pull-rods so inner ends stay glued to monocoque and outer ends track each hub
   if (rig.suspArms) {
@@ -1148,23 +1212,35 @@ export function updateFormulaCarVisual(
       if (!arm) continue;
       const chassisCornerDY = chassisY - chassisPitch * wz + chassisRoll * wx;
       const relY = wheelDY - chassisCornerDY;
-      arm.pivot.rotation.z = Math.max(-0.22, Math.min(0.22, arm.side * Math.atan2(relY, arm.span)));
+      arm.pivot.rotation.z = Math.max(-0.34, Math.min(0.34, arm.side * Math.atan2(relY, arm.span)));
     }
   }
 
   // Driver head counter-rolls slightly to hold level sightline and nods subtly with G-forces
-  rig.driver.rotation.y = -carState.steerAngle * 0.55;
+  rig.driver.rotation.y = -steer * 0.62;
   rig.driver.rotation.z = -chassisRoll * 0.65;
-  rig.driver.rotation.x = chassisPitch * 0.45;
+  rig.driver.rotation.x = chassisPitch * 0.55;
 
-  rig.wheels.frontLeft.steerPivot.rotation.y = -carState.steerAngle;
-  rig.wheels.frontRight.steerPivot.rotation.y = -carState.steerAngle;
+  // Ackermann front steering geometry: inside wheel turns sharper than outside wheel
+  const flSteer = steer > 0 ? steer * 1.12 : steer * 0.9;
+  const frSteer = steer > 0 ? steer * 0.9 : steer * 1.12;
+  rig.wheels.frontLeft.steerPivot.rotation.y = -flSteer;
+  rig.wheels.frontRight.steerPivot.rotation.y = -frSteer;
 
-  const spin = -carState.wheelSpin;
-  rig.wheels.frontLeft.spinGroup.rotation.x = spin;
-  rig.wheels.frontRight.spinGroup.rotation.x = spin;
-  rig.wheels.rearLeft.spinGroup.rotation.x = spin;
-  rig.wheels.rearRight.spinGroup.rotation.x = spin;
+  // Subtle visual launch/boost rear wheelspin (front wheels roll smoothly with zero stutter)
+  const rearWheelspin =
+    ((carState.launchFlashTimer || 0) > 0.1 || (isBoosting && carState.speed < 48)) &&
+    carState.speed > 1.5
+      ? 12 * sDt
+      : 0;
+  susp.rearSpinOffset = (susp.rearSpinOffset + rearWheelspin) % (Math.PI * 2);
+
+  const baseSpin = -carState.wheelSpin;
+  const rearSpin = baseSpin - susp.rearSpinOffset;
+  rig.wheels.frontLeft.spinGroup.rotation.x = baseSpin;
+  rig.wheels.frontRight.spinGroup.rotation.x = baseSpin;
+  rig.wheels.rearLeft.spinGroup.rotation.x = rearSpin;
+  rig.wheels.rearRight.spinGroup.rotation.x = rearSpin;
 
   const targetRearFlap = carState.aeroMode === "X" ? 0.56 : 0;
   const targetFrontFlap = carState.aeroMode === "X" ? -0.06 : -0.24;

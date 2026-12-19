@@ -203,12 +203,14 @@ function stepChassisDynamics(
   dt,
 ) {
   const isModeX = car.aeroMode === "X";
-  const topSpeedBias =
-    (car.personality?.topSpeedBias ?? 1.0) * (car.isPlayer ? 1.0 : (car.aiPaceFactor ?? 1.0));
+  const paceScale = car.isPlayer ? 1.0 : (car.aiPaceFactor ?? 1.0);
+  const topSpeedBias = (car.personality?.topSpeedBias ?? 1.0) * paceScale;
   const maxSpeed =
     (isModeX ? VEHICLE_SPEC.maxSpeedX : VEHICLE_SPEC.maxSpeedZ) * topSpeedBias +
     powertrain.boostCeiling;
-  const baseAccel = isModeX ? VEHICLE_SPEC.baseAccelX : VEHICLE_SPEC.baseAccelZ;
+  // Trailing AI gets a proportional corner-exit acceleration lift (never affects player or replays)
+  const aiAccelScale = !car.isPlayer && paceScale > 1.0 ? 1 + (paceScale - 1) * 0.9 : 1.0;
+  const baseAccel = (isModeX ? VEHICLE_SPEC.baseAccelX : VEHICLE_SPEC.baseAccelZ) * aiAccelScale;
   const baseDrag =
     (isModeX ? VEHICLE_SPEC.dragX : VEHICLE_SPEC.dragZ) *
     (car.slipstreamActive ? F1_2026_RULES.slipstreamGainFactor : 1.0);
