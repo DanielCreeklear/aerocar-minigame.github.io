@@ -236,7 +236,7 @@ function drawLeaderboardScreen(ctx, w, h, gameState) {
   const offset = curPage * pageSize;
   drawRankList(ctx, pad, topY, w - pad * 2, rowH, rankings, pageSize, offset);
 
-  bottomBar(ctx, w, h, [{ icon: "✕", label: "VOLTAR" }]);
+  bottomBar(ctx, w, h, [{ icon: "ESC", label: "VOLTAR" }]);
   ctx.restore();
 }
 

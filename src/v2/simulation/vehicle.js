@@ -70,6 +70,7 @@ export function createVehicleState({
     hitRollImpulse: 0,
     hitPitchImpulse: 0,
     hitSide: 0,
+    aiPaceFactor: 1.0,
     lap: 0,
     checkpointMask: 0,
     lapStartTime: 0,
@@ -131,8 +132,8 @@ function resolveBarrierBoundary(car, proj) {
   const targetYaw = trackYaw - outwardSign * 0.06;
   const yawDiff = wrapAngle(targetYaw - car.yaw);
 
-  // RRT4-style wall deflection: smoothly align nose along the barrier tangent so the car never soft-locks.
-  car.yaw = wrapAngle(car.yaw + clamp(yawDiff, -0.32, 0.32));
+  // Progressive wall deflection: aligns nose smoothly along barrier without 1-frame snap or soft-lock.
+  car.yaw = wrapAngle(car.yaw + clamp(yawDiff, -0.15, 0.15));
 
   const vDotForward = car.vx * sample.tangent.x + car.vz * sample.tangent.z;
   if (outwardSpeed > 0) {
@@ -200,7 +201,8 @@ function stepChassisDynamics(
   dt,
 ) {
   const isModeX = car.aeroMode === "X";
-  const topSpeedBias = car.personality?.topSpeedBias ?? 1.0;
+  const topSpeedBias =
+    (car.personality?.topSpeedBias ?? 1.0) * (car.isPlayer ? 1.0 : (car.aiPaceFactor ?? 1.0));
   const maxSpeed =
     (isModeX ? VEHICLE_SPEC.maxSpeedX : VEHICLE_SPEC.maxSpeedZ) * topSpeedBias +
     powertrain.boostCeiling;

@@ -24,6 +24,7 @@ export function createStartMenu({
   const subpanelEl = document.getElementById("menu-subpanel");
   const subTitleEl = document.getElementById("menu-sub-title");
   const subBodyEl = document.getElementById("menu-sub-body");
+  const subTabEls = Array.from(document.querySelectorAll("[data-sub-tab]"));
   const backBtn = document.getElementById("btn-sub-back");
   const minimap = createTrackMinimap(document.getElementById("menu-minimap"), track);
 
@@ -31,11 +32,26 @@ export function createStartMenu({
   const btnEquipe = document.getElementById("btn-menu-team");
   const btnRanking = document.getElementById("btn-menu-ranking");
   const btnAjustes = document.getElementById("btn-menu-settings");
+  const mainButtons = [btnCorrer, btnEquipe, btnRanking, btnAjustes].filter(Boolean);
+  const SUB_ORDER = ["team", "ranking", "settings"];
 
   let activeTeamId = initialTeamId;
   let currentSettings = { ...initialSettings };
   let activeSubpanel = null;
+  let menuFocusIdx = 0;
   let visible = true;
+
+  function syncSubTabs() {
+    for (const el of subTabEls) {
+      el.classList.toggle("active", el.dataset.subTab === activeSubpanel);
+    }
+  }
+
+  function syncMainFocus() {
+    mainButtons.forEach((btn, idx) => {
+      btn.classList.toggle("kbd-focus", idx === menuFocusIdx);
+    });
+  }
 
   function syncTeamBadge() {
     const team = TEAMS.find((t) => t.id === activeTeamId) ?? TEAMS[0];
@@ -64,6 +80,7 @@ export function createStartMenu({
 
   function closeSubpanel() {
     activeSubpanel = null;
+    syncSubTabs();
     subpanelEl?.classList.add("hidden");
   }
 
@@ -100,7 +117,7 @@ export function createStartMenu({
   }
 
   function renderTeamSubpanel() {
-    subTitleEl.textContent = "* EQUIPE / ESCUDERIA";
+    subTitleEl.textContent = "01 / EQUIPE";
     const activeTeam = TEAMS.find((t) => t.id === activeTeamId) ?? TEAMS[0];
     subBodyEl.innerHTML = `<div class="rrt4-sub-split">
       <div class="rrt4-team-grid">
@@ -118,7 +135,7 @@ export function createStartMenu({
   }
 
   async function renderRankingSubpanel() {
-    subTitleEl.textContent = "* RANKING";
+    subTitleEl.textContent = "02 / RANKING";
     const records = recordsRepo.load().data;
     const entries = rankingRepo ? await rankingRepo.fetchAll() : [];
     const pbText =
@@ -147,7 +164,7 @@ export function createStartMenu({
   }
 
   function renderSettingsSubpanel() {
-    subTitleEl.textContent = "* CONFIG";
+    subTitleEl.textContent = "03 / CONFIG";
     const touchLabels = { auto: "AUTOMÁTICO", on: "SEMPRE LIGADO", off: "DESLIGADO" };
     const touchMode = currentSettings.touchControls || "auto";
     const steeringMode = currentSettings.steeringMode || "tilt";
@@ -195,10 +212,61 @@ export function createStartMenu({
 
   function openSubpanel(kind) {
     activeSubpanel = kind;
+    syncSubTabs();
     subpanelEl?.classList.remove("hidden");
     if (kind === "team") renderTeamSubpanel();
     else if (kind === "ranking") renderRankingSubpanel();
     else if (kind === "settings") renderSettingsSubpanel();
+    const firstOpt = subBodyEl?.querySelector("button, a");
+    firstOpt?.focus?.({ preventScroll: true });
+  }
+
+  function onSubTabClick(e) {
+    const kind = e.currentTarget?.dataset?.subTab;
+    if (kind && SUB_ORDER.includes(kind)) openSubpanel(kind);
+  }
+
+  function onMenuKeyDown(e) {
+    if (!visible) return;
+    if (activeSubpanel) {
+      if (e.code === "Escape") {
+        e.preventDefault();
+        closeSubpanel();
+        return;
+      }
+      if (e.code === "ArrowRight" || e.code === "ArrowLeft") {
+        e.preventDefault();
+        const cur = SUB_ORDER.indexOf(activeSubpanel);
+        const dir = e.code === "ArrowRight" ? 1 : -1;
+        openSubpanel(SUB_ORDER[(cur + dir + SUB_ORDER.length) % SUB_ORDER.length]);
+        return;
+      }
+      if (e.code === "ArrowDown" || e.code === "ArrowUp") {
+        const opts = Array.from(subBodyEl?.querySelectorAll("button, a") ?? []);
+        if (opts.length === 0) return;
+        e.preventDefault();
+        const curIdx = Math.max(0, opts.indexOf(document.activeElement));
+        const nextIdx = (curIdx + (e.code === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+        opts[nextIdx].focus?.({ preventScroll: true });
+      }
+      return;
+    }
+
+    if (e.code === "ArrowDown" || e.code === "KeyS") {
+      e.preventDefault();
+      menuFocusIdx = (menuFocusIdx + 1) % mainButtons.length;
+      syncMainFocus();
+    } else if (e.code === "ArrowUp" || e.code === "KeyW") {
+      e.preventDefault();
+      menuFocusIdx = (menuFocusIdx - 1 + mainButtons.length) % mainButtons.length;
+      syncMainFocus();
+    } else if (e.code === "Enter") {
+      const targetBtn = mainButtons[menuFocusIdx];
+      if (targetBtn && targetBtn !== btnCorrer) {
+        e.preventDefault();
+        targetBtn.click();
+      }
+    }
   }
 
   function onSubBodyClick(e) {
@@ -252,8 +320,11 @@ export function createStartMenu({
   btnAjustes?.addEventListener("click", onAjustes);
   backBtn?.addEventListener("click", closeSubpanel);
   subBodyEl?.addEventListener("click", onSubBodyClick);
+  for (const el of subTabEls) el.addEventListener("click", onSubTabClick);
+  globalThis.window?.addEventListener("keydown", onMenuKeyDown);
 
   syncTeamBadge();
+  syncMainFocus();
 
   function drawMinimap(cars) {
     if (visible && !activeSubpanel) {
@@ -293,14 +364,18 @@ export function createStartMenu({
     btnAjustes?.removeEventListener("click", onAjustes);
     backBtn?.removeEventListener("click", closeSubpanel);
     subBodyEl?.removeEventListener("click", onSubBodyClick);
+    for (const el of subTabEls) el.removeEventListener("click", onSubTabClick);
+    globalThis.window?.removeEventListener("keydown", onMenuKeyDown);
   }
 
   return {
     show,
     hide,
+    openSubpanel,
     drawMinimap,
     getShowcaseRect,
     isSubpanelOpen: () => activeSubpanel !== null,
+    isPrimaryFocused: () => menuFocusIdx === 0,
     closeSubpanel,
     destroy,
   };

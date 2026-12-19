@@ -204,10 +204,47 @@ export function createRace({
   return race;
 }
 
+function getRaceProgressMeters(car, trackLength) {
+  if (car.lap === 0 && car.s > trackLength * 0.85) {
+    return car.s - trackLength;
+  }
+  return car.lap * trackLength + car.s;
+}
+
+export function updateRubberBanding(race, playerInput) {
+  const p = race.player;
+  const playerActive =
+    (playerInput?.throttle ?? 0) > 0.25 && p.speed > 12 && race.elapsedTime > 4.0 && !p.finished;
+  const L = race.track.length;
+  const pProg = getRaceProgressMeters(p, L);
+
+  for (const car of race.cars) {
+    if (car.isPlayer) continue;
+    if (!playerActive || car.finished) {
+      car.aiPaceFactor = 1.0;
+      continue;
+    }
+    const gapMeters = getRaceProgressMeters(car, L) - pProg;
+    let targetFactor = 1.0;
+    if (gapMeters > 38) {
+      // Gently ease cars far ahead so active players can reel them back in
+      const t = Math.min(1, (gapMeters - 38) / 180);
+      targetFactor = 1.0 - t * 0.055;
+    } else if (gapMeters < -40) {
+      // Gently lift chasing rivals so a leading player still faces pressure
+      const t = Math.min(1, (-gapMeters - 40) / 170);
+      targetFactor = 1.0 + t * 0.045;
+    }
+    car.aiPaceFactor =
+      (car.aiPaceFactor ?? 1.0) + (targetFactor - (car.aiPaceFactor ?? 1.0)) * 0.05;
+  }
+}
+
 export function stepRace(race, playerInput, dt = 1 / 60) {
   race.elapsedTime += dt;
   race.events.length = 0;
   updateSlipstreamAndNearMiss(race, dt);
+  updateRubberBanding(race, playerInput);
 
   const prevSector = race.player.sector;
   const prevPlayerLap = race.player.lap;

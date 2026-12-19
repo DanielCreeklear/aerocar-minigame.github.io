@@ -51,12 +51,25 @@ export function mountPrototypeApp(canvas) {
 
   function startRace() {
     audio.unlock();
-    if (settings.steeringMode === "tilt") inputController?.requestGyroPermission();
+    if (settings.steeringMode === "tilt") {
+      inputController?.requestGyroPermission();
+      inputController?.calibrateGyro?.();
+    }
     session.startCountdown();
   }
 
   function returnToMenu() {
     session.returnToMenu();
+  }
+
+  function openTeamFromResults() {
+    session.returnToMenu();
+    startMenu.openSubpanel("team");
+  }
+
+  function handleCalibrateGyro() {
+    const ok = inputController?.calibrateGyro?.();
+    overlays.setCalibrateFeedback(ok ? "CALIBRADO" : "SEM SENSOR");
   }
 
   function handlePauseToggle() {
@@ -85,9 +98,11 @@ export function mountPrototypeApp(canvas) {
     initialMuted: settings.muted,
     onTogglePause: handlePauseToggle,
     onToggleCamera: handleCameraToggle,
+    onCalibrateGyro: handleCalibrateGyro,
     onRestartRace: startRace,
     onToggleMute: handleMuteToggle,
     onReturnToMenu: returnToMenu,
+    onOpenTeamSelect: openTeamFromResults,
   });
 
   const TOUCH_ORDER = ["auto", "on", "off"];
@@ -158,8 +173,10 @@ export function mountPrototypeApp(canvas) {
     onTogglePause: handlePauseToggle,
     onToggleDebug: () => hud.toggleDebug(),
     onUserGesture: () => audio.unlock(),
-    onStartMenuConfirm: () => {
-      if (session.getPhase() === "menu" && !startMenu.isSubpanelOpen()) startRace();
+    onStartMenuConfirm: (code) => {
+      if (session.getPhase() === "menu" && !startMenu.isSubpanelOpen()) {
+        if (code === "Space" || startMenu.isPrimaryFocused()) startRace();
+      }
     },
   });
   inputController.setTouchControlsEnabled(touchMode !== "off");

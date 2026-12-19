@@ -33,7 +33,7 @@ function drawContactFlash(ctx, gameState, width, height) {
   ctx.restore();
 }
 
-const BACK_BTN_LABEL = "✕ MENU";
+const BACK_BTN_LABEL = "MENU";
 function _backBtnRect(width, height) {
   const sz = Math.max(10, Math.min(13, width * 0.028));
   const pad = Math.max(6, Math.min(10, width * 0.018));

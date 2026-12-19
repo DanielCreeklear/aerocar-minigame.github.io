@@ -71,7 +71,7 @@ function drawTrackPreviewScreen(ctx, w, h, track, gameState) {
     });
     ctx.restore();
   }
-  bottomBar(ctx, w, h, [{ icon: "○", label: "CONTINUAR" }]);
+  bottomBar(ctx, w, h, [{ icon: "OK", label: "CONTINUAR" }]);
   ctx.restore();
 }
 

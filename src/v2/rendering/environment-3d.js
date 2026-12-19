@@ -27,10 +27,23 @@ export function createSunsetSkyDome() {
       uniform vec3 sunDir;
       varying vec3 vWorldDir;
       void main() {
-        float h = clamp(vWorldDir.y, 0.0, 1.0);
+        vec3 dir = normalize(vWorldDir);
+        float h = clamp(dir.y, 0.0, 1.0);
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.18, h));
         col = mix(col, topColor, smoothstep(0.18, 0.72, h));
-        float sunAmt = max(dot(normalize(vWorldDir), sunDir), 0.0);
+
+        // Subtle sculpted dusk cloud strata (stylized RRT4 horizontal bands, zero harsh noise)
+        if (h > 0.04 && h < 0.55) {
+          float planeT = 0.28 / (h + 0.08);
+          vec2 uv = dir.xz * planeT;
+          float wave = sin(uv.x * 1.1 + uv.y * 0.6) * cos(uv.y * 1.35 - uv.x * 0.45);
+          float band = smoothstep(0.18, 0.68, wave + 0.22 * sin(uv.x * 2.4 - uv.y * 1.8));
+          float fade = smoothstep(0.04, 0.14, h) * (1.0 - smoothstep(0.32, 0.55, h));
+          vec3 cloudCol = mix(vec3(0.28, 0.38, 0.56), vec3(0.95, 0.74, 0.44), pow(max(dot(dir, sunDir), 0.0), 3.0) * 0.75 + 0.15);
+          col = mix(col, cloudCol, band * fade * 0.34);
+        }
+
+        float sunAmt = max(dot(dir, sunDir), 0.0);
         col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.62;
         col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9990, 0.9996, sunAmt) * 0.85;
         gl_FragColor = vec4(col, 1.0);

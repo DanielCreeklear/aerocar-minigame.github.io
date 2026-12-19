@@ -238,7 +238,7 @@ function drawSettingsScreen(ctx, w, h, gameState) {
 
   const sectionGap = l.sectionGap;
   sectionHeader(ctx, pad, l.diffY + l.diffH + sectionGap * 0.6, btnW, "SENSOR DE MOVIMENTO");
-  const gyroLabel = gyroActive ? "SENSOR ATIVO ✓" : "ATIVAR SENSOR DE MOVIMENTO";
+  const gyroLabel = gyroActive ? "SENSOR ATIVO" : "ATIVAR SENSOR DE MOVIMENTO";
   drawButton(ctx, pad, l.gyroY, btnW, btnH, gyroLabel, gyroActive);
   if (gameState && gameState.gyroscopeWarning) {
     drawGyroscopeWarning(ctx, pad, l.gyroY + btnH + 6, btnW);
@@ -257,7 +257,7 @@ function drawSettingsScreen(ctx, w, h, gameState) {
     "ÂNGULO MÁX. DE INCLINAÇÃO",
     "°",
   );
-  bottomBar(ctx, w, h, [{ icon: "✕", label: "VOLTAR" }]);
+  bottomBar(ctx, w, h, [{ icon: "ESC", label: "VOLTAR" }]);
   ctx.restore();
 }
 

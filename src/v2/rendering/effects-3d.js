@@ -6,17 +6,61 @@ const MAX_SKIDS = 180;
 const MAX_VORTICES = 72;
 const MAX_SPEED_STREAKS = 42;
 
-function createRadialPuffTexture() {
+const _up = new THREE.Vector3(0, 1, 0);
+const _vel = new THREE.Vector3();
+const _sparkHot = new THREE.Color(0xfff4c2);
+const _sparkMid = new THREE.Color(0xffaa22);
+const _sparkCool = new THREE.Color(0xd93818);
+
+function createOrganicSmokeTexture() {
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
+  canvas.width = 128;
+  canvas.height = 128;
   const ctx = canvas.getContext("2d");
-  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
-  grad.addColorStop(0, "rgba(255, 255, 255, 0.85)");
-  grad.addColorStop(0.5, "rgba(255, 255, 255, 0.38)");
-  grad.addColorStop(1, "rgba(255, 255, 255, 0)");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 64);
+
+  const lobes = [
+    [64, 62, 34, 0.42],
+    [46, 70, 26, 0.34],
+    [82, 68, 25, 0.32],
+    [58, 46, 22, 0.28],
+    [72, 48, 20, 0.25],
+    [50, 56, 20, 0.24],
+    [80, 58, 19, 0.22],
+  ];
+  for (const [cx, cy, r, a] of lobes) {
+    const grad = ctx.createRadialGradient(cx, cy, 2, cx, cy, r);
+    grad.addColorStop(0, `rgba(255, 255, 255, ${a})`);
+    grad.addColorStop(0.55, `rgba(235, 238, 246, ${a * 0.48})`);
+    grad.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  return new THREE.CanvasTexture(canvas);
+}
+
+function createSparkStreakTexture() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  const hGrad = ctx.createLinearGradient(0, 0, 32, 0);
+  hGrad.addColorStop(0, "rgba(255,255,255,0)");
+  hGrad.addColorStop(0.45, "rgba(255,255,255,0.85)");
+  hGrad.addColorStop(0.5, "rgba(255,255,255,1)");
+  hGrad.addColorStop(0.55, "rgba(255,255,255,0.85)");
+  hGrad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = hGrad;
+  ctx.fillRect(0, 0, 32, 128);
+  ctx.globalCompositeOperation = "destination-in";
+  const vGrad = ctx.createLinearGradient(0, 0, 0, 128);
+  vGrad.addColorStop(0, "rgba(255,255,255,0)");
+  vGrad.addColorStop(0.2, "rgba(255,255,255,1)");
+  vGrad.addColorStop(0.85, "rgba(255,255,255,0.5)");
+  vGrad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = vGrad;
+  ctx.fillRect(0, 0, 32, 128);
   return new THREE.CanvasTexture(canvas);
 }
 
@@ -61,7 +105,9 @@ function createParticlePool(scene, count, geometry, material) {
     vx: 0,
     vy: 0,
     vz: 0,
+    groundY: 0,
     yaw: 0,
+    spin: 0,
     scale: 1,
   }));
 
@@ -100,7 +146,9 @@ function createParticlePool(scene, count, geometry, material) {
       p.vx = vx;
       p.vy = vy;
       p.vz = vz;
+      p.groundY = Math.max(-1, y - 0.14);
       p.yaw = yaw;
+      p.spin = Math.random() * Math.PI * 2;
       p.scale = scale;
       p.life = maxLife;
       p.maxLife = maxLife;
@@ -148,24 +196,26 @@ function createPersistentSkidPool(scene) {
 
 export function createEffects3D(scene) {
   const puffMat = new THREE.MeshBasicMaterial({
-    map: createRadialPuffTexture(),
+    map: createOrganicSmokeTexture(),
     transparent: true,
-    opacity: 0.72,
+    opacity: 0.62,
     depthWrite: false,
   });
-  const puffs = createParticlePool(scene, MAX_PUFFS, new THREE.PlaneGeometry(0.9, 0.9), puffMat);
+  const puffs = createParticlePool(scene, MAX_PUFFS, new THREE.PlaneGeometry(1.05, 1.05), puffMat);
 
   const sparkMat = new THREE.MeshBasicMaterial({
-    color: 0xffe066,
+    map: createSparkStreakTexture(),
+    color: 0xffffff,
     transparent: true,
-    opacity: 0.98,
+    opacity: 0.96,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
   const sparks = createParticlePool(
     scene,
     MAX_SPARKS,
-    new THREE.PlaneGeometry(0.1, 0.58),
+    new THREE.PlaneGeometry(0.11, 0.72),
     sparkMat,
   );
 
@@ -360,12 +410,10 @@ export function createEffects3D(scene) {
     }
   }
 
-  function stepPool(pool, dt, cameraQuat, gravity, growWithAge, alignGround = false) {
+  function stepPool(pool, dt, cameraQuat, gravity, mode = "billboard") {
     const { items, dummy, mesh } = pool;
     let changed = false;
-    if (pool.hasPendingColors() && mesh.instanceColor) {
-      mesh.instanceColor.needsUpdate = true;
-    }
+    let colorsDirty = pool.hasPendingColors();
 
     for (let i = 0; i < items.length; i++) {
       const p = items[i];
@@ -387,22 +435,64 @@ export function createEffects3D(scene) {
       p.z += p.vz * dt;
       p.vy -= gravity * dt;
 
-      const remaining = Math.max(0, p.life / p.maxLife);
-      const scale = growWithAge
-        ? p.scale * (1.7 - 0.8 * remaining)
-        : p.scale * (0.35 + 0.65 * remaining);
-
-      dummy.position.set(p.x, p.y, p.z);
-      if (alignGround) {
-        dummy.rotation.order = "YXZ";
-        dummy.rotation.set(-Math.PI / 2, -p.yaw, 0);
-      } else if (cameraQuat) {
-        dummy.quaternion.copy(cameraQuat);
+      if (mode === "spark" && p.y < p.groundY + 0.03 && p.vy < 0) {
+        p.y = p.groundY + 0.03;
+        p.vy = -p.vy * 0.42;
+        p.vx *= 0.72;
+        p.vz *= 0.72;
       }
-      dummy.scale.set(scale, scale, scale);
+
+      const remaining = Math.max(0, p.life / p.maxLife);
+      dummy.position.set(p.x, p.y, p.z);
+
+      if (mode === "spark") {
+        _vel.set(p.vx, p.vy, p.vz);
+        const spd = _vel.length();
+        if (spd > 0.2) {
+          _vel.divideScalar(spd);
+          dummy.quaternion.setFromUnitVectors(_up, _vel);
+        } else if (cameraQuat) {
+          dummy.quaternion.copy(cameraQuat);
+        }
+        const width = p.scale * (0.45 + 0.55 * remaining);
+        const length = p.scale * Math.min(2.6, Math.max(0.45, spd * 0.095));
+        dummy.scale.set(width, length, 1);
+
+        if (remaining > 0.6) {
+          pool.color.lerpColors(_sparkMid, _sparkHot, (remaining - 0.6) / 0.4);
+        } else {
+          pool.color.lerpColors(_sparkCool, _sparkMid, remaining / 0.6);
+        }
+        mesh.setColorAt(i, pool.color);
+        colorsDirty = true;
+      } else if (mode === "streak") {
+        _vel.set(p.vx, p.vy, p.vz);
+        const spd = _vel.length();
+        if (spd > 0.2) {
+          _vel.divideScalar(spd);
+          dummy.quaternion.setFromUnitVectors(_up, _vel);
+        } else {
+          dummy.rotation.order = "YXZ";
+          dummy.rotation.set(-Math.PI / 2, -p.yaw, 0);
+        }
+        const w = p.scale * (0.65 + 0.35 * remaining);
+        const l = p.scale * (0.8 + 0.7 * remaining);
+        dummy.scale.set(w, l, 1);
+      } else {
+        // Organic expanding smoke/dust billboarding with per-particle spin
+        const scale = p.scale * (1.85 - 0.9 * remaining);
+        if (cameraQuat) dummy.quaternion.copy(cameraQuat);
+        p.spin += dt * 0.9;
+        dummy.rotateZ(p.spin);
+        dummy.scale.set(scale, scale, 1);
+      }
+
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
       changed = true;
+    }
+    if (colorsDirty && mesh.instanceColor) {
+      mesh.instanceColor.needsUpdate = true;
     }
     if (changed) {
       mesh.instanceMatrix.needsUpdate = true;
@@ -412,10 +502,10 @@ export function createEffects3D(scene) {
   function update(cars, dt, camera) {
     emitFromCars(cars);
     const camQuat = camera ? camera.quaternion : null;
-    stepPool(puffs, dt, camQuat, 1.5, true, false);
-    stepPool(sparks, dt, camQuat, 9.5, false, false);
-    stepPool(vortices, dt, camQuat, 0, false, true);
-    stepPool(speedStreaks, dt, camQuat, 0, false, true);
+    stepPool(puffs, dt, camQuat, 1.2, "smoke");
+    stepPool(sparks, dt, camQuat, 11.5, "spark");
+    stepPool(vortices, dt, camQuat, 0, "streak");
+    stepPool(speedStreaks, dt, camQuat, 0, "streak");
   }
 
   return { update };

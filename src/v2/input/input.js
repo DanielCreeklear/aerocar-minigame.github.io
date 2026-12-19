@@ -276,6 +276,7 @@ export function createInputController({
     setSteeringMode,
     setTouchControlsEnabled,
     requestGyroPermission: () => deviceSteering.requestPermission(),
+    calibrateGyro: () => deviceSteering.calibrate(),
     resetAero,
     releaseAllInputs,
     destroy,

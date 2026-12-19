@@ -64,7 +64,7 @@ export function drawTutorialOverlay(ctx, step, w, h, highlightCallback) {
     ctx.fillStyle = "#1a1a1a";
     ctx.font = `700 ${Math.max(11, Math.min(14, w * 0.029))}px 'Barlow Condensed', monospace`;
     ctx.textAlign = "center";
-    ctx.fillText("CONTINUAR ▶", btnX + btnW / 2, btnY + btnH / 2 + 5);
+    ctx.fillText("CONTINUAR", btnX + btnW / 2, btnY + btnH / 2 + 5);
   }
 
   ctx.restore();

@@ -525,6 +525,42 @@ function addTracksideFurniture(group, track) {
     new THREE.MeshBasicMaterial({ map: createCanvasLabelTexture("<<<", "#ffb900", null, 46) }),
     chevronL,
   );
+
+  // Red & ivory Tecpro impact barrier blocks reinforcing tight outer corners
+  const tecproRed = [];
+  const tecproIvory = [];
+  let tpIdx = 0;
+  for (let i = 0; i < track.samples.length; i += 2) {
+    const s = track.samples[i];
+    if (Math.abs(s.curvature) < 0.0085 || s.surface === "tunnel") continue;
+    const outer = s.curvature > 0 ? -1 : 1;
+    const offset =
+      outer < 0
+        ? -(s.width * 0.5 + 1.4 + s.runoffLeft - 0.35)
+        : s.width * 0.5 + 1.4 + s.runoffRight - 0.35;
+    const item = {
+      x: s.position.x + s.right.x * offset,
+      y: s.position.y + 0.52,
+      z: s.position.z + s.right.z * offset,
+      ry: -Math.atan2(s.tangent.x, -s.tangent.z),
+    };
+    if (tpIdx % 2 === 0) tecproRed.push(item);
+    else tecproIvory.push(item);
+    tpIdx += 1;
+  }
+  const tecproGeo = new THREE.BoxGeometry(0.95, 1.04, 3.8);
+  addInstancedCollection(
+    group,
+    tecproGeo,
+    new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.RACING_RED, roughness: 0.62 }),
+    tecproRed,
+  );
+  addInstancedCollection(
+    group,
+    tecproGeo,
+    new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.62 }),
+    tecproIvory,
+  );
 }
 
 export function createCircuitMesh(track) {

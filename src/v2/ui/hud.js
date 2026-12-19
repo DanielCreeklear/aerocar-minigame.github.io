@@ -260,7 +260,7 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
       pendingRankTimer += dt;
       if (pendingRankTimer >= 0.45) {
         deltaBannerLost = rank > lastRank;
-        deltaBannerTag = `${deltaBannerLost ? "▼" : "▲"} P${rank}`;
+        deltaBannerTag = `${deltaBannerLost ? "-" : "+"} P${rank}`;
         deltaBannerMsg = deltaBannerLost ? "POSIÇÃO PERDIDA" : "ULTRAPASSAGEM";
         callouts.trigger("delta");
         if (!deltaBannerLost) {

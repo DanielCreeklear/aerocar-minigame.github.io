@@ -78,9 +78,42 @@
       </div>
 
       <div class="proximity-ring">
-        <div id="prox-left" class="prox-indicator left">◀ RIVAL</div>
-        <div id="prox-rear" class="prox-indicator rear">▼ ATRÁS</div>
-        <div id="prox-right" class="prox-indicator right">RIVAL ▶</div>
+        <div id="prox-left" class="prox-indicator left">
+          <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M8 2L3 6l5 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="square"
+            />
+          </svg>
+          <span>RIVAL</span>
+        </div>
+        <div id="prox-rear" class="prox-indicator rear">
+          <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M2 4l4 5 4-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="square"
+            />
+          </svg>
+          <span>ATRÁS</span>
+        </div>
+        <div id="prox-right" class="prox-indicator right">
+          <span>RIVAL</span>
+          <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M4 2l5 4-5 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="square"
+            />
+          </svg>
+        </div>
       </div>
 
       <div class="touch-controls">
@@ -186,11 +219,30 @@
 
       <div id="menu-subpanel" class="rrt4-subpanel hidden">
         <div class="rrt4-sub-inner">
-          <div id="menu-sub-title" class="rrt4-sub-header">* EQUIPE</div>
+          <div class="rrt4-sub-headbar">
+            <div id="menu-sub-title" class="rrt4-sub-header">01 / EQUIPE</div>
+            <nav class="rrt4-sub-tabs" aria-label="Abas do menu">
+              <button class="rrt4-sub-tab" data-sub-tab="team" type="button">EQUIPE</button>
+              <button class="rrt4-sub-tab" data-sub-tab="ranking" type="button">RANKING</button>
+              <button class="rrt4-sub-tab" data-sub-tab="settings" type="button">CONFIG</button>
+            </nav>
+          </div>
           <div id="menu-sub-body" class="rrt4-sub-body"></div>
         </div>
         <div class="rrt4-sub-bottom">
-          <button id="btn-sub-back" class="rrt4-back-btn" type="button">✕ VOLTAR</button>
+          <button id="btn-sub-back" class="rrt4-back-btn" type="button">
+            <svg class="ui-icon" viewBox="0 0 14 14" aria-hidden="true">
+              <path
+                d="M9 2L4 7l5 5"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="square"
+              />
+            </svg>
+            <span>VOLTAR</span>
+          </button>
+          <span class="rrt4-sub-keyhint">ESC VOLTAR · ←/→ ABAS · ENTER OK</span>
         </div>
       </div>
     </div>
@@ -209,6 +261,9 @@
           <button id="btn-resume" class="action-btn primary" type="button">CONTINUAR</button>
           <button id="btn-cam" class="action-btn secondary" type="button">
             ALTERNAR CÂMERA [C]
+          </button>
+          <button id="btn-calibrate-gyro" class="action-btn secondary gyro-only-btn" type="button">
+            RECALIBRAR INCLINAÇÃO
           </button>
           <button id="btn-mute" class="action-btn secondary" type="button">SOM: ON [M]</button>
           <button id="btn-reset" class="action-btn secondary" type="button">
@@ -230,6 +285,7 @@
         </table>
         <div class="rrt4-results-actions">
           <button id="btn-rematch" class="action-btn primary" type="button">REVANCHE</button>
+          <button id="btn-results-team" class="action-btn secondary" type="button">EQUIPE</button>
           <button id="btn-results-menu" class="action-btn secondary" type="button">MENU</button>
         </div>
       </div>

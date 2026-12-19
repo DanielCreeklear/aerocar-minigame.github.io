@@ -22,9 +22,13 @@ function resolvePair(a, b) {
   let deepest = 0;
   let bestNx = 0;
   let bestNz = 0;
+  let hitOffsetA = 0;
+  let hitOffsetB = 0;
 
-  for (const ca of circlesA) {
-    for (const cb of circlesB) {
+  for (let i = 0; i < circlesA.length; i++) {
+    const ca = circlesA[i];
+    for (let j = 0; j < circlesB.length; j++) {
+      const cb = circlesB[j];
       const dx = cb.x - ca.x;
       const dz = cb.z - ca.z;
       const distSq = dx * dx + dz * dz;
@@ -35,43 +39,59 @@ function resolvePair(a, b) {
         deepest = overlap;
         bestNx = dx / dist;
         bestNz = dz / dist;
+        hitOffsetA = i === 0 ? 1 : -1;
+        hitOffsetB = j === 0 ? 1 : -1;
       }
     }
   }
 
   if (deepest <= 0) return false;
 
-  const halfPush = deepest * 0.5;
-  a.x -= bestNx * halfPush;
-  a.z -= bestNz * halfPush;
-  b.x += bestNx * halfPush;
-  b.z += bestNz * halfPush;
+  const sepPush = deepest * 0.52;
+  a.x -= bestNx * sepPush;
+  a.z -= bestNz * sepPush;
+  b.x += bestNx * sepPush;
+  b.z += bestNz * sepPush;
 
   const rvx = b.vx - a.vx;
   const rvz = b.vz - a.vz;
   const relNormalSpeed = rvx * bestNx + rvz * bestNz;
 
+  // Tangential wheel-to-wheel rub friction
+  const tx = -bestNz;
+  const tz = bestNx;
+  const relTangentSpeed = rvx * tx + rvz * tz;
+  const rubImpulse = relTangentSpeed * 0.08;
+  a.vx += tx * rubImpulse;
+  a.vz += tz * rubImpulse;
+  b.vx -= tx * rubImpulse;
+  b.vz -= tz * rubImpulse;
+
   if (relNormalSpeed < 0) {
-    const restitution = 0.25;
+    const restitution = 0.18;
     const impulse = -(1 + restitution) * relNormalSpeed * 0.5;
     a.vx -= bestNx * impulse;
     a.vz -= bestNz * impulse;
     b.vx += bestNx * impulse;
     b.vz += bestNz * impulse;
 
-    if (Math.abs(relNormalSpeed) > 3.0) {
-      a.carHitTimer = 0.28;
-      b.carHitTimer = 0.28;
-      const sev = Math.min(1, Math.abs(relNormalSpeed) / 18);
+    const absRel = Math.abs(relNormalSpeed);
+    if (absRel > 2.2) {
+      const sev = Math.min(1, absRel / 18);
+      a.carHitTimer = Math.max(a.carHitTimer || 0, 0.22 + sev * 0.14);
+      b.carHitTimer = Math.max(b.carHitTimer || 0, 0.22 + sev * 0.14);
+
       const aRightX = Math.cos(a.yaw);
       const aRightZ = Math.sin(a.yaw);
       const aFwdX = Math.sin(a.yaw);
       const aFwdZ = -Math.cos(a.yaw);
       const latSignA = Math.sign(bestNx * aRightX + bestNz * aRightZ) || 1;
       const longSignA = Math.sign(bestNx * aFwdX + bestNz * aFwdZ) || 0;
-      a.hitRollImpulse = latSignA * sev * 0.045;
-      a.hitPitchImpulse = -longSignA * sev * 0.03;
+      a.hitRollImpulse = latSignA * sev * 0.048;
+      a.hitPitchImpulse = -longSignA * sev * 0.032;
       a.hitSide = latSignA;
+      // Subtle physical yaw kick based on which axle took the hit
+      a.yaw -= latSignA * hitOffsetA * sev * 0.042;
 
       const bRightX = Math.cos(b.yaw);
       const bRightZ = Math.sin(b.yaw);
@@ -79,9 +99,10 @@ function resolvePair(a, b) {
       const bFwdZ = -Math.cos(b.yaw);
       const latSignB = -Math.sign(bestNx * bRightX + bestNz * bRightZ) || -1;
       const longSignB = -Math.sign(bestNx * bFwdX + bestNz * bFwdZ) || 0;
-      b.hitRollImpulse = latSignB * sev * 0.045;
-      b.hitPitchImpulse = -longSignB * sev * 0.03;
+      b.hitRollImpulse = latSignB * sev * 0.048;
+      b.hitPitchImpulse = -longSignB * sev * 0.032;
       b.hitSide = latSignB;
+      b.yaw -= latSignB * hitOffsetB * sev * 0.042;
     }
   }
 

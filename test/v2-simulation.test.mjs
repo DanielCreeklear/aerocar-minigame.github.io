@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuroraPrototypeTrack } from "../src/v2/tracks/aurora-prototype.js";
 import { projectOntoTrack, sampleTrackAtS, trackCoordsToWorld } from "../src/v2/tracks/geometry.js";
-import { createRace, stepRace } from "../src/v2/simulation/race.js";
+import { createRace, stepRace, updateRubberBanding } from "../src/v2/simulation/race.js";
 import { createVehicleState, stepVehicle } from "../src/v2/simulation/vehicle.js";
 import { resolveCarCollisions } from "../src/v2/simulation/collisions.js";
 import { createGhostTracker } from "../src/v2/simulation/ghost.js";
@@ -357,4 +357,66 @@ test("tunnel walls enforce solid collision matching the 3D tunnel width", () => 
     );
   }
   assert.ok(hitWallCount > 0, "car driving into tunnel wall must trigger barrier collision");
+});
+
+test("fair rubber-banding only engages for an active player and keeps pack competitive", () => {
+  const race = createRace({ track, rivalCount: 3, totalLaps: 2, seed: 99 });
+  race.elapsedTime = 12;
+  race.player.speed = 65;
+  race.player.lap = 0;
+  race.player.s = 200;
+  race.cars[0].lap = 0;
+  race.cars[0].s = 360; // far ahead
+  race.cars[1].lap = 0;
+  race.cars[1].s = 40; // far behind
+
+  // Idle input keeps every rival strictly neutral (1.0)
+  for (let i = 0; i < 40; i++) {
+    updateRubberBanding(race, { throttle: 0, brake: 0, steering: 0 });
+  }
+  assert.equal(race.cars[0].aiPaceFactor, 1.0);
+  assert.equal(race.cars[1].aiPaceFactor, 1.0);
+
+  // Active racing gently eases car far ahead and lifts car far behind
+  for (let i = 0; i < 80; i++) {
+    updateRubberBanding(race, { throttle: 1, brake: 0, steering: 0 });
+  }
+  assert.ok(
+    race.cars[0].aiPaceFactor < 0.99,
+    `expected lead ease, got ${race.cars[0].aiPaceFactor}`,
+  );
+  assert.ok(
+    race.cars[1].aiPaceFactor > 1.01,
+    `expected chase boost, got ${race.cars[1].aiPaceFactor}`,
+  );
+});
+
+test("car-to-car rear-quarter contact applies angular yaw kick and scraping friction", () => {
+  const a = createVehicleState({
+    id: "a",
+    name: "A",
+    number: "01",
+    teamId: "apex",
+    track,
+    startS: 100,
+    startD: -0.9,
+  });
+  const b = createVehicleState({
+    id: "b",
+    name: "B",
+    number: "02",
+    teamId: "vector",
+    track,
+    startS: 101.6,
+    startD: 0.7,
+  });
+  a.vx = 6;
+  a.vz = -55;
+  b.vx = -6;
+  b.vz = -42;
+  const prevYawA = a.yaw;
+  const contacts = resolveCarCollisions([a, b]);
+  assert.equal(contacts, 1);
+  assert.notEqual(a.yaw, prevYawA, "off-center contact must induce slight physical yaw kick");
+  assert.ok(a.carHitTimer > 0 && b.carHitTimer > 0);
 });

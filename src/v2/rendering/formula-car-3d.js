@@ -315,7 +315,7 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     );
     body.add(edgeWing);
 
-    // Sculpted rear mirror pods on angled stalks
+    // Sculpted rear mirror pods on angled stalks + sidepod cooling louver vents
     const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.055, 0.09), mats.paint);
     mirror.position.set(side * 0.47, 0.61, -0.42);
     const stalk = createStrutMesh(
@@ -325,6 +325,13 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
       mats.carbon,
     );
     body.add(mirror, stalk);
+
+    for (let g = 0; g < 4; g++) {
+      const gill = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.016, 0.045), mats.carbon);
+      gill.position.set(side * (0.48 - g * 0.012), 0.485 - g * 0.012, 0.14 + g * 0.11);
+      gill.rotation.x = 0.25;
+      body.add(gill);
+    }
   }
 
   // Airbox intake cavity + tapered shark fin dorsal spine + T-Cam winglet
