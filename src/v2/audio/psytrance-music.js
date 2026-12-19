@@ -381,6 +381,7 @@ export function createPsytranceMusic({
   let teamHookInterval = 12; // subtle team personality on accent octave/fifth
   let hypeBoost = 0;
   let menuPulse = 0;
+  let menuHoverMode = null; // e.g. "race" | "timetrial" | "team" | "ranking" | "settings" | null
   let impactDip = 0;
   let finalLapMode = false;
   let lastEventDecayTime = 0;
@@ -1312,8 +1313,77 @@ export function createPsytranceMusic({
 
     switch (kind) {
       case "menu_move":
-        menuPulse = Math.max(menuPulse, 0.44);
-        triggerHat(t, "air", 0.65, (Math.random() - 0.5) * 0.75);
+        menuPulse = Math.max(menuPulse, 0.56);
+        triggerHat(t, "air", 0.72, (Math.random() - 0.5) * 0.75);
+        break;
+      case "menu_hover": {
+        const info = meta && typeof meta === "object" ? meta : {};
+        const id = String(info.id || "");
+        const idx = Number.isFinite(info.index) ? info.index : 0;
+        const scale = [0, 1, 3, 5, 7, 8, 10, 12]; // F# Phrygian scale offsets
+        const noteOff = scale[Math.abs(idx) % scale.length];
+        const pan = clamp(((Math.abs(idx) % 5) - 2) * 0.28, -0.6, 0.6);
+
+        if (id === "btn-start-race") {
+          menuHoverMode = "race";
+          menuPulse = 1.0;
+          hypeBoost = Math.min(1.4, hypeBoost + 0.55);
+          triggerDarkStab(
+            t,
+            DARK_STAB_OFFSETS[0].map((o) => root + o),
+            0.34,
+            1.15,
+            true,
+          );
+          triggerLaserSweep(t, 280, 2800, 0.14, 0, 0.16);
+        } else if (id === "btn-start-timetrial") {
+          menuHoverMode = "timetrial";
+          menuPulse = Math.max(menuPulse, 0.88);
+          triggerAcid(t, root + 12, true, true, 1.0, 0.25);
+          triggerHat(t, "open", 0.8, -0.25);
+        } else if (id === "btn-menu-team") {
+          menuHoverMode = "team";
+          menuPulse = Math.max(menuPulse, 0.82);
+          triggerFmStab(t, root + 7, 3.0, -0.35, 1.0);
+        } else if (id === "btn-menu-ranking") {
+          menuHoverMode = "ranking";
+          menuPulse = Math.max(menuPulse, 0.82);
+          triggerSignatureHook(t, root + 7, 2, true, 1.0, true);
+          triggerSignatureHook(t + SIXTEENTH_SEC * 0.75, root + 12, 2, false, 0.95, true);
+        } else if (id === "btn-menu-settings") {
+          menuHoverMode = "settings";
+          menuPulse = Math.max(menuPulse, 0.68);
+          triggerCowbell(t, 0.85, 0.35);
+          triggerTom(t, 124, 0.72, -0.35);
+        } else if (id === "btn-cycle-track") {
+          menuHoverMode = "track";
+          menuPulse = Math.max(menuPulse, 0.9);
+          triggerSubImpact(t, 0.28, 0.22);
+          triggerHat(t, "open", 0.85, 0.2);
+        } else if (info.teamId) {
+          // Live preview team synth flavor just by hovering over the team card!
+          const str = String(info.teamId);
+          let h = 0;
+          for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
+          const hash = Math.abs(h);
+          teamBiteOffset = (hash % 9) * 115 - 340;
+          teamDetuneBoost = (hash % 5) * 4;
+          menuPulse = Math.max(menuPulse, 0.85);
+          triggerSignatureHook(t, root + noteOff, 2, true, 0.98, true);
+        } else if (id === "btn-sub-back") {
+          menuHoverMode = null;
+          menuPulse = Math.max(menuPulse, 0.52);
+          triggerLaserSweep(t, 1900, 320, 0.09, -0.2, 0.11);
+        } else {
+          // Sliding over tabs / rows / buttons arpeggiates smoothly in key with the track!
+          menuPulse = Math.max(menuPulse, 0.68);
+          triggerSignatureHook(t, root + noteOff, 1, false, 0.86, false);
+          triggerHat(t, "air", 0.58, pan);
+        }
+        break;
+      }
+      case "menu_blur":
+        menuHoverMode = null;
         break;
       case "menu_tab":
         menuPulse = Math.max(menuPulse, 0.92);
@@ -1428,6 +1498,12 @@ export function createPsytranceMusic({
     }
     if (COWBELL_STEPS[stepInBar]) {
       triggerCowbell(t, 0.6 + menuPulse * 0.32, stepInBar % 2 === 0 ? -0.35 : 0.35);
+    }
+    // Extra rave energy while hovering over CORRER or TIME TRIAL!
+    if (menuHoverMode === "race" && stepInBar % 2 === 0) {
+      triggerHat(t, "ride", stepInBeat === 2 ? 0.9 : 0.62, -0.22);
+    } else if (menuHoverMode === "timetrial" && stepInBar % 4 === 2) {
+      triggerCowbell(t, 0.8, 0.45);
     }
     if (stepInBar === 4 || stepInBar === 12) {
       triggerClap(t, 0.72 + menuPulse * 0.25);
@@ -1694,9 +1770,11 @@ export function createPsytranceMusic({
 
     if (mode === "menu") {
       // Bright, punchy, instant-conviction Spotify-grade start screen mix!
-      gain = MUSIC_BASE_GAIN * (0.88 + menuPulse * 0.14);
-      cutoff = 7200 + Math.sin(now * 0.65) * 900 + menuPulse * 7800 + hypeBoost * 2400;
-      q = 1.0 + menuPulse * 1.0;
+      const raceRev = menuHoverMode === "race" ? 1 : 0;
+      gain = MUSIC_BASE_GAIN * (0.88 + menuPulse * 0.14 + raceRev * 0.08);
+      cutoff =
+        7200 + Math.sin(now * 0.65) * 900 + menuPulse * 7800 + hypeBoost * 2400 + raceRev * 4200;
+      q = 1.0 + menuPulse * 1.0 + raceRev * 0.45;
     } else if (mode === "countdown") {
       gain = MUSIC_BASE_GAIN * 1.0;
       cutoff = 7800 + Math.sin(now * 2.5) * 1800 + hypeBoost * 3200;
@@ -1782,11 +1860,13 @@ export function createPsytranceMusic({
       currentStep = 48 * STEPS_PER_BAR;
       nextNoteTime = now + 0.015;
       finalLapMode = false;
+      menuHoverMode = null;
       hypeBoost = 1.2;
     } else if (mode === "countdown" && prevMode !== "countdown") {
       currentStep = 0;
       nextNoteTime = now + 0.015;
       finalLapMode = false;
+      menuHoverMode = null;
     }
     prevMode = mode;
 

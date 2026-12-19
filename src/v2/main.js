@@ -515,6 +515,14 @@ export function mountPrototypeApp(canvas) {
       const pattern = valid[kind] ?? "menu_move";
       audio.playChime(pattern);
     },
+    onMenuHover: (meta) => {
+      audio.unlock();
+      if (meta?.blur) {
+        audio.triggerMusicEvent?.("menu_blur");
+        return;
+      }
+      audio.triggerMusicEvent?.("menu_hover", meta);
+    },
     onSelectTeam: (teamId) => {
       settingsRepo.save({ teamId });
       session.selectTeam(teamId);

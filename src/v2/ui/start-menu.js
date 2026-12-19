@@ -15,6 +15,7 @@ export function createStartMenu({
   onStartTimeTrial,
   onChallengeGhost,
   onMenuSound,
+  onMenuHover,
   onSelectTeam,
   onSelectTrack,
   onToggleMute,
@@ -650,7 +651,13 @@ export function createStartMenu({
         onMenuSound?.("move");
         const curIdx = Math.max(0, opts.indexOf(document.activeElement));
         const nextIdx = (curIdx + (e.code === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
-        opts[nextIdx].focus?.({ preventScroll: true });
+        const nextEl = opts[nextIdx];
+        nextEl.focus?.({ preventScroll: true });
+        onMenuHover?.({
+          id: nextEl.id || "",
+          teamId: nextEl.dataset?.pickTeam || "",
+          index: nextIdx,
+        });
       }
       return;
     }
@@ -659,11 +666,13 @@ export function createStartMenu({
       e.preventDefault();
       menuFocusIdx = (menuFocusIdx + 1) % mainButtons.length;
       onMenuSound?.("move");
+      onMenuHover?.({ id: mainButtons[menuFocusIdx]?.id || "", index: menuFocusIdx });
       syncMainFocus();
     } else if (e.code === "ArrowUp" || e.code === "KeyW") {
       e.preventDefault();
       menuFocusIdx = (menuFocusIdx - 1 + mainButtons.length) % mainButtons.length;
       onMenuSound?.("move");
+      onMenuHover?.({ id: mainButtons[menuFocusIdx]?.id || "", index: menuFocusIdx });
       syncMainFocus();
     } else if (e.code === "Enter") {
       const targetBtn = mainButtons[menuFocusIdx];
@@ -823,22 +832,43 @@ export function createStartMenu({
     closeSubpanel();
   };
 
+  const HOVER_SELECTOR =
+    ".rrt4-btn, .rrt4-sub-tab, .rrt4-track-btn, .rrt4-back-btn, .tm-item, .hw-row, .rk-key, .rk-launch, .rk-act";
   let lastHoverSoundAt = 0;
+  let lastHoverTarget = null;
   const onPointerOverMenu = (e) => {
     if (e.pointerType !== "mouse") return;
-    const target = e.target?.closest?.(
-      ".rrt4-btn, .rrt4-sub-tab, .tm-item, .hw-row, .rk-key, .rk-launch, .rk-act",
-    );
-    if (!target || target === e.relatedTarget?.closest?.("button, a")) return;
+    const target = e.target?.closest?.(HOVER_SELECTOR);
+    if (!target || target === lastHoverTarget) return;
+    lastHoverTarget = target;
     const hoveredIdx = mainButtons.indexOf(target);
     if (hoveredIdx >= 0 && hoveredIdx !== menuFocusIdx) {
       menuFocusIdx = hoveredIdx;
       syncMainFocus();
     }
     const now = performance.now();
-    if (now - lastHoverSoundAt < 70) return;
+    if (now - lastHoverSoundAt < 55) return;
     lastHoverSoundAt = now;
+    const siblings = target.parentElement
+      ? Array.from(target.parentElement.querySelectorAll("button, a"))
+      : [];
+    const index = hoveredIdx >= 0 ? hoveredIdx : Math.max(0, siblings.indexOf(target));
     onMenuSound?.("move");
+    onMenuHover?.({
+      id: target.id || "",
+      teamId: target.dataset?.pickTeam || "",
+      index,
+    });
+  };
+  const onPointerOutMenu = (e) => {
+    if (e.pointerType !== "mouse") return;
+    const from = e.target?.closest?.(HOVER_SELECTOR);
+    if (!from) return;
+    const to = e.relatedTarget?.closest?.(HOVER_SELECTOR);
+    if (!to) {
+      lastHoverTarget = null;
+      onMenuHover?.({ id: "", blur: true });
+    }
   };
   const onFirstPointerDown = () => {
     onMenuSound?.("unlock");
@@ -846,6 +876,7 @@ export function createStartMenu({
 
   rootEl?.addEventListener("pointerdown", onFirstPointerDown, { passive: true });
   rootEl?.addEventListener("pointerover", onPointerOverMenu);
+  rootEl?.addEventListener("pointerout", onPointerOutMenu);
   btnCorrer?.addEventListener("click", onCorrer);
   btnTimeTrial?.addEventListener("click", onTimeTrial);
   btnEquipe?.addEventListener("click", onEquipe);
@@ -898,6 +929,7 @@ export function createStartMenu({
   function destroy() {
     rootEl?.removeEventListener("pointerdown", onFirstPointerDown);
     rootEl?.removeEventListener("pointerover", onPointerOverMenu);
+    rootEl?.removeEventListener("pointerout", onPointerOutMenu);
     btnCorrer?.removeEventListener("click", onCorrer);
     btnTimeTrial?.removeEventListener("click", onTimeTrial);
     btnEquipe?.removeEventListener("click", onEquipe);
