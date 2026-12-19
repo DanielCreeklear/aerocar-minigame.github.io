@@ -46,154 +46,169 @@ const CHORD_VOICINGS = [
 const BASS_STEP_VEL = [0, 0.78, 1.0, 0.92];
 const BASS_STEP_NUDGE = [0, 0.007, 0.002, 0];
 
-// Catchy, hummable 8-bar festival racing hook in A minor (C5–A5 sweet spot!)
-// Each bar is 16 steps: { n: midi, len: steps, scoop?: bool, accent?: bool }
+// Unforgettable 8-bar earworm hook in A minor using the danceable 3-3-2 (tresillo) rhythm.
+// Same punchy rhythmic cell repeats across Am -> F -> C -> G with long held notes for breathing space!
 const HOOK_BARS = [
-  // Bar 0 (Am) — joyful syncopated opening call
+  // Bar 0 (Am): E5 - - E5 - - G5 - | E5 - - D5 - C5 - -
   [
-    { n: 69, len: 2, accent: true }, // A4
+    { n: 76, len: 3, accent: true, scoop: true },
     null,
-    { n: 72, len: 2, accent: true }, // C5
     null,
-    { n: 76, len: 2, accent: true, scoop: true }, // E5
+    { n: 76, len: 3, accent: true },
     null,
-    { n: 74, len: 1 }, // D5
-    { n: 72, len: 1 }, // C5
-    { n: 69, len: 2, accent: true }, // A4
     null,
-    { n: 72, len: 1 }, // C5
-    { n: 74, len: 2, accent: true }, // D5
+    { n: 79, len: 2, accent: true },
     null,
-    { n: 76, len: 2, accent: true }, // E5
-  ],
-  // Bar 1 (Am) — playful bounce up to G5 & back
-  [
-    { n: 79, len: 2, accent: true, scoop: true }, // G5
+    { n: 76, len: 3, accent: true },
     null,
-    { n: 76, len: 1 }, // E5
-    { n: 74, len: 1 }, // D5
-    { n: 72, len: 2, accent: true }, // C5
     null,
-    { n: 74, len: 1 }, // D5
-    { n: 76, len: 2, accent: true }, // E5
+    { n: 74, len: 2 },
     null,
-    { n: 72, len: 1 }, // C5
-    { n: 69, len: 2 }, // A4
-    null,
-    { n: 72, len: 1 }, // C5
-    { n: 74, len: 1 }, // D5
-  ],
-  // Bar 2 (F) — uplifting leap over F major
-  [
-    { n: 77, len: 2, accent: true, scoop: true }, // F5
-    null,
-    { n: 76, len: 1 }, // E5
-    { n: 72, len: 2, accent: true }, // C5
-    null,
-    { n: 69, len: 1 }, // A4
-    { n: 72, len: 2, accent: true }, // C5
-    null,
-    { n: 77, len: 2, accent: true }, // F5
-    null,
-    { n: 79, len: 1 }, // G5
-    { n: 81, len: 2, accent: true }, // A5!
+    { n: 72, len: 3, accent: true },
     null,
     null,
   ],
-  // Bar 3 (F) — crisp rhythmic answer
+  // Bar 1 (Am): C5 - - C5 - - D5 - | E5 (sustained anthem hold!)
   [
-    { n: 79, len: 1 }, // G5
-    { n: 77, len: 2, accent: true }, // F5
+    { n: 72, len: 3, accent: true },
     null,
-    { n: 76, len: 1 }, // E5
-    { n: 74, len: 1 }, // D5
-    { n: 72, len: 2, accent: true }, // C5
     null,
-    { n: 69, len: 1 }, // A4
-    { n: 72, len: 2, accent: true }, // C5
+    { n: 72, len: 3, accent: true },
     null,
-    { n: 74, len: 1 }, // D5
-    { n: 76, len: 2, accent: true }, // E5
     null,
-    { n: 72, len: 1 }, // C5
-  ],
-  // Bar 4 (C) — euphoric high soaring hook over C major
-  [
-    { n: 76, len: 2, accent: true, scoop: true }, // E5
+    { n: 74, len: 2 },
     null,
-    { n: 79, len: 2, accent: true }, // G5
+    { n: 76, len: 6, accent: true, scoop: true },
     null,
-    { n: 84, len: 2, accent: true }, // C6!
     null,
-    { n: 81, len: 1 }, // A5
-    { n: 79, len: 1 }, // G5
-    { n: 76, len: 2, accent: true }, // E5
     null,
-    { n: 79, len: 1 }, // G5
-    { n: 81, len: 2, accent: true }, // A5
     null,
-    { n: 79, len: 1 }, // G5
-  ],
-  // Bar 5 (C) — bouncy syncopation
-  [
-    { n: 76, len: 2, accent: true }, // E5
     null,
-    { n: 74, len: 1 }, // D5
-    { n: 72, len: 2, accent: true }, // C5
     null,
-    { n: 74, len: 1 }, // D5
-    { n: 76, len: 2, accent: true }, // E5
-    null,
-    { n: 79, len: 2, accent: true, scoop: true }, // G5
-    null,
-    { n: 76, len: 1 }, // E5
-    { n: 74, len: 1 }, // D5
-    { n: 72, len: 2 }, // C5
     null,
   ],
-  // Bar 6 (G) — big racing lift leading back to Am
+  // Bar 2 (F): F5 - - F5 - - A5 - | F5 - - E5 - C5 - -
   [
-    { n: 74, len: 2, accent: true, scoop: true }, // D5
+    { n: 77, len: 3, accent: true, scoop: true },
     null,
-    { n: 79, len: 2, accent: true }, // G5
     null,
-    { n: 83, len: 2, accent: true }, // B5
+    { n: 77, len: 3, accent: true },
     null,
-    { n: 81, len: 1 }, // A5
-    { n: 79, len: 1 }, // G5
-    { n: 74, len: 2, accent: true }, // D5
     null,
-    { n: 76, len: 1 }, // E5
-    { n: 79, len: 2, accent: true }, // G5
+    { n: 81, len: 2, accent: true },
     null,
-    { n: 76, len: 1 }, // E5
+    { n: 77, len: 3, accent: true },
+    null,
+    null,
+    { n: 76, len: 2 },
+    null,
+    { n: 72, len: 3, accent: true },
+    null,
+    null,
   ],
-  // Bar 7 (G) — exciting turnaround pickup!
+  // Bar 3 (F): C5 - - C5 - - D5 - | E5 (same addictive response!)
   [
-    { n: 74, len: 2, accent: true }, // D5
+    { n: 72, len: 3, accent: true },
     null,
-    { n: 71, len: 1 }, // B4
-    { n: 74, len: 1 }, // D5
-    { n: 76, len: 2, accent: true }, // E5
     null,
-    { n: 79, len: 2, accent: true }, // G5
+    { n: 72, len: 3, accent: true },
     null,
-    { n: 81, len: 1, accent: true }, // A5
-    { n: 79, len: 1 }, // G5
-    { n: 76, len: 1 }, // E5
-    { n: 74, len: 1 }, // D5
-    { n: 76, len: 2, accent: true, scoop: true }, // E5
     null,
-    { n: 79, len: 1, accent: true }, // G5 pickup!
+    { n: 74, len: 2 },
+    null,
+    { n: 76, len: 6, accent: true, scoop: true },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ],
+  // Bar 4 (C): G5 - - G5 - - A5 - | G5 - - E5 - C5 - -
+  [
+    { n: 79, len: 3, accent: true, scoop: true },
+    null,
+    null,
+    { n: 79, len: 3, accent: true },
+    null,
+    null,
+    { n: 81, len: 2, accent: true },
+    null,
+    { n: 79, len: 3, accent: true },
+    null,
+    null,
+    { n: 76, len: 2 },
+    null,
+    { n: 72, len: 3, accent: true },
+    null,
+    null,
+  ],
+  // Bar 5 (C): E5 - - E5 - - G5 - | A5 (high euphoric lift!)
+  [
+    { n: 76, len: 3, accent: true },
+    null,
+    null,
+    { n: 76, len: 3, accent: true },
+    null,
+    null,
+    { n: 79, len: 2, accent: true },
+    null,
+    { n: 81, len: 6, accent: true, scoop: true },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ],
+  // Bar 6 (G): B5 - - A5 - - G5 - | E5 - - D5 - B4 - -
+  [
+    { n: 83, len: 3, accent: true, scoop: true },
+    null,
+    null,
+    { n: 81, len: 3, accent: true },
+    null,
+    null,
+    { n: 79, len: 2, accent: true },
+    null,
+    { n: 76, len: 3, accent: true },
+    null,
+    null,
+    { n: 74, len: 2 },
+    null,
+    { n: 71, len: 3, accent: true },
+    null,
+    null,
+  ],
+  // Bar 7 (G): D5 - - E5 - - G5 - | E5 (clean resolution straight back to Bar 0!)
+  [
+    { n: 74, len: 3, accent: true },
+    null,
+    null,
+    { n: 76, len: 3, accent: true },
+    null,
+    null,
+    { n: 79, len: 2, accent: true },
+    null,
+    { n: 76, len: 6, accent: true, scoop: true },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
   ],
 ];
 
-// Bright menu marimba/pluck melody (super friendly, upbeat RRT4-meets-Futureprog start screen!)
+// Menu theme plays the EXACT same catchy 3-3-2 hook on a crisp bright pluck for instant game identity!
 const MENU_PLUCK_BARS = [
-  [69, null, 72, 76, null, 72, 74, null, 76, null, 74, 72, null, 69, 72, 74],
-  [76, null, 79, 76, null, 74, 72, null, 69, null, 72, 74, null, 76, 72, null],
-  [65, null, 69, 72, null, 77, 76, null, 72, null, 69, 72, null, 77, 79, null],
-  [76, null, 74, 72, null, 74, 76, null, 79, null, 76, 74, null, 72, 74, 76],
+  [76, null, null, 76, null, null, 79, null, 76, null, null, 74, null, 72, null, null],
+  [77, null, null, 77, null, null, 81, null, 77, null, null, 76, null, 72, null, null],
+  [79, null, null, 79, null, null, 81, null, 79, null, null, 76, null, 72, null, null],
+  [74, null, null, 76, null, null, 79, null, 76, null, null, null, null, null, null, null],
 ];
 
 // Tribal conga/tom groove (Futureprog / Astrix Deep Jungle Walk bounce!)
@@ -753,23 +768,31 @@ export function createPsytranceMusic({
   }
 
   /**
-   * Joyful, soaring festival hook lead (3 detuned supersaws + catchy pitch scoop!).
+   * Joyful, soaring festival hook lead (3 detuned supersaws + warm sub-octave triangle body + scoop!).
    */
   function triggerHookLead(t, midiNote, steps = 1, scoop = false, accent = false, energy = 1.0) {
     const freq = mtof(midiNote);
-    const dur = SIXTEENTH_SEC * steps * 0.94;
+    const isLong = steps >= 4;
+    const dur = SIXTEENTH_SEC * steps * (isLong ? 0.98 : 0.9);
 
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.Q.value = accent ? 3.0 : 1.8;
-    const peak = clamp(3200 + energy * 2400 + lastBoost * 2400, 1800, 10500);
+    lp.Q.value = accent ? 3.2 : 2.0;
+    const peak = clamp(4200 + energy * 2600 + lastBoost * 2400, 2200, 11500);
     lp.frequency.setValueAtTime(peak, t);
-    lp.frequency.exponentialRampToValueAtTime(Math.max(1200, peak * 0.45), t + dur);
+    lp.frequency.exponentialRampToValueAtTime(
+      Math.max(1500, peak * (isLong ? 0.62 : 0.42)),
+      t + Math.min(0.28, dur),
+    );
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime((accent ? 0.175 : 0.13) * (0.88 + energy * 0.18), t + 0.005);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.05);
+    env.gain.linearRampToValueAtTime((accent ? 0.19 : 0.14) * (0.88 + energy * 0.18), t + 0.005);
+    env.gain.setValueAtTime(
+      (accent ? 0.145 : 0.1) * (0.88 + energy * 0.18),
+      t + Math.min(0.09, dur * 0.5),
+    );
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.06);
 
     lp.connect(env);
     env.connect(synthSidechain);
@@ -778,15 +801,15 @@ export function createPsytranceMusic({
 
     const oscs = [];
     for (const [detune, pan] of [
-      [-12, -0.5],
+      [-13, -0.55],
       [0, 0],
-      [12, 0.5],
+      [13, 0.55],
     ]) {
       const osc = ctx.createOscillator();
       osc.type = "sawtooth";
       if (scoop) {
-        osc.frequency.setValueAtTime(freq * 0.944, t); // Playful upward semitone scoop!
-        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.032);
+        osc.frequency.setValueAtTime(freq * 0.944, t);
+        osc.frequency.exponentialRampToValueAtTime(freq, t + 0.028);
       } else {
         osc.frequency.setValueAtTime(freq, t);
       }
@@ -795,15 +818,28 @@ export function createPsytranceMusic({
       osc.connect(p);
       p.connect(lp);
       osc.start(t);
-      osc.stop(t + dur + 0.07);
+      osc.stop(t + dur + 0.08);
       oscs.push([osc, p]);
     }
+
+    // Warm sub-octave triangle body gives the lead huge anthem weight!
+    const sub = ctx.createOscillator();
+    sub.type = "triangle";
+    sub.frequency.setValueAtTime(freq * 0.5, t);
+    const subG = ctx.createGain();
+    subG.gain.value = 0.55;
+    sub.connect(subG);
+    subG.connect(lp);
+    sub.start(t);
+    sub.stop(t + dur + 0.08);
 
     oscs[0][0].onended = () => {
       for (const [osc, p] of oscs) {
         osc.disconnect();
         p.disconnect();
       }
+      sub.disconnect();
+      subG.disconnect();
       lp.disconnect();
       env.disconnect();
     };
@@ -1131,10 +1167,10 @@ export function createPsytranceMusic({
       }
     }
 
-    // Sparkling rhythmic pluck counter-melody during breakdowns & boosts
-    if (sec.arp && (sec.name === "breakdown" || stepInBar % 2 === 1)) {
+    // Sparkling rhythmic pluck counter-melody (light pocket during lead so hook stays crystal clear!)
+    if (sec.arp && (sec.name === "breakdown" || stepInBar === 2 || stepInBar === 10)) {
       const arpNote = chord[stepInBar % chord.length] + 12 + (lastBoost > 0.35 ? 12 : 0);
-      triggerPluck(t, arpNote, 0.55, ((stepInBar % 4) - 1.5) * 0.45);
+      triggerPluck(t, arpNote, 0.45, ((stepInBar % 4) - 1.5) * 0.45);
     }
 
     // Euphoric 16th-gated trance chords
