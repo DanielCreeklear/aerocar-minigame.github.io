@@ -1,8 +1,8 @@
 import { clamp } from "../../utils/math.js";
 
-// 152 BPM F# Phrygian — High-octane, jumping rave Tech-Psy / Warehouse Psytrance
-// Deeply interactive: beat-quantized event payoffs, live DJ menu feel, brake-tension -> corner-exit drops,
-// slipstream tension, Aero X / ERS overdrive, and Final Lap rave climax!
+// 152 BPM F# Phrygian — Polished, addictive, rave-ready Tech-Psy / Warehouse Racing Anthem
+// Instant hook from bar 0, studio-style mastering EQ (warm sub, de-mudded mids, glossy air),
+// and deep beat-locked interactions with braking, kerb apexes, tire slip, Aero X, ERS, teams & tracks!
 const BPM = 152;
 const STEPS_PER_BEAT = 4;
 const BEATS_PER_BAR = 4;
@@ -14,7 +14,7 @@ const TRIPLET_SEC = BEAT_SEC / 3; // ~0.1316s
 const DOTTED_EIGHTH_SEC = SIXTEENTH_SEC * 3; // ~0.2961s
 const LOOKAHEAD_MS = 20;
 const SCHEDULE_AHEAD_SEC = 0.13;
-const MUSIC_BASE_GAIN = 0.82;
+const MUSIC_BASE_GAIN = 0.84;
 
 function mtof(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
@@ -26,11 +26,11 @@ const BASS_BAR_OFFSETS = [
   0,
   0,
   0,
-  0, // F#1 (relentless hypnotic jump!)
+  0, // relentless hypnotic root drive
   0,
   0,
   1,
-  0, // bII Phrygian snap -> root
+  0, // menacing bII Phrygian snap -> root
   0,
   0,
   0,
@@ -41,49 +41,90 @@ const BASS_BAR_OFFSETS = [
   0, // bVII -> bII -> root turnaround
 ];
 
-// Bouncy rave bass pocket (K - b1 - B2! - b3): extra punch on step 2 (the offbeat "&"!)
-// Makes the whole track bounce "UNCE-da-UNCE-da!" so you want to jump!
-const BASS_STEP_VEL = [0, 0.78, 1.05, 0.9];
+// Bouncy rave bass pocket (K - b1 - B2! - b3) with fierce offbeat step 2 lift!
+const BASS_STEP_VEL = [0, 0.78, 1.06, 0.91];
 const BASS_STEP_NUDGE = [0, 0.006, 0.001, 0];
 
-// Heavy, badass 90s warehouse Hoover / Rave Stab riff (offsets from root + 12 = F#2–F#3)
-// Syncopated 3-3-2 jump rhythm — NOT a childish melody, pure rave adrenaline!
-const RAVE_STAB_A = [
-  { o: 0, len: 2, accent: true },
-  null,
-  null,
-  { o: 0, len: 2, accent: false },
-  null,
-  null,
-  { o: 3, len: 2, accent: true }, // dark minor 3rd jump!
-  null,
-  null,
-  null,
-  { o: 1, len: 2, accent: true }, // Phrygian bII bite!
-  null,
-  null,
-  { o: 0, len: 2, accent: false },
-  null,
-  { o: 7, len: 1, accent: true }, // fifth pickup!
-];
-
-const RAVE_STAB_B = [
-  { o: 0, len: 2, accent: true },
-  null,
-  { o: 12, len: 1, accent: true }, // octave whip!
-  null,
-  null,
-  { o: 3, len: 2, accent: false },
-  null,
-  null,
-  { o: 7, len: 2, accent: true },
-  null,
-  null,
-  { o: 1, len: 2, accent: true }, // menacing bII!
-  null,
-  { o: 0, len: 2, accent: false },
-  null,
-  null,
+// SIGNATURE 4-BAR ANTHEM RIFF (hits hard from beat 1, second 0.0!)
+// Dark, hypnotic, unforgettable — like Prodigy / Boris Brejcha / Blastoyz "Mandala" (zero cheese!)
+// { o: semitone offset from root+12 (F#2), len: steps, a: accent, throw?: bool (delay throw!) }
+const SIGNATURE_RIFF = [
+  // Bar 0: F#  .  .  F#  .  .  A  .  |  G  .  .  F#  .  C#  .  .
+  [
+    { o: 0, len: 2, a: true },
+    null,
+    null,
+    { o: 0, len: 2, a: true },
+    null,
+    null,
+    { o: 3, len: 2, a: true },
+    null,
+    { o: 1, len: 2, a: true },
+    null,
+    null,
+    { o: 0, len: 2, a: false },
+    null,
+    { o: 7, len: 2, a: true },
+    null,
+    null,
+  ],
+  // Bar 1: F#  .  F#' .  .  A  .  .  |  G  .  .  F#  (big hold -> bounce!)
+  [
+    { o: 0, len: 2, a: true },
+    null,
+    { o: 12, len: 1, a: true },
+    null,
+    null,
+    { o: 3, len: 2, a: true },
+    null,
+    null,
+    { o: 1, len: 2, a: true },
+    null,
+    null,
+    { o: 0, len: 4, a: true, throw: true },
+    null,
+    null,
+    null,
+    null,
+  ],
+  // Bar 2: Same hypnotic cell lifted up! F#' . . F#' . . G' . | E' . . C#' . A . .
+  [
+    { o: 12, len: 2, a: true },
+    null,
+    null,
+    { o: 12, len: 2, a: true },
+    null,
+    null,
+    { o: 13, len: 2, a: true },
+    null,
+    { o: 10, len: 2, a: true },
+    null,
+    null,
+    { o: 7, len: 2, a: false },
+    null,
+    { o: 3, len: 2, a: true },
+    null,
+    null,
+  ],
+  // Bar 3: Dramatic call back home! G  .  .  A  .  .  G  .  |  F# (massive throw echo!)
+  [
+    { o: 1, len: 2, a: true },
+    null,
+    null,
+    { o: 3, len: 2, a: true },
+    null,
+    null,
+    { o: 1, len: 2, a: true },
+    null,
+    { o: 0, len: 2, a: true },
+    null,
+    { o: 7, len: 2, a: true },
+    null,
+    { o: 12, len: 3, a: true, throw: true },
+    null,
+    null,
+    null,
+  ],
 ];
 
 // Screaming low-register TB-303 Acid Riff offsets from root + 12
@@ -165,7 +206,7 @@ const TOM_PATTERN = [
   { pitch: 84, pan: 0.38, vel: 0.82 },
 ];
 
-// Metallic rave cowbell / rimshot syncopation (instant head-nod bounce!)
+// Metallic rave cowbell / rimshot syncopation
 const COWBELL_STEPS = [0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0];
 
 // Dark industrial power-chord voicings (offsets from root + 12)
@@ -205,16 +246,16 @@ export function getPsytranceSection(barIndex) {
       hats: localBar >= 2,
       openHat: true,
       ride: localBar >= 12,
-      cowbell: localBar >= 8,
+      cowbell: localBar >= 4,
       clap: localBar >= 8,
       tom: true,
       fm: localBar >= 4,
       acid: localBar >= 8,
-      stab: localBar >= 4,
+      stab: true, // Hook hits from bar 0!
       arp: false,
       riser: localBar >= 14,
       dropCrash: localBar === 0,
-      intensity: 0.74 + (localBar / 16) * 0.2,
+      intensity: 0.78 + (localBar / 16) * 0.2,
     };
   }
   if (bar < 32) {
@@ -237,7 +278,7 @@ export function getPsytranceSection(barIndex) {
       arp: false,
       riser: localBar === 15,
       dropCrash: localBar === 0,
-      intensity: 0.95 + (localBar / 16) * 0.05,
+      intensity: 0.96 + (localBar / 16) * 0.04,
     };
   }
   if (bar < 48) {
@@ -262,7 +303,7 @@ export function getPsytranceSection(barIndex) {
       arp: true,
       riser: localBar >= 9,
       dropCrash: false,
-      intensity: inBuild ? 0.78 + ((localBar - 8) / 8) * 0.22 : 0.65,
+      intensity: inBuild ? 0.8 + ((localBar - 8) / 8) * 0.2 : 0.68,
     };
   }
   return {
@@ -289,7 +330,7 @@ export function getPsytranceSection(barIndex) {
 }
 
 /**
- * Pure Web Audio API procedural 152 BPM interactive jumping rave Tech-Psy engine.
+ * Pure Web Audio API procedural 152 BPM Spotify-polished interactive Tech-Psy engine.
  * Shares the parent AudioContext and noise buffer so mobile autoplay stays unified.
  */
 export function createPsytranceMusic({
@@ -308,6 +349,7 @@ export function createPsytranceMusic({
   let bassBus = null;
   let synthSidechain = null;
   let delaySend = null;
+  let throwSend = null;
   let tunnelSend = null;
   let softClipCurve = null;
   let hardClipCurve = null;
@@ -322,24 +364,28 @@ export function createPsytranceMusic({
   let nextNoteTime = 0;
 
   // Live telemetry state
-  let lastEnergy = 0.65;
+  let lastEnergy = 0.7;
   let lastBoost = 0;
   let lastTunnel = 0;
   let lastAeroX = 0;
   let lastOvertakeReady = 0;
   let lastBraking = false;
-  let brakeTension = 0; // builds while braking into corners, snaps into a DROP on release!
+  let lastSlip = 0;
+  let lastKerb = 0;
+  let brakeTension = 0;
 
   // Dynamic beat-synced interactive state
   let keyTranspose = 0; // Aurora = 0 (F#), Port Meridian = +1 (G)
   let teamBiteOffset = 0;
   let teamDetuneBoost = 0;
+  let teamHookInterval = 12; // subtle team personality on accent octave/fifth
   let hypeBoost = 0;
   let menuPulse = 0;
   let impactDip = 0;
   let finalLapMode = false;
   let lastEventDecayTime = 0;
-  let pendingQuantizedEvents = []; // beat-locked musical payoffs!
+  let pendingQuantizedEvents = [];
+  let hasPlayedWelcome = false;
 
   function currentRoot() {
     return BASE_ROOT_FS1 + keyTranspose;
@@ -364,44 +410,64 @@ export function createPsytranceMusic({
     softClipCurve = createWaveshaperCurve(2.1);
     hardClipCurve = createWaveshaperCurve(3.6);
 
+    // Studio-style mastering chain: warm sub shelf -> de-mud mid dip -> glossy air shelf -> glue compressor
+    const masterLow = ctx.createBiquadFilter();
+    masterLow.type = "lowshelf";
+    masterLow.frequency.value = 95;
+    masterLow.gain.value = 2.4;
+
+    const masterMud = ctx.createBiquadFilter();
+    masterMud.type = "peaking";
+    masterMud.frequency.value = 410;
+    masterMud.Q.value = 1.1;
+    masterMud.gain.value = -2.2;
+
+    const masterAir = ctx.createBiquadFilter();
+    masterAir.type = "highshelf";
+    masterAir.frequency.value = 9000;
+    masterAir.gain.value = 2.8;
+
     compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -7;
+    compressor.threshold.value = -6.5;
     compressor.knee.value = 8;
-    compressor.ratio.value = 3.6;
+    compressor.ratio.value = 3.5;
     compressor.attack.value = 0.004;
-    compressor.release.value = 0.095;
+    compressor.release.value = 0.1;
+
+    masterLow.connect(masterMud);
+    masterMud.connect(masterAir);
+    masterAir.connect(compressor);
     compressor.connect(ctx.destination);
 
     outputGain = ctx.createGain();
-    outputGain.gain.value = enabled && !muted ? MUSIC_BASE_GAIN * 0.82 : 0;
-    outputGain.connect(compressor);
+    outputGain.gain.value = enabled && !muted ? MUSIC_BASE_GAIN * 0.88 : 0;
+    outputGain.connect(masterLow);
 
     masterFilter = ctx.createBiquadFilter();
     masterFilter.type = "lowpass";
-    masterFilter.frequency.value = 5400;
-    masterFilter.Q.value = 0.85;
+    masterFilter.frequency.value = 7200;
+    masterFilter.Q.value = 0.8;
     masterFilter.connect(outputGain);
 
-    // DJ-style highpass filter that sweeps up while braking into corners, then SLAMS down on exit!
     brakeHighpass = ctx.createBiquadFilter();
     brakeHighpass.type = "highpass";
     brakeHighpass.frequency.value = 28;
-    brakeHighpass.Q.value = 1.6;
+    brakeHighpass.Q.value = 1.5;
     brakeHighpass.connect(masterFilter);
 
     const kickShaper = ctx.createWaveShaper();
     kickShaper.curve = softClipCurve;
     kickShaper.oversample = "none";
     kickBus = ctx.createGain();
-    kickBus.gain.value = 1.18;
+    kickBus.gain.value = 1.16;
     kickBus.connect(kickShaper);
     kickShaper.connect(brakeHighpass);
 
     const bassHp = ctx.createBiquadFilter();
     bassHp.type = "highpass";
-    bassHp.frequency.value = 35;
+    bassHp.frequency.value = 36;
     bassBus = ctx.createGain();
-    bassBus.gain.value = 1.1;
+    bassBus.gain.value = 1.08;
     bassBus.connect(bassHp);
     bassHp.connect(brakeHighpass);
 
@@ -409,22 +475,23 @@ export function createPsytranceMusic({
     synthSidechain.gain.value = 1.0;
     synthSidechain.connect(brakeHighpass);
 
+    // Main dotted-eighth stereo ping-pong delay (glues groove!)
     delaySend = ctx.createGain();
     delaySend.gain.value = 0.44;
     const delayHp = ctx.createBiquadFilter();
     delayHp.type = "highpass";
-    delayHp.frequency.value = 320;
+    delayHp.frequency.value = 340;
     const delayLp = ctx.createBiquadFilter();
     delayLp.type = "lowpass";
-    delayLp.frequency.value = 4400;
+    delayLp.frequency.value = 4800;
     const delayL = ctx.createDelay(1.0);
     delayL.delayTime.value = DOTTED_EIGHTH_SEC;
     const delayR = ctx.createDelay(1.0);
     delayR.delayTime.value = DOTTED_EIGHTH_SEC;
     const fbL = ctx.createGain();
-    fbL.gain.value = 0.46;
+    fbL.gain.value = 0.44;
     const fbR = ctx.createGain();
-    fbR.gain.value = 0.44;
+    fbR.gain.value = 0.42;
     const merger = ctx.createChannelMerger(2);
 
     delaySend.connect(delayHp);
@@ -438,12 +505,39 @@ export function createPsytranceMusic({
     delayR.connect(merger, 0, 1);
     merger.connect(synthSidechain);
 
+    // Lush quarter-note "throw" delay for the end of signature 2-bar & 4-bar phrases!
+    throwSend = ctx.createGain();
+    throwSend.gain.value = 0.65;
+    const thDelayL = ctx.createDelay(1.0);
+    thDelayL.delayTime.value = BEAT_SEC * 0.75;
+    const thDelayR = ctx.createDelay(1.0);
+    thDelayR.delayTime.value = BEAT_SEC;
+    const thFbL = ctx.createGain();
+    thFbL.gain.value = 0.56;
+    const thFbR = ctx.createGain();
+    thFbR.gain.value = 0.52;
+    const thLp = ctx.createBiquadFilter();
+    thLp.type = "lowpass";
+    thLp.frequency.value = 3600;
+    const thMerge = ctx.createChannelMerger(2);
+    throwSend.connect(thLp);
+    thLp.connect(thDelayL);
+    thLp.connect(thDelayR);
+    thDelayL.connect(thFbL);
+    thFbL.connect(thDelayR);
+    thDelayR.connect(thFbR);
+    thFbR.connect(thDelayL);
+    thDelayL.connect(thMerge, 0, 0);
+    thDelayR.connect(thMerge, 0, 1);
+    thMerge.connect(synthSidechain);
+
+    // Cavernous warehouse/tunnel echo bus
     tunnelSend = ctx.createGain();
     tunnelSend.gain.value = 0;
     const tunDelay = ctx.createDelay(0.4);
     tunDelay.delayTime.value = 0.082;
     const tunFb = ctx.createGain();
-    tunFb.gain.value = 0.46;
+    tunFb.gain.value = 0.48;
     const tunLp = ctx.createBiquadFilter();
     tunLp.type = "lowpass";
     tunLp.frequency.value = 1950;
@@ -454,25 +548,24 @@ export function createPsytranceMusic({
     tunLp.connect(outputGain);
 
     initialized = true;
-    nextNoteTime = ctx.currentTime + 0.04;
+    nextNoteTime = ctx.currentTime + 0.03;
     lastEventDecayTime = ctx.currentTime;
     return true;
   }
 
-  // Deep chest-bouncing rave sidechain pump tied to every kick!
   function triggerSidechain(t, depth = 0.16) {
     if (!synthSidechain) return;
     synthSidechain.gain.cancelScheduledValues(t);
     synthSidechain.gain.setValueAtTime(depth, t);
-    synthSidechain.gain.exponentialRampToValueAtTime(1.0, t + 0.105);
+    synthSidechain.gain.exponentialRampToValueAtTime(1.0, t + 0.11);
   }
 
   function triggerKick(t, gainScale = 1.0) {
     const osc = ctx.createOscillator();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(240, t);
+    osc.frequency.setValueAtTime(242, t);
     osc.frequency.exponentialRampToValueAtTime(104, t + 0.011);
-    osc.frequency.exponentialRampToValueAtTime(mtof(currentRoot()), t + 0.076);
+    osc.frequency.exponentialRampToValueAtTime(mtof(currentRoot()), t + 0.075);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
@@ -491,7 +584,7 @@ export function createPsytranceMusic({
 
     const snap = ctx.createOscillator();
     snap.type = "triangle";
-    snap.frequency.setValueAtTime(1040, t);
+    snap.frequency.setValueAtTime(1060, t);
     snap.frequency.exponentialRampToValueAtTime(175, t + 0.01);
     const sg = ctx.createGain();
     sg.gain.setValueAtTime(0.42 * gainScale, t);
@@ -524,7 +617,7 @@ export function createPsytranceMusic({
     };
     click.start(t, Math.random() * 0.4, 0.018);
 
-    triggerSidechain(t, mode === "menu" ? 0.3 : 0.16);
+    triggerSidechain(t, mode === "menu" ? 0.28 : 0.16);
   }
 
   function triggerBass(t, midiNote, velocity = 0.94, durSec = SIXTEENTH_SEC * 0.8) {
@@ -534,9 +627,14 @@ export function createPsytranceMusic({
     osc.frequency.setValueAtTime(freq, t);
 
     const peakCutoff = clamp(
-      2600 + velocity * 2050 + lastBoost * 1300 + hypeBoost * 1200 + teamBiteOffset,
+      2650 +
+        velocity * 2050 +
+        lastBoost * 1300 +
+        hypeBoost * 1200 +
+        lastSlip * 1400 +
+        teamBiteOffset,
       1200,
-      7600,
+      7800,
     );
     const lp1 = ctx.createBiquadFilter();
     lp1.type = "lowpass";
@@ -552,7 +650,7 @@ export function createPsytranceMusic({
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.74 * velocity, t + 0.002);
+    g.gain.linearRampToValueAtTime(0.75 * velocity, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + durSec);
 
     osc.connect(lp1);
@@ -566,7 +664,7 @@ export function createPsytranceMusic({
     const midDrive = ctx.createWaveShaper();
     midDrive.curve = hardClipCurve;
     const midG = ctx.createGain();
-    midG.gain.value = 0.34;
+    midG.gain.value = 0.35;
     g.connect(midHp);
     midHp.connect(midDrive);
     midDrive.connect(midG);
@@ -586,67 +684,91 @@ export function createPsytranceMusic({
   }
 
   /**
-   * Thick, badass 90s warehouse Hoover / Rave Stab (detuned saw stack + subtle sub + resonant bite!)
-   * Gives massive jumping club energy without any childish sing-song melody!
+   * Signature dual-layer Anthem Rave Lead: fat wide Hoover saws + crisp punchy brass/pluck transient
+   * + sub-octave body. Hits like a finished Spotify track right from bar 0!
    */
-  function triggerHooverStab(t, midiNote, steps = 2, accent = true, energy = 1.0, pan = 0) {
+  function triggerSignatureHook(
+    t,
+    midiNote,
+    steps = 2,
+    accent = true,
+    energy = 1.0,
+    isThrow = false,
+  ) {
     const freq = mtof(midiNote);
-    const dur = SIXTEENTH_SEC * steps * 0.88;
+    const dur = SIXTEENTH_SEC * steps * (isThrow ? 0.96 : 0.88);
     const detuneSpread = 16 + teamDetuneBoost + lastBoost * 8;
 
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.Q.value = accent ? 4.2 : 2.6;
+    lp.Q.value = accent ? 4.0 : 2.5;
     const fPeak = clamp(
-      2400 + energy * 2400 + lastBoost * 2200 + hypeBoost * 1800 + teamBiteOffset,
-      1100,
-      9600,
+      2900 + energy * 2600 + lastBoost * 2400 + hypeBoost * 2000 + lastSlip * 1800 + teamBiteOffset,
+      1400,
+      11500,
     );
     lp.frequency.setValueAtTime(fPeak, t);
-    lp.frequency.exponentialRampToValueAtTime(340, t + dur);
+    lp.frequency.exponentialRampToValueAtTime(isThrow ? 620 : 380, t + dur);
 
     const drive = ctx.createWaveShaper();
     drive.curve = softClipCurve;
 
     const env = ctx.createGain();
     env.gain.setValueAtTime(0.0001, t);
-    env.gain.linearRampToValueAtTime((accent ? 0.2 : 0.14) * (0.82 + energy * 0.24), t + 0.004);
-    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.03);
+    env.gain.linearRampToValueAtTime((accent ? 0.22 : 0.155) * (0.85 + energy * 0.22), t + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.035);
 
-    const p = createPanner(pan);
     lp.connect(drive);
     drive.connect(env);
-    env.connect(p);
-    p.connect(synthSidechain);
-    p.connect(delaySend);
-    p.connect(tunnelSend);
+    env.connect(synthSidechain);
+    env.connect(delaySend);
+    env.connect(tunnelSend);
+    if (isThrow) env.connect(throwSend);
 
+    // Stereo-spread detuned hoover saws + subtle upper octave rave shimmer
     const oscs = [];
-    for (const [det, mul] of [
-      [-detuneSpread, 1],
-      [0, 1],
-      [detuneSpread, 1],
-      [-detuneSpread * 0.5, 2], // fierce upper rave octave edge!
+    for (const [det, mul, pan] of [
+      [-detuneSpread, 1, -0.68],
+      [0, 1, 0],
+      [detuneSpread, 1, 0.68],
+      [-detuneSpread * 0.45, 2, -0.35],
     ]) {
       const osc = ctx.createOscillator();
       osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(freq * mul * (accent ? 1.03 : 1.0), t);
+      osc.frequency.setValueAtTime(freq * mul * (accent ? 1.028 : 1.0), t);
       if (accent) {
-        osc.frequency.exponentialRampToValueAtTime(freq * mul, t + 0.025);
+        osc.frequency.exponentialRampToValueAtTime(freq * mul, t + 0.022);
       }
       osc.detune.value = det;
-      osc.connect(lp);
+      const p = createPanner(pan);
+      osc.connect(p);
+      p.connect(lp);
       osc.start(t);
-      osc.stop(t + dur + 0.05);
-      oscs.push(osc);
+      osc.stop(t + dur + 0.06);
+      oscs.push([osc, p]);
     }
 
-    oscs[0].onended = () => {
-      for (const osc of oscs) osc.disconnect();
+    // Crisp transient brass/pluck punch + warm sub-octave body for undeniable presence
+    const sub = ctx.createOscillator();
+    sub.type = "triangle";
+    sub.frequency.setValueAtTime(freq * 0.5, t);
+    const subG = ctx.createGain();
+    subG.gain.value = 0.55;
+    sub.connect(subG);
+    subG.connect(lp);
+    sub.start(t);
+    sub.stop(t + dur + 0.06);
+
+    oscs[0][0].onended = () => {
+      for (const [osc, p] of oscs) {
+        osc.disconnect();
+        p.disconnect();
+      }
+      sub.disconnect();
+      subG.disconnect();
       lp.disconnect();
       drive.disconnect();
       env.disconnect();
-      p.disconnect();
     };
   }
 
@@ -668,7 +790,12 @@ export function createPsytranceMusic({
       filter.frequency.value = 8400 + (finalLapMode ? 1200 : 0);
       filter.Q.value = 2.8;
       dur = 0.092;
-      baseVol = 0.18;
+      baseVol = 0.185;
+    } else if (kind === "air") {
+      filter.type = "highpass";
+      filter.frequency.value = 11800;
+      dur = 0.04;
+      baseVol = 0.11;
     } else {
       filter.type = "bandpass";
       filter.frequency.value = 10800;
@@ -694,7 +821,6 @@ export function createPsytranceMusic({
     src.start(t, Math.random() * 0.4, dur + 0.01);
   }
 
-  // Crisp metallic rave cowbell / rimshot for irresistible offbeat bounce!
   function triggerCowbell(t, velocity = 0.8, pan = 0) {
     const oscA = ctx.createOscillator();
     const oscB = ctx.createOscillator();
@@ -705,12 +831,12 @@ export function createPsytranceMusic({
 
     const bp = ctx.createBiquadFilter();
     bp.type = "bandpass";
-    bp.frequency.value = 1150;
+    bp.frequency.value = 1180;
     bp.Q.value = 3.2;
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.11 * velocity, t + 0.002);
+    g.gain.linearRampToValueAtTime(0.115 * velocity, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.068);
 
     const p = createPanner(pan);
@@ -744,7 +870,7 @@ export function createPsytranceMusic({
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.27 * velocity, t + 0.003);
+    g.gain.linearRampToValueAtTime(0.28 * velocity, t + 0.003);
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
 
     const p = createPanner(pan);
@@ -819,15 +945,20 @@ export function createPsytranceMusic({
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
-    filter.Q.value = clamp((accented ? 13.8 : 9.2) + lastBoost * 2.4 + hypeBoost * 2.0, 6, 19);
+    filter.Q.value = clamp(
+      (accented ? 13.8 : 9.2) + lastBoost * 2.4 + hypeBoost * 2.0 + lastSlip * 4.5,
+      6,
+      21,
+    );
     const fStart = clamp(
-      (accented ? 3200 : 1750) +
-        energy * 1850 +
-        lastBoost * 1550 +
-        hypeBoost * 1650 +
+      (accented ? 3300 : 1800) +
+        energy * 1900 +
+        lastBoost * 1600 +
+        hypeBoost * 1700 +
+        lastSlip * 2600 +
         teamBiteOffset,
       540,
-      8800,
+      9600,
     );
     filter.frequency.setValueAtTime(fStart, t);
     filter.frequency.exponentialRampToValueAtTime(240, t + (accented ? 0.12 : 0.075));
@@ -950,11 +1081,11 @@ export function createPsytranceMusic({
     osc.stop(t + dur + 0.02);
   }
 
-  function triggerDarkStab(t, chordMidis, durSec = 0.52, gainScale = 1.0) {
+  function triggerDarkStab(t, chordMidis, durSec = 0.52, gainScale = 1.0, sendThrow = false) {
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.Q.value = 3.2;
-    lp.frequency.setValueAtTime(2600 + lastBoost * 1600 + hypeBoost * 1600, t);
+    lp.frequency.setValueAtTime(2800 + lastBoost * 1600 + hypeBoost * 1600, t);
     lp.frequency.exponentialRampToValueAtTime(280, t + durSec);
 
     const drive = ctx.createWaveShaper();
@@ -970,6 +1101,7 @@ export function createPsytranceMusic({
     g.connect(synthSidechain);
     g.connect(delaySend);
     g.connect(tunnelSend);
+    if (sendThrow) g.connect(throwSend);
 
     const oscs = [];
     for (const midi of chordMidis) {
@@ -995,7 +1127,7 @@ export function createPsytranceMusic({
   function triggerSubImpact(t, vol = 0.46, dur = 0.5) {
     const boom = ctx.createOscillator();
     boom.type = "sine";
-    boom.frequency.setValueAtTime(128, t);
+    boom.frequency.setValueAtTime(132, t);
     boom.frequency.exponentialRampToValueAtTime(34, t + dur);
     const bg = ctx.createGain();
     bg.gain.setValueAtTime(vol, t);
@@ -1071,10 +1203,6 @@ export function createPsytranceMusic({
     }
   }
 
-  /**
-   * Beat-locked payoff consumer: fires queued event accents RIGHT on the next 16th groove step!
-   * Makes interactions feel seamlessly embedded INSIDE the music instead of random UI beeps!
-   */
   function flushQuantizedEvents(t) {
     if (pendingQuantizedEvents.length === 0) return;
     const root = currentRoot() + 12;
@@ -1082,14 +1210,15 @@ export function createPsytranceMusic({
 
     for (const ev of batch) {
       if (ev.kind === "menu_tab") {
-        triggerClap(t, 0.85);
-        triggerHooverStab(t, root + 7, 2, true, 0.95, 0.25);
+        triggerClap(t, 0.9);
+        triggerSignatureHook(t, root + 7, 2, true, 1.0, true);
       } else if (ev.kind === "menu_confirm") {
         triggerAcid(t, root + 12, true, true, 1.0, 0);
-        triggerHooverStab(t, root, 2, true, 1.0, 0);
+        triggerSignatureHook(t, root, 2, true, 1.0, false);
       } else if (ev.kind === "team_switch") {
-        triggerAcid(t, root, true, true, 1.0, -0.35);
-        triggerAcid(t + SIXTEENTH_SEC * 0.5, root + 12, true, false, 1.0, 0.35);
+        // Each team plays its own signature 2-hit interval riff!
+        triggerSignatureHook(t, root, 1, true, 1.05, false);
+        triggerSignatureHook(t + SIXTEENTH_SEC, root + teamHookInterval, 2, true, 1.15, true);
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[1].map((o) => root + o),
@@ -1097,60 +1226,61 @@ export function createPsytranceMusic({
           1.1,
         );
       } else if (ev.kind === "track_switch") {
-        triggerDropCrash(t, 0.36);
+        triggerDropCrash(t, 0.38);
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[0].map((o) => root + o),
-          0.55,
-          1.3,
+          0.6,
+          1.35,
+          true,
         );
       } else if (ev.kind === "overtake") {
-        triggerDropCrash(t, 0.28);
+        triggerDropCrash(t, 0.3);
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[3].map((o) => root + o),
-          0.48,
-          1.35,
+          0.5,
+          1.38,
+          true,
         );
-        triggerHooverStab(t, root + 12, 3, true, 1.2, 0);
+        triggerSignatureHook(t, root + 12, 3, true, 1.25, true);
       } else if (ev.kind === "apex_x") {
-        triggerFmStab(t, root + 12, 3.5, -0.5, 1.1);
-        triggerHooverStab(t, root + 7, 2, true, 1.15, 0.5);
+        triggerFmStab(t, root + 12, 3.5, -0.5, 1.15);
+        triggerSignatureHook(t, root + 7, 2, true, 1.2, true);
       } else if (ev.kind === "corner_exit_drop") {
-        triggerSubImpact(t, 0.4, 0.3);
-        triggerHooverStab(t, root, 2, true, 1.15, 0);
+        triggerSubImpact(t, 0.44, 0.32);
+        triggerSignatureHook(t, root, 2, true, 1.2, false);
       } else if (ev.kind === "lap") {
-        triggerDropCrash(t, 0.36);
+        triggerDropCrash(t, 0.38);
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[1].map((o) => root + o),
-          0.6,
-          1.3,
+          0.65,
+          1.32,
+          true,
         );
       } else if (ev.kind === "final_lap") {
-        triggerDropCrash(t, 0.44);
+        triggerDropCrash(t, 0.46);
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[0].map((o) => root + o + 12),
-          0.7,
-          1.4,
+          0.72,
+          1.45,
+          true,
         );
       } else if (ev.kind === "launch_perfect") {
-        triggerDropCrash(t, 0.42);
+        triggerDropCrash(t, 0.44);
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[0].map((o) => root + o),
-          0.65,
-          1.4,
+          0.68,
+          1.42,
+          true,
         );
       }
     }
   }
 
-  /**
-   * Direct entry point for menu interactions & race events.
-   * Pairs an instant micro-response (feel snappy!) with a beat-quantized musical payoff!
-   */
   function triggerEvent(kind, meta = null) {
     if (!enabled || muted) return;
     if (!initialized || !ctx || ctx.state !== "running") return;
@@ -1160,8 +1290,8 @@ export function createPsytranceMusic({
     if (kind === "track_switch") {
       keyTranspose = meta === "port-meridian" ? 1 : 0;
       menuPulse = 1.0;
-      hypeBoost = Math.min(1.5, hypeBoost + 0.75);
-      triggerLaserSweep(t, 2800, 180, 0.14, 0, 0.16);
+      hypeBoost = Math.min(1.5, hypeBoost + 0.8);
+      triggerLaserSweep(t, 2800, 180, 0.14, 0, 0.17);
       pendingQuantizedEvents.push({ kind });
       return;
     }
@@ -1170,43 +1300,49 @@ export function createPsytranceMusic({
       const str = String(meta || "");
       let h = 0;
       for (let i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) | 0;
-      teamBiteOffset = (Math.abs(h) % 9) * 110 - 330;
-      teamDetuneBoost = (Math.abs(h) % 5) * 4;
+      const hash = Math.abs(h);
+      teamBiteOffset = (hash % 9) * 115 - 340;
+      teamDetuneBoost = (hash % 5) * 4;
+      teamHookInterval = [3, 7, 10, 12, 13][hash % 5];
       menuPulse = 1.0;
-      hypeBoost = Math.min(1.4, hypeBoost + 0.45);
+      hypeBoost = Math.min(1.4, hypeBoost + 0.5);
       pendingQuantizedEvents.push({ kind });
       return;
     }
 
     switch (kind) {
       case "menu_move":
-        // Live DJ controller touch: opens filter & ticks hi-hat softly instead of harsh beep!
-        menuPulse = Math.max(menuPulse, 0.42);
-        triggerHat(t, "closed", 0.55, (Math.random() - 0.5) * 0.7);
+        menuPulse = Math.max(menuPulse, 0.44);
+        triggerHat(t, "air", 0.65, (Math.random() - 0.5) * 0.75);
         break;
       case "menu_tab":
-        menuPulse = Math.max(menuPulse, 0.9);
+        menuPulse = Math.max(menuPulse, 0.92);
         hypeBoost = Math.min(1.3, hypeBoost + 0.35);
         pendingQuantizedEvents.push({ kind });
         break;
       case "menu_confirm":
         menuPulse = 1.0;
-        hypeBoost = Math.min(1.4, hypeBoost + 0.45);
+        hypeBoost = Math.min(1.4, hypeBoost + 0.48);
         pendingQuantizedEvents.push({ kind });
         break;
       case "menu_back":
-        menuPulse = Math.max(menuPulse, 0.58);
+        menuPulse = Math.max(menuPulse, 0.6);
         triggerLaserSweep(t, 2400, 260, 0.12, -0.25, 0.14);
         break;
       case "menu_start":
         menuPulse = 1.0;
-        hypeBoost = 1.3;
-        triggerLaserSweep(t, 200, 4200, 0.36, 0, 0.24);
+        hypeBoost = 1.35;
+        // Dramatic 3-hit accelerating DJ launch roll into countdown!
+        triggerClap(t, 0.65);
+        triggerClap(t + SIXTEENTH_SEC, 0.82);
+        triggerClap(t + SIXTEENTH_SEC * 2, 1.0);
+        triggerLaserSweep(t, 200, 4400, 0.34, 0, 0.24);
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[0].map((o) => root + o),
-          0.42,
-          1.25,
+          0.45,
+          1.3,
+          true,
         );
         break;
       case "launch_perfect":
@@ -1218,12 +1354,12 @@ export function createPsytranceMusic({
         triggerLaserSweep(t, 640, 85, 0.22, 0, 0.2);
         break;
       case "overtake":
-        hypeBoost = Math.min(1.5, hypeBoost + 0.95);
-        triggerLaserSweep(t, 380, 3600, 0.14, 0.4, 0.18);
+        hypeBoost = Math.min(1.5, hypeBoost + 1.0);
+        triggerLaserSweep(t, 380, 3800, 0.14, 0.4, 0.2);
         pendingQuantizedEvents.push({ kind });
         break;
       case "apex_x":
-        hypeBoost = Math.min(1.5, hypeBoost + 0.85);
+        hypeBoost = Math.min(1.5, hypeBoost + 0.9);
         pendingQuantizedEvents.push({ kind });
         break;
       case "collision":
@@ -1231,8 +1367,8 @@ export function createPsytranceMusic({
         triggerSubImpact(t, 0.44, 0.24);
         break;
       case "aero_x":
-        hypeBoost = Math.min(1.5, hypeBoost + 0.38);
-        triggerLaserSweep(t, 720, 2800, 0.08, 0, 0.11);
+        hypeBoost = Math.min(1.5, hypeBoost + 0.42);
+        triggerLaserSweep(t, 720, 2900, 0.08, 0, 0.12);
         break;
       case "aero_z":
         triggerLaserSweep(t, 1800, 420, 0.07, 0, 0.08);
@@ -1241,7 +1377,7 @@ export function createPsytranceMusic({
         hypeBoost = Math.min(1.5, hypeBoost + 0.16);
         break;
       case "lap":
-        hypeBoost = Math.min(1.5, hypeBoost + 0.95);
+        hypeBoost = Math.min(1.5, hypeBoost + 1.0);
         pendingQuantizedEvents.push({ kind });
         break;
       case "final_lap":
@@ -1256,8 +1392,9 @@ export function createPsytranceMusic({
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[0].map((o) => root + o),
-          1.25,
-          1.35,
+          1.4,
+          1.4,
+          true,
         );
         break;
       default:
@@ -1266,7 +1403,7 @@ export function createPsytranceMusic({
   }
 
   /**
-   * Jumping, pumping 152 BPM underground rave menu groove!
+   * Hooks the listener from SECOND 0.0 with the full signature riff & polished rave groove!
    */
   function scheduleMenuStep(stepIndex, t) {
     const barIndex = Math.floor(stepIndex / STEPS_PER_BAR) % 8;
@@ -1274,37 +1411,41 @@ export function createPsytranceMusic({
     const stepInBeat = stepInBar % STEPS_PER_BEAT;
     const rootMidi = currentRoot() + BASS_BAR_OFFSETS[barIndex];
 
-    if (stepInBeat === 0) triggerKick(t, 0.94 + menuPulse * 0.1);
+    if (stepInBeat === 0) triggerKick(t, 0.96 + menuPulse * 0.1);
 
     if (stepInBeat !== 0) {
       triggerBass(
         t + BASS_STEP_NUDGE[stepInBeat],
         rootMidi,
-        BASS_STEP_VEL[stepInBeat] * 0.96,
+        BASS_STEP_VEL[stepInBeat] * 0.98,
         SIXTEENTH_SEC * 0.8,
       );
     }
 
-    if (stepInBeat === 2) triggerHat(t, "open", 0.88 + menuPulse * 0.18, 0.22);
-    else if (stepInBar % 2 === 1 || menuPulse > 0.4) {
-      triggerHat(t, "closed", 0.6 + menuPulse * 0.28, stepInBar % 4 === 1 ? -0.4 : 0.4);
+    if (stepInBeat === 2) triggerHat(t, "open", 0.92 + menuPulse * 0.16, 0.22);
+    else if (stepInBar % 2 === 1 || menuPulse > 0.35) {
+      triggerHat(t, "closed", 0.62 + menuPulse * 0.26, stepInBar % 4 === 1 ? -0.4 : 0.4);
     }
-    if (COWBELL_STEPS[stepInBar] && (barIndex % 4 >= 2 || menuPulse > 0.35)) {
-      triggerCowbell(t, 0.55 + menuPulse * 0.35, stepInBar % 2 === 0 ? -0.35 : 0.35);
+    if (COWBELL_STEPS[stepInBar]) {
+      triggerCowbell(t, 0.6 + menuPulse * 0.32, stepInBar % 2 === 0 ? -0.35 : 0.35);
+    }
+    if (stepInBar === 4 || stepInBar === 12) {
+      triggerClap(t, 0.72 + menuPulse * 0.25);
     }
 
     const tom = TOM_PATTERN[stepInBar];
     if (tom) triggerTom(t, tom.pitch, tom.vel * (0.86 + menuPulse * 0.2), tom.pan);
 
-    const stab = (barIndex % 2 === 0 ? RAVE_STAB_A : RAVE_STAB_B)[stepInBar];
-    if (stab && (barIndex % 4 >= 1 || menuPulse > 0.3)) {
-      triggerHooverStab(
+    // Signature riff hits RIGHT FROM BAR 0 — instant addiction on the start screen!
+    const hook = SIGNATURE_RIFF[barIndex % SIGNATURE_RIFF.length][stepInBar];
+    if (hook) {
+      triggerSignatureHook(
         t,
-        currentRoot() + 12 + stab.o,
-        stab.len,
-        stab.accent,
-        0.78 + menuPulse * 0.35,
-        stepInBar % 2 === 0 ? -0.3 : 0.3,
+        currentRoot() + 12 + hook.o,
+        hook.len,
+        hook.a,
+        0.92 + menuPulse * 0.32,
+        Boolean(hook.throw),
       );
     }
 
@@ -1316,7 +1457,7 @@ export function createPsytranceMusic({
         currentRoot() + 12 + acidStep.o + oct,
         acidStep.a,
         acidStep.s,
-        0.76 + menuPulse * 0.35,
+        0.82 + menuPulse * 0.32,
         acidStep.a ? 0.42 : -0.42,
       );
     }
@@ -1325,7 +1466,7 @@ export function createPsytranceMusic({
       const chord = DARK_STAB_OFFSETS[barIndex % DARK_STAB_OFFSETS.length].map(
         (o) => currentRoot() + 12 + o,
       );
-      triggerDarkStab(t, chord, 0.62, 1.0 + menuPulse * 0.28);
+      triggerDarkStab(t, chord, 0.66, 1.05 + menuPulse * 0.25, true);
     }
   }
 
@@ -1336,7 +1477,6 @@ export function createPsytranceMusic({
     const stepInBar = wrapped % STEPS_PER_BAR;
     const stepInBeat = stepInBar % STEPS_PER_BEAT;
 
-    // Fire any queued event payoffs tightly on this exact groove step!
     flushQuantizedEvents(t);
 
     if (mode === "menu" || mode === "paused" || mode === "finished") {
@@ -1358,23 +1498,22 @@ export function createPsytranceMusic({
         triggerDarkStab(
           t,
           DARK_STAB_OFFSETS[0].map((o) => baseRoot + 12 + o),
-          0.36,
-          1.2,
+          0.38,
+          1.25,
+          true,
         );
       }
-      if (stepInBar % 2 === 0) triggerRiserStep(t, 0.45 + prog * 0.55);
+      if (stepInBar % 2 === 0) triggerRiserStep(t, 0.48 + prog * 0.52);
       return;
     }
 
     const sec = getPsytranceSection(barIndex);
     const energy = clamp(
-      sec.intensity + (finalLapMode ? 0.22 : 0) + hypeBoost * 0.18 + lastEnergy * 0.12,
-      0.55,
-      1.4,
+      sec.intensity + (finalLapMode ? 0.25 : 0) + hypeBoost * 0.18 + lastEnergy * 0.14,
+      0.6,
+      1.45,
     );
     const rootMidi = baseRoot + BASS_BAR_OFFSETS[sec.localBar % BASS_BAR_OFFSETS.length];
-
-    // 1-beat rave fill cut right before big 8-bar drops makes the JUMP hit 10x harder!
     const inMiniFillCut =
       sec.name !== "build" && sec.localBar % 8 === 7 && stepInBar >= 12 && !lastBraking;
 
@@ -1382,18 +1521,15 @@ export function createPsytranceMusic({
       triggerDropCrash(t);
     }
 
-    // Crushing 152 BPM kick (pauses briefly on the 1-beat mini-fill cut!)
     if (sec.kick && stepInBeat === 0 && !inMiniFillCut) {
       triggerKick(t, 1.0);
     }
 
-    // Stutter snare/clap rave fill on mini-breaks!
     if (inMiniFillCut) {
-      triggerClap(t, 0.65 + (stepInBar - 12) * 0.12);
-      triggerRiserStep(t, 0.5 + (stepInBar - 12) * 0.16);
+      triggerClap(t, 0.68 + (stepInBar - 12) * 0.12);
+      triggerRiserStep(t, 0.52 + (stepInBar - 12) * 0.16);
     }
 
-    // Bouncy bass: rolling 16ths (with punchy offbeat step 2!) OR stomping triplet march!
     if (sec.bass && !inMiniFillCut) {
       if (sec.tripletBass) {
         if (stepInBeat === 0) {
@@ -1412,30 +1548,34 @@ export function createPsytranceMusic({
       }
     }
 
-    // Relentless jumping rave percussion (scales dynamically with speed, Aero X, Final Lap & Slipstream!)
+    // Relentless jumping rave percussion + speed air-hat layer!
     if (sec.hats && (lastEnergy > 0.35 || sec.name === "peak")) {
       const shakerVel = [0.46, 0.72, 1.0, 0.86][stepInBeat];
       triggerHat(t, "closed", shakerVel, stepInBar % 2 === 0 ? -0.35 : 0.35);
+    }
+    if (lastEnergy > 0.72 && stepInBar % 2 === 1 && !inMiniFillCut) {
+      triggerHat(t, "air", 0.55 + lastBoost * 0.4, stepInBar % 4 === 1 ? -0.55 : 0.55);
     }
     if (sec.openHat && stepInBeat === 2 && !inMiniFillCut) {
       triggerHat(t, "open", 1.0, 0.18);
     }
     const rideDouble = finalLapMode || lastAeroX > 0.5 || lastBoost > 0.45;
     if ((sec.ride || rideDouble) && (rideDouble ? stepInBar % 2 === 0 : stepInBeat === 2)) {
-      triggerHat(t, "ride", stepInBeat === 2 ? 0.98 : 0.68, -0.22);
+      triggerHat(t, "ride", stepInBeat === 2 ? 0.98 : 0.7, -0.22);
     }
-    // Heartbeat slipstream tension tick when hunting a rival (< 1s behind)!
+    // Slipstream heartbeat OR kerb apex musical accent!
     if (lastOvertakeReady > 0.5 && stepInBeat === 3) {
-      triggerCowbell(t, 0.75, 0.5);
+      triggerCowbell(t, 0.82, 0.52);
+    } else if (lastKerb > 0.25 && stepInBar % 2 === 0) {
+      triggerTom(t, 138, 0.55 + lastKerb * 0.35, stepInBar % 4 === 0 ? -0.5 : 0.5);
     } else if ((sec.cowbell || finalLapMode) && COWBELL_STEPS[stepInBar]) {
-      triggerCowbell(t, finalLapMode ? 0.92 : 0.72, stepInBar % 2 === 0 ? -0.38 : 0.38);
+      triggerCowbell(t, finalLapMode ? 0.95 : 0.75, stepInBar % 2 === 0 ? -0.38 : 0.38);
     }
     if (sec.tom && !inMiniFillCut) {
       const tom = TOM_PATTERN[stepInBar];
       if (tom) triggerTom(t, tom.pitch, tom.vel, tom.pan);
     }
 
-    // Heavy clap on 2 & 4 + accelerating build snare roll
     if (sec.name === "build" && sec.localBar >= 11) {
       const rollDiv = sec.localBar >= 14 ? 1 : sec.localBar >= 12 ? 2 : 4;
       if (stepInBar % rollDiv === 0) {
@@ -1446,37 +1586,39 @@ export function createPsytranceMusic({
       triggerClap(t, 1.0);
     }
 
-    // Thick, badass warehouse Hoover Rave Stabs (the jumping centerpiece!)
-    if (sec.stab && !inMiniFillCut && (lastEnergy > 0.38 || sec.name === "peak")) {
-      const riff = barIndex % 4 < 2 ? RAVE_STAB_A : RAVE_STAB_B;
-      const stab = riff[stepInBar];
-      if (stab) {
-        const oct = finalLapMode && stab.accent ? 12 : 0;
-        triggerHooverStab(
+    // SIGNATURE 4-BAR RAVE HOOK (with dramatic quarter-note throw delays on phrase ends!)
+    if (sec.stab && !inMiniFillCut) {
+      const hook = SIGNATURE_RIFF[barIndex % SIGNATURE_RIFF.length][stepInBar];
+      if (hook) {
+        const oct = finalLapMode && hook.a ? 12 : 0;
+        triggerSignatureHook(
           t,
-          baseRoot + 12 + stab.o + oct,
-          stab.len,
-          stab.accent,
+          baseRoot + 12 + hook.o + oct,
+          hook.len,
+          hook.a,
           energy,
-          stepInBar % 2 === 0 ? -0.35 : 0.35,
+          Boolean(hook.throw),
         );
       }
     }
 
-    // Screaming low-register TB-303 acid line
+    // Screaming low-register TB-303 acid line (goes wild during drifts, Aero X, ERS & Final Lap!)
     if (sec.acid && !inMiniFillCut) {
       const riff = barIndex % 8 < 4 ? ACID_RIFF_A : ACID_RIFF_B;
       const step = riff[stepInBar];
       if (step) {
         const oct =
-          (finalLapMode || lastAeroX > 0.5 || (sec.name === "peak" && sec.localBar >= 12)) && step.a
+          (finalLapMode ||
+            lastAeroX > 0.5 ||
+            lastSlip > 0.5 ||
+            (sec.name === "peak" && sec.localBar >= 12)) &&
+          step.a
             ? 12
             : 0;
-        triggerAcid(t, baseRoot + 12 + step.o + oct, step.a, step.s, energy, step.a ? 0.44 : -0.44);
+        triggerAcid(t, baseRoot + 12 + step.o + oct, step.a, step.s, energy, step.a ? 0.46 : -0.46);
       }
     }
 
-    // Aggressive FM industrial call-and-response pockets
     if (sec.fm && !inMiniFillCut) {
       const fm = FM_GRID[stepInBar];
       if (fm) {
@@ -1535,48 +1677,47 @@ export function createPsytranceMusic({
 
     const dt = clamp(now - lastEventDecayTime, 0, 0.25);
     lastEventDecayTime = now;
-    hypeBoost = Math.max(0, hypeBoost - dt * 0.68);
-    menuPulse = Math.max(0, menuPulse - dt * 1.45);
-    impactDip = Math.max(0, impactDip - dt * 5.0);
+    hypeBoost = Math.max(0, hypeBoost - dt * 0.66);
+    menuPulse = Math.max(0, menuPulse - dt * 1.4);
+    impactDip = Math.max(0, impactDip - dt * 4.8);
 
-    // Smooth DJ brake tension filter: builds up while braking, slams open on corner exit!
     if (mode === "racing" && lastBraking) {
-      brakeTension = Math.min(1, brakeTension + dt * 2.4);
+      brakeTension = Math.min(1, brakeTension + dt * 2.5);
     } else {
-      brakeTension = Math.max(0, brakeTension - dt * 6.5);
+      brakeTension = Math.max(0, brakeTension - dt * 7.0);
     }
 
     let gain = MUSIC_BASE_GAIN;
-    let cutoff = 18500;
+    let cutoff = 19000;
     let q = 0.8;
     let hpFreq = 28;
 
     if (mode === "menu") {
-      gain = MUSIC_BASE_GAIN * (0.82 + menuPulse * 0.16);
-      cutoff = 5200 + Math.sin(now * 0.65) * 900 + menuPulse * 7200 + hypeBoost * 2400;
-      q = 1.05 + menuPulse * 1.1;
+      // Bright, punchy, instant-conviction Spotify-grade start screen mix!
+      gain = MUSIC_BASE_GAIN * (0.88 + menuPulse * 0.14);
+      cutoff = 7200 + Math.sin(now * 0.65) * 900 + menuPulse * 7800 + hypeBoost * 2400;
+      q = 1.0 + menuPulse * 1.0;
     } else if (mode === "countdown") {
-      gain = MUSIC_BASE_GAIN * 0.98;
-      cutoff = 7200 + Math.sin(now * 2.5) * 1800 + hypeBoost * 3200;
+      gain = MUSIC_BASE_GAIN * 1.0;
+      cutoff = 7800 + Math.sin(now * 2.5) * 1800 + hypeBoost * 3200;
       q = 1.4;
     } else if (mode === "paused") {
       gain = MUSIC_BASE_GAIN * 0.42;
-      cutoff = 980;
+      cutoff = 1050;
       q = 0.9;
     } else if (mode === "finished") {
-      gain = MUSIC_BASE_GAIN * 0.78;
-      cutoff = 4800 + hypeBoost * 3600;
+      gain = MUSIC_BASE_GAIN * 0.84;
+      cutoff = 6200 + hypeBoost * 3600;
       q = 0.9;
     } else {
       const lapBoost = finalLapMode ? 0.12 : 0;
       gain =
         MUSIC_BASE_GAIN *
-        (0.98 + lastEnergy * 0.1 + lastBoost * 0.1 + lapBoost + Math.min(0.14, hypeBoost * 0.09));
+        (1.0 + lastEnergy * 0.1 + lastBoost * 0.1 + lapBoost + Math.min(0.14, hypeBoost * 0.09));
       cutoff =
-        9500 + lastEnergy * 6800 + lastBoost * 4200 + hypeBoost * 3200 + (finalLapMode ? 2400 : 0);
-      q = 0.78 + lastBoost * 0.8 + Math.min(1.0, hypeBoost * 0.5);
-      // Braking into corners raises a DJ highpass sweep (max ~420 Hz) for thrilling release!
-      hpFreq = 28 + brakeTension * 390;
+        10200 + lastEnergy * 6800 + lastBoost * 4200 + hypeBoost * 3200 + (finalLapMode ? 2400 : 0);
+      q = 0.8 + lastBoost * 0.8 + lastSlip * 1.2 + Math.min(1.0, hypeBoost * 0.5);
+      hpFreq = 28 + brakeTension * 410;
     }
 
     if (impactDip > 0.02) {
@@ -1585,10 +1726,10 @@ export function createPsytranceMusic({
     }
 
     outputGain.gain.setTargetAtTime(gain, now, mode === "racing" ? 0.045 : 0.09);
-    masterFilter.frequency.setTargetAtTime(clamp(cutoff, 360, 19800), now, 0.06);
+    masterFilter.frequency.setTargetAtTime(clamp(cutoff, 360, 20000), now, 0.055);
     masterFilter.Q.setTargetAtTime(q, now, 0.08);
-    brakeHighpass.frequency.setTargetAtTime(hpFreq, now, lastBraking ? 0.07 : 0.035);
-    tunnelSend.gain.setTargetAtTime(mode === "racing" ? lastTunnel * 0.46 : 0.08, now, 0.08);
+    brakeHighpass.frequency.setTargetAtTime(hpFreq, now, lastBraking ? 0.07 : 0.032);
+    tunnelSend.gain.setTargetAtTime(mode === "racing" ? lastTunnel * 0.48 : 0.08, now, 0.08);
   }
 
   function ensureStarted() {
@@ -1596,6 +1737,19 @@ export function createPsytranceMusic({
       if (!buildAudioGraph()) return;
     }
     startScheduler();
+    // Instant welcoming sub + power chord on the very first user gesture (zero hesitant wait!)
+    if (!hasPlayedWelcome && ctx && ctx.state === "running" && enabled && !muted) {
+      hasPlayedWelcome = true;
+      const t = ctx.currentTime;
+      triggerSubImpact(t, 0.34, 0.35);
+      triggerDarkStab(
+        t,
+        DARK_STAB_OFFSETS[0].map((o) => currentRoot() + 12 + o),
+        0.55,
+        1.1,
+        true,
+      );
+    }
   }
 
   function update(car, uiState = null) {
@@ -1628,7 +1782,7 @@ export function createPsytranceMusic({
       currentStep = 48 * STEPS_PER_BAR;
       nextNoteTime = now + 0.015;
       finalLapMode = false;
-      hypeBoost = 1.1;
+      hypeBoost = 1.2;
     } else if (mode === "countdown" && prevMode !== "countdown") {
       currentStep = 0;
       nextNoteTime = now + 0.015;
@@ -1636,20 +1790,21 @@ export function createPsytranceMusic({
     }
     prevMode = mode;
 
-    // Detect corner exit! When releasing brake after heavy braking tension, fire a beat-locked DROP!
     const brakingNow = Boolean(car?.isBraking) && mode === "racing";
-    if (lastBraking && !brakingNow && brakeTension > 0.35 && (car?.speed || 0) > 15) {
-      hypeBoost = Math.min(1.5, hypeBoost + 0.65);
+    if (lastBraking && !brakingNow && brakeTension > 0.32 && (car?.speed || 0) > 15) {
+      hypeBoost = Math.min(1.5, hypeBoost + 0.72);
       pendingQuantizedEvents.push({ kind: "corner_exit_drop" });
     }
     lastBraking = brakingNow;
 
     const speed = Number.isFinite(car?.speed) ? car.speed : 0;
-    lastEnergy = clamp(speed / 86, 0.35, 1.0);
+    lastEnergy = clamp(speed / 84, 0.35, 1.0);
     lastAeroX = car?.aeroMode === "X" ? 1 : 0;
     const ers = car?.isBoosting ? 0.85 : 0;
     lastBoost = clamp(lastAeroX * 0.45 + ers, 0, 1);
     lastOvertakeReady = car?.overtakeReady ? 1 : 0;
+    lastSlip = clamp((Math.abs(car?.slipAngle || 0) - 0.1) * 4.5, 0, 1);
+    lastKerb = clamp(car?.kerbIntensity || 0, 0, 1);
     lastTunnel = car?.trackSurface === "tunnel" ? 1 : 0;
 
     applyMixState(now);
@@ -1685,6 +1840,7 @@ export function createPsytranceMusic({
   function destroy() {
     stopScheduler();
     pendingQuantizedEvents = [];
+    hasPlayedWelcome = false;
     initialized = false;
     ctx = null;
     noiseBuf = null;
