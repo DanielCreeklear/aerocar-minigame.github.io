@@ -593,8 +593,8 @@ function addBridgeAndTunnelStructures(group, track) {
           });
         }
       }
-    } else if (i % 8 === 0 && s.surface !== "bridge") {
-      // Subtle FIA outer catch-fence stanchions along main circuit barriers (not on bridges/tunnels)
+    } else if (i % 5 === 0 && s.surface !== "bridge") {
+      // FIA outer catch-fence stanchions at crisp cadence for real optical speed feel
       for (const side of [-1, 1]) {
         const fOff = side < 0 ? -(wallL + 0.12) : wallR + 0.12;
         fencePostTransforms.push({
@@ -848,7 +848,7 @@ function addTracksideFurniture(group, track) {
   for (let i = 0; i < track.samples.length; i++) {
     const s = track.samples[i];
     const yaw = Math.atan2(s.tangent.x, -s.tangent.z);
-    if (i % 14 === 0 && s.surface !== "tunnel") {
+    if (i % 9 === 0 && s.surface !== "tunnel") {
       for (const side of [-1, 1]) {
         const offset =
           side < 0

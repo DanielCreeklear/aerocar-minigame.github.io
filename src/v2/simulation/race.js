@@ -148,9 +148,10 @@ export function createRace({
   const totalCars = 1 + rivalTeams.length;
   const rng = createSeededRng(seed);
 
+  // Place rivals ahead in staggered F1 grid order so the player launches looking down the full pack.
   for (let slot = 0; slot < rivalTeams.length; slot++) {
     const team = rivalTeams[slot];
-    const startS = track.length - 18 - (totalCars - 1 - slot) * 9;
+    const startS = track.length - 16 - slot * 8.5;
     const startD = slot % 2 === 0 ? -2.4 : 2.4;
     const laneSign = slot % 2 === 0 ? -1 : 1;
     const car = createVehicleState({
@@ -170,8 +171,8 @@ export function createRace({
     cars.push(car);
   }
 
-  const playerStartS = track.length - 18;
-  const playerStartD = (totalCars - 1) % 2 === 0 ? -2.4 : 2.4;
+  const playerStartS = track.length - 16 - rivalTeams.length * 8.5;
+  const playerStartD = rivalTeams.length % 2 === 0 ? -2.4 : 2.4;
   const player = createVehicleState({
     id: "player",
     name: playerTeam.name,

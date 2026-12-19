@@ -156,6 +156,8 @@ export function createHud({
     railErs: null,
     tiltFillKey: "",
     startLightsKey: "",
+    lastLitCount: 0,
+    lastGoPlayed: false,
     minimapTimer: 0.05,
   };
 
@@ -718,6 +720,18 @@ export function createHud({
     const lit = isCountdown ? countdown.litCount || 0 : 0;
     const result = isGoFlash ? countdown.launchResult || "" : "";
     const key = `${show ? 1 : 0}:${isGoFlash ? 1 : 0}:${lit}:${result}`;
+    if (isCountdown && lit > cache.lastLitCount) {
+      cache.lastLitCount = lit;
+      onEventSound?.(lit >= 5 ? "start_beep_final" : "start_beep");
+    }
+    if (isGoFlash && !cache.lastGoPlayed) {
+      cache.lastGoPlayed = true;
+      onEventSound?.("start_go");
+    }
+    if (!show) {
+      cache.lastLitCount = 0;
+      cache.lastGoPlayed = false;
+    }
     if (cache.startLightsKey === key) return;
     cache.startLightsKey = key;
 
@@ -865,6 +879,8 @@ export function createHud({
     cache.railErs = null;
     cache.tiltFillKey = "";
     cache.startLightsKey = "";
+    cache.lastLitCount = 0;
+    cache.lastGoPlayed = false;
     startLightsHudEl?.classList.add("hidden");
     startLightsHudEl?.classList.remove("is-go", "is-perfect", "is-bogged");
     cache.vignetteMode = "";

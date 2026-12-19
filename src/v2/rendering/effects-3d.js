@@ -444,21 +444,21 @@ export function createEffects3D(scene) {
       }
 
       const burstEvent = (car.apexXFlashTimer || 0) > 0.65 || (car.nearMissTimer || 0) > 0.35;
-      if (car.isPlayer && (car.speed > 62 || car.isBoosting || burstEvent)) {
-        const streakCount = burstEvent ? 3 : car.isBoosting ? 2 : 1;
+      if (car.isPlayer && (car.speed > 54 || car.isBoosting || burstEvent)) {
+        const streakCount = burstEvent ? 4 : car.isBoosting ? 3 : car.speed > 72 ? 2 : 1;
         for (let i = 0; i < streakCount; i++) {
-          const lat = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 3.8);
-          const elev = 0.6 + Math.random() * 2.4;
+          const lat = (Math.random() > 0.5 ? 1 : -1) * (3.1 + Math.random() * 3.6);
+          const elev = 0.45 + Math.random() * 2.1;
           speedStreaks.spawn(
-            car.x + fwdX * (10 + Math.random() * 8) + rightX * lat,
+            car.x + fwdX * (9 + Math.random() * 9) + rightX * lat,
             car.y + elev,
-            car.z + fwdZ * (10 + Math.random() * 8) + rightZ * lat,
-            -fwdX * 28,
+            car.z + fwdZ * (9 + Math.random() * 9) + rightZ * lat,
+            -fwdX * 36,
             0,
-            -fwdZ * 28,
-            burstEvent || car.isBoosting ? 0xffcf70 : 0xdbeeff,
-            burstEvent ? 1.45 : car.isBoosting ? 1.25 : 0.9,
-            0.18,
+            -fwdZ * 36,
+            burstEvent || car.isBoosting ? 0xffcf70 : 0xe4f1ff,
+            burstEvent ? 1.55 : car.isBoosting ? 1.38 : 1.05,
+            0.16,
             car.yaw,
           );
         }

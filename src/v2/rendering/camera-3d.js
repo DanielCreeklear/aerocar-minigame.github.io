@@ -291,15 +291,16 @@ export function updateChaseCamera(
         ? Math.sin(clamp((playerCar.apexXFlashTimer || 0) / 0.9, 0, 1) * Math.PI) * 0.55
         : 0;
     const goalDist =
-      5.75 +
+      5.55 +
       portraitPullBack +
       kickOffset +
       apexPull +
       shiftKickDist +
-      speedRatio * 0.95 -
-      (playerCar.isBraking ? 0.62 : 0) +
-      (playerCar.isBoosting ? 0.62 : 0);
-    const goalHeight = 2.15 + portraitHeightBoost + speedRatio * 0.14 + camRig.currentPitchDip;
+      speedRatio * 0.72 -
+      (playerCar.isBraking ? 0.55 : 0) +
+      (playerCar.isBoosting ? 0.45 : 0);
+    // Drop camera closer to tarmac at high speed for visceral RRT4 velocity sensation
+    const goalHeight = 2.12 + portraitHeightBoost - speedRatio * 0.34 + camRig.currentPitchDip;
 
     camRig.smoothCamYaw +=
       wrapAngle(targetCamYaw - camRig.smoothCamYaw) * (1 - Math.exp(-9.5 * dt));
@@ -339,10 +340,10 @@ export function updateChaseCamera(
   const kerbShakeY = kerbAmp > 0 ? Math.sin(elapsedTime * 34) * kerbAmp : 0;
   const kerbShakeX = kerbAmp > 0 ? Math.cos(elapsedTime * 27) * kerbAmp * 0.6 : 0;
   const boostVib =
-    phase === "racing" && (playerCar.isBoosting || speedRatio > 0.88)
+    phase === "racing" && (playerCar.isBoosting || speedRatio > 0.66)
       ? playerCar.isBoosting
-        ? 0.011
-        : 0.005
+        ? 0.015
+        : (speedRatio - 0.66) * 0.028
       : 0;
   const boostShakeX = boostVib > 0 ? Math.sin(elapsedTime * 57) * boostVib : 0;
   const boostShakeY = boostVib > 0 ? Math.cos(elapsedTime * 49) * boostVib * 0.8 : 0;
@@ -392,13 +393,13 @@ export function updateChaseCamera(
   const impactFov = hitIntensity > 0 ? -hitIntensity * 5.2 : 0;
 
   const targetFov =
-    58 +
+    56 +
     portraitFovBoost +
     litZoom +
-    speedRatio * 10.5 +
-    (playerCar.isBoosting ? 6.2 : 0) +
-    apexEnv * 5.2 +
-    launchEnv * 5.5 +
+    speedRatio * 15.8 +
+    (playerCar.isBoosting ? 7.6 : 0) +
+    apexEnv * 5.6 +
+    launchEnv * 6.2 +
     shiftFov +
     overtakeFov +
     nmFov +

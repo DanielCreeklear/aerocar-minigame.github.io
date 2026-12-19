@@ -70,10 +70,29 @@ function createAsphaltMaps() {
     rCtx.fillRect(x, y, 1, 1);
   }
 
-  // Hairline transverse tarmac paving seams for natural speed cadence across full width
-  ctx.fillStyle = "rgba(16, 18, 24, 0.18)";
-  ctx.fillRect(0, 128, size, 1.5);
-  ctx.fillRect(0, 384, size, 1.5);
+  // Transverse tarmac paving joints & subtle lateral rumble ticks for strong optical speed cadence
+  ctx.fillStyle = "rgba(12, 15, 21, 0.34)";
+  ctx.fillRect(0, 64, size, 2);
+  ctx.fillRect(0, 192, size, 2);
+  ctx.fillRect(0, 320, size, 2);
+  ctx.fillRect(0, 448, size, 2);
+  ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+  ctx.fillRect(0, 66, size, 1);
+  ctx.fillRect(0, 194, size, 1);
+  ctx.fillRect(0, 322, size, 1);
+  ctx.fillRect(0, 450, size, 1);
+
+  // Subtle side drainage shoulder shading (keeps track center completely clean)
+  const edgeShadeL = ctx.createLinearGradient(0, 0, 56, 0);
+  edgeShadeL.addColorStop(0, "rgba(10, 12, 16, 0.38)");
+  edgeShadeL.addColorStop(1, "rgba(10, 12, 16, 0)");
+  ctx.fillStyle = edgeShadeL;
+  ctx.fillRect(0, 0, 56, size);
+  const edgeShadeR = ctx.createLinearGradient(size, 0, size - 56, 0);
+  edgeShadeR.addColorStop(0, "rgba(10, 12, 16, 0.38)");
+  edgeShadeR.addColorStop(1, "rgba(10, 12, 16, 0)");
+  ctx.fillStyle = edgeShadeR;
+  ctx.fillRect(size - 56, 0, 56, size);
 
   // Crisp FIA circuit white edge boundary lines only (zero centerline)
   ctx.fillStyle = "#f2ede0";
@@ -97,19 +116,135 @@ function createAsphaltMaps() {
 }
 
 function createKerbTexture() {
+  const size = 256;
   const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 128;
+  canvas.width = size;
+  canvas.height = size;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#e52222";
-  ctx.fillRect(0, 0, 64, 64);
-  ctx.fillStyle = "#f3eedc";
-  ctx.fillRect(0, 64, 64, 64);
+
+  // Crisp anti-aliased FIA / Interlagos concrete kerb blocks (no pixelated NearestFilter)
+  ctx.fillStyle = "#f2ede0";
+  ctx.fillRect(0, 0, size, size);
+
+  // Racing red angled bands with recessed joint bevels
+  ctx.fillStyle = "#d91f24";
+  ctx.fillRect(0, 0, size, size * 0.5);
+
+  // Subtle top sheen + block groove separation for 3D molded concrete realism
+  const bevelGrad = ctx.createLinearGradient(0, 0, size, 0);
+  bevelGrad.addColorStop(0.0, "rgba(15, 18, 24, 0.42)");
+  bevelGrad.addColorStop(0.14, "rgba(255, 255, 255, 0.14)");
+  bevelGrad.addColorStop(0.55, "rgba(255, 255, 255, 0.04)");
+  bevelGrad.addColorStop(0.86, "rgba(0, 0, 0, 0.2)");
+  bevelGrad.addColorStop(1.0, "rgba(12, 14, 18, 0.5)");
+  ctx.fillStyle = bevelGrad;
+  ctx.fillRect(0, 0, size, size);
+
+  // Molded expansion seams between concrete kerb blocks
+  ctx.fillStyle = "rgba(20, 22, 28, 0.55)";
+  ctx.fillRect(0, 0, size, 4);
+  ctx.fillRect(0, size * 0.5 - 2, size, 4);
+  ctx.fillRect(0, size - 3, size, 3);
+
+  // Subtle inner asphalt drain border & outer concrete lip
+  ctx.fillStyle = "#262b36";
+  ctx.fillRect(0, 0, 14, size);
+  ctx.fillRect(size - 16, 0, 16, size);
+
+  // Light rubber scuffing along the racing apex ramp
+  let seed = 3191;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  for (let i = 0; i < 650; i++) {
+    const x = 18 + rand() * 140;
+    const y = rand() * size;
+    ctx.fillStyle = `rgba(18, 20, 24, ${0.06 + rand() * 0.1})`;
+    ctx.fillRect(x, y, 2 + rand() * 4, 1);
+  }
+
   const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.magFilter = THREE.NearestFilter;
+  tex.anisotropy = 8;
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+function buildBeveledKerbGeometry(samples, sideSign) {
+  const n = samples.length;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const ds = samples[1].s - samples[0].s;
+
+  // Emit continuous beveled 3D strips only where kerb width > 0.08m
+  const getW = (s) => (sideSign < 0 ? s.kerbLeft : s.kerbRight);
+  let i = 0;
+  while (i < n) {
+    if (getW(samples[i]) <= 0.08) {
+      i += 1;
+      continue;
+    }
+    const start = i;
+    while (i < n && getW(samples[i]) > 0.08) i += 1;
+    const end = i - 1;
+    if (end - start < 1) continue;
+
+    const baseOffset = positions.length / 3;
+    const count = end - start + 1;
+    for (let k = start; k <= end; k++) {
+      const s = samples[k];
+      const w = getW(s);
+      const innerD = sideSign * (s.width * 0.5 - 0.05);
+      // 4-point beveled profile: flush inner edge -> ramped crest -> outer shoulder -> runoff drop
+      const d0 = innerD;
+      const d1 = innerD + sideSign * (w * 0.24);
+      const d2 = innerD + sideSign * (w * 0.86);
+      const d3 = innerD + sideSign * (w * 1.05);
+      const h0 = 0.015;
+      const h1 = 0.092;
+      const h2 = 0.084;
+      const h3 = -0.008;
+      const vCoord = k * ds * 0.26;
+      const pts = [
+        [d0, h0, 0.0],
+        [d1, h1, 0.24],
+        [d2, h2, 0.86],
+        [d3, h3, 1.0],
+      ];
+      for (const [d, h, u] of pts) {
+        positions.push(
+          s.position.x + s.right.x * d + s.normal.x * h,
+          s.position.y + s.right.y * d + s.normal.y * h,
+          s.position.z + s.right.z * d + s.normal.z * h,
+        );
+        uvs.push(sideSign < 0 ? 1 - u : u, vCoord);
+      }
+    }
+
+    for (let j = 0; j < count - 1; j++) {
+      const r0 = baseOffset + j * 4;
+      const r1 = r0 + 4;
+      for (let p = 0; p < 3; p++) {
+        const a = r0 + p;
+        const b = a + 1;
+        const c = r1 + p;
+        const d = c + 1;
+        if (sideSign > 0) indices.push(a, b, c, b, d, c);
+        else indices.push(a, c, b, b, c, d);
+      }
+    }
+  }
+
+  if (positions.length === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function createCheckeredTexture() {
@@ -317,7 +452,7 @@ function addStartGridBoxes(group, track) {
   const sideGeo = new THREE.PlaneGeometry(0.2, 1.8);
 
   for (let slot = 0; slot < 6; slot++) {
-    const startS = track.length - 18 - slot * 9;
+    const startS = track.length - 16 - slot * 8.5;
     const startD = slot % 2 === 0 ? -2.4 : 2.4;
     const s = sampleTrackAtS(track, startS);
     const yaw = Math.atan2(s.tangent.x, -s.tangent.z);
@@ -365,31 +500,23 @@ export function addTrackSurfaceRibbons(group, track) {
   asphalt.receiveShadow = true;
   group.add(asphalt);
 
-  const kerbMat = new THREE.MeshStandardMaterial({ map: createKerbTexture(), roughness: 0.72 });
-  group.add(
-    new THREE.Mesh(
-      buildRibbonGeometry(
-        track.samples,
-        (s) => -(s.width * 0.5 + s.kerbLeft),
-        (s) => -s.width * 0.5,
-        0.025,
-        1,
-        0.25,
-      ),
-      kerbMat,
-    ),
-    new THREE.Mesh(
-      buildRibbonGeometry(
-        track.samples,
-        (s) => s.width * 0.5,
-        (s) => s.width * 0.5 + s.kerbRight,
-        0.025,
-        1,
-        0.25,
-      ),
-      kerbMat,
-    ),
-  );
+  const kerbMat = new THREE.MeshStandardMaterial({
+    map: createKerbTexture(),
+    roughness: 0.68,
+    metalness: 0.04,
+  });
+  const kerbLeftGeo = buildBeveledKerbGeometry(track.samples, -1);
+  const kerbRightGeo = buildBeveledKerbGeometry(track.samples, 1);
+  if (kerbLeftGeo) {
+    const mesh = new THREE.Mesh(kerbLeftGeo, kerbMat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
+  if (kerbRightGeo) {
+    const mesh = new THREE.Mesh(kerbRightGeo, kerbMat);
+    mesh.receiveShadow = true;
+    group.add(mesh);
+  }
 
   const runoffMat = new THREE.MeshStandardMaterial({
     map: createGravelTexture(),

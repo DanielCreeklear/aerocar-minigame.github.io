@@ -171,7 +171,11 @@ export function computeRivalInput(car, allCars, track, rng, raceContext = null) 
     battleMode === "defend" ||
     car.overtakeReady;
   const launchBoost = Boolean(
-    raceContext && raceContext.elapsedTime < 1.3 && (car.launchBurst ?? 0) > 0.5,
+    raceContext &&
+      raceContext.elapsedTime > 1.6 &&
+      raceContext.elapsedTime < 3.2 &&
+      (car.launchBurst ?? 0) > 0.65 &&
+      car.positionRank > 1,
   );
   const boost =
     brake === 0 &&

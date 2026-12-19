@@ -3608,9 +3608,31 @@ body[data-touch-controls="on"] .modal-controls {
 .sl-pod.lit .sl-lens {
   background: #ff2424;
   box-shadow:
-    0 0 12px #ff2424,
-    0 0 26px rgba(255, 36, 36, 0.8);
-  transform: scale(1.06);
+    0 0 14px #ff2424,
+    0 0 32px rgba(255, 36, 36, 0.9);
+  animation: sl-pulse 0.22s ease-out;
+}
+
+@keyframes sl-pulse {
+  0% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1.06);
+  }
+}
+
+.start-lights-hud.is-go {
+  animation: sl-go-pop 0.34s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+@keyframes sl-go-pop {
+  0% {
+    transform: translateX(-50%) skewX(-6deg) scale(1.18);
+  }
+  100% {
+    transform: translateX(-50%) skewX(-6deg) scale(1);
+  }
 }
 
 .start-lights-hud.is-go .start-lights-gantry {
