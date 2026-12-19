@@ -99,7 +99,8 @@ export function createLoftedHullGeometry(stations, radialSegments = 18) {
       const b = a + ringVerts;
       const c = b + 1;
       const d = a + 1;
-      indices.push(a, b, d, b, c, d);
+      // Outward CCW winding: (d - a) x (b - a) points away from hull centerline
+      indices.push(a, d, b, b, d, c);
     }
   }
 
@@ -169,22 +170,20 @@ export function createLoftedWingGeometry(sections, chordSegments = 10) {
     }
   }
 
-  // Watertight wingtip end caps at start and end span sections
-  const leftSec = sections[0];
-  const leftCenterIdx = positions.length / 3;
-  positions.push(leftSec.x, leftSec.y, leftSec.z);
-  uvs.push(0, 0.5);
-  for (let k = 0; k < ringPts - 1; k++) {
-    indices.push(leftCenterIdx, k + 1, k);
-  }
-
-  const rightSec = sections[sections.length - 1];
-  const rightCenterIdx = positions.length / 3;
+  // Watertight airfoil end caps built as top-to-bottom vertical strips (zero folding on cambered foils)
   const lastSpanOffset = (sections.length - 1) * ringPts;
-  positions.push(rightSec.x, rightSec.y, rightSec.z);
-  uvs.push(1, 0.5);
-  for (let k = 0; k < ringPts - 1; k++) {
-    indices.push(rightCenterIdx, lastSpanOffset + k, lastSpanOffset + k + 1);
+  for (let i = 0; i < chordSegments; i++) {
+    const lt0 = i;
+    const lt1 = i + 1;
+    const lb0 = ringPts - 1 - i;
+    const lb1 = ringPts - 1 - (i + 1);
+    indices.push(lt0, lb0, lt1, lb0, lb1, lt1);
+
+    const rt0 = lastSpanOffset + i;
+    const rt1 = lastSpanOffset + i + 1;
+    const rb0 = lastSpanOffset + ringPts - 1 - i;
+    const rb1 = lastSpanOffset + ringPts - 1 - (i + 1);
+    indices.push(rt0, rt1, rb0, rb0, rt1, rb1);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -196,16 +195,46 @@ export function createLoftedWingGeometry(sections, chordSegments = 10) {
 }
 
 /**
- * Builds a sleek tubular teardrop Formula Halo following a smooth 3D spline.
+ * Builds a watertight tubular teardrop Formula Halo following a smooth 3D spline.
  */
 export function createCurvedHaloGeometry(points, tubularSegments = 24, radius = 0.03) {
   const vectors = points.map((p) => new THREE.Vector3(p[0], p[1], p[2]));
   const curve = new THREE.CatmullRomCurve3(vectors);
-  return new THREE.TubeGeometry(curve, tubularSegments, radius, 8, false);
+  const radialSegments = 8;
+  const tube = new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+  const posAttr = tube.getAttribute("position");
+  const uvAttr = tube.getAttribute("uv");
+  const positions = Array.from(posAttr.array);
+  const uvs = Array.from(uvAttr.array);
+  const indices = Array.from(tube.getIndex().array);
+
+  const ringVerts = radialSegments + 1;
+  const startCenter = curve.getPoint(0);
+  const startIdx = positions.length / 3;
+  positions.push(startCenter.x, startCenter.y, startCenter.z);
+  uvs.push(0, 0.5);
+  for (let j = 0; j < radialSegments; j++) {
+    indices.push(startIdx, j, j + 1);
+  }
+
+  const endCenter = curve.getPoint(1);
+  const endIdx = positions.length / 3;
+  const lastOffset = tubularSegments * ringVerts;
+  positions.push(endCenter.x, endCenter.y, endCenter.z);
+  uvs.push(1, 0.5);
+  for (let j = 0; j < radialSegments; j++) {
+    indices.push(endIdx, lastOffset + j + 1, lastOffset + j);
+  }
+
+  tube.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  tube.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  tube.setIndex(indices);
+  tube.computeVertexNormals();
+  return tube;
 }
 
 /**
- * Builds a realistic Formula tire with rounded shoulders and concave rim recess via LatheGeometry.
+ * Builds a watertight Formula tire with rounded shoulders and closed inner rim barrel via LatheGeometry.
  */
 export function createSculptedTireGeometry(radius, width, radialSegments = 24) {
   const halfW = width * 0.5;
@@ -213,14 +242,15 @@ export function createSculptedTireGeometry(radius, width, radialSegments = 24) {
   const rimR = radius * 0.56;
 
   const pts = [
-    new THREE.Vector2(rimR, -halfW * 0.86),
+    new THREE.Vector2(rimR, -halfW * 0.84),
     new THREE.Vector2(shoulder * 0.94, -halfW),
     new THREE.Vector2(radius * 0.985, -halfW * 0.82),
     new THREE.Vector2(radius, -halfW * 0.45),
     new THREE.Vector2(radius, halfW * 0.45),
     new THREE.Vector2(radius * 0.985, halfW * 0.82),
     new THREE.Vector2(shoulder * 0.94, halfW),
-    new THREE.Vector2(rimR, halfW * 0.86),
+    new THREE.Vector2(rimR, halfW * 0.84),
+    new THREE.Vector2(rimR, -halfW * 0.84),
   ];
 
   const geo = new THREE.LatheGeometry(pts, radialSegments);

@@ -230,12 +230,13 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   hull.castShadow = isPlayer && !ghostMode;
   body.add(hull);
 
-  // Smooth nose livery crest flush over forward nosecone
+  // Smooth nose livery crest seated cleanly proud over the solid forward nosecone
   const noseStripeStations = subdivideHullStations(
     [
-      { z: -2.51, halfW: 0.048, topY: 0.18, chineY: 0.16, bottomY: 0.145 },
-      { z: -1.75, halfW: 0.15, topY: 0.355, chineY: 0.29, bottomY: 0.24 },
-      { z: -0.82, halfW: 0.18, topY: 0.52, chineY: 0.43, bottomY: 0.36 },
+      { z: -2.46, halfW: 0.04, topY: 0.195, chineY: 0.175, bottomY: 0.155 },
+      { z: -1.96, halfW: 0.095, topY: 0.308, chineY: 0.265, bottomY: 0.22 },
+      { z: -1.35, halfW: 0.135, topY: 0.448, chineY: 0.39, bottomY: 0.32 },
+      { z: -0.78, halfW: 0.15, topY: 0.548, chineY: 0.485, bottomY: 0.4 },
     ],
     3,
   );
@@ -243,8 +244,8 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
 
   if (!ghostMode) {
     const noseBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), mats.numberMat);
-    noseBadge.rotation.x = -Math.PI / 2 + 0.18;
-    noseBadge.position.set(0, 0.405, -1.56);
+    noseBadge.rotation.x = -Math.PI / 2 + 0.21;
+    noseBadge.position.set(0, 0.418, -1.56);
     body.add(noseBadge);
   }
 
@@ -264,43 +265,57 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     pod.castShadow = isPlayer && !ghostMode;
     body.add(pod);
 
-    // Scooped radiator intake shroud slightly overlapping capped sidepod nose cleanly
+    // Recessed radiator intake cowl seated cleanly inside capped sidepod nose
     const intakeGeo = createExtrudedProfile(
       [
-        [-0.19, -0.09],
-        [0.19, -0.05],
-        [0.16, 0.11],
-        [-0.16, 0.115],
+        [-0.175, -0.075],
+        [0.175, -0.04],
+        [0.15, 0.095],
+        [-0.15, 0.1],
       ],
-      0.16,
-      0.015,
+      0.1,
+      0.012,
     );
     const intake = new THREE.Mesh(intakeGeo, mats.carbon);
-    intake.position.set(side * 0.455, 0.35, -0.45);
-    intake.rotation.y = side * 0.12;
+    intake.position.set(side * 0.445, 0.345, -0.43);
+    intake.rotation.y = side * 0.1;
     body.add(intake);
 
-    // Closed lofted sidepod shoulder trim hugging flush along outer flank ahead of rear suspension
+    // Closed lofted sidepod livery stripe hugging flush along the outer curved flank
     const stripeStations = subdivideHullStations(
       [
         {
-          z: -0.22,
-          halfW: 0.025,
-          topY: 0.478,
-          chineY: 0.445,
-          bottomY: 0.415,
-          offsetX: side * 0.49,
+          z: -0.28,
+          halfW: 0.022,
+          topY: 0.415,
+          chineY: 0.39,
+          bottomY: 0.365,
+          offsetX: side * 0.675,
         },
-        { z: 0.3, halfW: 0.026, topY: 0.48, chineY: 0.448, bottomY: 0.418, offsetX: side * 0.545 },
         {
-          z: 0.85,
+          z: 0.12,
           halfW: 0.022,
           topY: 0.425,
           chineY: 0.398,
           bottomY: 0.372,
-          offsetX: side * 0.465,
+          offsetX: side * 0.77,
         },
-        { z: 1.18, halfW: 0.016, topY: 0.372, chineY: 0.35, bottomY: 0.33, offsetX: side * 0.37 },
+        {
+          z: 0.68,
+          halfW: 0.02,
+          topY: 0.392,
+          chineY: 0.368,
+          bottomY: 0.344,
+          offsetX: side * 0.708,
+        },
+        {
+          z: 1.22,
+          halfW: 0.016,
+          topY: 0.328,
+          chineY: 0.306,
+          bottomY: 0.286,
+          offsetX: side * 0.545,
+        },
       ],
       3,
     );
@@ -334,26 +349,29 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     }
   }
 
-  // Airbox intake cavity + tapered shark fin dorsal spine + T-Cam winglet
-  const airboxHole = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.09, 0.14, 12), mats.carbon);
+  // Recessed airbox intake cavity flush inside roll-hoop brow
+  const airboxHole = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.078, 0.082, 0.09, 12),
+    mats.carbon,
+  );
   airboxHole.rotation.x = Math.PI / 2;
-  airboxHole.position.set(0, 0.82, 0.25);
+  airboxHole.position.set(0, 0.815, 0.255);
   body.add(airboxHole);
 
-  // Sleek tapered dorsal fin recessed into engine cover spine
+  // Sleek tapered dorsal fin crowning the engine cover spine from airbox (z=0.44) to tail (z=1.42)
   const finGeo = createExtrudedProfile(
     [
-      [-0.48, 0.16],
-      [0.48, 0.0],
-      [0.48, -0.1],
-      [-0.48, -0.14],
+      [-0.5, 0.14],
+      [0.5, -0.02],
+      [0.5, -0.22],
+      [-0.5, -0.14],
     ],
-    0.018,
+    0.02,
     0.004,
   );
-  finGeo.rotateY(Math.PI / 2);
+  finGeo.rotateY(-Math.PI / 2);
   const fin = new THREE.Mesh(finGeo, mats.secondary);
-  fin.position.set(0, 0.72, 0.92);
+  fin.position.set(0, 0.79, 0.94);
   body.add(fin);
 
   const tCamPod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.036, 0.09), mats.carbon);
@@ -383,18 +401,18 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
 
   const haloGeo = createCurvedHaloGeometry(
     [
-      [-0.22, 0.56, 0.25],
-      [-0.27, 0.66, -0.02],
+      [-0.22, 0.51, 0.26],
+      [-0.26, 0.65, -0.02],
       [-0.17, 0.72, -0.28],
       [0, 0.73, -0.37],
       [0.17, 0.72, -0.28],
-      [0.27, 0.66, -0.02],
-      [0.22, 0.56, 0.25],
+      [0.26, 0.65, -0.02],
+      [0.22, 0.51, 0.26],
     ],
     26,
     0.026,
   );
-  const haloPillar = createStrutMesh([0, 0.51, -0.52], [0, 0.725, -0.37], 0.024, mats.carbon);
+  const haloPillar = createStrutMesh([0, 0.49, -0.52], [0, 0.725, -0.37], 0.024, mats.carbon);
   body.add(new THREE.Mesh(haloGeo, mats.carbon), haloPillar);
 
   // Multi-strake sculpted rear Venturi diffuser + central twin exhaust surround + glow cone
@@ -455,14 +473,16 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   body.add(exhaustGlow, exhaustCore);
 
   const driver = new THREE.Group();
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 18, 14), mats.helmet);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 20, 16), mats.helmet);
   helmet.scale.set(0.96, 1.0, 1.1);
   helmet.position.set(0, 0.61, -0.02);
+  // Closed flush glossy visor hugging helmet curvature (zero open cylinder edges)
   const visor = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.142, 0.142, 0.062, 16, 1, true, -1.0, 2.0),
+    new THREE.SphereGeometry(0.148, 18, 12, Math.PI * 0.16, Math.PI * 0.68, 1.08, 0.42),
     mats.visor,
   );
-  visor.position.set(0, 0.62, -0.03);
+  visor.scale.set(0.96, 1.0, 1.11);
+  visor.position.set(0, 0.61, -0.02);
   visor.rotation.y = Math.PI;
   driver.add(helmet, visor);
   body.add(driver);
