@@ -245,100 +245,160 @@ export function createStartMenu({
     const activeTrackDef = trackList.find((t) => t.id === rankingTrackId) ?? trackList[0];
     const trackObj = createTrack(activeTrackDef.id);
 
-    // Toolbar: track selector + scope selector + online badge
-    const toolbar = makeEl("div", "rk-toolbar");
-    const trackGroup = makeEl("div", "rk-chip-group");
+    // Flat RRT4 key bar: tracks on left, scope on right (zero SaaS pills/dots)
+    const bar = makeEl("div", "rk-bar");
+    const trackTabs = makeEl("div", "rk-tabs");
     for (const def of trackList) {
-      const chip = makeEl(
-        "button",
-        `rk-chip${def.id === rankingTrackId ? " active" : ""}`,
-        def.name.toUpperCase(),
-      );
-      chip.type = "button";
-      chip.dataset.rankTrack = def.id;
-      trackGroup.append(chip);
+      const shortName = def.name.replace(/^Circuito\s+/i, "").toUpperCase();
+      const key = makeEl("button", `rk-key${def.id === rankingTrackId ? " active" : ""}`, shortName);
+      key.type = "button";
+      key.dataset.rankTrack = def.id;
+      trackTabs.append(key);
     }
 
-    const rightControls = makeEl("div", "rk-chip-group");
+    const scopeTabs = makeEl("div", "rk-tabs");
     for (const [scope, label] of [
-      ["weekly", "SEMANAL"],
-      ["all", "GERAL"],
+      ["weekly", "WEEK"],
+      ["all", "ALL"],
     ]) {
-      const chip = makeEl("button", `rk-chip${rankingScope === scope ? " active" : ""}`, label);
-      chip.type = "button";
-      chip.dataset.rankScope = scope;
-      rightControls.append(chip);
+      const key = makeEl("button", `rk-key${rankingScope === scope ? " active" : ""}`, label);
+      key.type = "button";
+      key.dataset.rankScope = scope;
+      scopeTabs.append(key);
     }
-    const sourcePill = makeEl("span", "rk-source-pill local");
-    const sourceDot = makeEl("span", "rk-source-dot");
-    const sourceText = makeEl("span", "", "CARREGANDO...");
-    sourcePill.append(sourceDot, sourceText);
-    rightControls.append(sourcePill);
-    toolbar.append(trackGroup, rightControls);
+    const modeTag = makeEl("span", "rk-mode-tag", "...");
+    scopeTabs.append(modeTag);
+    bar.append(trackTabs, scopeTabs);
 
-    // Main 2-column layout
-    const layout = makeEl("div", "rk-layout");
-    const board = makeEl("div", "rk-board");
-    board.append(makeEl("div", "rk-loading", "BUSCANDO TEMPOS VERIFICADOS..."));
+    const grid = makeEl("div", "rk-grid");
 
-    // Right sidebar (track card + PB + CTAs)
-    const sideCard = makeEl("aside", "rk-side-card");
-    sideCard.append(makeEl("div", "rk-side-stripe"));
-    const sideBody = makeEl("div", "rk-side-body");
+    // Left: classic 10-row arcade timing sheet
+    const sheet = makeEl("div", "rk-sheet");
+    const head = makeEl("div", "rk-head");
+    const hTime = makeEl("span", "", "TIME");
+    hTime.style.textAlign = "right";
+    const hGap = makeEl("span", "rk-head-gap", "GAP");
+    hGap.style.textAlign = "right";
+    head.append(
+      makeEl("span", "", "NO."),
+      makeEl("span", "", "DRIVER"),
+      makeEl("span", "rk-head-sec", "S1 / S2 / S3"),
+      hTime,
+      hGap,
+      makeEl("span", "", ""),
+    );
+    sheet.append(head);
 
-    const mapBox = makeEl("div", "rk-map-box");
-    const mapCanvas = makeEl("canvas", "rk-map-canvas");
+    const bodyRows = makeEl("div");
+    const renderSheetRows = (entries, isRemote) => {
+      bodyRows.replaceChildren();
+      const leaderTime = entries[0]?.time ?? null;
+      const totalRows = Math.max(10, Math.min(20, entries.length));
+
+      for (let i = 0; i < totalRows; i++) {
+        const rank = i + 1;
+        const entry = entries[i] ?? null;
+        const isFirst = Boolean(entry && rank === 1);
+        const row = makeEl("div", `rk-line${isFirst ? " is-first" : !entry ? " is-empty" : ""}`);
+
+        const posEl = makeEl("span", "rk-num", String(rank).padStart(2, "0"));
+        const driverEl = makeEl("span", "rk-driver");
+        const secEl = makeEl("span", "rk-sectors");
+        const timeEl = makeEl("span", "rk-time");
+        const gapEl = makeEl("span", "rk-gap");
+        const actsEl = makeEl("span", "rk-acts");
+
+        if (entry) {
+          const team = TEAMS.find((t) => t.id === entry.teamId) ?? TEAMS[0];
+          const swatch = makeEl("span", "rk-swatch");
+          swatch.style.background = hexToCss(team.primary);
+          driverEl.append(swatch, makeEl("span", "rk-driver-name", sanitizePilot(entry.name)));
+
+          const s1 = formatSectorShort(entry.s1Ms);
+          const s2 = formatSectorShort(entry.s2Ms);
+          const s3 = formatSectorShort(entry.s3Ms);
+          secEl.textContent = s1 && s2 && s3 ? `${s1} ${s2} ${s3}` : "-- -- --";
+
+          timeEl.textContent = formatTime(entry.time);
+          gapEl.textContent =
+            rank === 1 ? "TOP" : `+${((entry.time - leaderTime) / 1000).toFixed(3)}`;
+
+          if (isRemote && entry.id && onChallengeGhost) {
+            const gBtn = makeEl("button", "rk-act", "GHOST");
+            gBtn.type = "button";
+            gBtn.dataset.ghostId = String(entry.id);
+            actsEl.append(gBtn);
+          }
+          if (isRemote && entry.id && rank === 1) {
+            const lBtn = makeEl("button", "rk-act alt", "LINK");
+            lBtn.type = "button";
+            lBtn.dataset.copyChallenge = String(entry.id);
+            lBtn.dataset.copyTrack = activeTrackDef.id;
+            actsEl.append(lBtn);
+          }
+        } else {
+          driverEl.append(makeEl("span", "rk-driver-name", "--------"));
+          secEl.textContent = "-- -- --";
+          timeEl.textContent = "--:--.---";
+          gapEl.textContent = "---";
+        }
+
+        row.append(posEl, driverEl, secEl, timeEl, gapEl, actsEl);
+        bodyRows.append(row);
+      }
+    };
+
+    renderSheetRows([], false);
+    sheet.append(bodyRows);
+
+    // Right: RRT4 flat track sheet (same family as 01 / EQUIPE detail card)
+    const spec = makeEl("aside", "rk-spec");
+    const mapWrap = makeEl("div", "rk-map-wrap");
+    const mapCanvas = makeEl("canvas", "rk-map");
     mapCanvas.width = 320;
     mapCanvas.height = 140;
-    mapBox.append(mapCanvas);
+    mapWrap.append(mapCanvas);
 
-    const sideHead = makeEl("div");
-    sideHead.append(
-      makeEl("div", "rk-side-kicker", "TIME TRIAL · PRO · SEM ASSIST."),
-      makeEl("div", "rk-side-title", activeTrackDef.name.toUpperCase()),
-      makeEl(
-        "div",
-        "rk-side-sub",
-        `${(trackObj.length / 1000).toFixed(2)} KM · 3 SETORES · 1 VOLTA LIMPA`,
-      ),
-    );
-
+    const specBody = makeEl("div", "rk-spec-body");
     const pbSeconds =
       rankingTrackId === activeTrackId && records.bestLapSeconds !== null
         ? records.bestLapSeconds
         : null;
-    const pbText = pbSeconds !== null ? formatTime(pbSeconds * 1000) : "--:--.---";
+    const pbVal = makeEl("span", "", pbSeconds !== null ? formatTime(pbSeconds * 1000) : "--:--.---");
+    const gapVal = makeEl("span", "", "---");
 
-    const statGrid = makeEl("div", "rk-stat-grid");
-    const makeStat = (lbl, val) => {
-      const box = makeEl("div", "rk-stat-box");
-      box.append(makeEl("div", "rk-stat-lbl", lbl), makeEl("div", "rk-stat-val", val));
-      return box;
+    const kv = makeEl("div", "rk-kv");
+    const addKv = (k, valNode) => {
+      const r = makeEl("div", "rk-kv-row");
+      r.append(makeEl("span", "", k), valNode);
+      kv.append(r);
     };
-    const gapStatVal = makeEl("div", "rk-stat-val", "--");
-    const gapBox = makeEl("div", "rk-stat-box");
-    gapBox.append(makeEl("div", "rk-stat-lbl", "GAP P1"), gapStatVal);
-    statGrid.append(makeStat("SEU PB", pbText), gapBox, makeStat("CORRIDAS", String(records.racesCompleted)));
+    addKv("BEST", pbVal);
+    addKv("GAP", gapVal);
+    addKv("RACES", makeEl("span", "", String(records.racesCompleted).padStart(2, "0")));
 
-    const ctaStack = makeEl("div", "rk-cta-stack");
-    const playTtBtn = makeEl("button", "rk-cta-btn", `CORRER TIME TRIAL · ${activeTrackDef.name.toUpperCase()}`);
-    playTtBtn.type = "button";
-    playTtBtn.dataset.rankAction = "timetrial";
-    const copyBoardBtn = makeEl("button", "rk-cta-btn secondary", "COPIAR LINK DO JOGO");
-    copyBoardBtn.type = "button";
-    copyBoardBtn.dataset.rankAction = "copy-game";
-    ctaStack.append(playTtBtn, copyBoardBtn);
+    const launchBtn = makeEl("button", "rk-launch");
+    launchBtn.type = "button";
+    launchBtn.dataset.rankAction = "timetrial";
+    const lCap = makeEl("span", "rk-launch-cap");
+    lCap.append(makeEl("span", "rk-launch-dot"));
+    launchBtn.append(makeEl("span", "rk-launch-label", "TIME TRIAL"), lCap);
 
-    const note = makeEl(
-      "div",
-      "rk-note",
-      "Todo tempo enviado é re-simulado no servidor. Ao concluir sua volta, você ganha um link de desafio com seu Ghost para mandar aos amigos.",
+    const copyBtn = makeEl("button", "rk-link-btn", "COPIAR LINK");
+    copyBtn.type = "button";
+    copyBtn.dataset.rankAction = "copy-game";
+
+    specBody.append(
+      makeEl("div", "rk-spec-title", activeTrackDef.name.toUpperCase()),
+      makeEl("div", "rk-spec-meta", `${(trackObj.length / 1000).toFixed(2)} KM / 3 SEC / 1 LAP`),
+      kv,
+      launchBtn,
+      copyBtn,
     );
+    spec.append(mapWrap, specBody);
 
-    sideBody.append(mapBox, sideHead, statGrid, ctaStack, note);
-    sideCard.append(sideBody);
-    layout.append(board, sideCard);
-    subBodyEl.replaceChildren(toolbar, layout);
+    grid.append(sheet, spec);
+    subBodyEl.replaceChildren(bar, grid);
     drawRankingMap(mapCanvas, trackObj);
 
     let entries = [];
@@ -362,167 +422,12 @@ export function createStartMenu({
       if (seq !== rankFetchSeq) return;
     }
 
-    // Update weekly chip label & source pill
-    const weeklyChip = toolbar.querySelector('[data-rank-scope="weekly"]');
-    if (weeklyChip && weekLabel) weeklyChip.textContent = `SEMANA ${weekLabel}`;
-    sourcePill.className = `rk-source-pill${isRemote ? "" : " local"}`;
-    sourceText.textContent = isRemote ? "ONLINE · VERIFICADO" : "LOCAL · OFFLINE";
-
-    board.replaceChildren();
-
-    if (entries.length === 0) {
-      const empty = makeEl("div", "rk-empty-card");
-      empty.append(
-        makeEl("div", "rk-empty-title", "PISTA LIVRE — SEJA O P1"),
-        makeEl(
-          "div",
-          "rk-empty-sub",
-          `Ainda não há voltas verificadas em ${activeTrackDef.name}. Marque o primeiro tempo e desafie seus amigos com seu Ghost!`,
-        ),
-      );
-      const cta = makeEl("button", "rk-cta-btn", "MARCAR PRIMEIRO TEMPO");
-      cta.type = "button";
-      cta.style.maxWidth = "280px";
-      cta.dataset.rankAction = "timetrial";
-      empty.append(cta);
-      board.append(empty);
-      return;
+    modeTag.textContent = isRemote ? (rankingScope === "weekly" && weekLabel ? weekLabel : "GLOBAL") : "LOCAL";
+    if (entries.length > 0 && pbSeconds !== null && Number.isFinite(entries[0].time)) {
+      const dMs = Math.round(pbSeconds * 1000) - entries[0].time;
+      gapVal.textContent = dMs <= 0 ? "0.000" : `+${(dMs / 1000).toFixed(3)}`;
     }
-
-    const leader = entries[0];
-    const leaderTeam = TEAMS.find((t) => t.id === leader.teamId) ?? TEAMS[0];
-    const leaderColor = hexToCss(leaderTeam.primary);
-
-    if (pbSeconds !== null && Number.isFinite(leader.time)) {
-      const deltaMs = Math.round(pbSeconds * 1000) - leader.time;
-      if (deltaMs <= 0) gapStatVal.textContent = "LÍDER";
-      else gapStatVal.textContent = `+${(deltaMs / 1000).toFixed(2)}s`;
-    }
-
-    // P1 Leader spotlight card
-    const leaderCard = makeEl("div", "rk-leader-card");
-    const stripe = makeEl("div", "rk-leader-stripe");
-    stripe.style.background = leaderColor;
-    leaderCard.style.borderColor = "var(--rrt4-gold)";
-    const leaderPos = makeEl("div", "rk-leader-pos", "P1");
-    const leaderInfo = makeEl("div", "rk-leader-info");
-    leaderInfo.append(
-      makeEl(
-        "div",
-        "rk-leader-kicker",
-        rankingScope === "weekly" && weekLabel
-          ? `RECORDE DA SEMANA · ${weekLabel}`
-          : "RECORDE DA PISTA",
-      ),
-      makeEl("div", "rk-leader-name", sanitizePilot(leader.name)),
-    );
-    const metaRow = makeEl("div", "rk-leader-meta");
-    metaRow.append(makeEl("span", "", `#${leaderTeam.number} ${leaderTeam.name.toUpperCase()}`));
-    for (const [lbl, ms] of [
-      ["S1", leader.s1Ms],
-      ["S2", leader.s2Ms],
-      ["S3", leader.s3Ms],
-    ]) {
-      const sTxt = formatSectorShort(ms);
-      if (sTxt) metaRow.append(makeEl("span", "rk-sector-pill", `${lbl} ${sTxt}`));
-    }
-    if (leader.date) metaRow.append(makeEl("span", "", leader.date));
-    leaderInfo.append(metaRow);
-
-    const leaderRight = makeEl("div", "rk-leader-right");
-    leaderRight.append(makeEl("div", "rk-leader-time", formatTime(leader.time)));
-    if (isRemote && leader.id) {
-      const pair = makeEl("div", "rk-btn-pair");
-      if (onChallengeGhost) {
-        const gBtn = makeEl("button", "rk-mini-btn", "CORRER vs GHOST");
-        gBtn.type = "button";
-        gBtn.dataset.ghostId = String(leader.id);
-        pair.append(gBtn);
-      }
-      const cBtn = makeEl("button", "rk-mini-btn secondary", "COPIAR DESAFIO");
-      cBtn.type = "button";
-      cBtn.dataset.copyChallenge = String(leader.id);
-      cBtn.dataset.copyTrack = activeTrackDef.id;
-      pair.append(cBtn);
-      leaderRight.append(pair);
-    }
-    leaderCard.append(stripe, leaderPos, leaderInfo, leaderRight);
-    board.append(leaderCard);
-
-    // Table header + rows P2..P20 (plus inviting open slots up to P5)
-    const tableHead = makeEl("div", "rk-table-head");
-    tableHead.append(
-      makeEl("span", "", "POS"),
-      makeEl("span", "", "PILOTO / EQUIPE"),
-      makeEl("span", "", "TEMPO"),
-      makeEl("span", "rk-head-gap", "GAP"),
-      makeEl("span", "", ""),
-    );
-    tableHead.children[2].style.textAlign = "right";
-    tableHead.children[3].style.textAlign = "right";
-    board.append(tableHead);
-
-    const rowsEl = makeEl("div", "rk-rows");
-    const rest = entries.slice(1, 20);
-    for (const [i, e] of rest.entries()) {
-      const rank = i + 2;
-      const team = TEAMS.find((t) => t.id === e.teamId) ?? TEAMS[0];
-      const row = makeEl("div", `rk-row${rank <= 3 ? " is-podium" : ""}`);
-      row.style.borderLeftColor = hexToCss(team.primary);
-
-      const pilot = makeEl("div", "rk-pilot");
-      pilot.append(makeEl("div", "rk-pilot-name", sanitizePilot(e.name)));
-      const subParts = [`#${team.number} ${team.name.toUpperCase()}`];
-      const s1 = formatSectorShort(e.s1Ms);
-      const s2 = formatSectorShort(e.s2Ms);
-      const s3 = formatSectorShort(e.s3Ms);
-      if (s1 && s2 && s3) subParts.push(`${s1} · ${s2} · ${s3}`);
-      pilot.append(makeEl("div", "rk-pilot-sub", subParts.join("  ·  ")));
-
-      const gapMs = Math.max(0, e.time - leader.time);
-      const actionCell = makeEl("div", "rk-action-cell");
-      if (isRemote && e.id && onChallengeGhost) {
-        const gBtn = makeEl("button", "rk-mini-btn secondary", "GHOST");
-        gBtn.type = "button";
-        gBtn.dataset.ghostId = String(e.id);
-        actionCell.append(gBtn);
-      }
-
-      row.append(
-        makeEl("span", "rk-pos", String(rank).padStart(2, "0")),
-        pilot,
-        makeEl("span", "rk-time", formatTime(e.time)),
-        makeEl("span", "rk-gap", `+${(gapMs / 1000).toFixed(3)}`),
-        actionCell,
-      );
-      rowsEl.append(row);
-    }
-
-    // Show open grid slots up to P5 so early small boards still look alive & inviting
-    const filledCount = entries.length;
-    for (let slot = filledCount + 1; slot <= 5; slot++) {
-      const row = makeEl("div", "rk-row is-slot");
-      const pilot = makeEl("div", "rk-pilot");
-      pilot.append(
-        makeEl("div", "rk-pilot-name", "VAGA ABERTA"),
-        makeEl("div", "rk-pilot-sub", "Entre no Top 5 com uma volta limpa"),
-      );
-      const actionCell = makeEl("div", "rk-action-cell");
-      const goBtn = makeEl("button", "rk-mini-btn secondary", "CORRER");
-      goBtn.type = "button";
-      goBtn.dataset.rankAction = "timetrial";
-      actionCell.append(goBtn);
-      row.append(
-        makeEl("span", "rk-pos", String(slot).padStart(2, "0")),
-        pilot,
-        makeEl("span", "rk-time", "--:--.---"),
-        makeEl("span", "rk-gap", "--"),
-        actionCell,
-      );
-      rowsEl.append(row);
-    }
-
-    board.append(rowsEl);
+    renderSheetRows(entries, isRemote);
   }
 
   function renderSettingsSubpanel() {
