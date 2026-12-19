@@ -12,12 +12,13 @@ import {
 const PROBE_TIMEOUT = 2000;
 const GRAVITY_MS2 = 9.81;
 const CALIBRATION_SAMPLE_COUNT = 5;
+const CALIBRATION_SETTLE_MS = 180;
 const BASELINE_MAX_ABS_DEG = 48;
 
 export const TILT_PRESETS = {
-  low: { deadzoneDeg: 2.2, maxTiltDeg: 18.0, curveExp: 1.2 },
-  medium: { deadzoneDeg: STEER_DEADZONE_DEG, maxTiltDeg: STEER_MAX_TILT_DEG, curveExp: 1.08 },
-  high: { deadzoneDeg: 1.2, maxTiltDeg: 10.5, curveExp: 1.0 },
+  low: { deadzoneDeg: 3.0, maxTiltDeg: 18.0, curveExp: 1.35 },
+  medium: { deadzoneDeg: STEER_DEADZONE_DEG, maxTiltDeg: STEER_MAX_TILT_DEG, curveExp: 1.22 },
+  high: { deadzoneDeg: 1.8, maxTiltDeg: 10.5, curveExp: 1.1 },
 };
 
 function wrapDegrees(deg) {
@@ -89,6 +90,7 @@ class DeviceSteering {
     this.lastRaw = null;
     this.baselineRaw = null;
     this.pendingRecenter = false;
+    this.recenterSettleUntil = 0;
     this.recenterSum = 0;
     this.recenterCount = 0;
     this.smoothValue = 0;
@@ -141,8 +143,10 @@ class DeviceSteering {
    * Schedules a fresh neutral-angle capture averaged over the next few sensor frames.
    * Ideal right when starting a race or right after granting iOS sensor permission.
    */
-  prepareRaceStart() {
+  prepareRaceStart({ skipSettle = false } = {}) {
     this.pendingRecenter = true;
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    this.recenterSettleUntil = skipSettle ? 0 : now + CALIBRATION_SETTLE_MS;
     this.recenterSum = 0;
     this.recenterCount = 0;
     this.smoothValue = 0;
@@ -165,6 +169,7 @@ class DeviceSteering {
     }
     this.baselineRaw = this.lastRaw;
     this.pendingRecenter = false;
+    this.recenterSettleUntil = 0;
     this.recenterSum = 0;
     this.recenterCount = 0;
     this.smoothValue = 0;
@@ -276,6 +281,11 @@ class DeviceSteering {
     }
 
     if (this.pendingRecenter || this.baselineRaw === null) {
+      if (this.recenterSettleUntil > 0) {
+        const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+        if (now < this.recenterSettleUntil) return;
+        this.recenterSettleUntil = 0;
+      }
       const clamped = Math.max(-BASELINE_MAX_ABS_DEG, Math.min(BASELINE_MAX_ABS_DEG, rawDeg));
       this.recenterSum += clamped;
       this.recenterCount += 1;

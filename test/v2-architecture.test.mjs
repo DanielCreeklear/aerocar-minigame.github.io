@@ -299,8 +299,8 @@ test("DeviceSteering curve, wraparound, gravity pitch-invariance and auto-recent
   assert.equal(normalizeTilt(0, TILT_PRESETS.medium), 0);
   assert.equal(normalizeTilt(1.2, TILT_PRESETS.medium), 0);
   assert.ok(
-    normalizeTilt(8, TILT_PRESETS.medium) > 0.48,
-    "medium curve must stay responsive mid-turn",
+    normalizeTilt(8, TILT_PRESETS.medium) > 0.35,
+    "medium curve must stay responsive mid-turn while damping thumb tremor",
   );
   assert.equal(normalizeTilt(14, TILT_PRESETS.medium), 1);
   assert.ok(
@@ -340,7 +340,7 @@ test("DeviceSteering curve, wraparound, gravity pitch-invariance and auto-recent
     fire({ alpha: null, beta: null, gamma: null });
     assert.equal(ds.active, false);
 
-    ds.prepareRaceStart();
+    ds.prepareRaceStart({ skipSettle: true });
     for (let i = 0; i < 5; i++) {
       fire({ beta: 10, gamma: 12 });
     }
@@ -362,4 +362,85 @@ test("DeviceSteering curve, wraparound, gravity pitch-invariance and auto-recent
   } finally {
     globalThis.window = prevWin;
   }
+});
+
+test("arcade touch pad supports slide-thumb steering and independent brake/ERS buttons", () => {
+  const makeBtn = (width = 160, height = 70) => {
+    const listeners = new Map();
+    const classes = new Set();
+    return {
+      classList: {
+        toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+        has: (name) => classes.has(name),
+      },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type) => listeners.delete(type),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+      setPointerCapture: () => {},
+      dispatch: (type, ev) => listeners.get(type)?.(ev),
+    };
+  };
+  const canvas = createPointerCanvas(400, 800);
+  const steerPad = makeBtn(160, 70);
+  const steerLeftBtn = makeBtn(76, 70);
+  const steerRightBtn = makeBtn(76, 70);
+  const pedalPad = makeBtn(164, 72);
+  const brakeBtn = makeBtn(72, 64);
+  const boostBtn = makeBtn(84, 72);
+  const input = createInputController({
+    canvas,
+    isRaceActive: () => true,
+    initialSteeringMode: "touch",
+  });
+  input.attachTouchControls({
+    steerPad,
+    steerLeftBtn,
+    steerRightBtn,
+    pedalPad,
+    brakeBtn,
+    boostBtn,
+  });
+
+  const mkEv = (pointerId, clientX) => ({
+    pointerId,
+    clientX,
+    clientY: 40,
+    pointerType: "touch",
+    preventDefault() {},
+    stopPropagation() {},
+  });
+
+  // Press left half of steer pad -> -1, slide thumb to right half -> +1 seamlessly
+  steerPad.dispatch("pointerdown", mkEv(1, 30));
+  assert.equal(input.read().steering, -1);
+  assert.equal(steerLeftBtn.classList.has("active"), true);
+  assert.equal(steerRightBtn.classList.has("active"), false);
+
+  steerPad.dispatch("pointermove", mkEv(1, 130));
+  assert.equal(input.read().steering, 1);
+  assert.equal(steerLeftBtn.classList.has("active"), false);
+  assert.equal(steerRightBtn.classList.has("active"), true);
+
+  // Trail-brake while steering right, then slide right thumb straight into ERS on corner exit!
+  pedalPad.dispatch("pointerdown", mkEv(2, 30));
+  assert.equal(input.read().steering, 1);
+  assert.equal(input.read().brake, 1);
+  assert.equal(input.read().boost, false);
+  assert.equal(brakeBtn.classList.has("active"), true);
+
+  pedalPad.dispatch("pointermove", mkEv(2, 130));
+  assert.equal(input.read().steering, 1);
+  assert.equal(input.read().brake, 0);
+  assert.equal(input.read().boost, true);
+  assert.equal(brakeBtn.classList.has("active"), false);
+  assert.equal(boostBtn.classList.has("active"), true);
+
+  // Release both rockers
+  steerPad.dispatch("pointerup", mkEv(1, 130));
+  pedalPad.dispatch("pointerup", mkEv(2, 130));
+  assert.equal(input.read().steering, 0);
+  assert.equal(input.read().brake, 0);
+  assert.equal(input.read().boost, false);
+
+  input.destroy();
 });

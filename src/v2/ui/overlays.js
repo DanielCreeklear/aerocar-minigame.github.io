@@ -48,6 +48,12 @@ export function createRaceOverlays({
   function getTouchElements() {
     return {
       aeroBtn: document.getElementById("btn-aero"),
+      steerPad: document.getElementById("touch-steer-pad"),
+      steerLeftBtn: document.getElementById("btn-steer-left"),
+      steerRightBtn: document.getElementById("btn-steer-right"),
+      pedalPad: document.getElementById("touch-pedal-pad"),
+      brakeBtn: document.getElementById("btn-touch-brake"),
+      boostBtn: document.getElementById("btn-touch-ers"),
     };
   }
 

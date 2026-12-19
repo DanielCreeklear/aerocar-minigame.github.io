@@ -1355,6 +1355,10 @@ body {
   touch-action: none;
 }
 
+.touch-pedal-pad .touch-pad-btn {
+  pointer-events: none;
+}
+
 .touch-pad-btn {
   display: inline-flex;
   align-items: center;
@@ -1425,6 +1429,12 @@ body {
   .touch-zone-rails {
     display: flex;
   }
+  .touch-btn {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
+    z-index: 10;
+  }
   body[data-steering-mode="tilt"] .tilt-gauge {
     display: flex;
   }
@@ -1434,8 +1444,16 @@ body {
   body[data-steering-mode="touch"] .touch-zone-rails {
     display: none;
   }
+  body[data-steering-mode="touch"] .touch-btn {
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+  }
   body[data-steering-mode="touch"] .hud-bottom {
     bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+    right: auto;
+    left: max(12px, env(safe-area-inset-left));
+  }
+  body[data-steering-mode="touch"] .speed-readout {
+    justify-content: flex-start;
   }
   .aero-panel {
     display: none;
@@ -1450,6 +1468,10 @@ body {
     transform: translateX(-50%);
     gap: 14px;
     align-items: center;
+  }
+  body[data-steering-mode="touch"] .touch-btn {
+    bottom: max(86px, calc(env(safe-area-inset-bottom) + 80px));
+    right: max(12px, env(safe-area-inset-right));
   }
   .touch-pad-btn.steer {
     width: 68px;
@@ -1467,6 +1489,10 @@ body {
 
 body[data-touch-controls="on"] .touch-btn {
   display: flex;
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
+  z-index: 10;
 }
 
 body[data-touch-controls="on"][data-steering-mode="tilt"] .touch-zone-rails,
@@ -1483,8 +1509,18 @@ body[data-touch-controls="on"][data-steering-mode="touch"] .tilt-gauge {
   display: none;
 }
 
+body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+}
+
 body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
   bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+  right: auto;
+  left: max(12px, env(safe-area-inset-left));
+}
+
+body[data-touch-controls="on"][data-steering-mode="touch"] .speed-readout {
+  justify-content: flex-start;
 }
 
 body[data-touch-controls="on"] .aero-panel {

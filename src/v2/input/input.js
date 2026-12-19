@@ -26,6 +26,21 @@ export function createInputController({
   let screenBrake = false;
   let screenBoost = false;
   let screenSteer = null;
+  let padSteer = null;
+  let padBrake = false;
+  let padBoost = false;
+  const steerPadPointers = new Map();
+  const pedalPadPointers = new Map();
+  const brakeBtnPointers = new Set();
+  const boostBtnPointers = new Set();
+
+  function pulseHaptic(ms = 8) {
+    try {
+      globalThis.navigator?.vibrate?.(ms);
+    } catch {
+      // ignore unsupported vibration API
+    }
+  }
 
   function syncSteeringMode() {
     const body = globalThis.document?.body;
@@ -59,10 +74,17 @@ export function createInputController({
   function releaseAllInputs() {
     keys.clear();
     screenPointers.clear();
+    steerPadPointers.clear();
+    pedalPadPointers.clear();
+    brakeBtnPointers.clear();
+    boostBtnPointers.clear();
     touchState.deviceSteer = 0;
     screenBrake = false;
     screenBoost = false;
     screenSteer = null;
+    padSteer = null;
+    padBrake = false;
+    padBoost = false;
     deviceSteering.reset();
   }
 
@@ -121,10 +143,16 @@ export function createInputController({
       event.preventDefault();
       onUserGesture?.();
       const x = getLocalX(event.clientX);
-      const leftRatio = rect.height > rect.width ? 0.35 : 0.25;
-      const rightRatio = 1 - leftRatio;
-      const zone =
-        x <= rect.width * leftRatio ? "brake" : x >= rect.width * rightRatio ? "boost" : "steer";
+      let zone;
+      if (steeringMode === "tilt" && deviceSteering.active) {
+        // In tilt mode, give players foolproof 50/50 brake/ERS halves with zero steering-kill trap.
+        zone = x < rect.width * 0.5 ? "brake" : "boost";
+      } else {
+        const leftRatio = rect.height > rect.width ? 0.35 : 0.25;
+        const rightRatio = 1 - leftRatio;
+        zone =
+          x <= rect.width * leftRatio ? "brake" : x >= rect.width * rightRatio ? "boost" : "steer";
+      }
       screenPointers.set(event.pointerId, { zone, startX: x, x });
       try {
         canvas.setPointerCapture(event.pointerId);
@@ -202,16 +230,186 @@ export function createInputController({
     globalThis.document?.removeEventListener("visibilitychange", onVisibilityChange);
   });
 
-  function attachTouchControls({ aeroBtn }) {
+  function attachTouchControls({
+    aeroBtn,
+    steerPad,
+    steerLeftBtn,
+    steerRightBtn,
+    pedalPad,
+    brakeBtn,
+    boostBtn,
+  } = {}) {
     bindScreenTouchControls();
     if (aeroBtn) {
       const onAero = (ev) => {
         ev.preventDefault();
+        ev.stopPropagation();
         onUserGesture?.();
+        pulseHaptic(10);
         toggleAero();
       };
       aeroBtn.addEventListener("pointerdown", onAero);
       cleanupFns.push(() => aeroBtn.removeEventListener("pointerdown", onAero));
+    }
+
+    if (steerPad) {
+      const syncPadUi = () => {
+        let dir = 0;
+        for (const val of steerPadPointers.values()) dir = val;
+        padSteer = steerPadPointers.size > 0 ? dir : null;
+        steerLeftBtn?.classList.toggle("active", dir < 0);
+        steerRightBtn?.classList.toggle("active", dir > 0);
+      };
+      const resolveDir = (clientX) => {
+        const rect = steerPad.getBoundingClientRect();
+        if (rect.width <= 0) return 0;
+        const rel = (clientX - rect.left) / rect.width;
+        return rel < 0.5 ? -1 : 1;
+      };
+      const onPadDown = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onUserGesture?.();
+        const dir = resolveDir(ev.clientX);
+        steerPadPointers.set(ev.pointerId, dir);
+        pulseHaptic(6);
+        try {
+          steerPad.setPointerCapture(ev.pointerId);
+        } catch {
+          // ignore
+        }
+        syncPadUi();
+      };
+      const onPadMove = (ev) => {
+        if (!steerPadPointers.has(ev.pointerId)) return;
+        ev.preventDefault();
+        const nextDir = resolveDir(ev.clientX);
+        if (steerPadPointers.get(ev.pointerId) !== nextDir) {
+          steerPadPointers.set(ev.pointerId, nextDir);
+          pulseHaptic(5);
+          syncPadUi();
+        }
+      };
+      const onPadEnd = (ev) => {
+        if (!steerPadPointers.delete(ev.pointerId)) return;
+        ev.preventDefault?.();
+        syncPadUi();
+      };
+      steerPad.addEventListener("pointerdown", onPadDown, { passive: false });
+      steerPad.addEventListener("pointermove", onPadMove, { passive: false });
+      steerPad.addEventListener("pointerup", onPadEnd, { passive: false });
+      steerPad.addEventListener("pointercancel", onPadEnd);
+      steerPad.addEventListener("lostpointercapture", onPadEnd);
+      cleanupFns.push(
+        () => steerPad.removeEventListener("pointerdown", onPadDown),
+        () => steerPad.removeEventListener("pointermove", onPadMove),
+        () => steerPad.removeEventListener("pointerup", onPadEnd),
+        () => steerPad.removeEventListener("pointercancel", onPadEnd),
+        () => steerPad.removeEventListener("lostpointercapture", onPadEnd),
+      );
+    }
+
+    const bindHoldBtn = (btn, pointerSet, onUpdate) => {
+      if (!btn) return;
+      const sync = () => {
+        const active = pointerSet.size > 0;
+        btn.classList.toggle("active", active);
+        onUpdate(active);
+      };
+      const onDown = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onUserGesture?.();
+        pointerSet.add(ev.pointerId);
+        pulseHaptic(8);
+        try {
+          btn.setPointerCapture(ev.pointerId);
+        } catch {
+          // ignore
+        }
+        sync();
+      };
+      const onEnd = (ev) => {
+        if (!pointerSet.delete(ev.pointerId)) return;
+        ev.preventDefault?.();
+        sync();
+      };
+      btn.addEventListener("pointerdown", onDown, { passive: false });
+      btn.addEventListener("pointerup", onEnd, { passive: false });
+      btn.addEventListener("pointercancel", onEnd);
+      btn.addEventListener("lostpointercapture", onEnd);
+      cleanupFns.push(
+        () => btn.removeEventListener("pointerdown", onDown),
+        () => btn.removeEventListener("pointerup", onEnd),
+        () => btn.removeEventListener("pointercancel", onEnd),
+        () => btn.removeEventListener("lostpointercapture", onEnd),
+      );
+    };
+
+    if (pedalPad) {
+      const syncPedalUi = () => {
+        let mode = null;
+        for (const val of pedalPadPointers.values()) mode = val;
+        padBrake = mode === "brake";
+        padBoost = mode === "boost";
+        brakeBtn?.classList.toggle("active", padBrake);
+        boostBtn?.classList.toggle("active", padBoost);
+      };
+      const resolvePedal = (clientX) => {
+        const rect = pedalPad.getBoundingClientRect();
+        if (rect.width <= 0) return "boost";
+        const rel = (clientX - rect.left) / rect.width;
+        // Slightly favor ERS on the right side (matches wider ERS button visual width).
+        return rel < 0.45 ? "brake" : "boost";
+      };
+      const onPedalDown = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onUserGesture?.();
+        const mode = resolvePedal(ev.clientX);
+        pedalPadPointers.set(ev.pointerId, mode);
+        pulseHaptic(8);
+        try {
+          pedalPad.setPointerCapture(ev.pointerId);
+        } catch {
+          // ignore
+        }
+        syncPedalUi();
+      };
+      const onPedalMove = (ev) => {
+        if (!pedalPadPointers.has(ev.pointerId)) return;
+        ev.preventDefault();
+        const nextMode = resolvePedal(ev.clientX);
+        if (pedalPadPointers.get(ev.pointerId) !== nextMode) {
+          pedalPadPointers.set(ev.pointerId, nextMode);
+          pulseHaptic(6);
+          syncPedalUi();
+        }
+      };
+      const onPedalEnd = (ev) => {
+        if (!pedalPadPointers.delete(ev.pointerId)) return;
+        ev.preventDefault?.();
+        syncPedalUi();
+      };
+      pedalPad.addEventListener("pointerdown", onPedalDown, { passive: false });
+      pedalPad.addEventListener("pointermove", onPedalMove, { passive: false });
+      pedalPad.addEventListener("pointerup", onPedalEnd, { passive: false });
+      pedalPad.addEventListener("pointercancel", onPedalEnd);
+      pedalPad.addEventListener("lostpointercapture", onPedalEnd);
+      cleanupFns.push(
+        () => pedalPad.removeEventListener("pointerdown", onPedalDown),
+        () => pedalPad.removeEventListener("pointermove", onPedalMove),
+        () => pedalPad.removeEventListener("pointerup", onPedalEnd),
+        () => pedalPad.removeEventListener("pointercancel", onPedalEnd),
+        () => pedalPad.removeEventListener("lostpointercapture", onPedalEnd),
+      );
+    } else {
+      bindHoldBtn(brakeBtn, brakeBtnPointers, (v) => {
+        padBrake = v;
+      });
+      bindHoldBtn(boostBtn, boostBtnPointers, (v) => {
+        padBoost = v;
+      });
     }
     syncSteeringMode();
   }
@@ -243,18 +441,21 @@ export function createInputController({
     const steering =
       digitalSteering !== 0
         ? digitalSteering
-        : screenSteer !== null
-          ? screenSteer
-          : steeringMode === "tilt" && deviceSteering.active
-            ? touchState.deviceSteer
-            : 0;
-    const brake = keys.has("ArrowDown") || keys.has("KeyS") || screenBrake ? 1 : 0;
+        : padSteer !== null
+          ? padSteer
+          : screenSteer !== null
+            ? screenSteer
+            : steeringMode === "tilt" && deviceSteering.active
+              ? touchState.deviceSteer
+              : 0;
+    const brake = keys.has("ArrowDown") || keys.has("KeyS") || screenBrake || padBrake ? 1 : 0;
     // F1 2026 rule + mobile ergonomics: braking automatically closes active aero to Mode Z (High Downforce).
     if (brake > 0 && aeroMode === "X") {
       aeroMode = "Z";
     }
     // Preserve original 2D control binding: Space or ArrowUp/W triggers ERS Boost while keeping auto-throttle
-    const boost = keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW") || screenBoost;
+    const boost =
+      keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW") || screenBoost || padBoost;
 
     return {
       steering,
@@ -283,7 +484,7 @@ export function createInputController({
     setTiltSensitivity,
     setTouchControlsEnabled,
     requestGyroPermission: () => deviceSteering.requestPermission(),
-    prepareGyroForRace: () => deviceSteering.prepareRaceStart(),
+    prepareGyroForRace: (opts) => deviceSteering.prepareRaceStart(opts),
     calibrateGyro: () => deviceSteering.calibrate(),
     getTiltStatus: () => ({
       active: deviceSteering.active,
