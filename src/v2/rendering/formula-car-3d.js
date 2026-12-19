@@ -1000,7 +1000,7 @@ export function createFormulaCarMesh(
   };
 }
 
-export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
+export function updateFormulaCarVisual(rig, carState, sample, elapsedTime, isCountdown = false) {
   if (sample) {
     _trackNormal.set(sample.normal.x, sample.normal.y, sample.normal.z).normalize();
     const surfaceLift =
@@ -1035,7 +1035,10 @@ export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
     (carState.speed / 90) * (carState.aeroMode === "Z" ? 0.016 : 0.008),
   );
 
-  rig.sprungGroup.position.y = kerbBump + downforceSquat;
+  const revVib = isCountdown
+    ? Math.sin(elapsedTime * 68) * 0.0024 + Math.cos(elapsedTime * 112) * 0.0011
+    : 0;
+  rig.sprungGroup.position.y = kerbBump + downforceSquat + revVib;
   rig.sprungGroup.rotation.x = Math.max(
     -0.032,
     Math.min(0.032, carState.pitch * 0.65 + (carState.hitPitchImpulse || 0)),
@@ -1074,19 +1077,29 @@ export function updateFormulaCarVisual(rig, carState, sample, elapsedTime) {
   rig.accentMat.emissiveIntensity =
     carState.apexXFlashTimer > 0.7 ? 2.2 : carState.isBoosting ? 0.55 : 0;
   rig.brakeDiscMat.emissiveIntensity = (carState.brakeHeat || 0) * 3.8;
+  const revPulse = isCountdown ? 0.28 + Math.max(0, Math.sin(elapsedTime * 18)) * 0.36 : 0;
   const boostFlame = carState.isBoosting ? 0.72 + Math.sin(elapsedTime * 48) * 0.24 : 0;
   const popFlame = carState.downshiftPopTimer > 0 ? 0.95 : 0;
-  const flamePower = Math.max(boostFlame, popFlame);
+  const flamePower = Math.max(boostFlame, popFlame, revPulse);
   rig.exhaustMat.opacity = flamePower;
-  rig.exhaustCoreMat.opacity = boostFlame * 0.95;
-  const flameStretch = popFlame > boostFlame ? 0.75 : 0.75 + Math.sin(elapsedTime * 62) * 0.22;
+  rig.exhaustCoreMat.opacity = Math.max(boostFlame * 0.95, revPulse * 0.55);
+  const flameStretch = isCountdown
+    ? 0.38 + Math.max(0, Math.sin(elapsedTime * 22)) * 0.22
+    : popFlame > boostFlame
+      ? 0.75
+      : 0.75 + Math.sin(elapsedTime * 62) * 0.22;
   rig.exhaustGlow.scale.set(
-    carState.isBoosting ? 1.15 : 0.85,
+    carState.isBoosting ? 1.15 : isCountdown ? 0.78 : 0.85,
     flameStretch,
-    carState.isBoosting ? 1.15 : 0.85,
+    carState.isBoosting ? 1.15 : isCountdown ? 0.78 : 0.85,
   );
 
-  if (carState.isHarvesting) {
+  if (isCountdown) {
+    const revBlink = Math.floor(elapsedTime * 6) % 2 === 0;
+    rig.rearLightMat.emissive.setHex(0xff9d00);
+    rig.rearLightMat.emissiveIntensity = revBlink ? 1.6 : 0.75;
+    rig.lightHaloMat.opacity = revBlink ? 0.38 : 0.16;
+  } else if (carState.isHarvesting) {
     const blink = Math.floor(elapsedTime * 8) % 2 === 0;
     rig.rearLightMat.emissive.setHex(blink ? 0x00e5ff : 0xff1e1e);
     rig.rearLightMat.emissiveIntensity = blink ? 2.1 : 1.4;

@@ -137,18 +137,32 @@ function createGravelTexture() {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#5c6574";
+  ctx.fillStyle = "#485263";
   ctx.fillRect(0, 0, 256, 256);
 
-  // Smooth brushed concrete runoff apron contrasting clearly against dark slate asphalt
+  // Paul Ricard / RRT4-inspired painted runoff safety bands contrasting cleanly with tarmac
+  ctx.fillStyle = "rgba(42, 74, 118, 0.34)";
+  for (let y = -128; y < 384; y += 64) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(256, y + 64);
+    ctx.lineTo(256, y + 88);
+    ctx.lineTo(0, y + 24);
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.fillStyle = "rgba(235, 224, 196, 0.14)";
+  ctx.fillRect(0, 0, 6, 256);
+  ctx.fillRect(250, 0, 6, 256);
+
   let seed = 8821;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
   for (let i = 0; i < 2400; i++) {
-    const shade = 86 + Math.floor(rand() * 12);
-    ctx.fillStyle = `rgba(${shade}, ${shade + 6}, ${shade + 14}, 0.24)`;
+    const shade = 74 + Math.floor(rand() * 14);
+    ctx.fillStyle = `rgba(${shade}, ${shade + 6}, ${shade + 14}, 0.2)`;
     ctx.fillRect(rand() * 256, rand() * 256, 1, 2);
   }
 

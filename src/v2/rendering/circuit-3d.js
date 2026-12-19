@@ -231,7 +231,163 @@ function addStartGantryAndGrandstand(group, track) {
   tower.add(shaft, pod, podCap);
   group.add(tower);
 
+  // Trackside LED Jumbotron billboard past the grandstand (strictly outside barrier wall)
+  const jbS = sampleTrackAtS(track, 195);
+  const jbYaw = Math.atan2(jbS.tangent.x, -jbS.tangent.z);
+  const jbOff = -(jbS.width * 0.5 + 1.4 + jbS.runoffLeft + 10.2);
+  const jumbotron = new THREE.Group();
+  jumbotron.position.set(
+    jbS.position.x + jbS.right.x * jbOff,
+    jbS.position.y,
+    jbS.position.z + jbS.right.z * jbOff,
+  );
+  jumbotron.rotation.y = -jbYaw + 0.36;
+
+  const jbLegL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.2, 0.65), darkMat);
+  jbLegL.position.set(-5.2, 4.1, 0);
+  const jbLegR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.2, 0.65), darkMat);
+  jbLegR.position.set(5.2, 4.1, 0);
+  const jbFrame = new THREE.Mesh(new THREE.BoxGeometry(15.2, 6.6, 0.85), darkMat);
+  jbFrame.position.set(0, 10.6, 0);
+  const jbTrim = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.45, 0.95), goldMat);
+  jbTrim.position.set(0, 14.05, 0);
+  const jbTex = createJumbotronTexture(track.name || "AURORA");
+  const jbScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(14.2, 5.7),
+    new THREE.MeshBasicMaterial({ map: jbTex }),
+  );
+  jbScreen.position.set(0, 10.6, 0.45);
+  const jbScreenBack = new THREE.Mesh(
+    new THREE.PlaneGeometry(14.2, 5.7),
+    new THREE.MeshBasicMaterial({ map: jbTex }),
+  );
+  jbScreenBack.rotation.y = Math.PI;
+  jbScreenBack.position.set(0, 10.6, -0.45);
+  jumbotron.add(jbLegL, jbLegR, jbFrame, jbTrim, jbScreen, jbScreenBack);
+  group.add(jumbotron);
+
   return startLights;
+}
+
+function createJumbotronTexture(trackName) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 512;
+  canvas.height = 208;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#12151f";
+  ctx.fillRect(0, 0, 512, 208);
+
+  // Subtle LED pixel scanlines
+  ctx.fillStyle = "rgba(255,255,255,0.03)";
+  for (let y = 0; y < 208; y += 6) ctx.fillRect(0, y, 512, 2);
+
+  // Header band
+  ctx.fillStyle = "#ffb900";
+  ctx.fillRect(0, 0, 512, 42);
+  ctx.fillStyle = "#12151f";
+  ctx.font = "italic 900 26px sans-serif";
+  ctx.fillText("SECTOR 26  //  LIVE", 18, 30);
+  ctx.textAlign = "right";
+  ctx.font = "700 20px sans-serif";
+  ctx.fillText(trackName.toUpperCase(), 494, 29);
+
+  // Crisp mock leaderboard rows matching our 6 real teams
+  const rows = [
+    ["01", "APEX", "#e52222", "LIVE"],
+    ["02", "STRADA", "#c9d2e3", "+0.18"],
+    ["03", "VECTOR", "#2f6cff", "+0.42"],
+    ["04", "SOLARE", "#ffb900", "+0.79"],
+  ];
+  ctx.textAlign = "left";
+  rows.forEach(([pos, team, color, gap], idx) => {
+    const y = 78 + idx * 32;
+    ctx.fillStyle = idx % 2 === 0 ? "rgba(255,255,255,0.05)" : "transparent";
+    ctx.fillRect(14, y - 22, 484, 28);
+    ctx.fillStyle = color;
+    ctx.fillRect(18, y - 18, 6, 20);
+    ctx.fillStyle = "#f3eedc";
+    ctx.font = "700 21px sans-serif";
+    ctx.fillText(pos, 34, y - 1);
+    ctx.fillText(team, 82, y - 1);
+    ctx.textAlign = "right";
+    ctx.fillStyle = idx === 0 ? "#ffb900" : "#cfd5e2";
+    ctx.fillText(gap, 488, y - 1);
+    ctx.textAlign = "left";
+  });
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildContinuousTunnelShell(samples) {
+  const positions = [];
+  const indices = [];
+  // 7-point vaulted arch profile spanning wallL -> wallR without curve gaps
+  const ARCH_SEGS = 6;
+  const WALL_H = 4.0;
+  const ARCH_RISE = 2.6;
+  let segStart = -1;
+
+  const emitSpan = (startIdx, endIdx) => {
+    const count = endIdx - startIdx + 1;
+    if (count < 2) return;
+    const baseOffset = positions.length / 3;
+    const ringPts = ARCH_SEGS + 3; // left foot + left knee + arch curve + right knee + right foot
+
+    for (let k = startIdx; k <= endIdx; k++) {
+      const s = samples[k];
+      const wL = s.width * 0.5 + 1.4 + s.runoffLeft + 0.55;
+      const wR = s.width * 0.5 + 1.4 + s.runoffRight + 0.55;
+      const halfSpan = (wL + wR) * 0.5;
+      const centerShift = (wR - wL) * 0.5;
+
+      const pushPt = (lat, up) => {
+        const cx = s.position.x + s.right.x * lat + s.normal.x * up;
+        const cy = s.position.y + s.right.y * lat + s.normal.y * up;
+        const cz = s.position.z + s.right.z * lat + s.normal.z * up;
+        positions.push(cx, cy, cz);
+      };
+
+      pushPt(centerShift - halfSpan, -0.35);
+      for (let a = 0; a <= ARCH_SEGS; a++) {
+        const theta = Math.PI - (a / ARCH_SEGS) * Math.PI;
+        pushPt(centerShift + Math.cos(theta) * halfSpan, WALL_H + Math.sin(theta) * ARCH_RISE);
+      }
+      pushPt(centerShift + halfSpan, -0.35);
+    }
+
+    for (let j = 0; j < count - 1; j++) {
+      const r0 = baseOffset + j * ringPts;
+      const r1 = r0 + ringPts;
+      for (let p = 0; p < ringPts - 1; p++) {
+        const a = r0 + p;
+        const b = r0 + p + 1;
+        const c = r1 + p;
+        const d = r1 + p + 1;
+        // Inward-facing winding (paired with DoubleSide for thick exterior read)
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+  };
+
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i].surface === "tunnel") {
+      if (segStart < 0) segStart = i;
+    } else if (segStart >= 0) {
+      emitSpan(segStart, i - 1);
+      segStart = -1;
+    }
+  }
+  if (segStart >= 0) emitSpan(segStart, samples.length - 1);
+
+  if (positions.length === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
 function buildBankedUndersideDeck(samples) {
@@ -304,8 +460,6 @@ function addBridgeAndTunnelStructures(group, track) {
   const capTransforms = [];
   const archTransforms = [];
   const cableTransforms = [];
-  const wallTransforms = [];
-  const ceilingTransforms = [];
   const stripTransforms = [];
   const portalTransforms = [];
 
@@ -387,32 +541,10 @@ function addBridgeAndTunnelStructures(group, track) {
           ry: -syaw,
         });
       }
-      if (i % 2 === 0) {
-        wallTransforms.push(
-          {
-            x: s.position.x - s.right.x * (wallL + 0.65),
-            y: s.position.y + 2.9,
-            z: s.position.z - s.right.z * (wallL + 0.65),
-            ry: -syaw,
-          },
-          {
-            x: s.position.x + s.right.x * (wallR + 0.65),
-            y: s.position.y + 2.9,
-            z: s.position.z + s.right.z * (wallR + 0.65),
-            ry: -syaw,
-          },
-        );
-        ceilingTransforms.push({
-          x: s.position.x,
-          y: s.position.y + 5.85,
-          z: s.position.z,
-          ry: -syaw,
-        });
-      }
       if (i % 6 === 0) {
         stripTransforms.push({
           x: s.position.x,
-          y: s.position.y + 5.35,
+          y: s.position.y + 6.05,
           z: s.position.z,
           ry: -syaw,
         });
@@ -441,7 +573,11 @@ function addBridgeAndTunnelStructures(group, track) {
     roughness: 0.4,
     metalness: 0.65,
   });
-  const tunnelMat = new THREE.MeshStandardMaterial({ color: 0x1d1e24, roughness: 0.82 });
+  const tunnelMat = new THREE.MeshStandardMaterial({
+    color: 0x1d1e24,
+    roughness: 0.82,
+    side: THREE.DoubleSide,
+  });
   const portalMat = new THREE.MeshStandardMaterial({ color: 0x2b303c, roughness: 0.72 });
   const stripMat = new THREE.MeshStandardMaterial({
     color: RRT4_PALETTE.SUNSET_ORANGE,
@@ -468,13 +604,10 @@ function addBridgeAndTunnelStructures(group, track) {
     cableMat,
     cableTransforms,
   );
-  addInstancedCollection(group, new THREE.BoxGeometry(1.1, 6.0, 4.6), tunnelMat, wallTransforms);
-  addInstancedCollection(
-    group,
-    new THREE.BoxGeometry(26.6, 0.9, 4.6),
-    tunnelMat,
-    ceilingTransforms,
-  );
+  const tunnelShellGeo = buildContinuousTunnelShell(track.samples);
+  if (tunnelShellGeo) {
+    group.add(new THREE.Mesh(tunnelShellGeo, tunnelMat));
+  }
   addInstancedCollection(group, new THREE.BoxGeometry(27.8, 2.2, 2.4), portalMat, portalTransforms);
   addInstancedCollection(group, new THREE.BoxGeometry(5.2, 0.14, 0.45), stripMat, stripTransforms);
 }

@@ -395,6 +395,119 @@ function createCoastalTrees(isClearOfAllTracks) {
   return group;
 }
 
+function buildOrganicIslandGeometry(cx, cz, segs = 72) {
+  const shapePts = [];
+  const capPositions = [];
+  const capUvs = [];
+  const capIndices = [];
+  const cliffPositions = [];
+  const cliffIndices = [];
+  const rimPositions = [];
+  const rimIndices = [];
+
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * Math.PI * 2;
+    const mod =
+      458 + Math.sin(a * 3 + 0.5) * 26 + Math.cos(a * 5 - 1.2) * 18 + Math.sin(a * 7 + 2.1) * 10;
+    const x = cx + Math.cos(a) * mod;
+    const z = cz + Math.sin(a) * mod;
+    const ix = cx + Math.cos(a) * (mod - 6);
+    const iz = cz + Math.sin(a) * (mod - 6);
+    const ox = cx + Math.cos(a) * (mod + 5);
+    const oz = cz + Math.sin(a) * (mod + 5);
+    shapePts.push([x, z]);
+
+    capPositions.push(x, -0.35, z);
+    capUvs.push((x - cx) / 920 + 0.5, (z - cz) / 920 + 0.5);
+    rimPositions.push(ix, -0.22, iz, x, -0.22, z);
+    cliffPositions.push(x, -0.22, z, ox, -3.1, oz);
+  }
+  const centerIdx = capPositions.length / 3;
+  capPositions.push(cx, -0.35, cz);
+  capUvs.push(0.5, 0.5);
+
+  for (let i = 0; i < segs; i++) {
+    capIndices.push(centerIdx, i + 1, i);
+    const b = i * 2;
+    rimIndices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+    cliffIndices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+  }
+
+  const groundGeo = new THREE.BufferGeometry();
+  groundGeo.setAttribute("position", new THREE.Float32BufferAttribute(capPositions, 3));
+  groundGeo.setAttribute("uv", new THREE.Float32BufferAttribute(capUvs, 2));
+  groundGeo.setIndex(capIndices);
+  groundGeo.computeVertexNormals();
+
+  const rimGeo = new THREE.BufferGeometry();
+  rimGeo.setAttribute("position", new THREE.Float32BufferAttribute(rimPositions, 3));
+  rimGeo.setIndex(rimIndices);
+  rimGeo.computeVertexNormals();
+
+  const cliffGeo = new THREE.BufferGeometry();
+  cliffGeo.setAttribute("position", new THREE.Float32BufferAttribute(cliffPositions, 3));
+  cliffGeo.setIndex(cliffIndices);
+  cliffGeo.computeVertexNormals();
+
+  return { groundGeo, rimGeo, cliffGeo };
+}
+
+function createBayLandmarks(isClearOfAllTracks) {
+  const group = new THREE.Group();
+  const ivoryMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.55 });
+  const redMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.RACING_RED,
+    roughness: 0.52,
+  });
+  const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd275 });
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0x1d2d4a, roughness: 0.65 });
+
+  // Coastal Lighthouse perched off the outer sunset headland
+  if (isClearOfAllTracks(525, -240, 20)) {
+    const lh = new THREE.Group();
+    lh.position.set(525, -2.0, -240);
+    const rock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(18, 0),
+      new THREE.MeshStandardMaterial({ color: 0x454e5d, roughness: 0.9, flatShading: true }),
+    );
+    rock.scale.set(1.5, 0.55, 1.3);
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.4, 18, 12), ivoryMat);
+    lower.position.y = 14;
+    const stripe = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 3.2, 9, 12), redMat);
+    stripe.position.y = 27;
+    const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 4, 10), lampMat);
+    lantern.position.y = 33.5;
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(3.0, 4.5, 10), redMat);
+    roof.position.y = 37.5;
+    lh.add(rock, lower, stripe, lantern, roof);
+    group.add(lh);
+  }
+
+  // Stylized coastal sailboats moored in the sunset bay (zero clutter, crisp silhouettes)
+  const boats = [
+    { x: 495, z: 45, yaw: 0.4 },
+    { x: 545, z: -75, yaw: -0.6 },
+    { x: 480, z: -380, yaw: 1.1 },
+  ];
+  for (const b of boats) {
+    const boat = new THREE.Group();
+    boat.position.set(b.x, -1.7, b.z);
+    boat.rotation.y = b.yaw;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.4, 11.5), hullMat);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 13, 6), ivoryMat);
+    mast.position.set(0, 6.5, -0.5);
+    const sail = new THREE.Mesh(
+      new THREE.ConeGeometry(2.8, 10.5, 3),
+      new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.65 }),
+    );
+    sail.scale.set(0.12, 1.0, 1.0);
+    sail.position.set(0, 6.8, 1.2);
+    boat.add(hull, mast, sail);
+    group.add(boat);
+  }
+  return group;
+}
+
 export function createEnvironment(scene) {
   scene.fog = new THREE.FogExp2(0x4b6a94, 0.00038);
 
@@ -458,36 +571,33 @@ export function createEnvironment(scene) {
   sunGlitter.rotation.x = -Math.PI / 2;
   sunGlitter.position.set(360, -2.14, -460);
 
+  const { groundGeo, rimGeo, cliffGeo } = buildOrganicIslandGeometry(150, -35, 72);
   const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(460, 64),
+    groundGeo,
     new THREE.MeshStandardMaterial({
       map: createTerrainTexture(),
       roughness: 0.94,
     }),
   );
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(150, -0.35, -35);
   ground.receiveShadow = true;
 
   const seawallCap = new THREE.Mesh(
-    new THREE.RingGeometry(455, 463, 64),
+    rimGeo,
     new THREE.MeshStandardMaterial({
       color: 0x767a88,
       roughness: 0.8,
-    }),
-  );
-  seawallCap.rotation.x = -Math.PI / 2;
-  seawallCap.position.set(150, -0.24, -35);
-
-  const seawall = new THREE.Mesh(
-    new THREE.CylinderGeometry(460, 466, 2.8, 64, 1, true),
-    new THREE.MeshStandardMaterial({
-      color: 0x5c606e,
-      roughness: 0.85,
       side: THREE.DoubleSide,
     }),
   );
-  seawall.position.set(150, -1.65, -35);
+
+  const seawall = new THREE.Mesh(
+    cliffGeo,
+    new THREE.MeshStandardMaterial({
+      color: 0x555b69,
+      roughness: 0.86,
+      side: THREE.DoubleSide,
+    }),
+  );
 
   const isClearOfAllTracks = buildTrackClearanceTester();
   const staticEnv = new THREE.Group();
@@ -501,6 +611,7 @@ export function createEnvironment(scene) {
     createHarborSilhouette(isClearOfAllTracks),
     createInfieldTerrainKnolls(isClearOfAllTracks),
     createCoastalTrees(isClearOfAllTracks),
+    createBayLandmarks(isClearOfAllTracks),
   );
   freezeStaticTransforms(staticEnv);
   scene.add(staticEnv);

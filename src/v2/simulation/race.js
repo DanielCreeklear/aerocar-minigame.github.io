@@ -218,6 +218,15 @@ export function updateRubberBanding(race, playerInput) {
   const L = race.track.length;
   const pProg = getRaceProgressMeters(p, L);
 
+  // Track smoothed player performance ratio (penalizes repeated wall/runoff errors, rewards clean pace)
+  if (playerActive) {
+    const offTrackDip = p.surfaceType === "runoff" ? -0.14 : p.wallHitTimer > 0 ? -0.1 : 0;
+    const rawPace = Math.min(1.06, Math.max(0.84, p.speed / 68 + offTrackDip));
+    race.adaptivePlayerPace = (race.adaptivePlayerPace ?? 0.98) * 0.992 + rawPace * 0.008;
+  }
+  const skillBias = playerActive ? ((race.adaptivePlayerPace ?? 0.98) - 0.98) * 0.45 : 0;
+
+  let slotIdx = 0;
   for (const car of race.cars) {
     if (car.isPlayer) continue;
     if (!playerActive || car.finished) {
@@ -225,16 +234,21 @@ export function updateRubberBanding(race, playerInput) {
       continue;
     }
     const gapMeters = getRaceProgressMeters(car, L) - pProg;
-    let targetFactor = 1.0;
-    if (gapMeters > 38) {
-      // Gently ease cars far ahead so active players can reel them back in
-      const t = Math.min(1, (gapMeters - 38) / 180);
-      targetFactor = 1.0 - t * 0.055;
-    } else if (gapMeters < -40) {
-      // Gently lift chasing rivals so a leading player still faces pressure
-      const t = Math.min(1, (-gapMeters - 40) / 170);
-      targetFactor = 1.0 + t * 0.045;
+    let targetFactor = 1.0 + skillBias;
+    // Slight per-rival spread keeps duels staggered instead of forming one single-file train
+    const slotSpread = ((slotIdx % 3) - 1) * 0.012;
+    slotIdx += 1;
+
+    if (gapMeters > 34) {
+      // Ease leaders proportionally so active players can always hunt down the next battle
+      const t = Math.min(1, (gapMeters - 34) / 165);
+      targetFactor -= t * 0.075;
+    } else if (gapMeters < -36) {
+      // Lift trailing rivals so leading players stay pressured by a real challenger
+      const t = Math.min(1, (-gapMeters - 36) / 155);
+      targetFactor += t * 0.065;
     }
+    targetFactor = Math.min(1.075, Math.max(0.915, targetFactor + slotSpread));
     car.aiPaceFactor =
       (car.aiPaceFactor ?? 1.0) + (targetFactor - (car.aiPaceFactor ?? 1.0)) * 0.05;
   }

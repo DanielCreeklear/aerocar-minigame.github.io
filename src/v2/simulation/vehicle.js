@@ -255,9 +255,9 @@ function stepChassisDynamics(
   if (absReq > availableLatGrip && nextForward > 4) {
     const excess = absReq - availableLatGrip;
     const gripRatio = availableLatGrip / absReq;
-    // RRT4 brake-initiated drift: tapping brake before/into a corner unlocks controllable tail-out rotation.
-    const trailDriftActive = car.brakeHeat > 0.12 && car.surfaceType !== "runoff";
-    const driftAssist = trailDriftActive ? (isModeX ? 0.18 : 0.28) : 0.12;
+    // RRT4 brake-initiated drift: crisp brake tap before/into a corner unlocks controllable tail-out rotation.
+    const trailDriftActive = car.brakeHeat > 0.06 && car.surfaceType !== "runoff";
+    const driftAssist = trailDriftActive ? (isModeX ? 0.24 : 0.34) : 0.12;
     const knee = gripRatio + (1 - gripRatio) * driftAssist * Math.tanh(excess / availableLatGrip);
     effectiveYawRate *= knee;
     targetSlipRatio =
