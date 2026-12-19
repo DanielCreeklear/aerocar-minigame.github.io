@@ -219,14 +219,18 @@ function createCarMaterials(team, ghostMode) {
       depthWrite: false,
     }),
     wingBrandMat: new THREE.MeshBasicMaterial({
-      map: createTextDecalTexture(
-        team.name.toUpperCase(),
-        0x1d1e24,
-        team.accent === 0x25252b ? team.primary : team.accent,
-        256,
-        64,
-        42,
-      ),
+      map: (() => {
+        const tex = createTextDecalTexture(
+          team.name.toUpperCase(),
+          0x1d1e24,
+          team.accent === 0x25252b ? team.primary : team.accent,
+          512,
+          128,
+          86,
+        );
+        tex.anisotropy = 8;
+        return tex;
+      })(),
     }),
     sidepodDecalMat: new THREE.MeshBasicMaterial({
       map: createSidepodDecalTexture(team),
@@ -438,11 +442,11 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
       [
         {
           z: -0.28,
-          halfW: 0.022,
-          topY: 0.415,
+          halfW: 0.011,
+          topY: 0.405,
           chineY: 0.39,
-          bottomY: 0.365,
-          offsetX: side * 0.675,
+          bottomY: 0.375,
+          offsetX: side * 0.655,
         },
         {
           z: 0.12,
@@ -490,15 +494,15 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     const mirrorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.026, 0.014), mats.carbon);
     mirrorGlass.position.set(side * 0.49, 0.615, -0.37);
     const stalk = createAeroWishboneMesh(
-      [side * 0.31, 0.51, -0.4],
-      [side * 0.48, 0.6, -0.42],
+      [side * 0.25, 0.49, -0.4],
+      [side * 0.485, 0.612, -0.42],
       0.018,
       0.008,
       mats.carbon,
     );
     const outerVane = createAeroWishboneMesh(
-      [side * 0.56, 0.455, -0.42],
-      [side * 0.5, 0.6, -0.42],
+      [side * 0.5, 0.43, -0.42],
+      [side * 0.49, 0.612, -0.42],
       0.016,
       0.007,
       mats.carbon,
@@ -521,29 +525,25 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     }
   }
 
-  // Sculpted overhead airbox inlet brow arch framing the dark triangular intake opening
-  const airboxHole = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.094, 0.1, 14), mats.carbon);
+  // Recessed airbox intake arch seated flush against the roll-hoop front slope (zero protruding cylinder)
+  const airboxHole = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.09, 0.06, 14), mats.carbon);
   airboxHole.rotation.x = Math.PI / 2;
-  airboxHole.scale.set(1.08, 0.9, 1.0);
-  airboxHole.position.set(0, 0.818, 0.255);
+  airboxHole.scale.set(1.06, 0.88, 1.0);
+  airboxHole.position.set(0, 0.822, 0.295);
   const airboxArch = new THREE.Mesh(
-    new THREE.TorusGeometry(0.105, 0.022, 8, 16, Math.PI),
+    new THREE.TorusGeometry(0.098, 0.02, 8, 16, Math.PI),
     mats.paint,
   );
-  airboxArch.position.set(0, 0.808, 0.228);
-  airboxArch.rotation.x = -0.18;
+  airboxArch.position.set(0, 0.812, 0.278);
+  airboxArch.rotation.x = -0.22;
   body.add(airboxHole, airboxArch);
 
-  // Protective padded cockpit headrest horseshoe cradling behind driver's helmet without clipping
-  const headrest = new THREE.Mesh(
-    new THREE.TorusGeometry(0.185, 0.032, 8, 16, Math.PI),
-    mats.secondary,
-  );
-  headrest.rotation.x = Math.PI / 2;
-  headrest.rotation.z = Math.PI;
-  headrest.scale.set(1.02, 1.15, 0.82);
-  headrest.position.set(0, 0.555, 0.105);
-  body.add(headrest);
+  // Subtle recessed cockpit collar nested cleanly inside the tub shoulders (zero floating red crescent)
+  const cockpitCollar = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.026, 8, 18), mats.carbon);
+  cockpitCollar.rotation.x = Math.PI / 2;
+  cockpitCollar.scale.set(0.92, 1.32, 0.65);
+  cockpitCollar.position.set(0, 0.512, -0.02);
+  body.add(cockpitCollar);
 
   // Sleek tapered dorsal fin crowning the engine cover spine from airbox (z=0.44) to tail (z=1.42)
   const finGeo = createExtrudedProfile(
@@ -561,11 +561,11 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   fin.position.set(0, 0.79, 0.94);
   body.add(fin);
 
-  // T-Cam mounted directly onto airbox roll-hoop with zero air gap
-  const tCamStalk = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.048, 0.068), mats.carbon);
-  tCamStalk.position.set(0, 0.928, 0.38);
-  const tCamPod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.036, 0.09), mats.carbon);
-  tCamPod.position.set(0, 0.955, 0.38);
+  // T-Cam mounted directly into airbox roll-hoop with zero air gap or protruding notch
+  const tCamStalk = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.056, 0.064), mats.carbon);
+  tCamStalk.position.set(0, 0.916, 0.38);
+  const tCamPod = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.034, 0.088), mats.carbon);
+  tCamPod.position.set(0, 0.946, 0.38);
   const tCamLedMat = ghostMode
     ? mats.paint
     : new THREE.MeshStandardMaterial({
@@ -573,8 +573,8 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
         emissive: 0x00e5ff,
         emissiveIntensity: 1.6,
       });
-  const tCamLed = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.044, 0.1), tCamLedMat);
-  tCamLed.position.set(0, 0.955, 0.38);
+  const tCamLed = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.04, 0.096), tCamLedMat);
+  tCamLed.position.set(0, 0.946, 0.38);
   body.add(tCamStalk, tCamPod, tCamLed);
 
   // Integrated recessed cockpit opening + spline teardrop Halo
@@ -739,16 +739,16 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     const endplate = new THREE.Mesh(fwEndGeo, mats.paint);
     endplate.position.set(side * 0.945, 0.205, -2.24);
     endplate.rotation.z = -side * 0.1;
-    const diveplane = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.016, 0.28), mats.accent);
-    diveplane.position.set(side * 0.985, 0.23, -2.22);
-    diveplane.rotation.x = 0.22;
-    diveplane.rotation.z = side * 0.14;
-    // Sculpted vertical pylon joining nosecone underside directly to mainplane
+    const diveplane = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.014, 0.25), mats.accent);
+    diveplane.position.set(side * 0.968, 0.218, -2.23);
+    diveplane.rotation.x = 0.08;
+    diveplane.rotation.z = -side * 0.1;
+    // Slim vertical blade pylons tucked cleanly beneath the narrow nose tip (never bulging out the sides)
     const fwPylon = createAeroWishboneMesh(
-      [side * 0.075, 0.185, -2.26],
-      [side * 0.085, 0.125, -2.36],
-      0.018,
-      0.055,
+      [side * 0.038, 0.192, -2.26],
+      [side * 0.042, 0.118, -2.36],
+      0.011,
+      0.036,
       mats.carbon,
     );
     frontWing.add(endplate, diveplane, fwPylon);
@@ -758,9 +758,9 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   const rearWing = new THREE.Group();
 
   const beamGeo = createLoftedWingGeometry([
-    { x: -0.585, y: 0.37, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
-    { x: 0.0, y: 0.39, z: 2.02, chord: 0.24, thickness: 0.026, camber: 0.022 },
-    { x: 0.585, y: 0.37, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
+    { x: -0.585, y: 0.388, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
+    { x: 0.0, y: 0.405, z: 2.02, chord: 0.24, thickness: 0.026, camber: 0.022 },
+    { x: 0.585, y: 0.388, z: 1.98, chord: 0.22, thickness: 0.024, camber: 0.02 },
   ]);
   rearWing.add(new THREE.Mesh(beamGeo, mats.carbon));
 
@@ -783,12 +783,12 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   rwFlapMesh.rotation.x = -0.56;
   rwFlap.add(rwFlapMesh);
   if (!ghostMode) {
-    // Span full gap cleanly between rear endplates so DRS flap backing never shows side gaps
-    const rwBrandBacking = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.145, 0.014), mats.carbon);
-    rwBrandBacking.position.set(0, 0.055, 0.068);
-    rwBrandBacking.rotation.x = -0.26;
-    const rwBrand = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.138), mats.wingBrandMat);
-    rwBrand.position.set(0, 0, 0.009);
+    // Sit cleanly behind the DRS flap plane with matching angle so zero slivers pierce the decal
+    const rwBrandBacking = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.15, 0.018), mats.carbon);
+    rwBrandBacking.position.set(0, 0.052, 0.095);
+    rwBrandBacking.rotation.x = -0.32;
+    const rwBrand = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), mats.wingBrandMat);
+    rwBrand.position.set(0, 0, 0.011);
     rwBrandBacking.add(rwBrand);
     rwFlap.add(rwBrandBacking);
   }
