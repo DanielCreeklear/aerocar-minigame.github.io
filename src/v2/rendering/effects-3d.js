@@ -4,7 +4,7 @@ const MAX_PUFFS = 72;
 const MAX_SPARKS = 84;
 const MAX_SKIDS = 180;
 const MAX_VORTICES = 72;
-const MAX_SPEED_STREAKS = 42;
+const MAX_SPEED_STREAKS = 84;
 
 const _up = new THREE.Vector3(0, 1, 0);
 const _vel = new THREE.Vector3();
@@ -240,7 +240,7 @@ export function createEffects3D(scene) {
     map: vortexTex,
     color: 0xf4f8ff,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.42,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -248,7 +248,7 @@ export function createEffects3D(scene) {
   const speedStreaks = createParticlePool(
     scene,
     MAX_SPEED_STREAKS,
-    new THREE.PlaneGeometry(0.055, 3.6),
+    new THREE.PlaneGeometry(0.062, 4.8),
     streakMat,
   );
 
@@ -443,22 +443,66 @@ export function createEffects3D(scene) {
         }
       }
 
+      const inTunnel = car.trackSurface === "tunnel";
       const burstEvent = (car.apexXFlashTimer || 0) > 0.65 || (car.nearMissTimer || 0) > 0.35;
-      if (car.isPlayer && (car.speed > 54 || car.isBoosting || burstEvent)) {
-        const streakCount = burstEvent ? 4 : car.isBoosting ? 3 : car.speed > 72 ? 2 : 1;
+      const showWind =
+        car.isPlayer &&
+        (car.speed > 46 || (inTunnel && car.speed > 32) || car.isBoosting || burstEvent);
+      if (showWind) {
+        const speedFactor = Math.max(0, Math.min(1, (car.speed - 44) / 48));
+        const streakCount = Math.min(
+          6,
+          1 +
+            (speedFactor > 0.45 ? 1 : 0) +
+            (speedFactor > 0.8 ? 1 : 0) +
+            (car.aeroMode === "X" && car.speed > 58 ? 1 : 0) +
+            (car.slipstreamActive ? 1 : 0) +
+            (car.isBoosting ? 2 : 0) +
+            (inTunnel ? 2 : 0) +
+            (burstEvent ? 2 : 0),
+        );
+        const streakSpeed = 28 + car.speed * 0.42 + (car.isBoosting ? 18 : 0) + (inTunnel ? 12 : 0);
+        const life = Math.max(0.1, 0.16 - speedFactor * 0.045 - (inTunnel ? 0.015 : 0));
+
         for (let i = 0; i < streakCount; i++) {
-          const lat = (Math.random() > 0.5 ? 1 : -1) * (3.1 + Math.random() * 3.6);
-          const elev = 0.45 + Math.random() * 2.1;
+          let lat;
+          let elev;
+          if (inTunnel) {
+            // Arc wind ribbons closely along the tunnel walls and ceiling vault
+            const arcAngle = Math.random() * Math.PI;
+            const radius = 3.1 + Math.random() * 1.9;
+            lat = Math.cos(arcAngle) * radius;
+            elev = 0.6 + Math.sin(arcAngle) * radius * 0.72;
+          } else {
+            lat = (Math.random() > 0.5 ? 1 : -1) * (2.6 + Math.random() * 4.2);
+            elev = 0.4 + Math.random() * 2.4;
+          }
+          const ahead = (inTunnel ? 9 : 8) + Math.random() * (inTunnel ? 15 : 13);
+          const colorHex =
+            burstEvent || car.isBoosting
+              ? Math.random() > 0.35
+                ? 0xffcf70
+                : 0xfff0b8
+              : car.slipstreamActive
+                ? 0xffd24a
+                : inTunnel
+                  ? Math.random() > 0.32
+                    ? 0xaee8ff
+                    : 0xffdfb0
+                  : 0xe4f1ff;
+          const streakScale =
+            (burstEvent ? 1.45 : car.isBoosting ? 1.28 : 0.9 + speedFactor * 0.35) *
+            (inTunnel ? 1.18 : 1.0);
           speedStreaks.spawn(
-            car.x + fwdX * (9 + Math.random() * 9) + rightX * lat,
+            car.x + fwdX * ahead + rightX * lat,
             car.y + elev,
-            car.z + fwdZ * (9 + Math.random() * 9) + rightZ * lat,
-            -fwdX * 36,
+            car.z + fwdZ * ahead + rightZ * lat,
+            -fwdX * streakSpeed,
             0,
-            -fwdZ * 36,
-            burstEvent || car.isBoosting ? 0xffcf70 : 0xe4f1ff,
-            burstEvent ? 1.55 : car.isBoosting ? 1.38 : 1.05,
-            0.16,
+            -fwdZ * streakSpeed,
+            colorHex,
+            streakScale,
+            life,
             car.yaw,
           );
         }
@@ -521,6 +565,20 @@ export function createEffects3D(scene) {
         }
         mesh.setColorAt(i, pool.color);
         colorsDirty = true;
+      } else if (mode === "wind") {
+        _vel.set(p.vx, p.vy, p.vz);
+        const spd = _vel.length();
+        if (spd > 0.2) {
+          _vel.divideScalar(spd);
+          dummy.quaternion.setFromUnitVectors(_up, _vel);
+        } else {
+          dummy.rotation.order = "YXZ";
+          dummy.rotation.set(-Math.PI / 2, -p.yaw, 0);
+        }
+        // Keep peripheral wind streaks thin while elongating with speed
+        const w = 0.65 + 0.45 * remaining;
+        const l = p.scale * Math.min(2.6, Math.max(0.85, spd * 0.026)) * (0.65 + 0.55 * remaining);
+        dummy.scale.set(w, l, 1);
       } else if (mode === "streak") {
         _vel.set(p.vx, p.vy, p.vz);
         const spd = _vel.length();
@@ -561,7 +619,7 @@ export function createEffects3D(scene) {
     stepPool(puffs, dt, camQuat, 1.2, "smoke");
     stepPool(sparks, dt, camQuat, 11.5, "spark");
     stepPool(vortices, dt, camQuat, 0, "streak");
-    stepPool(speedStreaks, dt, camQuat, 0, "streak");
+    stepPool(speedStreaks, dt, camQuat, 0, "wind");
   }
 
   return { update };
