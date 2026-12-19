@@ -40,7 +40,7 @@ export const F1_2026_RULES = {
   slipstreamGainFactor: 0.8,
 };
 
-export const COUNTDOWN_BPM = 144;
+export const COUNTDOWN_BPM = 152;
 export const COUNTDOWN_BEAT_SEC = 60 / COUNTDOWN_BPM;
 
 export const RACE_DEFAULTS = {

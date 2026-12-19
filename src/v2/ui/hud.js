@@ -106,6 +106,7 @@ export function createHud({
   const splitEl = document.getElementById("hud-sector-split");
   const gripVignetteEl = document.getElementById("grip-vignette");
   const speedLinesEl = document.getElementById("speed-lines");
+  const beatCutFlashEl = document.getElementById("beat-cut-flash");
   const proxLeftEl = document.getElementById("prox-left");
   const proxRightEl = document.getElementById("prox-right");
   const proxRearEl = document.getElementById("prox-rear");
@@ -158,6 +159,7 @@ export function createHud({
     tiltFillKey: "",
     startLightsKey: "",
     lastLitCount: 0,
+    lastHoldFlashed: false,
     lastGoPlayed: false,
     minimapTimer: 0.05,
   };
@@ -736,13 +738,32 @@ export function createHud({
     if (isCountdown && lit > cache.lastLitCount) {
       cache.lastLitCount = lit;
       onEventSound?.(lit >= 5 ? "start_beep_final" : "start_beep");
+      if (beatCutFlashEl) {
+        beatCutFlashEl.classList.remove("cut-pop", "go-pop");
+        void beatCutFlashEl.offsetWidth;
+        beatCutFlashEl.classList.add("cut-pop");
+      }
+    }
+    if (isCountdown && isHold && !cache.lastHoldFlashed) {
+      cache.lastHoldFlashed = true;
+      if (beatCutFlashEl) {
+        beatCutFlashEl.classList.remove("cut-pop", "go-pop");
+        void beatCutFlashEl.offsetWidth;
+        beatCutFlashEl.classList.add("cut-pop");
+      }
     }
     if (isGoFlash && !cache.lastGoPlayed) {
       cache.lastGoPlayed = true;
       onEventSound?.("start_go");
+      if (beatCutFlashEl) {
+        beatCutFlashEl.classList.remove("cut-pop", "go-pop");
+        void beatCutFlashEl.offsetWidth;
+        beatCutFlashEl.classList.add("go-pop");
+      }
     }
     if (!show) {
       cache.lastLitCount = 0;
+      cache.lastHoldFlashed = false;
       cache.lastGoPlayed = false;
     }
     if (cache.startLightsKey === key) return;
@@ -896,7 +917,9 @@ export function createHud({
     cache.tiltFillKey = "";
     cache.startLightsKey = "";
     cache.lastLitCount = 0;
+    cache.lastHoldFlashed = false;
     cache.lastGoPlayed = false;
+    beatCutFlashEl?.classList.remove("cut-pop", "go-pop");
     startLightsHudEl?.classList.add("hidden");
     startLightsHudEl?.classList.remove("is-go", "is-hold", "is-perfect", "is-bogged");
     cache.vignetteMode = "";

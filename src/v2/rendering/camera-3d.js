@@ -27,7 +27,12 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     nearMissKickTimer: 0,
     prevNearMissTimer: 0,
     overtakeKickTimer: 0,
+    boostSurgeTimer: 0,
+    prevBoosting: false,
+    aeroKickTimer: 0,
+    prevAeroMode: "Z",
     lastRank: null,
+    lastCutBeat: -1,
     swoopTimer: 0,
     swoopStartPos: new THREE.Vector3(),
     swoopStartLookAt: new THREE.Vector3(),
@@ -99,6 +104,7 @@ export function updateChaseCamera(
     updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect);
     camRig.initialized = false;
     camRig.swoopTimer = 0;
+    camRig.lastCutBeat = -1;
     camRig.lastRank = null;
     camRig.lastGear = playerCar.gear || 1;
     camRig.prevNearMissTimer = 0;
@@ -113,6 +119,8 @@ export function updateChaseCamera(
     camRig.shiftKickTimer = 0;
     camRig.nearMissKickTimer = 0;
     camRig.overtakeKickTimer = 0;
+    camRig.boostSurgeTimer = 0;
+    camRig.aeroKickTimer = 0;
     camRig.swoopTimer = 0;
     camera.clearViewOffset();
 
@@ -156,6 +164,8 @@ export function updateChaseCamera(
   camRig.shiftKickTimer = Math.max(0, camRig.shiftKickTimer - dt);
   camRig.nearMissKickTimer = Math.max(0, camRig.nearMissKickTimer - dt);
   camRig.overtakeKickTimer = Math.max(0, camRig.overtakeKickTimer - dt);
+  camRig.boostSurgeTimer = Math.max(0, camRig.boostSurgeTimer - dt);
+  camRig.aeroKickTimer = Math.max(0, camRig.aeroKickTimer - dt);
   camRig.swoopTimer = Math.max(0, camRig.swoopTimer - dt);
 
   camera.clearViewOffset();
@@ -164,9 +174,27 @@ export function updateChaseCamera(
   const currGear = playerCar.gear || 1;
   if (phase === "racing" && playerCar.speed > 10 && currGear !== camRig.lastGear) {
     camRig.shiftKickDir = currGear > camRig.lastGear ? 1 : -1;
-    camRig.shiftKickTimer = currGear > camRig.lastGear ? 0.14 : 0.12;
+    camRig.shiftKickTimer = currGear > camRig.lastGear ? 0.16 : 0.14;
   }
   camRig.lastGear = currGear;
+
+  // Elastic surge kick when firing ERS or opening Aero X on a straight
+  const isBoostingNow = Boolean(playerCar.isBoosting);
+  if (phase === "racing" && isBoostingNow && !camRig.prevBoosting) {
+    camRig.boostSurgeTimer = 0.42;
+  }
+  camRig.prevBoosting = isBoostingNow;
+
+  const currAero = playerCar.aeroMode || "Z";
+  if (
+    phase === "racing" &&
+    playerCar.speed > 28 &&
+    camRig.prevAeroMode === "Z" &&
+    currAero === "X"
+  ) {
+    camRig.aeroKickTimer = 0.32;
+  }
+  camRig.prevAeroMode = currAero;
 
   const nm = playerCar.nearMissTimer || 0;
   if (nm > camRig.prevNearMissTimer + 0.05) {
@@ -182,7 +210,9 @@ export function updateChaseCamera(
     camRig.lastRank = rank;
   }
 
-  const speedRatio = clamp(playerCar.speed / 90, 0, 1.15);
+  const speedRatio = clamp(playerCar.speed / 90, 0, 1.18);
+  const speedRush = Math.pow(clamp(speedRatio, 0, 1.15), 1.38);
+  const inTunnel = playerCar.trackSurface === "tunnel";
   const aspect = camera.aspect || 16 / 9;
   const portraitPullBack = aspect < 0.9 ? clamp((0.9 - aspect) * 5.8, 0, 2.55) : 0;
   const portraitHeightBoost = aspect < 0.9 ? clamp((0.9 - aspect) * 2.1, 0, 0.92) : 0;
@@ -202,11 +232,13 @@ export function updateChaseCamera(
   const targetCamYaw = inertiaYaw + clamp(yawDiff * 0.16, -0.17, 0.17);
   const targetLookYaw = playerCar.yaw + clamp(yawDiff * 0.25, -0.25, 0.25);
 
-  const desiredDip = playerCar.isBraking ? -0.18 : playerCar.isBoosting ? 0.08 : 0;
+  const desiredDip = playerCar.isBraking ? -0.26 : playerCar.isBoosting ? 0.11 : 0;
   const shiftDip =
     camRig.shiftKickTimer > 0 && camRig.shiftKickDir < 0
-      ? -0.06 * (camRig.shiftKickTimer / 0.12)
-      : 0;
+      ? -0.09 * (camRig.shiftKickTimer / 0.14)
+      : camRig.shiftKickTimer > 0 && camRig.shiftKickDir > 0
+        ? 0.05 * (camRig.shiftKickTimer / 0.16)
+        : 0;
   camRig.currentPitchDip +=
     (desiredDip + shiftDip - camRig.currentPitchDip) * (1 - Math.exp(-9 * dt));
 
@@ -224,6 +256,9 @@ export function updateChaseCamera(
   const targetPos = new THREE.Vector3();
   const targetLookAt = new THREE.Vector3();
 
+  // Reset beat cut tracker once race starts so rematch replays the full 6-shot sequence
+  if (phase === "racing") camRig.lastCutBeat = -1;
+
   // Dynamic G-force lateral swing reveals rear wing & tire drift angle in corners
   const targetLatOffset = clamp(
     (playerCar.slipAngle || 0) * -1.45 + (playerCar.roll || 0) * 1.15,
@@ -234,46 +269,140 @@ export function updateChaseCamera(
 
   const shiftKickDist =
     camRig.shiftKickTimer > 0
-      ? Math.sin((camRig.shiftKickTimer / (camRig.shiftKickDir > 0 ? 0.14 : 0.12)) * Math.PI) *
-        (camRig.shiftKickDir > 0 ? 0.22 : -0.14)
+      ? Math.sin((camRig.shiftKickTimer / (camRig.shiftKickDir > 0 ? 0.16 : 0.14)) * Math.PI) *
+        (camRig.shiftKickDir > 0 ? 0.36 : -0.22)
       : 0;
+  const boostSurgeEnv =
+    camRig.boostSurgeTimer > 0 ? Math.sin((camRig.boostSurgeTimer / 0.42) * Math.PI) : 0;
+  const aeroKickEnv =
+    camRig.aeroKickTimer > 0 ? Math.sin((camRig.aeroKickTimer / 0.32) * Math.PI) : 0;
 
   if (phase === "countdown" && camRig.mode !== "hood") {
-    const litRatio = clamp((countdownState?.litCount || 0) / 5, 0, 1);
-    const beatPulse = clamp(countdownState?.beatPulse || 0, 0, 1);
-    const progress = clamp(countdownState?.progress ?? litRatio, 0, 1);
-    // 3-act beat-synced sweep: wide heroic P6 flank -> crossing dolly-in -> tight tension hold!
-    const sweepEase = Math.pow(1 - progress, 1.35);
-    const sideSwing = sweepEase * 3.1 - (progress > 0.7 ? (progress - 0.7) * 0.45 : 0);
-    const tensionDist = 6.2 + sweepEase * 3.15 - beatPulse * 0.16;
-    const tensionHeight = 1.92 - progress * 0.24 + beatPulse * 0.03;
-    camRig.smoothCamYaw =
-      camRig.smoothCamYaw +
-      wrapAngle(playerCar.yaw - camRig.smoothCamYaw) * (1 - Math.exp(-7.5 * dt));
-    camRig.smoothLookYaw =
-      camRig.smoothLookYaw +
-      wrapAngle(playerCar.yaw - camRig.smoothLookYaw) * (1 - Math.exp(-7.5 * dt));
-    camRig.smoothDist += (tensionDist - camRig.smoothDist) * (1 - Math.exp(-6.0 * dt));
-    camRig.smoothHeight += (tensionHeight - camRig.smoothHeight) * (1 - Math.exp(-6.0 * dt));
-    const sy = Math.sin(camRig.smoothCamYaw);
-    const cz = -Math.cos(camRig.smoothCamYaw);
-    camRightX = Math.cos(camRig.smoothCamYaw);
-    camRightZ = Math.sin(camRig.smoothCamYaw);
-    const revBuzz = 0.005 + litRatio * 0.015 + beatPulse * 0.012;
+    const beatIndex = clamp(countdownState?.beatIndex ?? 0, 0, 5);
+    const beatPhase = clamp(countdownState?.beatPhase ?? 0, 0, 1);
+    const beatPulse = clamp(countdownState?.beatPulse ?? 0, 0, 1);
+    const sy = Math.sin(playerCar.yaw);
+    const cz = -Math.cos(playerCar.yaw);
+    camRightX = Math.cos(playerCar.yaw);
+    camRightZ = Math.sin(playerCar.yaw);
+
+    // 6-shot Persona / RRT4 rhythmic hard-cut storyboard synced to every 152 BPM beat.
+    // Beat 5 ("HOLD") locks directly behind the car so the player is 100% oriented on GO!
+    const SHOTS = [
+      // 0: Wide heroic P6 flank showing full pack & sunset
+      {
+        fwd: -7.8,
+        right: 4.1,
+        y: 2.1,
+        lookFwd: 22,
+        lookRight: -1.1,
+        lookY: 2.4,
+        fov: 62,
+        roll: 0.056,
+        driftFwd: 0.9,
+      },
+      // 1: Low exhaust / rear-wheel diffuser punch
+      {
+        fwd: -3.25,
+        right: -1.45,
+        y: 0.72,
+        lookFwd: 4.5,
+        lookRight: 0.15,
+        lookY: 0.42,
+        fov: 46,
+        roll: -0.088,
+        driftFwd: 0.35,
+      },
+      // 2: Low front 3/4 nose & rival line hero shot
+      {
+        fwd: 4.5,
+        right: 2.35,
+        y: 0.98,
+        lookFwd: -1.0,
+        lookRight: 0.0,
+        lookY: 0.62,
+        fov: 50,
+        roll: 0.066,
+        driftFwd: -0.45,
+      },
+      // 3: Aggressive side cockpit / helmet close-up
+      {
+        fwd: 1.0,
+        right: -3.2,
+        y: 1.15,
+        lookFwd: 0.35,
+        lookRight: 0.0,
+        lookY: 0.62,
+        fov: 42,
+        roll: -0.072,
+        driftFwd: -0.45,
+      },
+      // 4: High F1 gantry broadcast sweep with all 5 lights lit
+      {
+        fwd: -8.6,
+        right: -2.4,
+        y: 4.75,
+        lookFwd: 20,
+        lookRight: 0.6,
+        lookY: 1.65,
+        fov: 55,
+        roll: 0.048,
+        driftFwd: 1.1,
+      },
+      // 5: HOLD — tight dead-center behind rear wing before lights out!
+      {
+        fwd: -5.45,
+        right: 0.0,
+        y: 1.72,
+        lookFwd: 22,
+        lookRight: 0.0,
+        lookY: 1.65,
+        fov: 49,
+        roll: 0.0,
+        driftFwd: -0.55,
+      },
+    ];
+    const shot = SHOTS[beatIndex];
+    const creep = beatPhase;
+    const revBuzz = (beatIndex === 5 ? 0.019 : 0.008) + beatPulse * 0.016;
+    const fwdOff = shot.fwd + shot.driftFwd * creep;
+
+    // Hard cut immediately when beat changes — zero sloppy lerp between Persona shots!
+    if (camRig.lastCutBeat !== beatIndex) {
+      camRig.lastCutBeat = beatIndex;
+      camRig.swoopTimer = 0;
+      camRig.currentRoll = shot.roll;
+      camRig.currentFov = shot.fov + 5.8;
+    }
+
+    camRig.smoothCamYaw = playerCar.yaw;
+    camRig.smoothLookYaw = playerCar.yaw;
     targetPos.set(
-      playerCar.x -
-        sy * camRig.smoothDist +
-        camRightX * (sideSwing + Math.sin(elapsedTime * 52) * revBuzz),
-      playerCar.y + camRig.smoothHeight + Math.cos(elapsedTime * 58) * revBuzz,
-      playerCar.z -
-        cz * camRig.smoothDist +
-        camRightZ * (sideSwing + Math.sin(elapsedTime * 52) * revBuzz),
+      playerCar.x + sy * fwdOff + camRightX * (shot.right + Math.sin(elapsedTime * 64) * revBuzz),
+      playerCar.y + shot.y + Math.cos(elapsedTime * 71) * revBuzz,
+      playerCar.z + cz * fwdOff + camRightZ * (shot.right + Math.sin(elapsedTime * 64) * revBuzz),
     );
     targetLookAt.set(
-      playerCar.x + sy * 22 - camRightX * sweepEase * 1.1,
-      playerCar.y + 3.05 - progress * 0.85,
-      playerCar.z + cz * 22 - camRightZ * sweepEase * 1.1,
+      playerCar.x + sy * shot.lookFwd + camRightX * shot.lookRight,
+      playerCar.y + shot.lookY,
+      playerCar.z + cz * shot.lookFwd + camRightZ * shot.lookRight,
     );
+
+    camRig.currentPos.copy(targetPos);
+    camRig.currentLookAt.copy(targetLookAt);
+    camera.position.copy(targetPos);
+    camera.lookAt(targetLookAt);
+    camRig.currentRoll += (shot.roll - camRig.currentRoll) * (1 - Math.exp(-10 * dt));
+    camera.rotateZ(camRig.currentRoll);
+
+    // Crisp Persona snap-zoom on each beat impact (wider at cut edge -> punches inward!)
+    const cutFov = shot.fov + beatPulse * 4.8 - (beatIndex === 5 ? creep * 4.0 : 0);
+    camRig.currentFov += (cutFov - camRig.currentFov) * (1 - Math.exp(-16 * dt));
+    if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
+      camera.fov = camRig.currentFov;
+      camera.updateProjectionMatrix();
+    }
+    return;
   } else if (camRig.mode === "hood") {
     const hoodDip = camRig.currentPitchDip * 0.32;
     targetPos.set(
@@ -294,16 +423,23 @@ export function updateChaseCamera(
         ? Math.sin(clamp((playerCar.apexXFlashTimer || 0) / 0.9, 0, 1) * Math.PI) * 0.55
         : 0;
     const goalDist =
-      5.55 +
+      5.45 +
       portraitPullBack +
       kickOffset +
       apexPull +
       shiftKickDist +
-      speedRatio * 0.72 -
-      (playerCar.isBraking ? 0.55 : 0) +
-      (playerCar.isBoosting ? 0.45 : 0);
-    // Drop camera closer to tarmac at high speed for visceral RRT4 velocity sensation
-    const goalHeight = 2.12 + portraitHeightBoost - speedRatio * 0.34 + camRig.currentPitchDip;
+      boostSurgeEnv * 0.62 +
+      aeroKickEnv * 0.38 +
+      speedRatio * 0.32 -
+      (playerCar.isBraking ? 0.68 : 0) +
+      (playerCar.isBoosting ? 0.35 : 0);
+    // Drop camera lower over the tarmac at extreme speed & inside tunnel for intense optical flow
+    const goalHeight =
+      2.08 +
+      portraitHeightBoost -
+      speedRush * 0.48 -
+      (inTunnel ? 0.22 : 0) +
+      camRig.currentPitchDip;
 
     camRig.smoothCamYaw +=
       wrapAngle(targetCamYaw - camRig.smoothCamYaw) * (1 - Math.exp(-9.5 * dt));
@@ -324,7 +460,11 @@ export function updateChaseCamera(
       playerCar.y + camRig.smoothHeight,
       playerCar.z - cz * camRig.smoothDist + camRightZ * camRig.smoothLatOffset,
     );
-    targetLookAt.set(playerCar.x + lx * 15, playerCar.y + 0.92, playerCar.z + lz * 15);
+    targetLookAt.set(
+      playerCar.x + lx * (15 + speedRush * 4),
+      playerCar.y + 0.9 - speedRush * 0.12 - (playerCar.isBraking ? 0.1 : 0),
+      playerCar.z + lz * (15 + speedRush * 4),
+    );
   }
 
   // Blend cleanly out of the menu showcase orbit instead of a hard cut
@@ -342,14 +482,19 @@ export function updateChaseCamera(
   const kerbAmp = playerCar.kerbIntensity > 0 ? 0.02 * playerCar.kerbIntensity : 0;
   const kerbShakeY = kerbAmp > 0 ? Math.sin(elapsedTime * 34) * kerbAmp : 0;
   const kerbShakeX = kerbAmp > 0 ? Math.cos(elapsedTime * 27) * kerbAmp * 0.6 : 0;
+  const slipVib = playerCar.slipstreamActive && phase === "racing" ? 0.012 : 0;
+  const highSpeedVib =
+    phase === "racing" && speedRatio > 0.55 ? Math.pow(speedRatio - 0.55, 1.45) * 0.048 : 0;
   const boostVib =
-    phase === "racing" && (playerCar.isBoosting || speedRatio > 0.66)
-      ? playerCar.isBoosting
-        ? 0.015
-        : (speedRatio - 0.66) * 0.028
+    phase === "racing" ? (playerCar.isBoosting ? 0.022 : 0) + highSpeedVib + slipVib : 0;
+  const boostShakeX =
+    boostVib > 0
+      ? (Math.sin(elapsedTime * 59) * 0.7 + Math.cos(elapsedTime * 97) * 0.3) * boostVib
       : 0;
-  const boostShakeX = boostVib > 0 ? Math.sin(elapsedTime * 57) * boostVib : 0;
-  const boostShakeY = boostVib > 0 ? Math.cos(elapsedTime * 49) * boostVib * 0.8 : 0;
+  const boostShakeY =
+    boostVib > 0
+      ? (Math.cos(elapsedTime * 49) * 0.65 + Math.sin(elapsedTime * 83) * 0.35) * boostVib * 0.85
+      : 0;
 
   const nmEnv = camRig.nearMissKickTimer > 0 ? camRig.nearMissKickTimer / 0.22 : 0;
   const nmShake = nmEnv * Math.sin(elapsedTime * 52) * 0.095;
@@ -392,25 +537,32 @@ export function updateChaseCamera(
       ? clamp((playerCar.launchFlashTimer || 0) / 0.8, 0, 1)
       : 0;
   const shiftFov =
-    camRig.shiftKickTimer > 0 && camRig.shiftKickDir > 0 ? 1.1 * (camRig.shiftKickTimer / 0.14) : 0;
+    camRig.shiftKickTimer > 0 && camRig.shiftKickDir > 0 ? 2.2 * (camRig.shiftKickTimer / 0.16) : 0;
   const overtakeFov =
-    camRig.overtakeKickTimer > 0 ? Math.sin((camRig.overtakeKickTimer / 0.34) * Math.PI) * 2.4 : 0;
-  const nmFov = nmEnv * 2.0;
-  const impactFov = hitIntensity > 0 ? -hitIntensity * 5.2 : 0;
+    camRig.overtakeKickTimer > 0 ? Math.sin((camRig.overtakeKickTimer / 0.34) * Math.PI) * 3.2 : 0;
+  const brakeFov = playerCar.isBraking ? -4.2 : 0;
+  const tunnelFov = inTunnel ? 4.8 : 0;
+  const nmFov = nmEnv * 2.6;
+  const impactFov = hitIntensity > 0 ? -hitIntensity * 5.6 : 0;
 
   const targetFov =
-    56 +
+    54 +
     portraitFovBoost +
     litZoom +
-    speedRatio * 15.8 +
-    (playerCar.isBoosting ? 7.6 : 0) +
-    apexEnv * 5.6 +
-    launchEnv * 6.2 +
+    speedRush * 23.5 +
+    (playerCar.isBoosting ? 9.2 : 0) +
+    boostSurgeEnv * 3.2 +
+    aeroKickEnv * 3.6 +
+    (playerCar.slipstreamActive ? 2.6 : 0) +
+    apexEnv * 6.4 +
+    launchEnv * 7.2 +
     shiftFov +
     overtakeFov +
+    brakeFov +
+    tunnelFov +
     nmFov +
     impactFov;
-  camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-8 * dt));
+  camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-9.5 * dt));
   if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
     camera.fov = camRig.currentFov;
     camera.updateProjectionMatrix();

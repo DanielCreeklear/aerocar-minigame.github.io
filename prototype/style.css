@@ -3704,3 +3704,36 @@ body[data-touch-controls="on"] .modal-controls {
   background: #e52222;
   color: #ffffff;
 }
+
+/* Persona-style crisp beat-cut shutter flash during countdown */
+.beat-cut-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 11;
+  opacity: 0;
+  background: linear-gradient(
+    125deg,
+    rgba(255, 232, 160, 0.36),
+    rgba(255, 255, 255, 0.14) 55%,
+    rgba(229, 34, 34, 0.2)
+  );
+}
+
+.beat-cut-flash.cut-pop {
+  animation: beat-shutter 0.16s ease-out;
+}
+
+.beat-cut-flash.go-pop {
+  background: rgba(40, 224, 112, 0.34);
+  animation: beat-shutter 0.28s ease-out;
+}
+
+@keyframes beat-shutter {
+  0% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
