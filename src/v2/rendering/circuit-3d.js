@@ -84,22 +84,26 @@ function addStartGantryAndGrandstand(group, track) {
   const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.6 });
   const goldMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GOLD, roughness: 0.35 });
 
-  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.5, 0.8), darkMat);
-  pillarL.position.set(-8.2, 2.75, 0);
-  const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.6, 5.5, 0.8), darkMat);
-  pillarR.position.set(8.2, 2.75, 0);
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(17.2, 1.1, 1.0), darkMat);
-  beam.position.set(0, 5.2, 0);
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.25, 1.1), goldMat);
-  trim.position.set(0, 5.8, 0);
+  const wallL = start.width * 0.5 + 1.4 + start.runoffLeft;
+  const wallR = start.width * 0.5 + 1.4 + start.runoffRight;
+  const spanHalf = Math.max(wallL, wallR) + 0.95;
+  const fullSpan = spanHalf * 2;
+  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, 0.9), darkMat);
+  pillarL.position.set(-spanHalf, 3.1, 0);
+  const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, 0.9), darkMat);
+  pillarR.position.set(spanHalf, 3.1, 0);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.0, 1.05, 1.05), darkMat);
+  beam.position.set(0, 5.4, 0);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.2, 0.28, 1.15), goldMat);
+  trim.position.set(0, 6.02, 0);
   const bannerText = `SECTOR 26 · ${(track.name || "AURORA").toUpperCase()}`;
   const banner = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.5, 1.05),
+    new THREE.PlaneGeometry(Math.min(11.5, fullSpan * 0.48), 1.1),
     new THREE.MeshBasicMaterial({
       map: createCanvasLabelTexture(bannerText, "#ffb808", "#e52222", 34, 512),
     }),
   );
-  banner.position.set(0, 5.42, 0.53);
+  banner.position.set(0, 5.55, 0.56);
   gantry.add(pillarL, pillarR, beam, trim, banner);
 
   const startLights = [];
@@ -230,74 +234,189 @@ function addStartGantryAndGrandstand(group, track) {
   return startLights;
 }
 
+function buildBankedUndersideDeck(samples) {
+  const positions = [];
+  const indices = [];
+  let segStart = -1;
+
+  const emitSpan = (startIdx, endIdx) => {
+    const count = endIdx - startIdx + 1;
+    if (count < 2) return;
+    const baseOffset = positions.length / 3;
+    for (let k = startIdx; k <= endIdx; k++) {
+      const s = samples[k];
+      const wL = s.width * 0.5 + 1.4 + s.runoffLeft + 0.5;
+      const wR = s.width * 0.5 + 1.4 + s.runoffRight + 0.5;
+      // Follow exact banked normal so deck never slices through banked asphalt or runoff
+      const topLift = -0.22;
+      const botLift = -1.75;
+      const lx = s.position.x - s.right.x * wL;
+      const ly = s.position.y - s.right.y * wL;
+      const lz = s.position.z - s.right.z * wL;
+      const rx = s.position.x + s.right.x * wR;
+      const ry = s.position.y + s.right.y * wR;
+      const rz = s.position.z + s.right.z * wR;
+      positions.push(
+        lx + s.normal.x * topLift,
+        ly + s.normal.y * topLift,
+        lz + s.normal.z * topLift,
+        rx + s.normal.x * topLift,
+        ry + s.normal.y * topLift,
+        rz + s.normal.z * topLift,
+        lx + s.normal.x * botLift,
+        ly + s.normal.y * botLift,
+        lz + s.normal.z * botLift,
+        rx + s.normal.x * botLift,
+        ry + s.normal.y * botLift,
+        rz + s.normal.z * botLift,
+      );
+    }
+    for (let j = 0; j < count - 1; j++) {
+      const a = baseOffset + j * 4;
+      const b = a + 4;
+      indices.push(a, a + 2, b, b, a + 2, b + 2);
+      indices.push(a + 1, b + 1, a + 3, b + 1, b + 3, a + 3);
+      indices.push(a + 2, a + 3, b + 2, b + 2, a + 3, b + 3);
+    }
+  };
+
+  for (let i = 0; i < samples.length; i++) {
+    if (samples[i].surface === "bridge") {
+      if (segStart < 0) segStart = i;
+    } else if (segStart >= 0) {
+      emitSpan(segStart, i - 1);
+      segStart = -1;
+    }
+  }
+  if (segStart >= 0) emitSpan(segStart, samples.length - 1);
+
+  if (positions.length === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function addBridgeAndTunnelStructures(group, track) {
-  const pylonTransforms = [];
+  const pierTransforms = [];
+  const pylonTopTransforms = [];
+  const capTransforms = [];
   const archTransforms = [];
   const cableTransforms = [];
   const wallTransforms = [];
   const ceilingTransforms = [];
   const stripTransforms = [];
+  const portalTransforms = [];
 
-  for (let i = 0; i < track.samples.length; i++) {
+  const n = track.samples.length;
+  for (let i = 0; i < n; i++) {
     const s = track.samples[i];
+    const prevS = track.samples[(i - 1 + n) % n];
+    const nextS = track.samples[(i + 1) % n];
     const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
-    if (s.surface === "bridge" && i % 14 === 0) {
-      pylonTransforms.push(
-        {
-          x: s.position.x - s.right.x * 9.5,
-          y: s.position.y - 8,
-          z: s.position.z - s.right.z * 9.5,
-          ry: -syaw,
-        },
-        {
-          x: s.position.x + s.right.x * 9.5,
-          y: s.position.y - 8,
-          z: s.position.z + s.right.z * 9.5,
-          ry: -syaw,
-        },
-      );
-      if (i % 28 === 0) {
-        archTransforms.push({ x: s.position.x, y: s.position.y + 6.5, z: s.position.z, ry: -syaw });
-        for (const side of [-1, 1]) {
-          for (const dir of [-1, 1]) {
-            cableTransforms.push({
-              x: s.position.x + s.right.x * (side * 9.3) + s.tangent.x * (dir * 3.8),
-              y: s.position.y + 3.6,
-              z: s.position.z + s.right.z * (side * 9.3) + s.tangent.z * (dir * 3.8),
-              rx: dir * 0.65,
-              ry: -syaw,
-            });
-          }
-        }
-      }
-    } else if (s.surface === "tunnel" && i % 3 === 0) {
-      wallTransforms.push(
-        {
-          x: s.position.x - s.right.x * 10.5,
-          y: s.position.y + 2.75,
-          z: s.position.z - s.right.z * 10.5,
-          ry: -syaw,
-        },
-        {
-          x: s.position.x + s.right.x * 10.5,
-          y: s.position.y + 2.75,
-          z: s.position.z + s.right.z * 10.5,
-          ry: -syaw,
-        },
-      );
-      ceilingTransforms.push({
-        x: s.position.x,
-        y: s.position.y + 5.5,
-        z: s.position.z,
-        ry: -syaw,
-      });
-      if (i % 6 === 0)
-        stripTransforms.push({
+    const wallL = s.width * 0.5 + 1.4 + s.runoffLeft;
+    const wallR = s.width * 0.5 + 1.4 + s.runoffRight;
+
+    if (s.surface === "bridge") {
+      if (i % 16 === 0) {
+        const pierOffL = wallL + 0.9;
+        const pierOffR = wallR + 0.9;
+        pierTransforms.push(
+          {
+            x: s.position.x - s.right.x * pierOffL,
+            y: s.position.y - 10.6,
+            z: s.position.z - s.right.z * pierOffL,
+            ry: -syaw,
+          },
+          {
+            x: s.position.x + s.right.x * pierOffR,
+            y: s.position.y - 10.6,
+            z: s.position.z + s.right.z * pierOffR,
+            ry: -syaw,
+          },
+        );
+        capTransforms.push({
           x: s.position.x,
-          y: s.position.y + 5.05,
+          y: s.position.y - 2.35,
           z: s.position.z,
           ry: -syaw,
         });
+        if (i % 32 === 0) {
+          pylonTopTransforms.push(
+            {
+              x: s.position.x - s.right.x * pierOffL,
+              y: s.position.y + 3.2,
+              z: s.position.z - s.right.z * pierOffL,
+              ry: -syaw,
+            },
+            {
+              x: s.position.x + s.right.x * pierOffR,
+              y: s.position.y + 3.2,
+              z: s.position.z + s.right.z * pierOffR,
+              ry: -syaw,
+            },
+          );
+          archTransforms.push({
+            x: s.position.x,
+            y: s.position.y + 7.4,
+            z: s.position.z,
+            ry: -syaw,
+          });
+          for (const side of [-1, 1]) {
+            const pOff = side < 0 ? pierOffL - 0.1 : pierOffR - 0.1;
+            for (const dir of [-1, 1]) {
+              cableTransforms.push({
+                x: s.position.x + s.right.x * (side * pOff) + s.tangent.x * (dir * 3.8),
+                y: s.position.y + 3.6,
+                z: s.position.z + s.right.z * (side * pOff) + s.tangent.z * (dir * 3.8),
+                rx: dir * 0.62,
+                ry: -syaw,
+              });
+            }
+          }
+        }
+      }
+    } else if (s.surface === "tunnel") {
+      // Tunnel entry & exit architectural RRT4 concrete portals
+      if (prevS.surface !== "tunnel" || nextS.surface !== "tunnel") {
+        portalTransforms.push({
+          x: s.position.x,
+          y: s.position.y + 5.7,
+          z: s.position.z,
+          ry: -syaw,
+        });
+      }
+      if (i % 2 === 0) {
+        wallTransforms.push(
+          {
+            x: s.position.x - s.right.x * (wallL + 0.65),
+            y: s.position.y + 2.9,
+            z: s.position.z - s.right.z * (wallL + 0.65),
+            ry: -syaw,
+          },
+          {
+            x: s.position.x + s.right.x * (wallR + 0.65),
+            y: s.position.y + 2.9,
+            z: s.position.z + s.right.z * (wallR + 0.65),
+            ry: -syaw,
+          },
+        );
+        ceilingTransforms.push({
+          x: s.position.x,
+          y: s.position.y + 5.85,
+          z: s.position.z,
+          ry: -syaw,
+        });
+      }
+      if (i % 6 === 0) {
+        stripTransforms.push({
+          x: s.position.x,
+          y: s.position.y + 5.35,
+          z: s.position.z,
+          ry: -syaw,
+        });
+      }
     }
   }
 
@@ -305,6 +424,12 @@ function addBridgeAndTunnelStructures(group, track) {
     color: RRT4_PALETTE.DEEP_BLUE,
     roughness: 0.45,
     metalness: 0.5,
+  });
+  const deckMat = new THREE.MeshStandardMaterial({
+    color: 0x3b404e,
+    roughness: 0.85,
+    metalness: 0.12,
+    side: THREE.DoubleSide,
   });
   const archMat = new THREE.MeshStandardMaterial({
     color: RRT4_PALETTE.GOLD,
@@ -316,29 +441,42 @@ function addBridgeAndTunnelStructures(group, track) {
     roughness: 0.4,
     metalness: 0.65,
   });
-  const tunnelMat = new THREE.MeshStandardMaterial({ color: 0x1d1e24, roughness: 0.8 });
+  const tunnelMat = new THREE.MeshStandardMaterial({ color: 0x1d1e24, roughness: 0.82 });
+  const portalMat = new THREE.MeshStandardMaterial({ color: 0x2b303c, roughness: 0.72 });
   const stripMat = new THREE.MeshStandardMaterial({
     color: RRT4_PALETTE.SUNSET_ORANGE,
     emissive: RRT4_PALETTE.SUNSET_ORANGE,
     emissiveIntensity: 1.4,
   });
 
-  addInstancedCollection(group, new THREE.BoxGeometry(1.4, 18, 1.4), steelMat, pylonTransforms);
-  addInstancedCollection(group, new THREE.BoxGeometry(20.5, 0.7, 1.1), archMat, archTransforms);
+  const bankedDeckGeo = buildBankedUndersideDeck(track.samples);
+  if (bankedDeckGeo) {
+    group.add(new THREE.Mesh(bankedDeckGeo, deckMat));
+  }
+  addInstancedCollection(group, new THREE.BoxGeometry(26.8, 1.3, 2.2), deckMat, capTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(1.5, 18.5, 1.5), deckMat, pierTransforms);
   addInstancedCollection(
     group,
-    new THREE.CylinderGeometry(0.08, 0.08, 9.8, 6),
+    new THREE.BoxGeometry(1.35, 9.2, 1.35),
+    steelMat,
+    pylonTopTransforms,
+  );
+  addInstancedCollection(group, new THREE.BoxGeometry(25.8, 0.85, 1.2), archMat, archTransforms);
+  addInstancedCollection(
+    group,
+    new THREE.CylinderGeometry(0.08, 0.08, 10.6, 6),
     cableMat,
     cableTransforms,
   );
-  addInstancedCollection(group, new THREE.BoxGeometry(0.8, 5.5, 6.2), tunnelMat, wallTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(1.1, 6.0, 4.6), tunnelMat, wallTransforms);
   addInstancedCollection(
     group,
-    new THREE.BoxGeometry(21.8, 0.8, 6.2),
+    new THREE.BoxGeometry(26.6, 0.9, 4.6),
     tunnelMat,
     ceilingTransforms,
   );
-  addInstancedCollection(group, new THREE.BoxGeometry(4.5, 0.12, 0.4), stripMat, stripTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(27.8, 2.2, 2.4), portalMat, portalTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(5.2, 0.14, 0.45), stripMat, stripTransforms);
 }
 
 function findBrakingApexes(samples) {
@@ -369,11 +507,12 @@ function addSectorLandmarks(group, track) {
     const s = track.samples[i];
     const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
 
-    // Sector 2 Bridge: tall suspension beacon towers visible from afar
+    // Sector 2 Bridge: tall suspension beacon towers strictly OUTSIDE barrier walls
     if (s.surface === "bridge" && i % 42 === 14) {
       for (const side of [-1, 1]) {
-        const bx = s.position.x + s.right.x * (side * 10.6);
-        const bz = s.position.z + s.right.z * (side * 10.6);
+        const wallOff = s.width * 0.5 + 1.4 + (side < 0 ? s.runoffLeft : s.runoffRight) + 1.1;
+        const bx = s.position.x + s.right.x * (side * wallOff);
+        const bz = s.position.z + s.right.z * (side * wallOff);
         towerTransforms.push({ x: bx, y: s.position.y + 11.5, z: bz, ry: -syaw });
         beaconTransforms.push({ x: bx, y: s.position.y + 23.4, z: bz, ry: -syaw });
       }
@@ -473,18 +612,21 @@ function addSectorPortals(group, track) {
     portal.position.set(sample.position.x, sample.position.y, sample.position.z);
     portal.rotation.y = -yaw;
 
-    const span = sample.width + 3.2;
-    const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 0.45), darkMat);
-    mastL.position.set(-span * 0.5, 2.7, 0);
-    const mastR = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 0.45), darkMat);
-    mastR.position.set(span * 0.5, 2.7, 0);
+    const wallL = sample.width * 0.5 + 1.4 + sample.runoffLeft;
+    const wallR = sample.width * 0.5 + 1.4 + sample.runoffRight;
+    const spanHalf = Math.max(wallL, wallR) + 0.85;
+    const fullSpan = spanHalf * 2;
+    const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
+    mastL.position.set(-spanHalf, 3.0, 0);
+    const mastR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
+    mastR.position.set(spanHalf, 3.0, 0);
     const signBoard = new THREE.Mesh(
-      new THREE.BoxGeometry(span + 0.6, 0.95, 0.35),
+      new THREE.BoxGeometry(fullSpan + 0.8, 1.0, 0.4),
       new THREE.MeshBasicMaterial({
         map: createCanvasLabelTexture(gate.label, "#f3eedc", gate.bar, 32, 512),
       }),
     );
-    signBoard.position.set(0, 5.35, 0);
+    signBoard.position.set(0, 5.65, 0);
     portal.add(mastL, mastR, signBoard);
     group.add(portal);
   }
@@ -579,7 +721,8 @@ function addTracksideFurniture(group, track) {
     for (const dist of [150, 100, 50]) {
       const s = sampleTrackAtS(track, apexS - dist);
       const board = new THREE.Mesh(boardGeo, boardMats[dist]);
-      const sideOffset = entrySide * (s.width * 0.5 + 1.4 + s.runoffRight + 0.5);
+      const sideRunoff = entrySide < 0 ? s.runoffLeft : s.runoffRight;
+      const sideOffset = entrySide * (s.width * 0.5 + 1.4 + sideRunoff + 0.85);
       const bx = s.position.x + s.right.x * sideOffset;
       const bz = s.position.z + s.right.z * sideOffset;
       const bYaw = -Math.atan2(s.tangent.x, -s.tangent.z);
@@ -606,10 +749,12 @@ function addTracksideFurniture(group, track) {
     const innerSide = apexSample.curvature >= 0 ? 1 : -1;
     for (const dApex of [-6, 0, 6]) {
       const bs = sampleTrackAtS(track, apexS + dApex);
+      const innerRunoff = innerSide < 0 ? bs.runoffLeft : bs.runoffRight;
+      const bollardOff = innerSide * (bs.width * 0.5 + 1.4 + innerRunoff + 0.55);
       apexBollardTransforms.push({
-        x: bs.position.x + bs.right.x * (innerSide * (bs.width * 0.5 + 1.05)),
-        y: bs.position.y + 0.42,
-        z: bs.position.z + bs.right.z * (innerSide * (bs.width * 0.5 + 1.05)),
+        x: bs.position.x + bs.right.x * bollardOff,
+        y: bs.position.y + 0.52,
+        z: bs.position.z + bs.right.z * bollardOff,
         ry: -Math.atan2(bs.tangent.x, -bs.tangent.z),
       });
     }

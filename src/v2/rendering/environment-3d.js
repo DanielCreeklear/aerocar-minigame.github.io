@@ -1,6 +1,23 @@
 import * as THREE from "three";
 import { RRT4_PALETTE } from "../config/palette.js";
+import { TRACK_CATALOG } from "../tracks/index.js";
 import { freezeStaticTransforms } from "./mesh-optimizer.js";
+
+function buildTrackClearanceTester() {
+  const allTracks = TRACK_CATALOG.map((def) => def.create());
+  return function isClearOfAllTracks(x, z, extraMargin = 8) {
+    for (const track of allTracks) {
+      for (let i = 0; i < track.samples.length; i += 2) {
+        const s = track.samples[i];
+        const minD = s.width * 0.5 + 1.4 + Math.max(s.runoffLeft, s.runoffRight) + extraMargin;
+        const dx = s.position.x - x;
+        const dz = s.position.z - z;
+        if (dx * dx + dz * dz < minD * minD) return false;
+      }
+    }
+    return true;
+  };
+}
 
 export function createSunsetSkyDome() {
   const skyGeo = new THREE.SphereGeometry(2200, 32, 20);
@@ -123,46 +140,77 @@ function createWindowStripTexture() {
   return tex;
 }
 
-function createHarborSilhouette() {
+function createHarborSilhouette(isClearOfAllTracks) {
   const group = new THREE.Group();
   const winTex = createWindowStripTexture();
-  const blockMat = new THREE.MeshStandardMaterial({
+  const litMat = new THREE.MeshStandardMaterial({
     map: winTex,
     emissiveMap: winTex,
     emissive: 0xffa64d,
-    emissiveIntensity: 0.78,
+    emissiveIntensity: 0.65,
     roughness: 0.78,
   });
+  const concreteMat = new THREE.MeshStandardMaterial({
+    color: 0x262d40,
+    roughness: 0.86,
+    metalness: 0.12,
+  });
+  const roofBandMat = new THREE.MeshBasicMaterial({ color: 0xffb808 });
   const craneMat = new THREE.MeshStandardMaterial({
     color: RRT4_PALETTE.GOLD,
     roughness: 0.42,
-    metalness: 0.25,
+    metalness: 0.35,
   });
   const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff3020 });
 
   const buildings = [
-    { x: 110, z: 330, w: 32, h: 24, d: 22 },
-    { x: 165, z: 355, w: 46, h: 36, d: 24 },
-    { x: 240, z: 345, w: 28, h: 20, d: 26 },
-    { x: -120, z: 260, w: 36, h: 28, d: 28 },
-    { x: -135, z: 185, w: 24, h: 40, d: 24 },
+    { x: 112, z: 348, w: 30, h: 26, d: 22, stepped: true },
+    { x: 168, z: 368, w: 42, h: 42, d: 24, stepped: true },
+    { x: 245, z: 360, w: 28, h: 22, d: 24, stepped: false },
+    { x: -135, z: 278, w: 34, h: 32, d: 26, stepped: true },
+    { x: -158, z: 185, w: 26, h: 46, d: 24, stepped: true },
   ];
 
   for (const b of buildings) {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), blockMat);
-    mesh.position.set(b.x, b.h * 0.5 - 2, b.z);
-    group.add(mesh);
+    if (!isClearOfAllTracks(b.x, b.z, Math.max(b.w, b.d) * 0.65 + 14)) continue;
+    const base = new THREE.Mesh(
+      new THREE.BoxGeometry(b.w, b.h * 0.75, b.d),
+      b.stepped ? concreteMat : litMat,
+    );
+    base.position.set(b.x, b.h * 0.375 - 2, b.z);
+    group.add(base);
+
+    const upperH = b.h * 0.32;
+    const upper = new THREE.Mesh(new THREE.BoxGeometry(b.w * 0.76, upperH, b.d * 0.76), litMat);
+    upper.position.set(b.x, b.h * 0.75 + upperH * 0.5 - 2, b.z);
+    group.add(upper);
+
+    if (b.stepped) {
+      const crown = new THREE.Mesh(
+        new THREE.BoxGeometry(b.w * 0.79, 0.75, b.d * 0.79),
+        roofBandMat,
+      );
+      crown.position.set(b.x, b.h * 0.75 + upperH - 2, b.z);
+      group.add(crown);
+    }
   }
 
-  for (const cx of [190, 265]) {
-    const tower = new THREE.Mesh(new THREE.BoxGeometry(2.2, 34, 2.2), craneMat);
-    tower.position.set(cx, 15, 315);
-    const boom = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.0, 28), craneMat);
-    boom.position.set(cx, 31, 305);
-    boom.rotation.x = -0.18;
-    const beacon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), beaconMat);
-    beacon.position.set(cx, 33, 315);
-    group.add(tower, boom, beacon);
+  for (const cx of [195, 275]) {
+    if (!isClearOfAllTracks(cx, 338, 18)) continue;
+    const mastL = new THREE.Mesh(new THREE.BoxGeometry(1.4, 34, 1.4), craneMat);
+    mastL.position.set(cx - 2.2, 15, 338);
+    const mastR = new THREE.Mesh(new THREE.BoxGeometry(1.4, 34, 1.4), craneMat);
+    mastR.position.set(cx + 2.2, 15, 338);
+    const crossA = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.1, 1.1), craneMat);
+    crossA.position.set(cx, 16, 338);
+    const crossB = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.1, 1.1), craneMat);
+    crossB.position.set(cx, 28, 338);
+    const boom = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.8, 30), craneMat);
+    boom.position.set(cx, 31, 326);
+    boom.rotation.x = -0.14;
+    const beacon = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 1.2), beaconMat);
+    beacon.position.set(cx, 33.2, 338);
+    group.add(mastL, mastR, crossA, crossB, boom, beacon);
   }
 
   return group;
@@ -206,11 +254,16 @@ function createTerrainTexture() {
   return tex;
 }
 
-function createInfieldTerrainKnolls() {
+function createInfieldTerrainKnolls(isClearOfAllTracks) {
   const group = new THREE.Group();
   const knollMat = new THREE.MeshStandardMaterial({
-    color: 0x2b4939,
+    color: 0x264435,
     roughness: 0.92,
+    flatShading: true,
+  });
+  const ridgeCapMat = new THREE.MeshStandardMaterial({
+    color: 0x335943,
+    roughness: 0.9,
     flatShading: true,
   });
   const rockMat = new THREE.MeshStandardMaterial({
@@ -219,44 +272,54 @@ function createInfieldTerrainKnolls() {
     flatShading: true,
   });
 
-  // Placed cleanly inside open infield / outer margins with generous clearance from both circuits
+  // Smooth layered coastal headlands (flattened domes instead of sharp AI pyramid cones)
   const knolls = [
-    { x: 96, z: -72, rx: 34, ry: 7.2, rz: 30 },
-    { x: 196, z: -135, rx: 36, ry: 8.0, rz: 34 },
-    { x: -145, z: 68, rx: 48, ry: 10.0, rz: 42 },
-    { x: -152, z: -155, rx: 44, ry: 9.0, rz: 48 },
-    { x: 225, z: -42, rx: 38, ry: 7.5, rz: 32 },
+    { x: 96, z: -72, rx: 32, ry: 7.5, rz: 28 },
+    { x: 196, z: -135, rx: 36, ry: 8.5, rz: 32 },
+    { x: -158, z: 68, rx: 52, ry: 11.0, rz: 44 },
+    { x: -165, z: -155, rx: 46, ry: 9.5, rz: 50 },
+    { x: 225, z: -42, rx: 36, ry: 7.5, rz: 30 },
   ];
   for (const k of knolls) {
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 8), knollMat);
-    hill.position.set(k.x, k.ry * 0.4 - 0.5, k.z);
-    hill.scale.set(k.rx, k.ry, k.rz);
-    hill.rotation.y = k.x * 0.03;
-    group.add(hill);
+    if (!isClearOfAllTracks(k.x, k.z, Math.max(k.rx, k.rz) * 0.72 + 8)) continue;
+    const base = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      knollMat,
+    );
+    base.position.set(k.x, -0.5, k.z);
+    base.scale.set(k.rx, k.ry, k.rz);
+    base.rotation.y = k.x * 0.03;
+    const shoulder = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 10, 5, 0, Math.PI * 2, 0, Math.PI * 0.5),
+      ridgeCapMat,
+    );
+    shoulder.position.set(k.x + k.rx * 0.14, -0.5, k.z - k.rz * 0.1);
+    shoulder.scale.set(k.rx * 0.62, k.ry * 1.15, k.rz * 0.58);
+    group.add(base, shoulder);
   }
 
   const rocks = [
-    { x: -58, z: -115, r: 9.5 },
-    { x: 28, z: 128, r: 11.0 },
-    { x: -112, z: 215, r: 12.5 },
+    { x: -64, z: -115, r: 8.5 },
+    { x: -120, z: 215, r: 11.0 },
   ];
   for (const r of rocks) {
+    if (!isClearOfAllTracks(r.x, r.z, r.r * 1.4 + 10)) continue;
     const outcrop = new THREE.Mesh(new THREE.DodecahedronGeometry(r.r, 0), rockMat);
-    outcrop.position.set(r.x, r.r * 0.28 - 0.4, r.z);
-    outcrop.scale.set(1.4, 0.52, 1.1);
+    outcrop.position.set(r.x, r.r * 0.25 - 0.4, r.z);
+    outcrop.scale.set(1.4, 0.48, 1.1);
     outcrop.rotation.y = r.z * 0.04;
     group.add(outcrop);
   }
   return group;
 }
 
-function createCoastalTrees() {
+function createCoastalTrees(isClearOfAllTracks) {
   const groveCenters = [
-    { angle: 2.05, count: 8 },
-    { angle: 2.75, count: 10 },
-    { angle: 3.45, count: 9 },
-    { angle: 4.18, count: 10 },
-    { angle: 4.92, count: 7 },
+    { angle: 2.05, count: 10 },
+    { angle: 2.75, count: 12 },
+    { angle: 3.45, count: 12 },
+    { angle: 4.18, count: 12 },
+    { angle: 4.92, count: 10 },
   ];
   const spots = [];
   let sSeed = 77;
@@ -266,15 +329,16 @@ function createCoastalTrees() {
   };
   for (const g of groveCenters) {
     for (let k = 0; k < g.count; k++) {
-      const a = g.angle + (nextRand() - 0.5) * 0.42;
-      const r = 308 + nextRand() * 48;
-      spots.push({
-        x: 150 + Math.cos(a) * r,
-        z: -35 + Math.sin(a) * r,
-        s: 0.78 + nextRand() * 0.62,
-        yaw: nextRand() * Math.PI * 2,
-        lean: (nextRand() - 0.5) * 0.08,
-      });
+      const a = g.angle + (nextRand() - 0.5) * 0.46;
+      const r = 345 + nextRand() * 88;
+      const x = 150 + Math.cos(a) * r;
+      const z = -35 + Math.sin(a) * r;
+      const s = 0.78 + nextRand() * 0.65;
+      const yaw = nextRand() * Math.PI * 2;
+      const lean = (nextRand() - 0.5) * 0.07;
+      // Strict clearance from BOTH tracks (zero trees ever on asphalt or runoff!)
+      if (!isClearOfAllTracks(x, z, 11)) continue;
+      spots.push({ x, z, s, yaw, lean });
     }
   }
 
@@ -395,7 +459,7 @@ export function createEnvironment(scene) {
   sunGlitter.position.set(360, -2.14, -460);
 
   const ground = new THREE.Mesh(
-    new THREE.CircleGeometry(370, 56),
+    new THREE.CircleGeometry(460, 64),
     new THREE.MeshStandardMaterial({
       map: createTerrainTexture(),
       roughness: 0.94,
@@ -406,7 +470,7 @@ export function createEnvironment(scene) {
   ground.receiveShadow = true;
 
   const seawallCap = new THREE.Mesh(
-    new THREE.RingGeometry(365, 372, 56),
+    new THREE.RingGeometry(455, 463, 64),
     new THREE.MeshStandardMaterial({
       color: 0x767a88,
       roughness: 0.8,
@@ -416,7 +480,7 @@ export function createEnvironment(scene) {
   seawallCap.position.set(150, -0.24, -35);
 
   const seawall = new THREE.Mesh(
-    new THREE.CylinderGeometry(369, 374, 2.8, 56, 1, true),
+    new THREE.CylinderGeometry(460, 466, 2.8, 64, 1, true),
     new THREE.MeshStandardMaterial({
       color: 0x5c606e,
       roughness: 0.85,
@@ -425,6 +489,7 @@ export function createEnvironment(scene) {
   );
   seawall.position.set(150, -1.65, -35);
 
+  const isClearOfAllTracks = buildTrackClearanceTester();
   const staticEnv = new THREE.Group();
   staticEnv.add(
     sea,
@@ -433,9 +498,9 @@ export function createEnvironment(scene) {
     seawallCap,
     seawall,
     createCoastalMountainRange(),
-    createHarborSilhouette(),
-    createInfieldTerrainKnolls(),
-    createCoastalTrees(),
+    createHarborSilhouette(isClearOfAllTracks),
+    createInfieldTerrainKnolls(isClearOfAllTracks),
+    createCoastalTrees(isClearOfAllTracks),
   );
   freezeStaticTransforms(staticEnv);
   scene.add(staticEnv);
