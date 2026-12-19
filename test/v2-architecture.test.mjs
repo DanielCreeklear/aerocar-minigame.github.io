@@ -12,6 +12,7 @@ import {
 import { LocalStorageRankingRepository } from "../src/ranking/LocalStorageRankingRepository.js";
 import { HybridRankingRepository } from "../src/ranking/HybridRankingRepository.js";
 import { RankingService } from "../src/ranking/RankingService.js";
+import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS } from "../src/ranking/validation.js";
 import { createInputController } from "../src/v2/input/input.js";
 
 function createMemoryStorage(shouldThrowWrite = false) {
@@ -118,6 +119,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
     sanitizeSettings({ teamId: "unknown", muted: "yes", cameraMode: 123, touchControls: "bad" }),
     {
       teamId: "apex",
+      trackId: "aurora-prototype",
       muted: false,
       cameraMode: "chase",
       touchControls: "auto",
@@ -125,6 +127,8 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
       difficulty: "easy",
     },
   );
+  assert.equal(sanitizeSettings({ trackId: "port-meridian" }).trackId, "port-meridian");
+  assert.equal(sanitizeSettings({ trackId: "missing-track" }).trackId, "aurora-prototype");
   assert.equal(sanitizeSettings({ steeringMode: "touch" }).steeringMode, "touch");
   assert.equal(sanitizeSettings({ steeringMode: "unsupported" }).steeringMode, "tilt");
 
@@ -155,7 +159,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
   assert.equal(saveRes.error, "QuotaExceededError");
 });
 
-test("Ranking repositories reject invalid times and report local/remote persistence status", async () => {
+test("Ranking repositories reject invalid times, sanitize names, and isolate 2D/3D storage", async () => {
   const prevStorage = globalThis.localStorage;
   const mem = createMemoryStorage(false);
   globalThis.localStorage = mem;
@@ -163,26 +167,40 @@ test("Ranking repositories reject invalid times and report local/remote persiste
     mem.setItem(
       "apexz_rankings",
       JSON.stringify([
-        { name: "OK", time: 18500, date: "2026-12-18" },
+        { name: "OK", time: 58500, date: "2026-12-18" },
+        { name: "<img/x>", time: 59000, date: "bad-date" },
+        { name: "TOOFAST", time: 1200, date: "2026-12-18" },
         { name: "BAD1", time: -10, date: "2026-12-18" },
         { name: "BAD2", time: null, date: "2026-12-18" },
       ]),
     );
 
-    const localRepo = new LocalStorageRankingRepository();
-    const fetched = await localRepo.fetchAll();
-    assert.equal(fetched.length, 1);
-    assert.equal(fetched[0].name, "OK");
+    const localRepo2D = new LocalStorageRankingRepository();
+    const fetched2D = await localRepo2D.fetchAll();
+    assert.equal(fetched2D.length, 2);
+    assert.equal(fetched2D[0].name, "OK");
+    assert.equal(fetched2D[1].name, "IMGX");
+    assert.equal(fetched2D[1].date, "");
+
+    const localRepo3D = new LocalStorageRankingRepository({
+      storageKey: V2_3D_RANKING_KEY,
+      minTimeMs: V2_MIN_LAP_TIME_MS,
+    });
+    assert.deepEqual(await localRepo3D.fetchAll(), []);
+    await localRepo3D.saveAll([{ name: "AURORA", time: 28400, date: "2026-12-18" }]);
+    assert.equal((await localRepo3D.fetchAll()).length, 1);
+    assert.equal((await localRepo2D.fetchAll()).length, 2);
 
     const service = new RankingService(
-      new HybridRankingRepository(localRepo, { isConfigured: () => false }),
+      new HybridRankingRepository(localRepo2D, { isConfigured: () => false }),
     );
     await assert.rejects(() => service.save("DAN", NaN));
     await assert.rejects(() => service.save("DAN", -5));
+    await assert.rejects(() => service.save("DAN", 500));
 
-    const saved = await service.save("dan!", 17234.6);
+    const saved = await service.save("dan!", 57234.6);
     assert.equal(saved.rankings[0].name, "DAN");
-    assert.equal(saved.rankings[0].time, 17235);
+    assert.equal(saved.rankings[0].time, 57235);
     assert.equal(saved.saveStatus.local.ok, true);
   } finally {
     globalThis.localStorage = prevStorage;
@@ -231,4 +249,38 @@ test("mobile touch zones use classic drag steering, left brake, and right ERS", 
   canvas.dispatch("pointerdown", pointer(4, 320));
   assert.equal(input.read().boost, false);
   input.destroy();
+});
+
+test("RaceSession launch timing rewards timely ERS on GO and penalizes holding early", () => {
+  const catalog = listTrackDefinitions();
+  assert.ok(catalog.some((t) => t.id === "port-meridian"));
+  const track = createTrack("aurora-prototype");
+  const session = createRaceSession({ track, rivalCount: 1, totalLaps: 1 });
+  const events = [];
+  session.subscribe((ev) => events.push(ev));
+
+  // Case 1: Clean press right after lights out -> perfect launch burst
+  session.startCountdown();
+  for (let i = 0; i < 100; i++) {
+    session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, 1 / 60);
+  }
+  assert.equal(session.getPhase(), "racing");
+  session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: true, aeroMode: "Z" }, 1 / 60);
+  assert.equal(session.getCountdownView().launchResult, "perfect");
+  assert.ok(session.getRace().player.speed > 7.5, "perfect launch must give instant forward burst");
+
+  // Case 2: Holding ERS continuously before lights out -> bogged launch (-ERS)
+  session.startCountdown();
+  for (let i = 0; i < 105; i++) {
+    session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: true, aeroMode: "Z" }, 1 / 60);
+  }
+  assert.equal(session.getCountdownView().launchResult, "bogged");
+  assert.ok(session.getRace().player.ersEnergy < 0.94, "early launch must cost ERS energy");
+
+  // Case 3: Switching track rebuilds race state onto Port Meridian
+  const pmTrack = createTrack("port-meridian");
+  session.returnToMenu();
+  session.setTrack(pmTrack);
+  assert.equal(session.getTrack().id, "port-meridian");
+  assert.ok(events.some((e) => e.type === "track_selected" && e.trackId === "port-meridian"));
 });

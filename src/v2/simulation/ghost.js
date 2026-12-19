@@ -65,11 +65,42 @@ export function createGhostTracker() {
     };
   }
 
+  function loadExternalSamples(samples, lapTime = null) {
+    if (!Array.isArray(samples) || samples.length < 2) return false;
+    bestSamples = samples
+      .filter(
+        (s) =>
+          s &&
+          Number.isFinite(s.t) &&
+          Number.isFinite(s.x) &&
+          Number.isFinite(s.y) &&
+          Number.isFinite(s.z) &&
+          Number.isFinite(s.yaw),
+      )
+      .sort((a, b) => a.t - b.t);
+    if (bestSamples.length < 2) {
+      bestSamples = [];
+      return false;
+    }
+    bestLapTime = Number.isFinite(lapTime) && lapTime > 0 ? lapTime : bestSamples.at(-1).t;
+    return true;
+  }
+
+  function clear() {
+    currentSamples = [];
+    bestSamples = [];
+    bestLapTime = null;
+    sampleCooldown = 0;
+  }
+
   return {
     record,
     onLapCompleted,
     resetCurrentLap,
     sampleAt,
+    loadExternalSamples,
+    clear,
     hasGhost: () => bestSamples.length > 1,
+    getBestLapTime: () => bestLapTime,
   };
 }

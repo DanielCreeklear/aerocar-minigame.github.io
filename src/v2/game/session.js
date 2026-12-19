@@ -1,4 +1,4 @@
-import { RACE_DEFAULTS } from "../config/rules.js";
+import { F1_2026_RULES, RACE_DEFAULTS } from "../config/rules.js";
 import { createRace, stepRace } from "../simulation/race.js";
 
 /**
@@ -6,22 +6,48 @@ import { createRace, stepRace } from "../simulation/race.js";
  * fixed-step simulation dispatch, record persistence, and subscriber notifications.
  */
 export function createRaceSession({
-  track,
+  track: initialTrack,
   initialTeamId = RACE_DEFAULTS.teamId,
   rivalCount = RACE_DEFAULTS.rivalCount,
   totalLaps = RACE_DEFAULTS.totalLaps,
-  seed = RACE_DEFAULTS.seed,
+  seed: initialSeed = RACE_DEFAULTS.seed,
+  initialMode = "race",
   recordsRepo = null,
 } = {}) {
+  let track = initialTrack;
   let teamId = initialTeamId;
+  let mode = initialMode === "time_trial" ? "time_trial" : "race";
+  let seed = initialSeed;
+  let externalGhost = null;
   let phase = "menu";
   let countdownTimer = 0;
   let litCount = 0;
   let displayNumber = 3;
   let goFlashTimer = 0;
+  let boostHeldBeforeGo = false;
+  let launchWindowElapsed = 0;
+  let launchEvaluated = false;
+  let launchResult = null;
+  let launchBannerTimer = 0;
   let finishRecorded = false;
   let lastSaveResult = null;
-  let race = createRace({ track, playerTeamId: teamId, rivalCount, totalLaps, seed });
+
+  function buildRace() {
+    const isTT = mode === "time_trial";
+    const nextRace = createRace({
+      track,
+      playerTeamId: teamId,
+      rivalCount: isTT ? 0 : rivalCount,
+      totalLaps: isTT ? 1 : totalLaps,
+      seed,
+    });
+    if (isTT && externalGhost?.samples?.length) {
+      nextRace.ghostTracker.loadExternalSamples(externalGhost.samples, externalGhost.lapSeconds);
+    }
+    return nextRace;
+  }
+
+  let race = buildRace();
   const listeners = new Set();
 
   function emit(event) {
@@ -44,10 +70,33 @@ export function createRaceSession({
   }
 
   function resetRaceData() {
-    race = createRace({ track, playerTeamId: teamId, rivalCount, totalLaps, seed });
+    race = buildRace();
     finishRecorded = false;
     lastSaveResult = null;
+    boostHeldBeforeGo = false;
+    launchWindowElapsed = 0;
+    launchEvaluated = mode === "time_trial";
+    launchResult = null;
+    launchBannerTimer = 0;
     return race;
+  }
+
+  function setMode(nextMode) {
+    const normalized = nextMode === "time_trial" ? "time_trial" : "race";
+    mode = normalized;
+    emit({ type: "mode_changed", mode });
+    return mode;
+  }
+
+  function setSeed(nextSeed) {
+    if (Number.isInteger(nextSeed)) seed = nextSeed;
+  }
+
+  function setExternalGhost(ghost) {
+    externalGhost = ghost && Array.isArray(ghost.samples) && ghost.samples.length >= 2 ? ghost : null;
+    if (mode === "time_trial" && externalGhost) {
+      race.ghostTracker.loadExternalSamples(externalGhost.samples, externalGhost.lapSeconds);
+    }
   }
 
   function selectTeam(nextTeamId) {
@@ -56,6 +105,14 @@ export function createRaceSession({
       resetRaceData();
     }
     emit({ type: "team_selected", teamId });
+    return race;
+  }
+
+  function setTrack(nextTrack) {
+    if (!nextTrack || nextTrack === track) return race;
+    track = nextTrack;
+    resetRaceData();
+    emit({ type: "track_selected", trackId: track.id, track });
     return race;
   }
 
@@ -69,13 +126,18 @@ export function createRaceSession({
     return race;
   }
 
-  function updateCountdown(dt) {
+  function updateCountdown(dt, controls) {
     if (phase !== "countdown") {
       if (goFlashTimer > 0) goFlashTimer = Math.max(0, goFlashTimer - dt);
+      if (launchBannerTimer > 0) launchBannerTimer = Math.max(0, launchBannerTimer - dt);
       return;
     }
 
     countdownTimer -= dt;
+    if (countdownTimer < 0.5 && controls?.boost) {
+      boostHeldBeforeGo = true;
+    }
+
     if (countdownTimer > 1.1) {
       displayNumber = 3;
       litCount = 2;
@@ -88,7 +150,38 @@ export function createRaceSession({
     } else {
       litCount = 0;
       goFlashTimer = 0.7;
+      launchWindowElapsed = 0;
       setPhase("racing");
+    }
+  }
+
+  function evaluateLaunchTiming(controls, dt) {
+    if (launchEvaluated) return;
+    launchWindowElapsed += dt;
+    const p = race.player;
+    if (boostHeldBeforeGo && controls?.boost) {
+      launchEvaluated = true;
+      launchResult = "bogged";
+      launchBannerTimer = 1.6;
+      p.ersEnergy = Math.max(0, p.ersEnergy - F1_2026_RULES.launchBogErsPenalty);
+      emit({ type: "launch_result", result: "bogged" });
+      return;
+    }
+    if (launchWindowElapsed <= F1_2026_RULES.launchPerfectWindow && controls?.boost) {
+      launchEvaluated = true;
+      launchResult = "perfect";
+      launchBannerTimer = 2.0;
+      p.launchFlashTimer = 0.9;
+      const fwdX = Math.sin(p.yaw);
+      const fwdZ = -Math.cos(p.yaw);
+      p.vx += fwdX * F1_2026_RULES.launchPerfectImpulse;
+      p.vz += fwdZ * F1_2026_RULES.launchPerfectImpulse;
+      p.speed = Math.hypot(p.vx, p.vz);
+      emit({ type: "launch_result", result: "perfect" });
+      return;
+    }
+    if (launchWindowElapsed > F1_2026_RULES.launchPerfectWindow) {
+      launchEvaluated = true;
     }
   }
 
@@ -115,9 +208,11 @@ export function createRaceSession({
 
   function stepFixed(controls, fixedDt) {
     if (phase === "paused") return;
-    updateCountdown(fixedDt);
-    if (phase !== "racing") return;
+    const wasCountdown = phase === "countdown";
+    updateCountdown(fixedDt, controls);
+    if (wasCountdown || phase !== "racing") return;
 
+    evaluateLaunchTiming(controls, fixedDt);
     stepRace(race, controls, fixedDt);
 
     if (race.events.length > 0 && listeners.size > 0) {
@@ -130,11 +225,12 @@ export function createRaceSession({
       if (recordsRepo) {
         lastSaveResult = recordsRepo.recordFinish({
           bestLapSeconds: race.player.bestLapTime,
-          won: race.player.positionRank === 1,
+          won: mode !== "time_trial" && race.player.positionRank === 1,
         });
       }
       emit({
         type: "race_finished",
+        mode,
         positionRank: race.player.positionRank,
         totalTime: race.player.totalTime,
         bestLapTime: race.player.bestLapTime,
@@ -145,13 +241,21 @@ export function createRaceSession({
 
   return {
     selectTeam,
+    setTrack,
+    setMode,
+    setSeed,
+    setExternalGhost,
     startCountdown,
     togglePause,
     returnToMenu,
     stepFixed,
     subscribe,
     getPhase: () => phase,
+    getMode: () => mode,
+    getSeed: () => seed,
+    getExternalGhost: () => externalGhost,
     getRace: () => race,
+    getTrack: () => track,
     getTeamId: () => teamId,
     getLastSaveResult: () => lastSaveResult,
     getCountdownView: () => ({
@@ -159,6 +263,8 @@ export function createRaceSession({
       litCount,
       displayNumber,
       goFlashTimer,
+      launchResult,
+      launchBannerTimer,
     }),
   };
 }

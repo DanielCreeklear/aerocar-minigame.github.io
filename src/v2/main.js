@@ -1,9 +1,12 @@
 import { LocalStorageRankingRepository } from "../ranking/LocalStorageRankingRepository.js";
+import { RankingService } from "../ranking/RankingService.js";
+import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS, sanitizeRankingName } from "../ranking/validation.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
 import { RACE_DEFAULTS } from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
+import { createRemoteRankingClient } from "./ranking/remote-client.js";
 import { createRenderer3D } from "./rendering/renderer-3d.js";
 import {
   EASY_BRAKE_ASSIST_MARGIN,
@@ -11,6 +14,7 @@ import {
   getBrakeWarning,
   getUpcomingCurveSamples,
 } from "./simulation/curve-warning.js";
+import { createReplayRecorder, packInput, unpackInput } from "./simulation/replay.js";
 import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
@@ -24,11 +28,126 @@ import { createStartMenu } from "./ui/start-menu.js";
 export function mountPrototypeApp(canvas) {
   const settingsRepo = createSettingsRepository();
   const recordsRepo = createRecordsRepository();
-  const rankingRepo = new LocalStorageRankingRepository();
+  const rankingRepo = new LocalStorageRankingRepository({
+    storageKey: V2_3D_RANKING_KEY,
+    minTimeMs: V2_MIN_LAP_TIME_MS,
+  });
+  const localRankingService = new RankingService(rankingRepo);
+  const remoteRankingClient = createRemoteRankingClient();
+  const replayRecorder = createReplayRecorder();
   const settings = settingsRepo.load().data;
   let inputController = null;
+  let activeRunToken = null;
+  let lastVerifiedRunId = null;
+  let lastFinishedLapMs = null;
 
-  const track = createTrack(RACE_DEFAULTS.trackId);
+  const ttPanelEl = globalThis.document?.getElementById("tt-submit-panel");
+  const ttStatusEl = globalThis.document?.getElementById("tt-submit-status");
+  const ttNameInputEl = globalThis.document?.getElementById("tt-name-input");
+  const ttSubmitBtnEl = globalThis.document?.getElementById("btn-tt-submit");
+  const ttShareBtnEl = globalThis.document?.getElementById("btn-tt-share");
+
+  const savedName = globalThis.localStorage?.getItem("apex_v2_player_name") || "";
+  if (ttNameInputEl && savedName) ttNameInputEl.value = savedName;
+
+  function resetTimeTrialUi() {
+    ttPanelEl?.classList.add("hidden");
+    ttShareBtnEl?.classList.add("hidden");
+    if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
+  }
+
+  function showTimeTrialSubmitUi(lapMs) {
+    lastFinishedLapMs = Math.round(lapMs);
+    lastVerifiedRunId = null;
+    ttPanelEl?.classList.remove("hidden");
+    ttShareBtnEl?.classList.add("hidden");
+    if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
+    if (ttStatusEl) {
+      ttStatusEl.textContent = activeRunToken
+        ? "Time Trial Pro · Pronto para verificação online"
+        : remoteRankingClient.isConfigured()
+          ? "Sem token online — será salvo localmente"
+          : "Time Trial Pro · Salvamento local";
+    }
+  }
+
+  async function handleSubmitTimeTrial() {
+    if (!lastFinishedLapMs || !ttSubmitBtnEl) return;
+    const name = sanitizeRankingName(ttNameInputEl?.value || "ACE");
+    if (ttNameInputEl) ttNameInputEl.value = name;
+    try {
+      globalThis.localStorage?.setItem("apex_v2_player_name", name);
+    } catch {
+      // ignore storage errors
+    }
+
+    ttSubmitBtnEl.disabled = true;
+    if (ttStatusEl) ttStatusEl.textContent = "Verificando replay...";
+
+    if (activeRunToken && remoteRankingClient.isConfigured()) {
+      let encodedInputs;
+      try {
+        encodedInputs = replayRecorder.encode();
+      } catch (err) {
+        if (ttStatusEl) ttStatusEl.textContent = `Erro no replay: ${err.message}`;
+        ttSubmitBtnEl.disabled = false;
+        return;
+      }
+
+      const res = await remoteRankingClient.submitTimeTrial({
+        runToken: activeRunToken,
+        name,
+        teamId: session.getTeamId(),
+        inputs: encodedInputs,
+        claimedLapMs: lastFinishedLapMs,
+      });
+      if (res.ok) {
+        activeRunToken = null;
+        lastVerifiedRunId = res.data?.runId ?? null;
+        const rank = res.data?.weeklyRank;
+        if (ttStatusEl) {
+          ttStatusEl.textContent = rank
+            ? `VERIFICADO! P${rank} DA SEMANA (${res.data.weekKey})`
+            : "TEMPO VERIFICADO E PUBLICADO!";
+        }
+        if (lastVerifiedRunId) ttShareBtnEl?.classList.remove("hidden");
+        await localRankingService.save(name, res.data?.lapMs ?? lastFinishedLapMs).catch(() => {});
+        return;
+      }
+      if (ttStatusEl) ttStatusEl.textContent = `Falha na verificação (${res.error}). Salvo local.`;
+    }
+
+    try {
+      await localRankingService.save(name, lastFinishedLapMs);
+      if (ttStatusEl && !activeRunToken) {
+        ttStatusEl.textContent = `Salvo localmente como ${name}.`;
+      }
+    } catch (err) {
+      if (ttStatusEl) ttStatusEl.textContent = `Não salvo: ${err.message}`;
+      ttSubmitBtnEl.disabled = false;
+    }
+  }
+
+  async function handleShareChallenge() {
+    if (!lastVerifiedRunId || !globalThis.window) return;
+    const shareUrl = new URL(globalThis.window.location.href);
+    shareUrl.searchParams.set("challenge", lastVerifiedRunId);
+    shareUrl.searchParams.set("track", track.id);
+    try {
+      await globalThis.navigator?.clipboard?.writeText(shareUrl.toString());
+      if (ttShareBtnEl) ttShareBtnEl.textContent = "LINK COPIADO!";
+    } catch {
+      if (ttShareBtnEl) ttShareBtnEl.textContent = shareUrl.toString();
+    }
+    setTimeout(() => {
+      if (ttShareBtnEl) ttShareBtnEl.textContent = "COPIAR LINK DE DESAFIO";
+    }, 1800);
+  }
+
+  ttSubmitBtnEl?.addEventListener("click", handleSubmitTimeTrial);
+  ttShareBtnEl?.addEventListener("click", handleShareChallenge);
+
+  let track = createTrack(settings.trackId || RACE_DEFAULTS.trackId);
   const session = createRaceSession({
     track,
     initialTeamId: settings.teamId,
@@ -45,17 +164,64 @@ export function mountPrototypeApp(canvas) {
   const hud = createHud({
     track,
     initialDifficulty: settings.difficulty,
-    onRematch: () => startRace(),
+    onRematch: () =>
+      session.getMode() === "time_trial" ? startTimeTrial({ keepGhost: true }) : startRace(),
     onEventSound: (kind) => audio.playChime(kind),
   });
 
   function startRace() {
     audio.unlock();
+    activeRunToken = null;
+    replayRecorder.reset();
+    resetTimeTrialUi();
+    session.setMode("race");
+    session.setSeed(RACE_DEFAULTS.seed);
     if (settings.steeringMode === "tilt") {
       inputController?.requestGyroPermission();
       inputController?.calibrateGyro?.();
     }
     session.startCountdown();
+  }
+
+  async function startTimeTrial({ keepGhost = false } = {}) {
+    audio.unlock();
+    activeRunToken = null;
+    replayRecorder.reset();
+    resetTimeTrialUi();
+    if (!keepGhost) session.setExternalGhost(null);
+    session.setMode("time_trial");
+    session.setSeed(RACE_DEFAULTS.seed);
+    if (settings.steeringMode === "tilt") {
+      inputController?.requestGyroPermission();
+      inputController?.calibrateGyro?.();
+    }
+    if (remoteRankingClient.isConfigured()) {
+      const startRes = await remoteRankingClient.startTimeTrial({ trackId: track.id });
+      if (startRes.ok && startRes.data?.runToken) {
+        activeRunToken = startRes.data.runToken;
+        if (Number.isInteger(startRes.data.seed)) {
+          session.setSeed(startRes.data.seed);
+        }
+      }
+    }
+    session.startCountdown();
+  }
+
+  async function handleChallengeGhost(runId) {
+    if (!runId || !remoteRankingClient.isConfigured()) return;
+    const res = await remoteRankingClient.fetchGhost(runId);
+    if (res.ok && res.data?.samples?.length) {
+      if (res.data.trackId && res.data.trackId !== track.id) {
+        handleSelectTrack(res.data.trackId);
+      }
+      session.setExternalGhost({
+        id: res.data.id,
+        name: res.data.name,
+        lapSeconds: res.data.lapMs / 1000,
+        samples: res.data.samples,
+      });
+      await startTimeTrial({ keepGhost: true });
+    }
   }
 
   function returnToMenu() {
@@ -99,7 +265,8 @@ export function mountPrototypeApp(canvas) {
     onTogglePause: handlePauseToggle,
     onToggleCamera: handleCameraToggle,
     onCalibrateGyro: handleCalibrateGyro,
-    onRestartRace: startRace,
+    onRestartRace: () =>
+      session.getMode() === "time_trial" ? startTimeTrial({ keepGhost: true }) : startRace(),
     onToggleMute: handleMuteToggle,
     onReturnToMenu: returnToMenu,
     onOpenTeamSelect: openTeamFromResults,
@@ -143,17 +310,33 @@ export function mountPrototypeApp(canvas) {
 
   applyTouchMode(touchMode);
 
+  function handleSelectTrack(nextTrackId) {
+    const nextTrack = createTrack(nextTrackId);
+    track = nextTrack;
+    settings.trackId = nextTrack.id;
+    settingsRepo.save({ trackId: nextTrack.id });
+    session.setTrack(nextTrack);
+    renderer.setTrack(nextTrack);
+    renderer.syncCars(session.getRace().cars);
+    hud.setTrack(nextTrack);
+    startMenu.setTrack(nextTrack);
+  }
+
   const startMenu = createStartMenu({
     track,
     initialTeamId: session.getTeamId(),
     initialSettings: settings,
     recordsRepo,
     rankingRepo,
+    remoteRankingClient,
     onStartRace: startRace,
+    onStartTimeTrial: () => startTimeTrial(),
+    onChallengeGhost: handleChallengeGhost,
     onSelectTeam: (teamId) => {
       settingsRepo.save({ teamId });
       session.selectTeam(teamId);
     },
+    onSelectTrack: handleSelectTrack,
     onToggleMute: handleMuteToggle,
     onToggleCamera: handleCameraToggle,
     onCycleTouchControls: handleCycleTouchControls,
@@ -190,6 +373,14 @@ export function mountPrototypeApp(canvas) {
       renderer.syncCars(session.getRace().cars);
       return;
     }
+    if (event.type === "race_finished") {
+      if (event.mode === "time_trial" && Number.isFinite(event.bestLapTime)) {
+        showTimeTrialSubmitUi(event.bestLapTime * 1000);
+      } else {
+        resetTimeTrialUi();
+      }
+      return;
+    }
     if (event.type !== "phase_changed") return;
 
     if (event.phase === "countdown") {
@@ -217,6 +408,16 @@ export function mountPrototypeApp(canvas) {
       const controls = input.read();
       const race = session.getRace();
       const player = race.player;
+      const isTimeTrial = session.getMode() === "time_trial";
+      if (isTimeTrial) {
+        const packed = packInput(controls);
+        const quantized = unpackInput(packed.steer, packed.flags);
+        if (session.getPhase() === "racing") {
+          replayRecorder.record(controls);
+        }
+        session.stepFixed(quantized, dt);
+        return;
+      }
       const warning =
         settings.difficulty === "easy" && session.getPhase() === "racing"
           ? getBrakeWarning(
@@ -251,9 +452,26 @@ export function mountPrototypeApp(canvas) {
 
   loop.start();
 
+  // Support `?challenge=<runId>&track=<trackId>` direct Ghost challenge links
+  try {
+    const params = new URLSearchParams(globalThis.window?.location?.search ?? "");
+    const paramTrack = params.get("track");
+    const challengeId = params.get("challenge");
+    if (paramTrack && paramTrack !== track.id) {
+      handleSelectTrack(paramTrack);
+    }
+    if (challengeId && remoteRankingClient.isConfigured()) {
+      handleChallengeGhost(challengeId);
+    }
+  } catch {
+    // ignore malformed URL params
+  }
+
   return function destroy() {
     loop.stop();
     unsubscribeSession();
+    ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);
+    ttShareBtnEl?.removeEventListener("click", handleShareChallenge);
     overlays.destroy();
     input.destroy();
     hud.destroy();

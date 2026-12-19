@@ -1,0 +1,34 @@
+rules_version = '2';
+
+// Regras de segurança do Firestore para o legado 2D (rankings/leaderboard).
+// IMPORTANTE: um documento compartilhado com array NÃO pode ser totalmente à prova de
+// trapaça sem um backend/servidor. Estas regras limitam o formato, impedem exclusão
+// e reduzem o estrago até a migração do ranking 3D para Cloudflare Worker + D1
+// (com replay verification server-side).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /rankings/leaderboard {
+      allow read: if true;
+
+      // Mantém compatibilidade com o cliente 2D atual (sem Firebase Auth ainda),
+      // mas bloqueia exclusão, campos extras e arrays gigantes ou vazios.
+      allow create, update: if
+        request.resource.data.keys().hasOnly(['entries']) &&
+        request.resource.data.entries is list &&
+        request.resource.data.entries.size() > 0 &&
+        request.resource.data.entries.size() <= 50 &&
+        (
+          !exists(/databases/$(database)/documents/rankings/leaderboard) ||
+          request.resource.data.entries.size() >=
+            math.min(50, resource.data.entries.size())
+        );
+
+      allow delete: if false;
+    }
+
+    // Bloqueio padrão: nenhuma outra coleção pode ser lida ou gravada pelo cliente.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

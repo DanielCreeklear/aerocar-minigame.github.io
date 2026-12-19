@@ -1,23 +1,21 @@
 import { initializeApp, getApps } from "firebase/app";
 import { getFirestore, doc, getDoc, runTransaction } from "firebase/firestore";
 import { firebaseConfig, RANKINGS_COLLECTION, RANKINGS_DOC } from "./firebase-config.js";
+import {
+  DEFAULT_MIN_RANKING_TIME_MS,
+  MAX_RANKING_TIME_MS,
+  sanitizeRankingEntry,
+} from "./validation.js";
 
 const MAX_REMOTE_ENTRIES = 50;
 
-function mergeRankingEntries(existing, incoming) {
+function mergeRankingEntries(existing, incoming, bounds) {
   const seen = new Set();
   const combined = [];
-  for (const item of [...existing, ...incoming]) {
-    if (
-      !item ||
-      typeof item.name !== "string" ||
-      typeof item.time !== "number" ||
-      !Number.isFinite(item.time) ||
-      item.time <= 0
-    ) {
-      continue;
-    }
-    const key = `${item.name}|${item.time}|${item.date ?? ""}`;
+  for (const rawItem of [...existing, ...incoming]) {
+    const item = sanitizeRankingEntry(rawItem, bounds);
+    if (!item) continue;
+    const key = `${item.name}|${item.time}|${item.date}`;
     if (seen.has(key)) continue;
     seen.add(key);
     combined.push(item);
@@ -31,7 +29,12 @@ function _isConfigured(cfg) {
 }
 
 export class FirebaseRankingRepository {
-  constructor() {
+  constructor({
+    minTimeMs = DEFAULT_MIN_RANKING_TIME_MS,
+    maxTimeMs = MAX_RANKING_TIME_MS,
+  } = {}) {
+    this._minTimeMs = minTimeMs;
+    this._maxTimeMs = maxTimeMs;
     this._configured = _isConfigured(firebaseConfig);
     this._db = null;
     if (this._configured) {
@@ -41,6 +44,18 @@ export class FirebaseRankingRepository {
         "[Firebase] VITE_FIREBASE_API_KEY is missing or project not set — rankings will only be saved locally.",
       );
     }
+  }
+
+  _getBounds() {
+    return { minMs: this._minTimeMs, maxMs: this._maxTimeMs };
+  }
+
+  getMinTimeMs() {
+    return this._minTimeMs;
+  }
+
+  getMaxTimeMs() {
+    return this._maxTimeMs;
   }
 
   _getDb() {
@@ -65,7 +80,8 @@ export class FirebaseRankingRepository {
       const snap = await getDoc(ref);
       if (!snap.exists()) return [];
       const data = snap.data();
-      return Array.isArray(data.entries) ? data.entries : [];
+      if (!Array.isArray(data.entries)) return [];
+      return mergeRankingEntries([], data.entries, this._getBounds());
     } catch (err) {
       console.warn("[RankingService] Firebase fetchAll failed:", err.message);
       return [];
@@ -77,11 +93,12 @@ export class FirebaseRankingRepository {
     try {
       const db = this._getDb();
       const ref = doc(db, RANKINGS_COLLECTION, RANKINGS_DOC);
+      const bounds = this._getBounds();
       const merged = await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref);
         const existing =
           snap.exists() && Array.isArray(snap.data()?.entries) ? snap.data().entries : [];
-        const next = mergeRankingEntries(existing, entries);
+        const next = mergeRankingEntries(existing, entries, bounds);
         tx.set(ref, { entries: next });
         return next;
       });

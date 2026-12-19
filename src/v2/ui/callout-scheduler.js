@@ -10,6 +10,7 @@
  */
 export const CALLOUT_DEFS = {
   finalLap: { type: "event", priority: 100, critical: true, duration: 2.8 },
+  launchPerfect: { type: "event", priority: 95, critical: true, duration: 2.2 },
   offTrack: {
     type: "state",
     priority: 90,
@@ -19,6 +20,7 @@ export const CALLOUT_DEFS = {
     linger: 0.6,
     cooldown: 0.8,
   },
+  launchBogged: { type: "event", priority: 75, duration: 1.7 },
   apex: { type: "event", priority: 70, duration: 2.0 },
   delta: { type: "event", priority: 65, duration: 2.2 },
   nearMiss: { type: "event", priority: 60, duration: 1.8 },

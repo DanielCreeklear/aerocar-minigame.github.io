@@ -33,6 +33,7 @@ function addInstancedCollection(group, geometry, material, transforms) {
   if (transforms.length === 0) return;
   const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
   const dummy = new THREE.Object3D();
+  dummy.rotation.order = "YXZ";
   for (let i = 0; i < transforms.length; i++) {
     const t = transforms[i];
     dummy.position.set(t.x, t.y, t.z);
@@ -91,10 +92,11 @@ function addStartGantryAndGrandstand(group, track) {
   beam.position.set(0, 5.2, 0);
   const trim = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.25, 1.1), goldMat);
   trim.position.set(0, 5.8, 0);
+  const bannerText = `SECTOR 26 · ${(track.name || "AURORA").toUpperCase()}`;
   const banner = new THREE.Mesh(
     new THREE.PlaneGeometry(8.5, 1.05),
     new THREE.MeshBasicMaterial({
-      map: createCanvasLabelTexture("SECTOR 26 · AURORA", "#ffb808", "#e52222", 38, 512),
+      map: createCanvasLabelTexture(bannerText, "#ffb808", "#e52222", 34, 512),
     }),
   );
   banner.position.set(0, 5.42, 0.53);
@@ -125,7 +127,7 @@ function addStartGantryAndGrandstand(group, track) {
   const roofMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.45 });
   const fasciaMat = new THREE.MeshBasicMaterial({
     map: createCanvasLabelTexture(
-      "AURORA COAST CIRCUIT · GRANDSTAND",
+      `${(track.name || "AURORA").toUpperCase()} · GRANDSTAND`,
       "#f3eedc",
       "#ffb808",
       24,
@@ -354,11 +356,113 @@ function findBrakingApexes(samples) {
   return apexes;
 }
 
+function addSectorLandmarks(group, track) {
+  const towerTransforms = [];
+  const beaconTransforms = [];
+  const containerTeal = [];
+  const containerRed = [];
+  const containerGraphite = [];
+  const craneMasts = [];
+  const craneBooms = [];
+
+  for (let i = 0; i < track.samples.length; i++) {
+    const s = track.samples[i];
+    const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
+
+    // Sector 2 Bridge: tall suspension beacon towers visible from afar
+    if (s.surface === "bridge" && i % 42 === 14) {
+      for (const side of [-1, 1]) {
+        const bx = s.position.x + s.right.x * (side * 10.6);
+        const bz = s.position.z + s.right.z * (side * 10.6);
+        towerTransforms.push({ x: bx, y: s.position.y + 11.5, z: bz, ry: -syaw });
+        beaconTransforms.push({ x: bx, y: s.position.y + 23.4, z: bz, ry: -syaw });
+      }
+    }
+
+    // Sector 3 Harbor: stacked shipping containers and crane silhouettes off-track
+    if (s.sector === 3 && s.surface !== "tunnel" && i % 24 === 8) {
+      const outer = i % 48 === 8 ? 1 : -1;
+      const baseOff = outer * (s.width * 0.5 + s.runoffRight + 10.5);
+      const bx = s.position.x + s.right.x * baseOff;
+      const bz = s.position.z + s.right.z * baseOff;
+      const lower = { x: bx, y: s.position.y + 1.5, z: bz, ry: -syaw };
+      const upper = { x: bx, y: s.position.y + 4.5, z: bz, ry: -syaw };
+      const stackIdx = (i / 24) % 3;
+      if (stackIdx < 1) {
+        containerTeal.push(lower);
+        containerRed.push(upper);
+      } else if (stackIdx < 2) {
+        containerGraphite.push(lower);
+        containerTeal.push(upper);
+      } else {
+        containerRed.push(lower);
+        containerGraphite.push(upper);
+      }
+      if (i % 48 === 8) {
+        craneMasts.push({
+          x: bx + s.right.x * (outer * 4.5),
+          y: s.position.y + 12,
+          z: bz + s.right.z * (outer * 4.5),
+          ry: -syaw,
+        });
+        craneBooms.push({
+          x: bx + s.right.x * (outer * 1.2),
+          y: s.position.y + 23.6,
+          z: bz + s.right.z * (outer * 1.2),
+          ry: -syaw,
+        });
+      }
+    }
+  }
+
+  const towerMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.IVORY,
+    roughness: 0.45,
+    metalness: 0.35,
+  });
+  const beaconMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.GOLD,
+    emissive: 0xffa600,
+    emissiveIntensity: 2.0,
+  });
+  addInstancedCollection(group, new THREE.BoxGeometry(1.1, 23, 1.1), towerMat, towerTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(1.4, 0.9, 1.4), beaconMat, beaconTransforms);
+
+  const containerGeo = new THREE.BoxGeometry(4.2, 3.0, 11.5);
+  addInstancedCollection(
+    group,
+    containerGeo,
+    new THREE.MeshStandardMaterial({ color: 0x17675e, roughness: 0.72 }),
+    containerTeal,
+  );
+  addInstancedCollection(
+    group,
+    containerGeo,
+    new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.RACING_RED, roughness: 0.68 }),
+    containerRed,
+  );
+  addInstancedCollection(
+    group,
+    containerGeo,
+    new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.7 }),
+    containerGraphite,
+  );
+
+  const craneMat = new THREE.MeshStandardMaterial({
+    color: RRT4_PALETTE.GOLD,
+    roughness: 0.42,
+    metalness: 0.45,
+  });
+  addInstancedCollection(group, new THREE.BoxGeometry(1.2, 24, 1.2), craneMat, craneMasts);
+  addInstancedCollection(group, new THREE.BoxGeometry(12.5, 1.1, 1.1), craneMat, craneBooms);
+}
+
 function addSectorPortals(group, track) {
   const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.55 });
+  const names = track.sectorNames || {};
   const sectorGates = [
-    { sector: 2, label: "S2 · SUNSET BRIDGE", bar: "#ffb808" },
-    { sector: 3, label: "S3 · HARBOR DISTRICT", bar: "#e52222" },
+    { sector: 2, label: names[2] || "S2 · SUNSET BRIDGE", bar: "#ffb808" },
+    { sector: 3, label: names[3] || "S3 · HARBOR DISTRICT", bar: "#e52222" },
   ];
 
   for (const gate of sectorGates) {
@@ -468,6 +572,8 @@ function addTracksideFurniture(group, track) {
   };
 
   const skidTransforms = [];
+  const brakeGateTransforms = [];
+  const apexBollardTransforms = [];
   for (const apexS of findBrakingApexes(track.samples)) {
     const entrySide = sampleTrackAtS(track, apexS).curvature >= 0 ? -1 : 1;
     for (const dist of [150, 100, 50]) {
@@ -484,6 +590,28 @@ function addTracksideFurniture(group, track) {
       post.position.set(bx, s.position.y + 0.9, bz);
       post.rotation.y = bYaw;
       group.add(board, post);
+
+      if (dist <= 100) {
+        // Subtle tarmac edge braking gate line for PRO mode visual reference
+        brakeGateTransforms.push({
+          x: s.position.x + s.right.x * (entrySide * (s.width * 0.5 - 1.15)),
+          y: s.position.y + 0.032,
+          z: s.position.z + s.right.z * (entrySide * (s.width * 0.5 - 1.15)),
+          rx: -Math.PI / 2,
+          ry: bYaw,
+        });
+      }
+    }
+    const apexSample = sampleTrackAtS(track, apexS);
+    const innerSide = apexSample.curvature >= 0 ? 1 : -1;
+    for (const dApex of [-6, 0, 6]) {
+      const bs = sampleTrackAtS(track, apexS + dApex);
+      apexBollardTransforms.push({
+        x: bs.position.x + bs.right.x * (innerSide * (bs.width * 0.5 + 1.05)),
+        y: bs.position.y + 0.42,
+        z: bs.position.z + bs.right.z * (innerSide * (bs.width * 0.5 + 1.05)),
+        ry: -Math.atan2(bs.tangent.x, -bs.tangent.z),
+      });
     }
     for (let dBack = 12; dBack <= 115; dBack += 4) {
       const s = sampleTrackAtS(track, apexS - dBack);
@@ -511,6 +639,28 @@ function addTracksideFurniture(group, track) {
       depthWrite: false,
     }),
     skidTransforms,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.PlaneGeometry(2.1, 0.36),
+    new THREE.MeshBasicMaterial({
+      color: RRT4_PALETTE.GOLD,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    }),
+    brakeGateTransforms,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.BoxGeometry(0.22, 0.84, 0.22),
+    new THREE.MeshStandardMaterial({
+      color: RRT4_PALETTE.RACING_RED,
+      emissive: 0xff6200,
+      emissiveIntensity: 0.85,
+      roughness: 0.38,
+    }),
+    apexBollardTransforms,
   );
   const chevronGeo = new THREE.BoxGeometry(2.2, 0.95, 0.14);
   addInstancedCollection(
@@ -570,6 +720,7 @@ export function createCircuitMesh(track) {
   addTrackSurfaceRibbons(group, track);
   const startLights = addStartGantryAndGrandstand(group, track);
   addBridgeAndTunnelStructures(group, track);
+  addSectorLandmarks(group, track);
   addSectorPortals(group, track);
   addTracksideFurniture(group, track);
 

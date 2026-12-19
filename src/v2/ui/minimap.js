@@ -1,42 +1,59 @@
 import { hexToCss } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
 
-export function createTrackMinimap(canvas, track) {
-  if (!canvas || !track?.samples?.length) {
-    return { draw: () => {} };
+export function createTrackMinimap(canvas, initialTrack) {
+  if (!canvas || !initialTrack?.samples?.length) {
+    return { draw: () => {}, setTrack: () => {} };
   }
 
   const ctx = canvas.getContext("2d");
   const size = canvas.width;
   const pad = 10;
 
-  let minX = Infinity;
-  let maxX = -Infinity;
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (const s of track.samples) {
-    minX = Math.min(minX, s.position.x);
-    maxX = Math.max(maxX, s.position.x);
-    minZ = Math.min(minZ, s.position.z);
-    maxZ = Math.max(maxZ, s.position.z);
+  let minX = 0;
+  let maxX = 1;
+  let minZ = 0;
+  let maxZ = 1;
+  let scale = 1;
+  let offsetX = 0;
+  let offsetY = 0;
+  let pathPoints = [];
+  let startPt = { x: 0, y: 0 };
+
+  function toCanvas(x, z) {
+    return {
+      x: offsetX + (x - minX) * scale,
+      y: offsetY + (z - minZ) * scale,
+    };
   }
 
-  const span = Math.max(1, maxX - minX, maxZ - minZ);
-  const scale = (size - pad * 2) / span;
-  const offsetX = (size - (maxX - minX) * scale) * 0.5;
-  const offsetY = (size - (maxZ - minZ) * scale) * 0.5;
+  function setTrack(nextTrack) {
+    if (!nextTrack?.samples?.length) return;
+    minX = Infinity;
+    maxX = -Infinity;
+    minZ = Infinity;
+    maxZ = -Infinity;
+    for (const s of nextTrack.samples) {
+      minX = Math.min(minX, s.position.x);
+      maxX = Math.max(maxX, s.position.x);
+      minZ = Math.min(minZ, s.position.z);
+      maxZ = Math.max(maxZ, s.position.z);
+    }
 
-  const toCanvas = (x, z) => ({
-    x: offsetX + (x - minX) * scale,
-    y: offsetY + (z - minZ) * scale,
-  });
+    const span = Math.max(1, maxX - minX, maxZ - minZ);
+    scale = (size - pad * 2) / span;
+    offsetX = (size - (maxX - minX) * scale) * 0.5;
+    offsetY = (size - (maxZ - minZ) * scale) * 0.5;
 
-  const pathPoints = [];
-  for (let i = 0; i < track.samples.length; i += 4) {
-    const p = track.samples[i].position;
-    pathPoints.push(toCanvas(p.x, p.z));
+    pathPoints = [];
+    for (let i = 0; i < nextTrack.samples.length; i += 4) {
+      const p = nextTrack.samples[i].position;
+      pathPoints.push(toCanvas(p.x, p.z));
+    }
+    startPt = toCanvas(nextTrack.samples[0].position.x, nextTrack.samples[0].position.z);
   }
-  const startPt = toCanvas(track.samples[0].position.x, track.samples[0].position.z);
+
+  setTrack(initialTrack);
 
   function draw(cars) {
     ctx.clearRect(0, 0, size, size);
@@ -85,5 +102,5 @@ export function createTrackMinimap(canvas, track) {
     }
   }
 
-  return { draw };
+  return { draw, setTrack };
 }

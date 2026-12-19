@@ -1,0 +1,406 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { computeRivalInput } from "../src/v2/ai/driver.js";
+import { createRaceSession } from "../src/v2/game/session.js";
+import {
+  REPLAY_FIXED_DT,
+  RULES_VERSION,
+  createReplayRecorder,
+  decodeReplayFrames,
+  encodeReplayFrames,
+  packInput,
+  unpackInput,
+  verifyTimeTrialReplay,
+} from "../src/v2/simulation/replay.js";
+import { createTrack } from "../src/v2/tracks/index.js";
+import worker from "../worker/src/index.js";
+
+function driveOneLapRecording(trackId, teamId = "apex", seed = 42) {
+  const track = createTrack(trackId);
+  const session = createRaceSession({
+    track,
+    initialTeamId: teamId,
+    initialMode: "time_trial",
+    seed,
+  });
+  session.startCountdown();
+
+  // Finish countdown
+  for (let i = 0; i < 120 && session.getPhase() === "countdown"; i++) {
+    session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, REPLAY_FIXED_DT);
+  }
+  assert.equal(session.getPhase(), "racing");
+
+  const recorder = createReplayRecorder();
+  const race = session.getRace();
+  assert.equal(race.cars.length, 1, "Time Trial must be solo (no AI cars)");
+
+  for (let tick = 0; tick < 60 * 100 && session.getPhase() === "racing"; tick++) {
+    const raw = computeRivalInput(race.player, race.cars, track, race.rng);
+    const packed = packInput(raw);
+    const quantized = unpackInput(packed.steer, packed.flags);
+    recorder.record(raw);
+    session.stepFixed(quantized, REPLAY_FIXED_DT);
+  }
+
+  assert.equal(session.getPhase(), "finished", `Expected player to finish lap on ${trackId}`);
+  return {
+    trackId,
+    teamId,
+    seed,
+    encodedInputs: recorder.encode(),
+    clientLapMs: Math.round(race.player.bestLapTime * 1000),
+    clientTotalMs: Math.round(race.player.totalTime * 1000),
+    ticks: recorder.getTickCount(),
+  };
+}
+
+function createMockD1() {
+  const runs = new Map();
+  const usedTokens = new Map();
+  const rateLimits = new Map();
+
+  function prepare(sql) {
+    let args = [];
+    const normalized = sql.replace(/\s+/g, " ").trim();
+    const stmt = {
+      bind(...values) {
+        args = values;
+        return stmt;
+      },
+      async first() {
+        if (normalized.startsWith("SELECT count, reset_at FROM rate_limits")) {
+          return rateLimits.get(args[0]) ?? null;
+        }
+        if (normalized.startsWith("SELECT run_id FROM used_tokens")) {
+          return usedTokens.has(args[0]) ? { run_id: args[0] } : null;
+        }
+        if (normalized.startsWith("SELECT COUNT(*) + 1 AS rank FROM runs")) {
+          const [trackId, rulesVersion, weekKey, lapMs] = args;
+          let faster = 0;
+          for (const r of runs.values()) {
+            if (
+              r.track_id === trackId &&
+              r.mode === "time_trial" &&
+              r.rules_version === rulesVersion &&
+              r.week_key === weekKey &&
+              r.lap_ms < lapMs
+            ) {
+              faster += 1;
+            }
+          }
+          return { rank: faster + 1 };
+        }
+        if (normalized.startsWith("SELECT id, track_id AS trackId")) {
+          const r = runs.get(args[0]);
+          if (!r) return null;
+          return {
+            id: r.id,
+            trackId: r.track_id,
+            name: r.player_name,
+            teamId: r.team_id,
+            seed: r.seed,
+            lapMs: r.lap_ms,
+            replayRle: r.replay_rle,
+          };
+        }
+        return null;
+      },
+      async all() {
+        if (normalized.includes("FROM runs") && normalized.includes("week_key = ?")) {
+          const [trackId, rulesVersion, weekKey, limit] = args;
+          const rows = Array.from(runs.values())
+            .filter(
+              (r) =>
+                r.track_id === trackId &&
+                r.mode === "time_trial" &&
+                r.rules_version === rulesVersion &&
+                r.week_key === weekKey,
+            )
+            .sort((a, b) => a.lap_ms - b.lap_ms || a.created_at - b.created_at)
+            .slice(0, limit)
+            .map((r) => ({
+              id: r.id,
+              name: r.player_name,
+              teamId: r.team_id,
+              time: r.lap_ms,
+              s1Ms: r.s1_ms,
+              s2Ms: r.s2_ms,
+              s3Ms: r.s3_ms,
+              weekKey: r.week_key,
+              createdAt: r.created_at,
+            }));
+          return { results: rows };
+        }
+        if (normalized.includes("FROM runs")) {
+          const [trackId, rulesVersion, limit] = args;
+          const rows = Array.from(runs.values())
+            .filter(
+              (r) =>
+                r.track_id === trackId &&
+                r.mode === "time_trial" &&
+                r.rules_version === rulesVersion,
+            )
+            .sort((a, b) => a.lap_ms - b.lap_ms || a.created_at - b.created_at)
+            .slice(0, limit)
+            .map((r) => ({
+              id: r.id,
+              name: r.player_name,
+              teamId: r.team_id,
+              time: r.lap_ms,
+              s1Ms: r.s1_ms,
+              s2Ms: r.s2_ms,
+              s3Ms: r.s3_ms,
+              weekKey: r.week_key,
+              createdAt: r.created_at,
+            }));
+          return { results: rows };
+        }
+        return { results: [] };
+      },
+      async run() {
+        if (normalized.startsWith("INSERT OR REPLACE INTO rate_limits")) {
+          rateLimits.set(args[0], { count: 1, reset_at: args[1] });
+          return { success: true };
+        }
+        if (normalized.startsWith("UPDATE rate_limits SET count = count + 1")) {
+          const cur = rateLimits.get(args[0]);
+          if (cur) cur.count += 1;
+          return { success: true };
+        }
+        if (normalized.startsWith("INSERT INTO used_tokens")) {
+          usedTokens.set(args[0], args[1]);
+          return { success: true };
+        }
+        if (normalized.startsWith("DELETE FROM used_tokens")) {
+          for (const [k, exp] of usedTokens.entries()) {
+            if (exp < args[0]) usedTokens.delete(k);
+          }
+          return { success: true };
+        }
+        if (normalized.startsWith("INSERT INTO runs")) {
+          const [
+            id,
+            track_id,
+            rules_version,
+            week_key,
+            player_name,
+            team_id,
+            seed,
+            lap_ms,
+            s1_ms,
+            s2_ms,
+            s3_ms,
+            replay_rle,
+            created_at,
+          ] = args;
+          runs.set(id, {
+            id,
+            track_id,
+            mode: "time_trial",
+            rules_version,
+            week_key,
+            player_name,
+            team_id,
+            seed,
+            lap_ms,
+            s1_ms,
+            s2_ms,
+            s3_ms,
+            replay_rle,
+            created_at,
+          });
+          return { success: true };
+        }
+        return { success: true };
+      },
+    };
+    return stmt;
+  }
+
+  return {
+    prepare,
+    async batch(stmts) {
+      const out = [];
+      for (const s of stmts) out.push(await s.run());
+      return out;
+    },
+  };
+}
+
+test("Replay RLE codec round-trips inputs and rejects corrupted payloads", () => {
+  const frames = [
+    packInput({ steering: 0, throttle: 1, brake: 0, boost: true, aeroMode: "X" }),
+    packInput({ steering: 0, throttle: 1, brake: 0, boost: true, aeroMode: "X" }),
+    packInput({ steering: -0.75, throttle: 0, brake: 1, boost: false, aeroMode: "Z" }),
+    packInput({ steering: 0.5, throttle: 1, brake: 0, boost: false, aeroMode: "X" }),
+  ];
+  const encoded = encodeReplayFrames(frames);
+  const decoded = decodeReplayFrames(encoded);
+  assert.deepEqual(decoded, frames);
+  assert.throws(() => decodeReplayFrames("bad!!!"));
+  assert.throws(() => decodeReplayFrames(encoded, 2));
+});
+
+for (const trackId of ["aurora-prototype", "port-meridian"]) {
+  test(`Time Trial replay matches client bit-for-bit on ${trackId}`, () => {
+    const run = driveOneLapRecording(trackId, "apex", 42);
+    assert.ok(run.encodedInputs.length < 16_000, `Expected compact replay, got ${run.encodedInputs.length} chars`);
+
+    const verified = verifyTimeTrialReplay({
+      trackId: run.trackId,
+      teamId: run.teamId,
+      seed: run.seed,
+      encodedInputs: run.encodedInputs,
+      includeGhostSamples: true,
+    });
+
+    assert.equal(verified.valid, true, `Replay rejected: ${verified.reason}`);
+    assert.equal(verified.lapMs, run.clientLapMs);
+    assert.equal(verified.totalMs, run.clientTotalMs);
+    assert.equal(verified.rulesVersion, RULES_VERSION);
+    assert.ok(verified.ghostSamples.length > 10);
+  });
+}
+
+test("verifyTimeTrialReplay rejects unfinished laps and invalid tracks", () => {
+  const shortFrames = Array.from({ length: 120 }, () =>
+    packInput({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }),
+  );
+  const encoded = encodeReplayFrames(shortFrames);
+  const unfinished = verifyTimeTrialReplay({
+    trackId: "aurora-prototype",
+    teamId: "apex",
+    seed: 42,
+    encodedInputs: encoded,
+  });
+  assert.equal(unfinished.valid, false);
+  assert.equal(unfinished.reason, "lap_not_finished");
+
+  const badTrack = verifyTimeTrialReplay({
+    trackId: "unknown-track",
+    teamId: "apex",
+    seed: 42,
+    encodedInputs: encoded,
+  });
+  assert.equal(badTrack.valid, false);
+  assert.equal(badTrack.reason, "invalid_track");
+});
+
+test("Cloudflare Worker verifies replays, ignores fake claimed times, and serves Ghost", async () => {
+  const env = {
+    DB: createMockD1(),
+    SIGNING_SECRET: "test-secret-key-with-at-least-32-bytes-123456",
+    ALLOWED_ORIGINS: "https://danielcreeklear.github.io",
+    DEFAULT_SEED: "42",
+  };
+  const ctx = { waitUntil() {} };
+
+  const call = (path, init = {}) =>
+    worker.fetch(
+      new Request(`https://ranking.local${path}`, {
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://danielcreeklear.github.io",
+          "CF-Connecting-IP": "1.2.3.4",
+        },
+        ...init,
+      }),
+      env,
+      ctx,
+    );
+
+  // Health check
+  const health = await call("/api/health");
+  assert.equal(health.status, 200);
+  assert.equal((await health.json()).rulesVersion, RULES_VERSION);
+
+  // Prepare a genuine replay
+  const run = driveOneLapRecording("aurora-prototype", "apex", 42);
+
+  // Start run token
+  const startRes = await call("/api/runs/start", {
+    method: "POST",
+    body: JSON.stringify({ trackId: "aurora-prototype" }),
+  });
+  assert.equal(startRes.status, 200);
+  const { runToken, runId } = await startRes.json();
+
+  // Submitting immediately (clock speedhack) must fail
+  const fastSubmit = await call("/api/runs/submit", {
+    method: "POST",
+    body: JSON.stringify({
+      runToken,
+      name: "SPEED",
+      teamId: "apex",
+      inputs: run.encodedInputs,
+      claimedLapMs: 1,
+    }),
+  });
+  assert.equal(fastSubmit.status, 422);
+  assert.equal((await fastSubmit.json()).error, "elapsed_too_fast");
+
+  // Tampered token must fail
+  const tampered = await call("/api/runs/submit", {
+    method: "POST",
+    body: JSON.stringify({
+      runToken: `${runToken}x`,
+      name: "HACK",
+      teamId: "apex",
+      inputs: run.encodedInputs,
+      claimedLapMs: 1,
+    }),
+  });
+  assert.equal(tampered.status, 403);
+
+  // Advance clock past real run duration and submit with fake claimedLapMs = 1
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + run.clientTotalMs + 2000;
+    const submitRes = await call("/api/runs/submit", {
+      method: "POST",
+      body: JSON.stringify({
+        runToken,
+        name: "<dan!>",
+        teamId: "apex",
+        inputs: run.encodedInputs,
+        claimedLapMs: 1,
+      }),
+    });
+    assert.equal(submitRes.status, 201);
+    const saved = await submitRes.json();
+    assert.equal(saved.name, "DAN");
+    assert.equal(saved.lapMs, run.clientLapMs, "Server must store authoritative time, not claimedLapMs");
+    assert.equal(saved.weeklyRank, 1);
+
+    // Reusing the same token must fail
+    const replayTokenRes = await call("/api/runs/submit", {
+      method: "POST",
+      body: JSON.stringify({
+        runToken,
+        name: "DUP",
+        teamId: "apex",
+        inputs: run.encodedInputs,
+        claimedLapMs: run.clientLapMs,
+      }),
+    });
+    assert.equal(replayTokenRes.status, 409);
+
+    // Leaderboard reflects verified run
+    const boardRes = await call("/api/leaderboard?trackId=aurora-prototype&scope=weekly");
+    assert.equal(boardRes.status, 200);
+    const board = await boardRes.json();
+    assert.equal(board.entries.length, 1);
+    assert.equal(board.entries[0].id, runId);
+    assert.equal(board.entries[0].time, run.clientLapMs);
+
+    // Ghost endpoint returns verified samples
+    const ghostRes = await call(`/api/runs/${runId}/ghost`);
+    assert.equal(ghostRes.status, 200);
+    const ghost = await ghostRes.json();
+    assert.equal(ghost.id, runId);
+    assert.ok(ghost.samples.length > 10);
+  } finally {
+    Date.now = realNow;
+  }
+});

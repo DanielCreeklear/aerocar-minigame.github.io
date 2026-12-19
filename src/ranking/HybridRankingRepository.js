@@ -3,6 +3,12 @@ export class HybridRankingRepository {
     this._local = localRepo;
     this._firebase = firebaseRepo;
   }
+  getMinTimeMs() {
+    return this._local?.getMinTimeMs?.() ?? this._firebase?.getMinTimeMs?.();
+  }
+  getMaxTimeMs() {
+    return this._local?.getMaxTimeMs?.() ?? this._firebase?.getMaxTimeMs?.();
+  }
   async fetchAll() {
     if (this._firebase.isConfigured()) {
       const remote = await this._firebase.fetchAll();

@@ -60,7 +60,13 @@ function formatSectorDelta(seconds, delta) {
   return `${sStr}  ${sign}${Math.abs(delta).toFixed(2)}s`;
 }
 
-export function createHud({ track, initialDifficulty = "easy", onRematch, onEventSound }) {
+export function createHud({
+  track: initialTrack,
+  initialDifficulty = "easy",
+  onRematch,
+  onEventSound,
+}) {
+  let track = initialTrack;
   const hudRoot = document.getElementById("race-hud");
   const posEl = document.getElementById("hud-pos");
   const totalEl = document.getElementById("hud-total");
@@ -149,6 +155,7 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
   let deltaBannerMsg = "";
   let deltaBannerLost = false;
   let apexSoundPlayed = false;
+  let launchResultHandled = null;
   let debugVisible = false;
   let curveHoldTimer = 0;
   let curveShownFor = 0;
@@ -373,7 +380,7 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
     curveWarnEl.classList.toggle("hard", lastCurveSeverity === "hard");
   }
 
-  function updateBannersAndWarnings(race, p, kmh, perfInfo, dt) {
+  function updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown = null) {
     const isModeX = p.aeroMode === "X";
     const nextAero = isModeX ? "X · LOW DRAG" : "Z · DOWNFORCE";
     if (cache.aero !== nextAero) {
@@ -388,7 +395,12 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
     }
 
     const displaySector = p.lap === 0 ? 1 : p.sector;
-    setText(sectorEl, "sector", SECTOR_NAMES[displaySector] || "AURORA");
+    const sectorMap = track?.sectorNames || SECTOR_NAMES;
+    setText(
+      sectorEl,
+      "sector",
+      sectorMap[displaySector] || SECTOR_NAMES[displaySector] || "SECTOR",
+    );
     updateCurveIndicator(race, p, dt);
     if (debugEl) {
       if (cache.debugVisible !== debugVisible) {
@@ -403,6 +415,17 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
       onEventSound?.("apex_x");
     } else if (p.apexXFlashTimer <= 0) {
       apexSoundPlayed = false;
+    }
+
+    if (countdown?.launchResult && countdown.launchResult !== launchResultHandled) {
+      launchResultHandled = countdown.launchResult;
+      if (countdown.launchResult === "perfect") {
+        callouts.trigger("launchPerfect");
+        onEventSound?.("launch_perfect");
+      } else if (countdown.launchResult === "bogged") {
+        callouts.trigger("launchBogged");
+        onEventSound?.("launch_bogged");
+      }
     }
 
     // F1 TV style DRS/Overtake green box under ERS bar
@@ -478,8 +501,10 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
       if (activeKind) {
         const meta = {
           finalLap: { tag: "VOLTA FINAL", msg: "ÚLTIMA VOLTA", tone: "red" },
+          launchPerfect: { tag: "LARGADA", msg: "PERFEITA! +IMPULSO", tone: "gold" },
+          launchBogged: { tag: "LARGADA", msg: "ANTECIPADA · -ERS", tone: "red" },
           offTrack: { tag: "PISTA", msg: "FORA DA PISTA", tone: "red" },
-          apex: { tag: "APEX X", msg: "+ERS NA SAÍDA", tone: "gold" },
+          apex: { tag: "APEX X", msg: "+ERS E IMPULSO", tone: "gold" },
           delta: {
             tag: deltaBannerTag || "POS",
             msg: deltaBannerMsg || "POSIÇÃO",
@@ -537,7 +562,7 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
 
     updateRankAndEvents(race, p, rank, dt);
     const kmh = updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
-    updateBannersAndWarnings(race, p, kmh, perfInfo, dt);
+    updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown);
     updateProximity(race);
 
     cache.minimapTimer += dt;
@@ -567,19 +592,21 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
       saveResult && saveResult.persisted === false ? " (SEM ARMAZENAMENTO LOCAL)" : "";
     resultsBest.textContent = `${bestLabel}${pbSuffix}${storageWarn}`;
 
-    resultsTable.innerHTML = race.standings
-      .map((car) => {
-        const mark = car.isPlayer ? ' class="is-player"' : "";
-        const timeStr = car.finished
-          ? formatTime(car.totalTime * 1000)
-          : `+${car.gapToLeader.toFixed(2)}s`;
-        return `<tr${mark}>
-          <td>${pad2(car.positionRank)}</td>
-          <td>#${car.number} ${car.name.toUpperCase()}</td>
-          <td>${timeStr}</td>
-        </tr>`;
-      })
-      .join("");
+    const rows = race.standings.map((car) => {
+      const tr = document.createElement("tr");
+      if (car.isPlayer) tr.className = "is-player";
+      const posTd = document.createElement("td");
+      posTd.textContent = pad2(car.positionRank);
+      const nameTd = document.createElement("td");
+      nameTd.textContent = `#${car.number} ${car.name.toUpperCase()}`;
+      const timeTd = document.createElement("td");
+      timeTd.textContent = car.finished
+        ? formatTime(car.totalTime * 1000)
+        : `+${car.gapToLeader.toFixed(2)}s`;
+      tr.append(posTd, nameTd, timeTd);
+      return tr;
+    });
+    resultsTable.replaceChildren(...rows);
 
     resultsOverlay.classList.remove("hidden");
   }
@@ -592,6 +619,7 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
     gearPopTimer = 0;
     posDrumTimer = 0;
     apexSoundPlayed = false;
+    launchResultHandled = null;
     curveHoldTimer = 0;
     curveShownFor = 0;
     lastCurveSeverity = "mild";
@@ -612,6 +640,14 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
     callouts.reset();
   }
 
+  function setTrack(nextTrack) {
+    if (!nextTrack) return;
+    track = nextTrack;
+    minimap.setTrack(nextTrack);
+    cache.sector = "";
+    cache.minimapTimer = 0.05;
+  }
+
   function setDifficulty(next) {
     difficulty = next === "pro" ? "pro" : "easy";
   }
@@ -625,5 +661,5 @@ export function createHud({ track, initialDifficulty = "easy", onRematch, onEven
     rematchBtn?.removeEventListener("click", onRematchClick);
   }
 
-  return { update, resetTrackers, setDifficulty, toggleDebug, destroy };
+  return { update, resetTrackers, setTrack, setDifficulty, toggleDebug, destroy };
 }

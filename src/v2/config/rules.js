@@ -32,7 +32,11 @@ export const F1_2026_RULES = {
   taperStartSpeed: 76,
   taperSpeedSpan: 17,
   minElectricTaper: 0.28,
-  apexXRegenBonus: 0.04,
+  apexXRegenBonus: 0.08,
+  apexXSpeedImpulse: 3.5,
+  launchPerfectWindow: 0.45,
+  launchPerfectImpulse: 8.5,
+  launchBogErsPenalty: 0.08,
   slipstreamGainFactor: 0.8,
 };
 

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuroraPrototypeTrack } from "../src/v2/tracks/aurora-prototype.js";
+import { createPortMeridianTrack } from "../src/v2/tracks/port-meridian.js";
 import { projectOntoTrack, sampleTrackAtS, trackCoordsToWorld } from "../src/v2/tracks/geometry.js";
 import { createRace, stepRace, updateRubberBanding } from "../src/v2/simulation/race.js";
 import { createVehicleState, stepVehicle } from "../src/v2/simulation/vehicle.js";
@@ -419,4 +420,56 @@ test("car-to-car rear-quarter contact applies angular yaw kick and scraping fric
   assert.equal(contacts, 1);
   assert.notEqual(a.yaw, prevYawA, "off-center contact must induce slight physical yaw kick");
   assert.ok(a.carHitTimer > 0 && b.carHitTimer > 0);
+});
+
+test("Port Meridian circuit closes cleanly with upright normals and valid projection", () => {
+  const pm = createPortMeridianTrack();
+  assert.equal(pm.id, "port-meridian");
+  assert.ok(pm.length > 1400 && pm.length < 2400, `expected length in range, got ${pm.length}`);
+  const first = pm.samples[0];
+  const last = pm.samples[pm.samples.length - 1];
+  const gap = Math.hypot(
+    first.position.x - last.position.x,
+    first.position.y - last.position.y,
+    first.position.z - last.position.z,
+  );
+  assert.ok(gap < pm.spacing * 1.5, `expected closed loop seam < ${pm.spacing * 1.5}m, got ${gap}`);
+
+  for (const s of pm.samples) {
+    assert.ok(s.normal.y > 0.9, `expected upright normal, got ${s.normal.y}`);
+    assert.ok(Number.isFinite(s.curvature));
+  }
+  const world = trackCoordsToWorld(pm, pm.length * 0.42, 2.5, 0);
+  const proj = projectOntoTrack(pm, world.x, world.z, world.sample.index);
+  assert.ok(Math.abs(proj.d - 2.5) < 0.25);
+});
+
+test("APEX X exit grants upgraded ERS bonus and instant forward thrust impulse", () => {
+  const car = createVehicleState({
+    id: "apex-x",
+    name: "Apex",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 0,
+  });
+  car.aeroMode = "Z";
+  car.cornerMemoryTimer = 0.7;
+  car.steerInput = 0.04;
+  car.ersEnergy = 0.5;
+  car.vx = 0;
+  car.vz = -50;
+  car.speed = 50;
+
+  stepVehicle(
+    car,
+    { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "X" },
+    track,
+    1 / 60,
+    1.0,
+  );
+  assert.ok(car.apexXFlashTimer > 0.9, `expected extended flash timer, got ${car.apexXFlashTimer}`);
+  assert.ok(car.ersEnergy >= 0.57, `expected +0.08 ERS bonus, got ${car.ersEnergy}`);
+  assert.ok(car.speed > 53.0, `expected instant forward thrust impulse, got ${car.speed}`);
 });

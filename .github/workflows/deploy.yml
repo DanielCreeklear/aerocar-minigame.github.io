@@ -35,6 +35,7 @@ jobs:
         env:
           NODE_ENV: production
           VITE_FIREBASE_API_KEY: ${{ secrets.FIREBASEAPIKEY }}
+          VITE_RANKING_API_URL: ${{ vars.VITE_RANKING_API_URL || 'https://sector26-ranking.ddanielssoares.workers.dev' }}
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3

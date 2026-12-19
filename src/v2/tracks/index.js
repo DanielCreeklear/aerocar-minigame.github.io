@@ -1,4 +1,5 @@
 import { createAuroraPrototypeTrack } from "./aurora-prototype.js";
+import { createPortMeridianTrack } from "./port-meridian.js";
 
 /**
  * Registry of playable v2 circuits. Adding a new track only requires
@@ -11,6 +12,13 @@ export const TRACK_CATALOG = [
     cup: "COPA AURORA",
     subtitle: "Circuito costeiro · Ponte do pôr-do-sol · Túnel do porto",
     create: createAuroraPrototypeTrack,
+  },
+  {
+    id: "port-meridian",
+    name: "Port Meridian",
+    cup: "COPA AURORA",
+    subtitle: "Docas técnicas · Chicane portuária · Viaduto costeiro",
+    create: createPortMeridianTrack,
   },
 ];
 

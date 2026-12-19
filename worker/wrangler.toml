@@ -1,0 +1,20 @@
+name = "sector26-ranking"
+main = "src/index.js"
+compatibility_date = "2026-06-01"
+
+[vars]
+ALLOWED_ORIGINS = "https://danielcreeklear.github.io,http://localhost:5173,http://127.0.0.1:4173,http://127.0.0.1:5173"
+DEFAULT_SEED = "42"
+
+# Crie o banco gratuito com:
+#   npx wrangler d1 create sector26-ranking
+# e cole o database_id retornado abaixo.
+[[d1_databases]]
+binding = "DB"
+database_name = "sector26-ranking"
+database_id = "f6a01dee-b6c6-4271-a302-e2d362149fe5"
+
+# Segredos (defina com `npx wrangler secret put <NOME>` — NUNCA comite no Git):
+#   SIGNING_SECRET      (obrigatório em produção — string aleatória >= 32 chars)
+#   TURNSTILE_SECRET    (opcional — ativa Cloudflare Turnstile gratuito contra bots)
+#   DISCORD_WEBHOOK_URL (opcional — posta Top 3 / Recordes no canal #recordes)

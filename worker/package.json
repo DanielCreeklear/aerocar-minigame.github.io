@@ -1,0 +1,15 @@
+{
+  "name": "sector26-ranking-worker",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:init:local": "wrangler d1 execute sector26-ranking --local --file=./schema.sql",
+    "db:init:remote": "wrangler d1 execute sector26-ranking --remote --file=./schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

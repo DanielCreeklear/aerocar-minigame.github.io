@@ -32,15 +32,20 @@ export function createSunsetSkyDome() {
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.18, h));
         col = mix(col, topColor, smoothstep(0.18, 0.72, h));
 
-        // Subtle sculpted dusk cloud strata (stylized RRT4 horizontal bands, zero harsh noise)
-        if (h > 0.04 && h < 0.55) {
-          float planeT = 0.28 / (h + 0.08);
+        // Sculpted RRT4 dusk cloud strata framed cleanly across the visible horizon band (h = 0.02..0.36)
+        if (h > 0.02 && h < 0.42) {
+          float planeT = 0.22 / (h + 0.045);
           vec2 uv = dir.xz * planeT;
-          float wave = sin(uv.x * 1.1 + uv.y * 0.6) * cos(uv.y * 1.35 - uv.x * 0.45);
-          float band = smoothstep(0.18, 0.68, wave + 0.22 * sin(uv.x * 2.4 - uv.y * 1.8));
-          float fade = smoothstep(0.04, 0.14, h) * (1.0 - smoothstep(0.32, 0.55, h));
-          vec3 cloudCol = mix(vec3(0.28, 0.38, 0.56), vec3(0.95, 0.74, 0.44), pow(max(dot(dir, sunDir), 0.0), 3.0) * 0.75 + 0.15);
-          col = mix(col, cloudCol, band * fade * 0.34);
+          float waveA = sin(uv.x * 0.65 + uv.y * 0.35 + 1.1) * cos(uv.y * 0.9 - uv.x * 0.22);
+          float waveB = sin(uv.x * 1.45 - uv.y * 0.72 + 0.4) * 0.55;
+          float strata = smoothstep(-0.08, 0.55, waveA + waveB);
+          float bandEnv = smoothstep(0.025, 0.085, h) * (1.0 - smoothstep(0.22, 0.4, h));
+          float sunSide = pow(max(dot(dir, sunDir), 0.0), 1.8);
+          float underLit = 1.0 - smoothstep(0.04, 0.22, h);
+          vec3 cloudTop = vec3(0.2, 0.27, 0.46);
+          vec3 cloudAmber = vec3(0.98, 0.68, 0.36);
+          vec3 cloudCol = mix(cloudTop, cloudAmber, clamp(sunSide * 0.7 + underLit * 0.45, 0.0, 1.0));
+          col = mix(col, cloudCol, strata * bandEnv * 0.78);
         }
 
         float sunAmt = max(dot(dir, sunDir), 0.0);
@@ -214,15 +219,16 @@ function createInfieldTerrainKnolls() {
     flatShading: true,
   });
 
+  // Placed cleanly inside open infield / outer margins with generous clearance from both circuits
   const knolls = [
-    { x: 38, z: -45, rx: 46, ry: 8.5, rz: 38 },
-    { x: 74, z: 58, rx: 38, ry: 6.5, rz: 30 },
-    { x: -128, z: 68, rx: 52, ry: 11.0, rz: 44 },
-    { x: -135, z: -155, rx: 44, ry: 9.2, rz: 52 },
-    { x: 185, z: -225, rx: 55, ry: 12.0, rz: 42 },
+    { x: 96, z: -72, rx: 34, ry: 7.2, rz: 30 },
+    { x: 196, z: -135, rx: 36, ry: 8.0, rz: 34 },
+    { x: -145, z: 68, rx: 48, ry: 10.0, rz: 42 },
+    { x: -152, z: -155, rx: 44, ry: 9.0, rz: 48 },
+    { x: 225, z: -42, rx: 38, ry: 7.5, rz: 32 },
   ];
   for (const k of knolls) {
-    const hill = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 7), knollMat);
+    const hill = new THREE.Mesh(new THREE.ConeGeometry(1, 2, 8), knollMat);
     hill.position.set(k.x, k.ry * 0.4 - 0.5, k.z);
     hill.scale.set(k.rx, k.ry, k.rz);
     hill.rotation.y = k.x * 0.03;

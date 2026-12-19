@@ -29,7 +29,7 @@ const AURORA_CONTROL_POINTS = [
 ];
 
 export function createAuroraPrototypeTrack() {
-  return buildTrackGeometry({
+  const track = buildTrackGeometry({
     id: "aurora-prototype",
     name: "Circuito Aurora",
     controlPoints: AURORA_CONTROL_POINTS,
@@ -52,4 +52,10 @@ export function createAuroraPrototypeTrack() {
       return { sector: 1, surface: "asphalt" };
     },
   });
+  track.sectorNames = {
+    1: "S1 · GRANDSTAND",
+    2: "S2 · SUNSET BRIDGE",
+    3: "S3 · HARBOR DISTRICT",
+  };
+  return track;
 }

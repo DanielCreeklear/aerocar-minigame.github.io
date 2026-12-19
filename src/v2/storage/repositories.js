@@ -1,8 +1,10 @@
 import { TEAMS } from "../config/palette.js";
+import { TRACK_CATALOG } from "../tracks/index.js";
 
 const SETTINGS_KEY = "apex_v2_settings";
 const RECORDS_KEY = "apex_v2_records";
 const VALID_TEAM_IDS = new Set(TEAMS.map((t) => t.id));
+const VALID_TRACK_IDS = new Set(TRACK_CATALOG.map((t) => t.id));
 
 function resolveStorage(customStorage) {
   if (customStorage !== undefined) return customStorage;
@@ -43,6 +45,7 @@ export function sanitizeSettings(raw) {
   const obj = raw && typeof raw === "object" ? raw : {};
   return {
     teamId: VALID_TEAM_IDS.has(obj.teamId) ? obj.teamId : "apex",
+    trackId: VALID_TRACK_IDS.has(obj.trackId) ? obj.trackId : "aurora-prototype",
     muted: typeof obj.muted === "boolean" ? obj.muted : false,
     cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",
     touchControls: VALID_TOUCH_MODES.has(obj.touchControls) ? obj.touchControls : "auto",

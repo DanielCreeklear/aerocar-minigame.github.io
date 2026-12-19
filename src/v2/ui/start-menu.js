@@ -1,24 +1,33 @@
 import { formatTime, hexToCss } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
+import { listTrackDefinitions } from "../tracks/index.js";
 import { createTrackMinimap } from "./minimap.js";
 
 export function createStartMenu({
-  track,
+  track: initialTrack,
   initialTeamId,
   initialSettings,
   recordsRepo,
   rankingRepo,
+  remoteRankingClient = null,
   onStartRace,
+  onStartTimeTrial,
+  onChallengeGhost,
   onSelectTeam,
+  onSelectTrack,
   onToggleMute,
   onToggleCamera,
   onCycleTouchControls,
   onToggleSteeringMode,
   onToggleDifficulty,
 }) {
+  const trackList = listTrackDefinitions();
   const rootEl = document.getElementById("start-overlay");
   const showcaseEl = document.getElementById("menu-showcase");
   const teamLabelEl = document.getElementById("menu-team-label");
+  const trackNameEl = document.getElementById("menu-track-name");
+  const trackSubEl = document.getElementById("menu-track-sub");
+  const btnCycleTrack = document.getElementById("btn-cycle-track");
   const specTeamEl = document.getElementById("menu-spec-team");
   const specBarsEl = document.getElementById("menu-spec-bars");
   const subpanelEl = document.getElementById("menu-subpanel");
@@ -26,20 +35,39 @@ export function createStartMenu({
   const subBodyEl = document.getElementById("menu-sub-body");
   const subTabEls = Array.from(document.querySelectorAll("[data-sub-tab]"));
   const backBtn = document.getElementById("btn-sub-back");
-  const minimap = createTrackMinimap(document.getElementById("menu-minimap"), track);
+  const minimap = createTrackMinimap(document.getElementById("menu-minimap"), initialTrack);
 
   const btnCorrer = document.getElementById("btn-start-race");
+  const btnTimeTrial = document.getElementById("btn-start-timetrial");
   const btnEquipe = document.getElementById("btn-menu-team");
   const btnRanking = document.getElementById("btn-menu-ranking");
   const btnAjustes = document.getElementById("btn-menu-settings");
-  const mainButtons = [btnCorrer, btnEquipe, btnRanking, btnAjustes].filter(Boolean);
+  const mainButtons = [btnCorrer, btnTimeTrial, btnEquipe, btnRanking, btnAjustes].filter(Boolean);
   const SUB_ORDER = ["team", "ranking", "settings"];
 
   let activeTeamId = initialTeamId;
+  let activeTrackId = initialTrack?.id || trackList[0].id;
   let currentSettings = { ...initialSettings };
   let activeSubpanel = null;
+  let rankingScope = "weekly";
   let menuFocusIdx = 0;
   let visible = true;
+
+  function syncTrackBadge() {
+    const def = trackList.find((t) => t.id === activeTrackId) ?? trackList[0];
+    if (trackNameEl) trackNameEl.textContent = def.name;
+    if (trackSubEl)
+      trackSubEl.textContent = `6 pilotos · 3 voltas · ${def.subtitle.split("·")[0].trim()}`;
+  }
+
+  function cycleTrack() {
+    const idx = trackList.findIndex((t) => t.id === activeTrackId);
+    const nextDef = trackList[(idx + 1) % trackList.length];
+    activeTrackId = nextDef.id;
+    currentSettings.trackId = activeTrackId;
+    syncTrackBadge();
+    onSelectTrack?.(activeTrackId);
+  }
 
   function syncSubTabs() {
     for (const el of subTabEls) {
@@ -137,30 +165,109 @@ export function createStartMenu({
   async function renderRankingSubpanel() {
     subTitleEl.textContent = "02 / RANKING";
     const records = recordsRepo.load().data;
-    const entries = rankingRepo ? await rankingRepo.fetchAll() : [];
+    const activeTrackDef = trackList.find((t) => t.id === activeTrackId) ?? trackList[0];
     const pbText =
       records.bestLapSeconds !== null ? formatTime(records.bestLapSeconds * 1000) : "--:--.---";
 
-    const rows =
-      entries.length > 0
-        ? entries
-            .slice(0, 8)
-            .map(
-              (e, idx) => `<div class="rrt4-rank-row">
-                <span>${String(idx + 1).padStart(2, "0")}  ${e.name.slice(0, 8)}</span>
-                <span>${formatTime(e.time)}</span>
-              </div>`,
-            )
-            .join("")
-        : `<div class="rrt4-rank-empty">Sem tempos registrados ainda.</div>`;
+    let entries = [];
+    let isRemote = false;
+    let weekLabel = "";
+    if (remoteRankingClient?.isConfigured?.()) {
+      const res = await remoteRankingClient.fetchLeaderboard({
+        trackId: activeTrackId,
+        scope: rankingScope,
+        limit: 20,
+      });
+      if (res.ok && Array.isArray(res.data?.entries)) {
+        entries = res.data.entries;
+        isRemote = true;
+        weekLabel = res.data.weekKey || "";
+      }
+    }
+    if (!isRemote && rankingRepo) {
+      entries = await rankingRepo.fetchAll();
+    }
 
-    subBodyEl.innerHTML = `
-      <div class="rrt4-pb-box">
-        <div>MELHOR VOLTA 3D: <strong>${pbText}</strong></div>
-        <div>CORRIDAS: <strong>${records.racesCompleted}</strong> · VITÓRIAS: <strong>${records.wins}</strong></div>
-      </div>
-      <div class="rrt4-rank-list">${rows}</div>
-    `;
+    const pbBox = document.createElement("div");
+    pbBox.className = "rrt4-pb-box";
+    const pbLine = document.createElement("div");
+    pbLine.append(`${activeTrackDef.name.toUpperCase()} · MELHOR VOLTA: `);
+    const pbStrong = document.createElement("strong");
+    pbStrong.textContent = pbText;
+    pbLine.append(pbStrong);
+
+    const statsLine = document.createElement("div");
+    statsLine.append("CORRIDAS: ");
+    const racesStrong = document.createElement("strong");
+    racesStrong.textContent = String(records.racesCompleted);
+    statsLine.append(racesStrong, " · VITÓRIAS: ");
+    const winsStrong = document.createElement("strong");
+    winsStrong.textContent = String(records.wins);
+    statsLine.append(winsStrong);
+    pbBox.append(pbLine, statsLine);
+
+    const scopeBar = document.createElement("div");
+    scopeBar.className = "rrt4-rank-scope-bar";
+    const scopeTabs = document.createElement("div");
+    scopeTabs.className = "rrt4-rank-scope-tabs";
+    for (const [scope, label] of [
+      ["weekly", weekLabel ? `SEMANA ${weekLabel}` : "SEMANAL"],
+      ["all", "GERAL"],
+    ]) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `rrt4-rank-scope-btn${rankingScope === scope ? " active" : ""}`;
+      btn.dataset.rankScope = scope;
+      btn.textContent = label;
+      scopeTabs.append(btn);
+    }
+    const sourceBadge = document.createElement("span");
+    sourceBadge.className = `rrt4-rank-source${isRemote ? "" : " local"}`;
+    sourceBadge.textContent = isRemote
+      ? "ONLINE · REPLAY VERIFICADO"
+      : "LOCAL · TIME TRIAL OFFLINE";
+    scopeBar.append(scopeTabs, sourceBadge);
+
+    const listEl = document.createElement("div");
+    listEl.className = "rrt4-rank-list";
+    if (entries.length > 0) {
+      for (const [idx, e] of entries.slice(0, 10).entries()) {
+        const row = document.createElement("div");
+        row.className = "rrt4-rank-row";
+        const nameSpan = document.createElement("span");
+        const safeName = String(e.name ?? "")
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "")
+          .slice(0, 8);
+        nameSpan.textContent = `${String(idx + 1).padStart(2, "0")}  ${safeName || "ACE"}`;
+
+        const rightBox = document.createElement("span");
+        rightBox.className = "rrt4-rank-actions";
+        const timeSpan = document.createElement("span");
+        timeSpan.textContent = formatTime(e.time);
+        rightBox.append(timeSpan);
+        if (isRemote && e.id && onChallengeGhost) {
+          const ghostBtn = document.createElement("button");
+          ghostBtn.type = "button";
+          ghostBtn.className = "rrt4-ghost-btn";
+          ghostBtn.dataset.ghostId = String(e.id);
+          ghostBtn.textContent = "GHOST";
+          rightBox.append(ghostBtn);
+        }
+
+        row.append(nameSpan, rightBox);
+        listEl.append(row);
+      }
+    } else {
+      const empty = document.createElement("div");
+      empty.className = "rrt4-rank-empty";
+      empty.textContent = isRemote
+        ? "Nenhum tempo verificado ainda nesta categoria. Seja o P1!"
+        : "Sem tempos de Time Trial registrados localmente.";
+      listEl.append(empty);
+    }
+
+    subBodyEl.replaceChildren(pbBox, scopeBar, listEl);
   }
 
   function renderSettingsSubpanel() {
@@ -169,8 +276,13 @@ export function createStartMenu({
     const touchMode = currentSettings.touchControls || "auto";
     const steeringMode = currentSettings.steeringMode || "tilt";
     const isEasy = (currentSettings.difficulty || "easy") === "easy";
+    const activeTrackDef = trackList.find((t) => t.id === activeTrackId) ?? trackList[0];
     subBodyEl.innerHTML = `<div class="rrt4-sub-split">
       <div class="rrt4-settings-stack">
+        <button id="sub-cycle-track" class="rrt4-opt-btn selected" type="button">
+          <span>CIRCUITO: ${activeTrackDef.name.toUpperCase()}</span>
+          <span class="rrt4-opt-box"></span>
+        </button>
         <button id="sub-toggle-mute" class="rrt4-opt-btn${!currentSettings.muted ? " selected" : ""}" type="button">
           <span>ÁUDIO DO MOTOR: ${currentSettings.muted ? "DESLIGADO" : "LIGADO"}</span>
           <span class="rrt4-opt-box"></span>
@@ -201,8 +313,9 @@ export function createStartMenu({
         <div class="rrt4-detail-kicker">REGRAS F1 2026 · ARCADE</div>
         <div class="rrt4-detail-title">GUIA RÁPIDO</div>
         <div class="rrt4-guide-list">
+          <div><strong>LARGADA:</strong> Pressione ERS logo ao apagar as luzes para impulso extra.</div>
           <div><strong>AERO X / Z:</strong> X acelera nas retas; frear fecha automaticamente para Z nas curvas.</div>
-          <div><strong>APEX X:</strong> Trocar de Z → X saindo da curva dá bônus de +ERS.</div>
+          <div><strong>APEX X:</strong> Trocar de Z → X saindo da curva dá +ERS e impulso.</div>
           <div><strong>OVERTAKE:</strong> A menos de 1.0s do rival libera potência elétrica máxima.</div>
           <div><strong>MOBILE:</strong> Incline para esterçar ou arraste no centro; segure a esquerda para frear e a direita para ERS.</div>
         </div>
@@ -270,12 +383,30 @@ export function createStartMenu({
   }
 
   function onSubBodyClick(e) {
+    const scopeBtn = e.target.closest("[data-rank-scope]");
+    if (scopeBtn) {
+      rankingScope = scopeBtn.dataset.rankScope === "all" ? "all" : "weekly";
+      renderRankingSubpanel();
+      return;
+    }
+    const ghostBtn = e.target.closest("[data-ghost-id]");
+    if (ghostBtn && onChallengeGhost) {
+      const runId = ghostBtn.dataset.ghostId;
+      closeSubpanel();
+      onChallengeGhost(runId);
+      return;
+    }
     const teamBtn = e.target.closest("[data-pick-team]");
     if (teamBtn) {
       activeTeamId = teamBtn.dataset.pickTeam;
       onSelectTeam?.(activeTeamId);
       syncTeamBadge();
       renderTeamSubpanel();
+      return;
+    }
+    if (e.target.closest("#sub-cycle-track")) {
+      cycleTrack();
+      renderSettingsSubpanel();
       return;
     }
     if (e.target.closest("#sub-toggle-mute")) {
@@ -310,20 +441,27 @@ export function createStartMenu({
     closeSubpanel();
     onStartRace?.();
   };
+  const onTimeTrial = () => {
+    closeSubpanel();
+    (onStartTimeTrial ?? onStartRace)?.();
+  };
   const onEquipe = () => openSubpanel("team");
   const onRanking = () => openSubpanel("ranking");
   const onAjustes = () => openSubpanel("settings");
 
   btnCorrer?.addEventListener("click", onCorrer);
+  btnTimeTrial?.addEventListener("click", onTimeTrial);
   btnEquipe?.addEventListener("click", onEquipe);
   btnRanking?.addEventListener("click", onRanking);
   btnAjustes?.addEventListener("click", onAjustes);
+  btnCycleTrack?.addEventListener("click", cycleTrack);
   backBtn?.addEventListener("click", closeSubpanel);
   subBodyEl?.addEventListener("click", onSubBodyClick);
   for (const el of subTabEls) el.addEventListener("click", onSubTabClick);
   globalThis.window?.addEventListener("keydown", onMenuKeyDown);
 
   syncTeamBadge();
+  syncTrackBadge();
   syncMainFocus();
 
   function drawMinimap(cars) {
@@ -359,19 +497,30 @@ export function createStartMenu({
 
   function destroy() {
     btnCorrer?.removeEventListener("click", onCorrer);
+    btnTimeTrial?.removeEventListener("click", onTimeTrial);
     btnEquipe?.removeEventListener("click", onEquipe);
     btnRanking?.removeEventListener("click", onRanking);
     btnAjustes?.removeEventListener("click", onAjustes);
+    btnCycleTrack?.removeEventListener("click", cycleTrack);
     backBtn?.removeEventListener("click", closeSubpanel);
     subBodyEl?.removeEventListener("click", onSubBodyClick);
     for (const el of subTabEls) el.removeEventListener("click", onSubTabClick);
     globalThis.window?.removeEventListener("keydown", onMenuKeyDown);
   }
 
+  function setTrack(nextTrack) {
+    if (!nextTrack) return;
+    activeTrackId = nextTrack.id;
+    currentSettings.trackId = nextTrack.id;
+    minimap.setTrack(nextTrack);
+    syncTrackBadge();
+  }
+
   return {
     show,
     hide,
     openSubpanel,
+    setTrack,
     drawMinimap,
     getShowcaseRect,
     isSubpanelOpen: () => activeSubpanel !== null,

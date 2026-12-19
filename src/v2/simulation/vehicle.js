@@ -48,6 +48,7 @@ export function createVehicleState({
     brakeHeat: 0,
     cornerMemoryTimer: 0,
     apexXFlashTimer: 0,
+    launchFlashTimer: 0,
     s: spawn.sample.s,
     d: startD,
     trackIndex: spawn.sample.index,
@@ -99,6 +100,7 @@ function decayTransientTimers(car, dt) {
   car.hitPitchImpulse *= Math.exp(-10.5 * dt);
   car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);
   car.apexXFlashTimer = Math.max(0, car.apexXFlashTimer - dt);
+  car.launchFlashTimer = Math.max(0, (car.launchFlashTimer || 0) - dt);
 }
 
 function updateSteeringAngle(car, rawSteer, speed, dt) {
@@ -332,9 +334,18 @@ function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynami
     Math.abs(car.steerInput) < 0.3 &&
     car.surfaceType !== "runoff"
   ) {
-    car.apexXFlashTimer = 0.9;
+    car.apexXFlashTimer = 1.05;
     car.cornerMemoryTimer = 0;
     car.ersEnergy = Math.min(1, car.ersEnergy + F1_2026_RULES.apexXRegenBonus);
+    const nextSpeed = Math.min(VEHICLE_SPEC.maxSpeedX, car.speed + F1_2026_RULES.apexXSpeedImpulse);
+    const fwdX = Math.sin(car.yaw);
+    const fwdZ = -Math.cos(car.yaw);
+    if (nextSpeed > car.speed) {
+      const boostDelta = nextSpeed - car.speed;
+      car.vx += fwdX * boostDelta;
+      car.vz += fwdZ * boostDelta;
+      car.speed = nextSpeed;
+    }
   }
 
   updateGearAndRpm(car, car.speed);

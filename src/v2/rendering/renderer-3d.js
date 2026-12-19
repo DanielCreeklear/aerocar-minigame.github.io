@@ -51,8 +51,29 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   scene.environmentIntensity = 0.65;
 
   const { keySun } = createEnvironment(scene);
-  const { group: circuitGroup, startLights } = createCircuitMesh(track);
+  let { group: circuitGroup, startLights } = createCircuitMesh(track);
   scene.add(circuitGroup);
+
+  function setTrack(nextTrack) {
+    if (!nextTrack) return;
+    if (circuitGroup) {
+      scene.remove(circuitGroup);
+      circuitGroup.traverse((node) => {
+        if (node.isMesh) {
+          node.geometry?.dispose?.();
+          const mats = Array.isArray(node.material) ? node.material : [node.material];
+          for (const mat of mats) {
+            if (mat?.map?.isCanvasTexture) mat.map.dispose();
+            mat?.dispose?.();
+          }
+        }
+      });
+    }
+    const rebuilt = createCircuitMesh(nextTrack);
+    circuitGroup = rebuilt.group;
+    startLights = rebuilt.startLights;
+    scene.add(circuitGroup);
+  }
 
   const effects = createEffects3D(scene);
 
@@ -232,6 +253,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     render,
     resize,
     syncCars,
+    setTrack,
     toggleCamera: () => toggleCameraMode(camRig),
     getDrawCalls: () => renderer.info.render.calls,
     getTriangles: () => renderer.info.render.triangles,
