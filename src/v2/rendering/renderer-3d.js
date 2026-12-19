@@ -192,7 +192,9 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   ) {
     const isMenu = countdownState.phase === "menu";
     const isCountdown = countdownState.phase === "countdown";
-    const blend = isMenu || isCountdown ? 1 : alpha;
+    const isPaused = countdownState.phase === "paused";
+    const isFinished = countdownState.phase === "finished";
+    const blend = isMenu || isCountdown || isPaused || isFinished ? 1 : alpha;
     let interpolatedPlayer = race.player;
     const simTime = isMenu || isCountdown ? performance.now() * 0.001 : race.elapsedTime;
 
@@ -246,7 +248,9 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
     updateTunnelExposure(race.player.trackSurface, dt);
 
-    effects.update(isMenu ? [] : race.cars, dt, camRig.camera);
+    if (!isFinished && !isPaused) {
+      effects.update(isMenu ? [] : race.cars, dt, camRig.camera);
+    }
     updateStartLights(countdownState.litCount, countdownState.isGo);
     updateChaseCamera(
       camRig,

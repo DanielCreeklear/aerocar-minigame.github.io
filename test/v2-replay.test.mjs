@@ -427,7 +427,8 @@ test("Result card builder sanitizes pilot names, formats filenames, and renders 
   });
 
   assert.equal(data.playerName, "DAN");
-  assert.equal(data.positionBadge, "P1 SEMANA");
+  assert.equal(data.positionBadge, "P1");
+  assert.equal(data.hookLine, "P1 NA SEMANA · BATE ESSE?");
   assert.equal(data.primaryTimeText, "00:39.412");
   assert.equal(data.sectors.length, 3);
   assert.equal(formatResultCardFilename(data), "sector26-aurora-prototype-00-39-412.png");
@@ -445,6 +446,7 @@ test("Result card builder sanitizes pilot names, formats filenames, and renders 
     arc: noop,
     fill: noop,
     stroke: noop,
+    translate: noop,
     save: noop,
     restore: noop,
     fillText(str) {
@@ -456,4 +458,33 @@ test("Result card builder sanitizes pilot names, formats filenames, and renders 
   assert.ok(texts.includes("REPLAY VERIFICADO"));
   assert.ok(texts.includes("00:39.412"));
   assert.ok(texts.includes("DAN"));
+  assert.ok(texts.includes("P1 NA SEMANA · BATE ESSE?"));
+});
+
+test("Finishing a session snaps previous car pose and clears shake timers", () => {
+  const track = createTrack("aurora-prototype");
+  const session = createRaceSession({
+    track,
+    initialTeamId: "apex",
+    initialMode: "time_trial",
+    seed: 42,
+  });
+  session.startCountdown();
+  for (let i = 0; i < 120 && session.getPhase() === "countdown"; i++) {
+    session.stepFixed({ steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, REPLAY_FIXED_DT);
+  }
+  const race = session.getRace();
+  for (let tick = 0; tick < 60 * 100 && session.getPhase() === "racing"; tick++) {
+    const raw = computeRivalInput(race.player, race.cars, track, race.rng);
+    const p = packInput(raw);
+    session.stepFixed(unpackInput(p.steer, p.flags), REPLAY_FIXED_DT);
+  }
+  assert.equal(session.getPhase(), "finished");
+  assert.equal(race.player.prevX, race.player.x);
+  assert.equal(race.player.prevZ, race.player.z);
+  assert.equal(race.player.prevYaw, race.player.yaw);
+  assert.equal(race.player.wallHitTimer, 0);
+  assert.equal(race.player.carHitTimer, 0);
+  assert.equal(race.player.kerbIntensity, 0);
+  assert.equal(race.player.isBoosting, false);
 });

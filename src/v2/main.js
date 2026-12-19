@@ -24,7 +24,7 @@ import { createRecordsRepository, createSettingsRepository } from "./storage/rep
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
-import { shareOrDownloadResultCard } from "./ui/result-card.js";
+import { renderResultCardToCanvas, shareOrDownloadResultCard } from "./ui/result-card.js";
 import { createStartMenu } from "./ui/start-menu.js";
 
 /**
@@ -54,7 +54,30 @@ export function mountPrototypeApp(canvas) {
   const ttSubmitBtnEl = globalThis.document?.getElementById("btn-tt-submit");
   const ttShareBtnEl = globalThis.document?.getElementById("btn-tt-share");
   const shareCardBtnEl = globalThis.document?.getElementById("btn-share-card");
+  const cardPreviewCanvasEl = globalThis.document?.getElementById("results-card-preview");
+  const tiltGaugeBtnEl = globalThis.document?.getElementById("tilt-gauge");
+  const tiltGaugeLabelEl = globalThis.document?.getElementById("tilt-gauge-label");
   const resultsCommunityRowEl = globalThis.document?.getElementById("results-community-row");
+
+  function handleQuickCalibrateTilt(ev) {
+    ev?.preventDefault?.();
+    ev?.stopPropagation?.();
+    const ok = inputController?.calibrateGyro?.();
+    try {
+      globalThis.navigator?.vibrate?.(12);
+    } catch {
+      // ignore
+    }
+    if (tiltGaugeLabelEl) {
+      tiltGaugeLabelEl.textContent = ok ? "CALIBRADO!" : "SEM SENSOR";
+      tiltGaugeBtnEl?.classList.add("calibrated");
+      setTimeout(() => {
+        if (tiltGaugeLabelEl) tiltGaugeLabelEl.textContent = "TILT · ZERO";
+        tiltGaugeBtnEl?.classList.remove("calibrated");
+      }, 900);
+    }
+  }
+  tiltGaugeBtnEl?.addEventListener("pointerdown", handleQuickCalibrateTilt);
 
   if (resultsCommunityRowEl) {
     const links = [];
@@ -105,6 +128,42 @@ export function mountPrototypeApp(canvas) {
     }
   }
 
+  function getCardOptions() {
+    const race = session.getRace();
+    const player = race.player;
+    let challengeUrl = COMMUNITY_LINKS.gameUrl;
+    if (lastVerifiedRunId && globalThis.window) {
+      const shareUrl = new URL(globalThis.window.location.href);
+      shareUrl.searchParams.set("challenge", lastVerifiedRunId);
+      shareUrl.searchParams.set("track", track.id);
+      challengeUrl = shareUrl.toString();
+    }
+    return {
+      mode: session.getMode(),
+      track,
+      teamId: session.getTeamId(),
+      playerName: lastVerifiedMeta?.name ?? (ttNameInputEl?.value || ""),
+      positionRank: player.positionRank,
+      totalCars: race.cars.length,
+      timeMs: Math.round((player.totalTime || 0) * 1000),
+      bestLapMs:
+        lastVerifiedMeta?.lapMs ??
+        (Number.isFinite(player.bestLapTime) ? Math.round(player.bestLapTime * 1000) : null),
+      s1Ms: lastVerifiedMeta?.s1Ms ?? null,
+      s2Ms: lastVerifiedMeta?.s2Ms ?? null,
+      s3Ms: lastVerifiedMeta?.s3Ms ?? null,
+      verified: Boolean(lastVerifiedMeta?.verified),
+      weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
+      weekKey: lastVerifiedMeta?.weekKey ?? "",
+      challengeUrl,
+    };
+  }
+
+  function refreshCardPreview() {
+    if (!cardPreviewCanvasEl) return;
+    renderResultCardToCanvas(cardPreviewCanvasEl, getCardOptions());
+  }
+
   async function handleSubmitTimeTrial() {
     if (!lastFinishedLapMs || !ttSubmitBtnEl) return;
     const name = sanitizeRankingName(ttNameInputEl?.value || "ACE");
@@ -151,9 +210,10 @@ export function mountPrototypeApp(canvas) {
         const rank = res.data?.weeklyRank;
         if (ttStatusEl) {
           ttStatusEl.textContent = rank
-            ? `VERIFICADO! P${rank} DA SEMANA (${res.data.weekKey})`
-            : "TEMPO VERIFICADO E PUBLICADO!";
+            ? `VERIFICADO / P${rank} DA SEMANA (${res.data.weekKey})`
+            : "TEMPO VERIFICADO E PUBLICADO";
         }
+        refreshCardPreview();
         if (lastVerifiedRunId) ttShareBtnEl?.classList.remove("hidden");
         await localRankingService.save(name, res.data?.lapMs ?? lastFinishedLapMs).catch(() => {});
         return;
@@ -192,44 +252,17 @@ export function mountPrototypeApp(canvas) {
     if (!shareCardBtnEl) return;
     shareCardBtnEl.disabled = true;
     const prevLabel = shareCardBtnEl.textContent;
-    shareCardBtnEl.textContent = "GERANDO CARD...";
+    shareCardBtnEl.textContent = "GERANDO...";
     try {
-      const race = session.getRace();
-      const player = race.player;
-      let challengeUrl = COMMUNITY_LINKS.gameUrl;
-      if (lastVerifiedRunId && globalThis.window) {
-        const shareUrl = new URL(globalThis.window.location.href);
-        shareUrl.searchParams.set("challenge", lastVerifiedRunId);
-        shareUrl.searchParams.set("track", track.id);
-        challengeUrl = shareUrl.toString();
-      }
-      const res = await shareOrDownloadResultCard({
-        mode: session.getMode(),
-        track,
-        teamId: session.getTeamId(),
-        playerName: lastVerifiedMeta?.name ?? (ttNameInputEl?.value || ""),
-        positionRank: player.positionRank,
-        totalCars: race.cars.length,
-        timeMs: Math.round((player.totalTime || 0) * 1000),
-        bestLapMs:
-          lastVerifiedMeta?.lapMs ??
-          (Number.isFinite(player.bestLapTime) ? Math.round(player.bestLapTime * 1000) : null),
-        s1Ms: lastVerifiedMeta?.s1Ms ?? null,
-        s2Ms: lastVerifiedMeta?.s2Ms ?? null,
-        s3Ms: lastVerifiedMeta?.s3Ms ?? null,
-        verified: Boolean(lastVerifiedMeta?.verified),
-        weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
-        weekKey: lastVerifiedMeta?.weekKey ?? "",
-        challengeUrl,
-      });
+      const res = await shareOrDownloadResultCard(getCardOptions());
       shareCardBtnEl.textContent =
         res.method === "shared"
-          ? "CARD COMPARTILHADO!"
+          ? "COMPARTILHADO"
           : res.method === "cancelled"
             ? prevLabel
-            : "CARD PNG BAIXADO!";
+            : "PNG SALVO";
     } catch {
-      shareCardBtnEl.textContent = "ERRO AO GERAR CARD";
+      shareCardBtnEl.textContent = "ERRO AO GERAR";
     } finally {
       shareCardBtnEl.disabled = false;
       setTimeout(() => {
@@ -238,6 +271,11 @@ export function mountPrototypeApp(canvas) {
     }
   }
 
+  const onNameInputPreview = () => {
+    refreshCardPreview();
+  };
+
+  ttNameInputEl?.addEventListener("input", onNameInputPreview);
   ttSubmitBtnEl?.addEventListener("click", handleSubmitTimeTrial);
   ttShareBtnEl?.addEventListener("click", handleShareChallenge);
   shareCardBtnEl?.addEventListener("click", handleShareCard);
@@ -503,6 +541,7 @@ export function mountPrototypeApp(canvas) {
       } else {
         resetTimeTrialUi();
       }
+      refreshCardPreview();
       return;
     }
     if (event.type !== "phase_changed") return;
@@ -594,9 +633,11 @@ export function mountPrototypeApp(canvas) {
   return function destroy() {
     loop.stop();
     unsubscribeSession();
+    ttNameInputEl?.removeEventListener("input", onNameInputPreview);
     ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);
     ttShareBtnEl?.removeEventListener("click", handleShareChallenge);
     shareCardBtnEl?.removeEventListener("click", handleShareCard);
+    tiltGaugeBtnEl?.removeEventListener("pointerdown", handleQuickCalibrateTilt);
     overlays.destroy();
     input.destroy();
     hud.destroy();

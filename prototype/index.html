@@ -143,6 +143,60 @@
         </div>
       </div>
 
+      <button
+        id="tilt-gauge"
+        class="tilt-gauge"
+        type="button"
+        aria-label="Recalibrar centro do acelerômetro"
+      >
+        <span class="tilt-gauge-track">
+          <span class="tilt-gauge-center"></span>
+          <span id="tilt-gauge-fill" class="tilt-gauge-fill"></span>
+        </span>
+        <span id="tilt-gauge-label" class="tilt-gauge-label">TILT · ZERO</span>
+      </button>
+
+      <div id="touch-arcade-pad" class="touch-arcade-pad">
+        <div id="touch-steer-pad" class="touch-steer-pad" aria-label="Direção">
+          <button
+            id="btn-steer-left"
+            class="touch-pad-btn steer"
+            type="button"
+            aria-label="Virar à esquerda"
+          >
+            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M8 2L3 6l5 4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="square"
+              />
+            </svg>
+          </button>
+          <button
+            id="btn-steer-right"
+            class="touch-pad-btn steer"
+            type="button"
+            aria-label="Virar à direita"
+          >
+            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M4 2l5 4-5 4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="square"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="touch-pedal-pad">
+          <button id="btn-touch-brake" class="touch-pad-btn brake" type="button">BRK</button>
+          <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
+        </div>
+      </div>
+
       <div class="hud-bottom">
         <div class="aero-slot">
           <div class="aero-panel">
@@ -247,9 +301,7 @@
                   <span class="rrt4-info-sep">/</span>
                   <span id="menu-spec-team">#07 APEX</span>
                 </div>
-                <div id="menu-track-sub" class="rrt4-info-sub">
-                  6 pilotos · 3 voltas · 1.95 km
-                </div>
+                <div id="menu-track-sub" class="rrt4-info-sub">6 pilotos · 3 voltas · 1.95 km</div>
               </div>
               <canvas id="menu-minimap" class="rrt4-info-map" width="120" height="84"></canvas>
             </div>
@@ -331,44 +383,58 @@
     </div>
 
     <div id="results-overlay" class="modal-overlay hidden">
-      <div class="modal-card">
-        <div id="results-title" class="results-title">01 · VITÓRIA</div>
-        <div id="results-best" class="results-best">MELHOR VOLTA: 00:00.000</div>
-        <table class="results-table">
-          <tbody id="results-table"></tbody>
-        </table>
-        <div id="tt-submit-panel" class="tt-submit-panel hidden">
-          <div id="tt-submit-status" class="tt-submit-status">
-            Time Trial Pro · Sem assistências
+      <div class="res-shell">
+        <div class="res-left">
+          <div class="res-banner">
+            <div id="results-title" class="res-title">01 · VITÓRIA</div>
+            <div id="results-best" class="res-best">MELHOR VOLTA: 00:00.000</div>
           </div>
-          <div class="tt-submit-row">
-            <input
-              id="tt-name-input"
-              class="tt-name-input"
-              type="text"
-              maxlength="8"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="SEU NOME"
-              aria-label="Seu nome no ranking"
-            />
-            <button id="btn-tt-submit" class="action-btn primary" type="button">
-              ENVIAR TEMPO
-            </button>
+          <div class="res-body">
+            <table class="results-table">
+              <tbody id="results-table"></tbody>
+            </table>
+            <div id="tt-submit-panel" class="tt-submit-panel hidden">
+              <div id="tt-submit-status" class="tt-submit-status">TIME TRIAL / PRO</div>
+              <div class="tt-submit-row">
+                <input
+                  id="tt-name-input"
+                  class="tt-name-input"
+                  type="text"
+                  maxlength="8"
+                  autocomplete="off"
+                  spellcheck="false"
+                  placeholder="PILOTO"
+                  aria-label="Seu nome no ranking"
+                />
+                <button id="btn-tt-submit" class="rk-act-send" type="button">ENVIAR</button>
+              </div>
+              <button id="btn-tt-share" class="rk-link-btn tt-share-btn hidden" type="button">
+                COPIAR LINK DE DESAFIO
+              </button>
+            </div>
+            <div id="results-community-row" class="community-link-row hidden"></div>
+            <div class="res-actions">
+              <button id="btn-rematch" class="rk-launch res-launch" type="button">
+                <span class="rk-launch-label">REVANCHE</span>
+                <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+              </button>
+              <button id="btn-results-team" class="res-sec-btn" type="button">EQUIPE</button>
+              <button id="btn-results-menu" class="res-sec-btn" type="button">MENU</button>
+            </div>
           </div>
-          <button id="btn-tt-share" class="action-btn secondary tt-share-btn hidden" type="button">
-            COPIAR LINK DE DESAFIO
+        </div>
+        <aside class="res-poster-col">
+          <canvas
+            id="results-card-preview"
+            class="res-poster-canvas"
+            width="540"
+            height="675"
+            aria-label="Prévia do pôster para compartilhar"
+          ></canvas>
+          <button id="btn-share-card" class="res-share-btn" type="button">
+            COMPARTILHAR PÔSTER
           </button>
-        </div>
-        <button id="btn-share-card" class="action-btn secondary tt-card-btn" type="button">
-          COMPARTILHAR CARD (PNG)
-        </button>
-        <div id="results-community-row" class="community-link-row hidden"></div>
-        <div class="rrt4-results-actions">
-          <button id="btn-rematch" class="action-btn primary" type="button">REVANCHE</button>
-          <button id="btn-results-team" class="action-btn secondary" type="button">EQUIPE</button>
-          <button id="btn-results-menu" class="action-btn secondary" type="button">MENU</button>
-        </div>
+        </aside>
       </div>
     </div>
 

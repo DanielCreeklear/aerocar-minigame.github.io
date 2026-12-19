@@ -4,6 +4,7 @@ import { TEAMS } from "../config/palette.js";
 
 const CARD_W = 1080;
 const CARD_H = 1350;
+const SPLIT_Y = 812;
 
 export function buildResultCardData({
   mode = "race",
@@ -29,22 +30,33 @@ export function buildResultCardData({
     .replace(/[^A-Z0-9]/g, "")
     .slice(0, 8);
 
+  const hookLine = isTimeTrial
+    ? weeklyRank === 1
+      ? "P1 NA SEMANA · BATE ESSE?"
+      : weeklyRank
+        ? `P${weeklyRank} NA SEMANA · BATE ESSE?`
+        : "CONSEGUE BATER?"
+    : positionRank === 1
+      ? "VITÓRIA · P01 / 06"
+      : `${String(positionRank).padStart(2, "0")}º LUGAR · ${String(totalCars).padStart(2, "0")} PILOTOS`;
+
   return {
     mode: isTimeTrial ? "time_trial" : "race",
-    modeLabel: isTimeTrial ? "TIME TRIAL · PRO" : "CORRIDA · 3 VOLTAS",
+    modeLabel: isTimeTrial ? "TIME TRIAL" : "COPA AURORA",
+    hookLine,
     trackName: String(track?.name ?? "CIRCUITO AURORA").toUpperCase(),
     trackId: String(track?.id ?? "aurora-prototype"),
-    teamNumber: team.number,
+    teamNumber: String(team.number).padStart(2, "0"),
     teamName: team.name.toUpperCase(),
     teamColor: hexToCss(team.primary),
     playerName: safeName || `#${team.number} ${team.name.toUpperCase()}`,
     positionBadge: isTimeTrial
       ? weeklyRank
-        ? `P${weeklyRank} SEMANA`
-        : "VOLTA RÁPIDA"
-      : `P${String(positionRank).padStart(2, "0")} / ${String(totalCars).padStart(2, "0")}`,
+        ? `P${weeklyRank}`
+        : "TT"
+      : `P${String(positionRank).padStart(2, "0")}`,
+    primaryTimeMs,
     primaryTimeText: formatTime(primaryTimeMs),
-    primaryTimeLabel: isTimeTrial ? "TEMPO DA VOLTA" : "TEMPO TOTAL",
     bestLapText:
       !isTimeTrial && Number.isFinite(bestLapMs) && bestLapMs > 0
         ? formatTime(Math.round(bestLapMs))
@@ -66,7 +78,21 @@ export function formatResultCardFilename(data) {
   return `sector26-${safeTrack}-${safeTime}.png`;
 }
 
-function drawTrackSilhouette(ctx, track, x, y, w, h, strokeColor) {
+function drawHalftoneBand(ctx, x, y, w, h, step, radius, color) {
+  ctx.fillStyle = color;
+  for (let py = y; py < y + h; py += step) {
+    const progress = (py - y) / Math.max(1, h);
+    const r = radius * (0.35 + progress * 0.65);
+    const rowShift = ((Math.round((py - y) / step) % 2) * step) / 2;
+    for (let px = x + rowShift; px < x + w; px += step) {
+      ctx.beginPath();
+      ctx.arc(px, py, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+}
+
+function drawTrackSilhouette(ctx, track, x, y, w, h) {
   const samples = track?.samples;
   if (!Array.isArray(samples) || samples.length < 4) return;
 
@@ -87,184 +113,210 @@ function drawTrackSilhouette(ctx, track, x, y, w, h, strokeColor) {
 
   const spanX = Math.max(1, maxX - minX);
   const spanZ = Math.max(1, maxZ - minZ);
-  const pad = 28;
-  const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
+  const scale = Math.min(w / spanX, h / spanZ);
   const offsetX = x + (w - spanX * scale) * 0.5 - minX * scale;
   const offsetY = y + (h - spanZ * scale) * 0.5 - minZ * scale;
 
   ctx.save();
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  ctx.beginPath();
+  samples.forEach((s, idx) => {
+    const px = (s.position?.x ?? s.x) * scale + offsetX;
+    const py = (s.position?.z ?? s.z) * scale + offsetY;
+    if (idx === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  });
+  ctx.closePath();
 
-  const tracePath = () => {
-    ctx.beginPath();
-    samples.forEach((s, idx) => {
-      const px = (s.position?.x ?? s.x) * scale + offsetX;
-      const py = (s.position?.z ?? s.z) * scale + offsetY;
-      if (idx === 0) ctx.moveTo(px, py);
-      else ctx.lineTo(px, py);
-    });
-    ctx.closePath();
-  };
-
-  // Outer shadow track
-  tracePath();
-  ctx.strokeStyle = "rgba(0, 0, 0, 0.45)";
-  ctx.lineWidth = 24;
+  // Offset hard drop shadow in dark amber (printed poster look)
+  ctx.translate(8, 8);
+  ctx.strokeStyle = "rgba(32, 29, 24, 0.2)";
+  ctx.lineWidth = 18;
   ctx.stroke();
 
-  // Main track line
-  tracePath();
-  ctx.strokeStyle = strokeColor;
-  ctx.lineWidth = 12;
+  ctx.translate(-8, -8);
+  ctx.strokeStyle = "#181512";
+  ctx.lineWidth = 14;
   ctx.stroke();
 
-  // Start/finish marker
   const start = samples[0];
   const sx = (start.position?.x ?? start.x) * scale + offsetX;
   const sy = (start.position?.z ?? start.z) * scale + offsetY;
-  ctx.fillStyle = "#f3eedc";
+  ctx.fillStyle = "#e52222";
   ctx.beginPath();
-  ctx.arc(sx, sy, 10, 0, Math.PI * 2);
+  ctx.arc(sx, sy, 13, 0, Math.PI * 2);
   ctx.fill();
+  ctx.strokeStyle = "#f3eedc";
+  ctx.lineWidth = 4;
+  ctx.stroke();
   ctx.restore();
 }
 
+function drawArcadeBarcode(ctx, x, y, width, height, seedInt) {
+  let state = (seedInt || 2607) >>> 0;
+  ctx.fillStyle = "#f3eedc";
+  let cursor = x;
+  while (cursor < x + width) {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    const barW = 2 + (state % 5);
+    const gapW = 2 + ((state >>> 4) % 4);
+    if (cursor + barW <= x + width) {
+      ctx.fillRect(cursor, y, barW, height);
+    }
+    cursor += barW + gapW;
+  }
+}
+
+/**
+ * Draws an authentic R4: Ridge Racer Type 4 (1998) printed poster card (flat colors,
+ * hard rules, halftone dots, zero gradients, zero SaaS pills/boxes).
+ */
 export function drawResultCard(ctx, data, track) {
-  // Background graphite -> twilight navy gradient (RRT4 identity)
-  const bg = ctx.createLinearGradient(0, 0, 0, CARD_H);
-  bg.addColorStop(0, "#141824");
-  bg.addColorStop(0.55, "#1f2433");
-  bg.addColorStop(1, "#121318");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, CARD_W, CARD_H);
-
-  // Subtle top halftone gold band
+  // Top poster zone: pure solid RRT4 gold
   ctx.fillStyle = "#ffb808";
-  ctx.fillRect(0, 0, CARD_W, 24);
+  ctx.fillRect(0, 0, CARD_W, SPLIT_Y);
+
+  // Subtle printed halftone texture along top-right corner
+  drawHalftoneBand(ctx, 0, 560, CARD_W, SPLIT_Y - 560, 18, 4.2, "rgba(87, 50, 6, 0.17)");
+
+  // Cropped giant car number watermark behind track/time (classic RRT4 graphic motif)
+  ctx.save();
+  ctx.textAlign = "right";
+  ctx.fillStyle = "rgba(32, 29, 24, 0.085)";
+  ctx.font = 'italic 700 440px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillText(data.teamNumber, CARD_W + 30, 560);
+  ctx.restore();
+
+  // Top hairline editorial header
+  ctx.fillStyle = "#181512";
+  ctx.fillRect(64, 58, CARD_W - 128, 4);
+
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#181512";
+  ctx.font = 'italic 700 58px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillText("SECTOR 26", 64, 128);
+
+  ctx.textAlign = "right";
+  ctx.font = '700 30px "IBM Plex Mono", ui-monospace, monospace';
+  const topRightMeta = data.weekKey ? `${data.modeLabel} / ${data.weekKey}` : data.modeLabel;
+  ctx.fillText(topRightMeta, CARD_W - 64, 118);
+
+  ctx.fillStyle = "#181512";
+  ctx.fillRect(64, 152, CARD_W - 128, 2);
+
+  // Free-floating black ink track silhouette on the yellow poster
+  drawTrackSilhouette(ctx, track, 636, 194, 370, 290);
+
+  // Track name + curiosity hook
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#181512";
+  ctx.font = 'italic 700 54px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillText(data.trackName, 64, 248);
+
+  // Curiosity trigger bar (solid ink block)
+  ctx.fillStyle = "#181512";
+  ctx.fillRect(64, 480, 500, 64);
+  ctx.fillStyle = "#ffb808";
+  ctx.font = 'italic 700 40px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillText(data.hookLine, 84, 526);
+
+  // Giant stark black time — instant scroll-stopper in WhatsApp / Stories
+  ctx.fillStyle = "#181512";
+  ctx.font = 'italic 700 206px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillText(data.primaryTimeText, 56, 742);
+
+  // Solid team accent separator stripe (no gradients)
   ctx.fillStyle = data.teamColor;
-  ctx.fillRect(0, 24, CARD_W, 12);
+  ctx.fillRect(0, SPLIT_Y, CARD_W, 16);
+  ctx.fillStyle = "#181512";
+  ctx.fillRect(0, SPLIT_Y + 16, CARD_W, 4);
 
-  // Diagonal architectural accent
-  ctx.fillStyle = "rgba(255, 184, 8, 0.08)";
-  ctx.beginPath();
-  ctx.moveTo(CARD_W - 360, 0);
-  ctx.lineTo(CARD_W, 0);
-  ctx.lineTo(CARD_W, 420);
-  ctx.closePath();
-  ctx.fill();
+  // Bottom solid graphite block (1998 Namco sleeve reverse)
+  ctx.fillStyle = "#18181d";
+  ctx.fillRect(0, SPLIT_Y + 20, CARD_W, CARD_H - SPLIT_Y - 20);
 
-  // Outer editorial frame
-  ctx.strokeStyle = "rgba(243, 238, 220, 0.25)";
-  ctx.lineWidth = 3;
-  ctx.strokeRect(48, 68, CARD_W - 96, CARD_H - 136);
+  // Driver name & team code
+  ctx.textAlign = "left";
+  ctx.fillStyle = "#f3eedc";
+  ctx.font = 'italic 700 94px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillText(data.playerName, 64, 944);
 
-  // Header brand
+  ctx.fillStyle = "#ffb808";
+  ctx.font = '700 32px "IBM Plex Mono", ui-monospace, monospace';
+  ctx.fillText(`#${data.teamNumber} ${data.teamName}`, 68, 994);
+
+  // Right-side rank / verified stamp (pure typography, zero pill)
+  ctx.textAlign = "right";
   ctx.fillStyle = "#f3eedc";
   ctx.font = 'italic 700 76px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.textAlign = "left";
-  ctx.fillText("SECTOR 26", 88, 162);
-
-  ctx.fillStyle = "#ffb808";
-  ctx.font = '700 28px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.modeLabel, 90, 206);
-
-  // Position badge on top right
-  ctx.fillStyle = "#ffb808";
-  ctx.fillRect(CARD_W - 350, 100, 262, 86);
-  ctx.fillStyle = "#181512";
-  ctx.font = 'italic 700 46px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.textAlign = "center";
-  ctx.fillText(data.positionBadge, CARD_W - 219, 159);
-
-  // Divider
-  ctx.fillStyle = "rgba(243, 238, 220, 0.22)";
-  ctx.fillRect(88, 238, CARD_W - 176, 2);
-
-  // Track silhouette showcase
-  ctx.fillStyle = "rgba(10, 13, 20, 0.55)";
-  ctx.fillRect(88, 276, CARD_W - 176, 400);
-  ctx.strokeStyle = "rgba(255, 184, 8, 0.35)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(88, 276, CARD_W - 176, 400);
-
-  drawTrackSilhouette(ctx, track, 112, 294, CARD_W - 224, 364, "#ffb808");
-
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#f3eedc";
-  ctx.font = '700 36px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.trackName, 114, 326);
-
+  ctx.fillText(data.positionBadge, CARD_W - 64, 940);
   if (data.verified) {
-    ctx.fillStyle = "#17675e";
-    ctx.fillRect(CARD_W - 384, 296, 270, 44);
-    ctx.fillStyle = "#f3eedc";
-    ctx.font = '700 22px "Barlow Condensed", "Arial Narrow", sans-serif';
-    ctx.textAlign = "center";
-    ctx.fillText("REPLAY VERIFICADO", CARD_W - 249, 326);
+    ctx.fillStyle = "#ffb808";
+    ctx.font = '700 24px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillText("REPLAY VERIFICADO", CARD_W - 64, 990);
+  } else if (data.bestLapText) {
+    ctx.fillStyle = "rgba(243, 238, 220, 0.72)";
+    ctx.font = '700 24px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillText(`MELHOR ${data.bestLapText}`, CARD_W - 64, 990);
   }
 
-  // Main lap time
-  ctx.textAlign = "left";
-  ctx.fillStyle = "rgba(243, 238, 220, 0.65)";
-  ctx.font = '700 28px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.primaryTimeLabel, 88, 742);
+  // Hairline rule + single horizontal sector line (zero nested boxes)
+  ctx.fillStyle = "rgba(243, 238, 220, 0.28)";
+  ctx.fillRect(64, 1044, CARD_W - 128, 2);
 
-  ctx.fillStyle = "#ffb808";
-  ctx.font = 'italic 700 132px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.primaryTimeText, 84, 868);
-
-  // Driver / Team strip
-  ctx.fillStyle = data.teamColor;
-  ctx.fillRect(88, 916, 16, 98);
-  ctx.fillStyle = "#f3eedc";
-  ctx.font = '700 54px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.playerName, 124, 968);
-  ctx.fillStyle = "rgba(243, 238, 220, 0.78)";
-  ctx.font = '700 30px "Barlow Condensed", "Arial Narrow", sans-serif';
-  const subParts = [`#${data.teamNumber} ${data.teamName}`];
-  if (data.weekKey) subParts.push(`ETAPA ${data.weekKey}`);
-  if (data.bestLapText) subParts.push(`MELHOR VOLTA ${data.bestLapText}`);
-  ctx.fillText(subParts.join("  ·  "), 124, 1006);
-
-  // Sector splits (if present)
   if (data.sectors.length > 0) {
-    const colW = (CARD_W - 176 - 24) / 3;
-    data.sectors.forEach(([label, ms], idx) => {
-      const bx = 88 + idx * (colW + 12);
-      ctx.fillStyle = "rgba(243, 238, 220, 0.08)";
-      ctx.fillRect(bx, 1054, colW, 100);
-      ctx.fillStyle = "#ffb808";
-      ctx.fillRect(bx, 1054, colW, 5);
-      ctx.fillStyle = "rgba(243, 238, 220, 0.65)";
-      ctx.font = '700 24px "Barlow Condensed", "Arial Narrow", sans-serif';
-      ctx.fillText(label, bx + 20, 1092);
-      ctx.fillStyle = "#f3eedc";
-      ctx.font = '700 42px "Barlow Condensed", "Arial Narrow", sans-serif';
-      ctx.fillText(`${(ms / 1000).toFixed(3)}s`, bx + 20, 1138);
-    });
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f3eedc";
+    ctx.font = '700 30px "IBM Plex Mono", ui-monospace, monospace';
+    const sectorLine = data.sectors
+      .map(([lbl, ms]) => `${lbl} ${(ms / 1000).toFixed(2)}s`)
+      .join("   /   ");
+    ctx.fillText(sectorLine, 64, 1106);
+  } else {
+    ctx.textAlign = "left";
+    ctx.fillStyle = "rgba(243, 238, 220, 0.7)";
+    ctx.font = '700 28px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillText("AERO X/Z  /  ERS  /  OVERTAKE", 64, 1106);
   }
 
-  // Footer CTA
-  ctx.fillStyle = "#ffb808";
-  ctx.fillRect(88, 1196, CARD_W - 176, 2);
-  ctx.fillStyle = "#f3eedc";
-  ctx.font = '700 28px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillStyle = "rgba(243, 238, 220, 0.28)";
+  ctx.fillRect(64, 1144, CARD_W - 128, 2);
+
+  // Arcade ticket barcode footer
+  drawArcadeBarcode(ctx, 64, 1188, 224, 74, data.primaryTimeMs);
+
   ctx.textAlign = "left";
-  ctx.fillText("DESAFIE ESTE TEMPO NO NAVEGADOR", 88, 1242);
-  ctx.fillStyle = "rgba(243, 238, 220, 0.72)";
-  ctx.font = '600 24px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.hostLabel, 88, 1278);
+  ctx.fillStyle = "#ffb808";
+  ctx.font = 'italic 700 42px "Barlow Condensed", "Arial Narrow", sans-serif';
+  ctx.fillText("JOGUE GRÁTIS NO NAVEGADOR", 314, 1222);
+
+  ctx.fillStyle = "#f3eedc";
+  ctx.font = '700 23px "IBM Plex Mono", ui-monospace, monospace';
+  ctx.fillText(data.hostLabel, 314, 1260);
+
+  // Subtle corner square cap (RRT4 key motif)
+  ctx.fillStyle = "#d8d4cb";
+  ctx.fillRect(CARD_W - 114, 1196, 50, 50);
+  ctx.fillStyle = "#181512";
+  ctx.fillRect(CARD_W - 97, 1213, 16, 16);
+}
+
+export function renderResultCardToCanvas(canvasEl, options) {
+  if (!canvasEl) return null;
+  canvasEl.width = CARD_W;
+  canvasEl.height = CARD_H;
+  const ctx = canvasEl.getContext("2d");
+  if (!ctx) return null;
+  const data = buildResultCardData(options);
+  drawResultCard(ctx, data, options?.track);
+  return data;
 }
 
 export async function generateResultCardBlob(options) {
   const canvas = document.createElement("canvas");
-  canvas.width = CARD_W;
-  canvas.height = CARD_H;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("canvas_unavailable");
-  const data = buildResultCardData(options);
-  drawResultCard(ctx, data, options?.track);
+  const data = renderResultCardToCanvas(canvas, options);
+  if (!data) throw new Error("canvas_unavailable");
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("png_export_failed");
   return { blob, filename: formatResultCardFilename(data), data };
@@ -272,7 +324,7 @@ export async function generateResultCardBlob(options) {
 
 export async function shareOrDownloadResultCard(options) {
   const { blob, filename, data } = await generateResultCardBlob(options);
-  const shareText = `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.positionBadge})`;
+  const shareText = `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})`;
   const shareUrl = options?.challengeUrl || COMMUNITY_LINKS.gameUrl;
 
   if (typeof File !== "undefined" && typeof navigator !== "undefined" && navigator.canShare) {

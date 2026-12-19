@@ -88,6 +88,7 @@ export function createHud({
   const aeroBtnSubEl = document.getElementById("btn-aero-sub");
   const touchRailBrakeEl = document.getElementById("touch-rail-brake");
   const touchRailErsEl = document.getElementById("touch-rail-ers");
+  const tiltGaugeFillEl = document.getElementById("tilt-gauge-fill");
   const sectorEl = document.getElementById("hud-sector");
   const curveWarnEl = document.getElementById("hud-curve-warn");
   const debugEl = document.getElementById("hud-debug");
@@ -146,6 +147,7 @@ export function createHud({
     speedLines: null,
     railBrake: null,
     railErs: null,
+    tiltFillKey: "",
     minimapTimer: 0.05,
   };
 
@@ -179,6 +181,11 @@ export function createHud({
   let prevNearMissTimer = 0;
   let lastSplitRef = null;
   let splitBannerTimer = 0;
+  const proxState = {
+    left: { on: 0, hold: 0 },
+    right: { on: 0, hold: 0 },
+    rear: { on: 0, hold: 0 },
+  };
   const callouts = createCalloutScheduler();
 
   function onRematchClick() {
@@ -190,31 +197,77 @@ export function createHud({
 
   rematchBtn?.addEventListener("click", onRematchClick);
 
-  function updateProximity(race) {
-    const p = race.player;
-    let nearLeft = false;
-    let nearRight = false;
-    let nearRear = false;
+  function stepProxChannel(ch, active, dt) {
+    const DEBOUNCE = 0.08;
+    const HOLD = 0.22;
+    if (active) {
+      ch.on += dt;
+      if (ch.on >= DEBOUNCE) ch.hold = HOLD;
+    } else {
+      ch.on = 0;
+      ch.hold = Math.max(0, ch.hold - dt);
+    }
+    return ch.hold > 0;
+  }
 
-    for (const car of race.cars) {
-      if (car.id === p.id) continue;
-      const ds = wrapDelta(p.s, car.s, race.track.length);
-      const dd = car.d - p.d;
-      if (Math.abs(ds) < 6 && Math.abs(dd) < 4.8) {
-        if (dd < -0.5) nearLeft = true;
-        if (dd > 0.5) nearRight = true;
-      }
-      if (ds < -2.2 && ds > -11 && Math.abs(dd) < 3.6) {
-        nearRear = true;
+  function updateProximity(race, dt = 1 / 60, countdown = null) {
+    const p = race.player;
+    const suppress =
+      countdown?.phase === "countdown" ||
+      countdown?.phase === "finished" ||
+      Boolean(p.finished) ||
+      p.speed < 12;
+
+    let rawLeft = false;
+    let rawRight = false;
+    let rawRear = false;
+    let dangerLeft = false;
+    let dangerRight = false;
+    let dangerRear = false;
+
+    if (!suppress) {
+      for (const car of race.cars) {
+        if (car.id === p.id) continue;
+        const ds = wrapDelta(p.s, car.s, race.track.length);
+        const dd = car.d - p.d;
+        const absDs = Math.abs(ds);
+        const absDd = Math.abs(dd);
+        if (absDs < 4.5 && absDd > 0.45 && absDd < 3.0) {
+          const isDanger = absDs < 3.2 && absDd < 2.35;
+          if (dd < 0) {
+            rawLeft = true;
+            if (isDanger) dangerLeft = true;
+          } else {
+            rawRight = true;
+            if (isDanger) dangerRight = true;
+          }
+        }
+        if (ds < -3.0 && ds > -6.6 && absDd < 2.15) {
+          rawRear = true;
+          if (ds > -4.8 && absDd < 1.65) dangerRear = true;
+        }
       }
     }
 
-    const mask = (nearLeft ? 1 : 0) | (nearRight ? 2 : 0) | (nearRear ? 4 : 0);
+    const showLeft = suppress ? false : stepProxChannel(proxState.left, rawLeft, dt);
+    const showRight = suppress ? false : stepProxChannel(proxState.right, rawRight, dt);
+    const showRear = suppress ? false : stepProxChannel(proxState.rear, rawRear, dt);
+
+    const mask =
+      (showLeft ? 1 : 0) |
+      (showRight ? 2 : 0) |
+      (showRear ? 4 : 0) |
+      (dangerLeft && showLeft ? 8 : 0) |
+      (dangerRight && showRight ? 16 : 0) |
+      (dangerRear && showRear ? 32 : 0);
     if (mask === cache.proxMask) return;
     cache.proxMask = mask;
-    proxLeftEl.classList.toggle("visible", nearLeft);
-    proxRightEl.classList.toggle("visible", nearRight);
-    proxRearEl.classList.toggle("visible", nearRear);
+    proxLeftEl?.classList.toggle("visible", showLeft);
+    proxRightEl?.classList.toggle("visible", showRight);
+    proxRearEl?.classList.toggle("visible", showRear);
+    proxLeftEl?.classList.toggle("danger", showLeft && dangerLeft);
+    proxRightEl?.classList.toggle("danger", showRight && dangerRight);
+    proxRearEl?.classList.toggle("danger", showRear && dangerRear);
   }
 
   function updateErsSegments(car, nowMs) {
@@ -237,11 +290,7 @@ export function createHud({
       }
     }
 
-    const nextTag = car.isHarvesting
-      ? "ERS REGEN"
-      : car.isBoosting
-        ? "ERS BOOST"
-        : `ERS ${pct}%`;
+    const nextTag = car.isHarvesting ? "ERS REGEN" : car.isBoosting ? "ERS BOOST" : `ERS ${pct}%`;
     setText(ersTagEl, "ersTag", nextTag);
   }
 
@@ -327,7 +376,9 @@ export function createHud({
       setText(gapDeltaEl, "gapDelta", nextGapDelta);
     } else {
       const nextGap =
-        nextGapRival && nextGapDelta ? `${nextGapRival} · ${nextGapDelta}` : nextGapRival || nextGapDelta;
+        nextGapRival && nextGapDelta
+          ? `${nextGapRival} · ${nextGapDelta}`
+          : nextGapRival || nextGapDelta;
       setText(gapEl, "gap", nextGap);
     }
 
@@ -477,6 +528,17 @@ export function createHud({
       cache.railErs = ersActive;
       touchRailErsEl?.classList.toggle("active", ersActive);
     }
+    if (tiltGaugeFillEl) {
+      const steerPct = Math.round(Math.max(-1, Math.min(1, p.steerInput || 0)) * 50);
+      const key = String(steerPct);
+      if (cache.tiltFillKey !== key) {
+        cache.tiltFillKey = key;
+        const abs = Math.abs(steerPct);
+        tiltGaugeFillEl.style.width = `${abs}%`;
+        tiltGaugeFillEl.style.left = steerPct >= 0 ? "50%" : `${50 - abs}%`;
+        tiltGaugeFillEl.classList.toggle("full", abs >= 46);
+      }
+    }
 
     // F1 TV style sector pips + slide-in split tab under the lap timer
     const currLap = p.lap || 1;
@@ -598,12 +660,30 @@ export function createHud({
     const p = race.player;
     const totalCars = race.cars.length;
     const rank = p.positionRank || totalCars;
+    const isFinished = Boolean(p.finished) || countdown?.phase === "finished";
+
+    if (isFinished) {
+      if (cache.speedLines) {
+        cache.speedLines = false;
+        speedLinesEl?.classList.remove("active");
+      }
+      if (cache.vignetteMode !== "") {
+        cache.vignetteMode = "";
+        gripVignetteEl?.classList.remove("active", "flash-gold");
+      }
+      if (!showingResults) {
+        showingResults = true;
+        renderResults(race, saveResult);
+      }
+      return;
+    }
+
     const nowMs = performance.now();
 
     updateRankAndEvents(race, p, rank, dt);
     const kmh = updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
     updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown);
-    updateProximity(race);
+    updateProximity(race, dt, countdown);
 
     cache.minimapTimer += dt;
     if (cache.minimapTimer >= 0.05) {
@@ -611,10 +691,7 @@ export function createHud({
       minimap.draw(race.cars);
     }
 
-    if (p.finished && !showingResults) {
-      showingResults = true;
-      renderResults(race, saveResult);
-    } else if (!p.finished && showingResults) {
+    if (showingResults) {
       showingResults = false;
       resultsOverlay.classList.add("hidden");
     }
@@ -622,15 +699,22 @@ export function createHud({
 
   function renderResults(race, saveResult) {
     const p = race.player;
-    resultsTitle.textContent = `${pad2(p.positionRank)} · ${p.positionRank === 1 ? "VITÓRIA" : "CHEGADA"}`;
-    const bestLabel =
-      p.bestLapTime !== null
-        ? `MELHOR VOLTA: ${formatTime(p.bestLapTime * 1000)}`
-        : "VOLTA COMPLETA";
-    const pbSuffix = saveResult?.isNewPersonalBest ? " · NOVO RECORDE!" : "";
-    const storageWarn =
-      saveResult && saveResult.persisted === false ? " (SEM ARMAZENAMENTO LOCAL)" : "";
-    resultsBest.textContent = `${bestLabel}${pbSuffix}${storageWarn}`;
+    const isSolo = race.cars.length === 1;
+    if (isSolo && Number.isFinite(p.bestLapTime)) {
+      resultsTitle.textContent = formatTime(p.bestLapTime * 1000);
+      const pbSuffix = saveResult?.isNewPersonalBest ? " / NOVO RECORDE" : "";
+      resultsBest.textContent = `TIME TRIAL / ${track?.name?.toUpperCase() || "AURORA"}${pbSuffix}`;
+    } else {
+      resultsTitle.textContent = `${pad2(p.positionRank)}º ${p.positionRank === 1 ? "VITÓRIA" : "CHEGADA"}`;
+      const bestLabel =
+        p.bestLapTime !== null
+          ? `MELHOR VOLTA ${formatTime(p.bestLapTime * 1000)}`
+          : "VOLTA COMPLETA";
+      const pbSuffix = saveResult?.isNewPersonalBest ? " / NOVO RECORDE" : "";
+      const storageWarn =
+        saveResult && saveResult.persisted === false ? " (SEM ARMAZENAMENTO LOCAL)" : "";
+      resultsBest.textContent = `${bestLabel}${pbSuffix}${storageWarn}`;
+    }
 
     const rows = race.standings.map((car) => {
       const tr = document.createElement("tr");
@@ -640,6 +724,7 @@ export function createHud({
       const nameTd = document.createElement("td");
       nameTd.textContent = `#${car.number} ${car.name.toUpperCase()}`;
       const timeTd = document.createElement("td");
+      timeTd.style.textAlign = "right";
       timeTd.textContent = car.finished
         ? formatTime(car.totalTime * 1000)
         : `+${car.gapToLeader.toFixed(2)}s`;
@@ -676,7 +761,17 @@ export function createHud({
     cache.railBrake = null;
     cache.railErs = null;
     cache.vignetteMode = "";
+    cache.proxMask = -1;
     cache.minimapTimer = 0.05;
+    proxState.left.on = 0;
+    proxState.left.hold = 0;
+    proxState.right.on = 0;
+    proxState.right.hold = 0;
+    proxState.rear.on = 0;
+    proxState.rear.hold = 0;
+    proxLeftEl?.classList.remove("visible", "danger");
+    proxRightEl?.classList.remove("visible", "danger");
+    proxRearEl?.classList.remove("visible", "danger");
     splitEl?.classList.remove("visible", "purple", "green", "yellow");
     tvTabEl?.classList.remove("visible");
     overtakeBoxEl?.classList.remove("ready", "active");

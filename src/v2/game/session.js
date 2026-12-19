@@ -221,6 +221,23 @@ export function createRaceSession({
 
     if (race.player.finished && !finishRecorded) {
       finishRecorded = true;
+      // Snap previous poses and clear vibration timers so the finish view never jitters.
+      for (const car of race.cars) {
+        car.prevX = car.x;
+        car.prevY = car.y;
+        car.prevZ = car.z;
+        car.prevYaw = car.yaw;
+        car.prevPitch = car.pitch;
+        car.prevRoll = car.roll;
+        car.prevWheelSpin = car.wheelSpin;
+        car.wallHitTimer = 0;
+        car.carHitTimer = 0;
+        car.hitRollImpulse = 0;
+        car.hitPitchImpulse = 0;
+        car.kerbIntensity = 0;
+        car.isBoosting = false;
+      }
+      race.player.nearMissTimer = 0;
       setPhase("finished");
       if (recordsRepo) {
         lastSaveResult = recordsRepo.recordFinish({
