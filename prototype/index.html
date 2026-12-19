@@ -11,7 +11,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; object-src 'none';"
     />
-    <title>SECTOR 26 — Protótipo 3D</title>
+    <title>SECTOR 26 — Edição 3D</title>
     <link rel="icon" href="../sector26-icon.svg" type="image/svg+xml" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -35,17 +35,21 @@
               <span id="hud-pos" class="pos-num">06</span>
               <span id="hud-total" class="pos-total">/ 06</span>
             </div>
-            <div id="hud-gap" class="gap-text">#01 STRADA · +0.00s</div>
+            <span id="hud-gap" class="gap-text">
+              <span id="hud-gap-rival" class="gap-rival">#01 STRADA · </span>
+              <span id="hud-gap-delta">+0.00s</span>
+            </span>
           </div>
 
           <div class="ers-panel">
             <div id="hud-ers-segments" class="ers-segments"></div>
-            <div id="hud-ers-tag" class="ers-tag">ERS 100%</div>
-          </div>
-
-          <div id="hud-overtake-box" class="f1-drs-box" aria-live="off">
-            <span class="f1-drs-dot"></span>
-            <span id="hud-overtake-label" class="f1-drs-label">OVERTAKE</span>
+            <div class="ers-meta-row">
+              <div id="hud-ers-tag" class="ers-tag">ERS 100%</div>
+              <div id="hud-overtake-box" class="f1-drs-box" aria-live="off">
+                <span class="f1-drs-dot"></span>
+                <span id="hud-overtake-label" class="f1-drs-label">OVERTAKE</span>
+              </div>
+            </div>
           </div>
 
           <div id="hud-tv-feed" class="f1-tv-feed" aria-live="off">
@@ -58,25 +62,32 @@
         </div>
 
         <div class="hud-top-right">
-          <div class="hud-block right">
-            <div id="hud-lap" class="lap-label">LAP 1/3</div>
-            <div id="hud-time" class="time-main">00:00.000</div>
-            <div id="hud-best" class="time-best">BEST --:--.---</div>
-            <div id="hud-sector-blocks" class="f1-sector-blocks">
-              <span id="hud-sec-1" class="f1-sec-pip">S1</span>
-              <span id="hud-sec-2" class="f1-sec-pip">S2</span>
-              <span id="hud-sec-3" class="f1-sec-pip">S3</span>
+          <div class="hud-top-right-main">
+            <canvas id="hud-minimap" class="minimap-canvas" width="92" height="92"></canvas>
+            <div class="hud-block right">
+              <div id="hud-lap" class="lap-label">LAP 1/3</div>
+              <div id="hud-time" class="time-main">00:00.000</div>
+              <div id="hud-best" class="time-best is-empty">BEST --:--.---</div>
+              <div id="hud-sector-blocks" class="f1-sector-blocks">
+                <span id="hud-sec-1" class="f1-sec-pip">S1</span>
+                <span id="hud-sec-2" class="f1-sec-pip">S2</span>
+                <span id="hud-sec-3" class="f1-sec-pip">S3</span>
+              </div>
             </div>
+            <button id="btn-pause" class="pause-btn" type="button" aria-label="Pausar">
+              <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <rect x="2" y="1.5" width="3" height="9" fill="currentColor" />
+                <rect x="7" y="1.5" width="3" height="9" fill="currentColor" />
+              </svg>
+            </button>
           </div>
           <div id="hud-sector-split" class="f1-split-tab">S1 00.000</div>
-          <canvas id="hud-minimap" class="minimap-canvas" width="92" height="92"></canvas>
         </div>
       </div>
 
       <div class="hud-mid-top">
         <div class="sector-bar">
           <span id="hud-sector" class="sector-pill">S1 · GRANDSTAND</span>
-          <button id="btn-pause" class="pause-btn" type="button" aria-label="Pausar">II</button>
         </div>
         <div id="hud-curve-warn" class="curve-warn" aria-live="off"></div>
         <div id="hud-debug" class="debug-pill hidden">60 FPS · 0 DC</div>
@@ -121,21 +132,33 @@
         </div>
       </div>
 
-      <div class="touch-controls">
-        <button
-          id="btn-aero"
-          class="touch-btn aero"
-          type="button"
-          aria-label="Alternar modo aerodinâmico"
-        >
-          AERO Z
-        </button>
+      <div class="touch-zone-rails" aria-hidden="true">
+        <div id="touch-rail-brake" class="touch-rail left">
+          <span class="touch-rail-bar"></span>
+          <span class="touch-rail-label">BRK</span>
+        </div>
+        <div id="touch-rail-ers" class="touch-rail right">
+          <span class="touch-rail-label">ERS</span>
+          <span class="touch-rail-bar"></span>
+        </div>
       </div>
 
       <div class="hud-bottom">
-        <div class="aero-panel">
-          <span class="aero-title">AERO</span>
-          <span id="hud-aero" class="aero-badge">Z · DOWNFORCE</span>
+        <div class="aero-slot">
+          <div class="aero-panel">
+            <span class="aero-title">AERO</span>
+            <span id="hud-aero" class="aero-badge">Z · DOWNFORCE</span>
+          </div>
+          <button
+            id="btn-aero"
+            class="touch-btn aero"
+            type="button"
+            aria-label="Alternar modo aerodinâmico"
+          >
+            <span class="aero-btn-kicker">AERO</span>
+            <span id="btn-aero-mode" class="aero-btn-mode">Z</span>
+            <span id="btn-aero-sub" class="aero-btn-sub">DOWNFORCE</span>
+          </button>
         </div>
 
         <div class="speed-panel">
@@ -175,7 +198,7 @@
               <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
             </button>
             <button id="btn-start-timetrial" class="rrt4-btn" type="button">
-              <span class="rrt4-btn-label">Time Trial · Ranking</span>
+              <span class="rrt4-btn-label">Time Trial</span>
               <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
             </button>
             <button id="btn-menu-team" class="rrt4-btn" type="button">
@@ -259,19 +282,21 @@
           <div id="menu-sub-body" class="rrt4-sub-body"></div>
         </div>
         <div class="rrt4-sub-bottom">
-          <button id="btn-sub-back" class="rrt4-back-btn" type="button">
-            <svg class="ui-icon" viewBox="0 0 14 14" aria-hidden="true">
-              <path
-                d="M9 2L4 7l5 5"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="square"
-              />
-            </svg>
-            <span>VOLTAR</span>
-          </button>
-          <span class="rrt4-sub-keyhint">ESC VOLTAR · ←/→ ABAS · ENTER OK</span>
+          <div class="rrt4-sub-bottom-inner">
+            <button id="btn-sub-back" class="rrt4-back-btn" type="button">
+              <svg class="ui-icon" viewBox="0 0 14 14" aria-hidden="true">
+                <path
+                  d="M9 2L4 7l5 5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="square"
+                />
+              </svg>
+              <span>VOLTAR</span>
+            </button>
+            <span class="rrt4-sub-keyhint">ESC VOLTAR · ←/→ ABAS · ENTER OK</span>
+          </div>
         </div>
       </div>
     </div>

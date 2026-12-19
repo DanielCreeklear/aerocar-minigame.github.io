@@ -1,6 +1,6 @@
 import { formatTime, hexToCss } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
-import { listTrackDefinitions } from "../tracks/index.js";
+import { createTrack, listTrackDefinitions } from "../tracks/index.js";
 import { createTrackMinimap } from "./minimap.js";
 
 export function createStartMenu({
@@ -50,8 +50,84 @@ export function createStartMenu({
   let currentSettings = { ...initialSettings };
   let activeSubpanel = null;
   let rankingScope = "weekly";
+  let rankingTrackId = initialTrack?.id || trackList[0].id;
+  let rankFetchSeq = 0;
   let menuFocusIdx = 0;
   let visible = true;
+
+  function drawRankingMap(canvasEl, trackObj) {
+    if (!canvasEl || !trackObj?.samples?.length) return;
+    const ctx = canvasEl.getContext?.("2d");
+    if (!ctx) return;
+    const w = canvasEl.width;
+    const h = canvasEl.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const samples = trackObj.samples;
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    let maxZ = -Infinity;
+    for (const s of samples) {
+      const px = s.position?.x ?? s.x;
+      const pz = s.position?.z ?? s.z;
+      if (px < minX) minX = px;
+      if (px > maxX) maxX = px;
+      if (pz < minZ) minZ = pz;
+      if (pz > maxZ) maxZ = pz;
+    }
+    const spanX = Math.max(1, maxX - minX);
+    const spanZ = Math.max(1, maxZ - minZ);
+    const pad = 16;
+    const scale = Math.min((w - pad * 2) / spanX, (h - pad * 2) / spanZ);
+    const ox = (w - spanX * scale) * 0.5 - minX * scale;
+    const oy = (h - spanZ * scale) * 0.5 - minZ * scale;
+
+    ctx.save();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    samples.forEach((s, i) => {
+      const px = (s.position?.x ?? s.x) * scale + ox;
+      const py = (s.position?.z ?? s.z) * scale + oy;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.55)";
+    ctx.lineWidth = 10;
+    ctx.stroke();
+    ctx.strokeStyle = "#ffb808";
+    ctx.lineWidth = 4.5;
+    ctx.stroke();
+
+    const s0 = samples[0];
+    ctx.fillStyle = "#f3eedc";
+    ctx.beginPath();
+    ctx.arc((s0.position?.x ?? s0.x) * scale + ox, (s0.position?.z ?? s0.z) * scale + oy, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function makeEl(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function sanitizePilot(raw) {
+    return (
+      String(raw ?? "")
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, 8) || "ACE"
+    );
+  }
+
+  function formatSectorShort(ms) {
+    return Number.isFinite(ms) && ms > 0 ? `${(ms / 1000).toFixed(2)}s` : null;
+  }
 
   function syncTrackBadge() {
     const def = trackList.find((t) => t.id === activeTrackId) ?? trackList[0];
@@ -164,20 +240,117 @@ export function createStartMenu({
 
   async function renderRankingSubpanel() {
     subTitleEl.textContent = "02 / RANKING";
+    const seq = ++rankFetchSeq;
     const records = recordsRepo.load().data;
-    const activeTrackDef = trackList.find((t) => t.id === activeTrackId) ?? trackList[0];
-    const pbText =
-      records.bestLapSeconds !== null ? formatTime(records.bestLapSeconds * 1000) : "--:--.---";
+    const activeTrackDef = trackList.find((t) => t.id === rankingTrackId) ?? trackList[0];
+    const trackObj = createTrack(activeTrackDef.id);
+
+    // Toolbar: track selector + scope selector + online badge
+    const toolbar = makeEl("div", "rk-toolbar");
+    const trackGroup = makeEl("div", "rk-chip-group");
+    for (const def of trackList) {
+      const chip = makeEl(
+        "button",
+        `rk-chip${def.id === rankingTrackId ? " active" : ""}`,
+        def.name.toUpperCase(),
+      );
+      chip.type = "button";
+      chip.dataset.rankTrack = def.id;
+      trackGroup.append(chip);
+    }
+
+    const rightControls = makeEl("div", "rk-chip-group");
+    for (const [scope, label] of [
+      ["weekly", "SEMANAL"],
+      ["all", "GERAL"],
+    ]) {
+      const chip = makeEl("button", `rk-chip${rankingScope === scope ? " active" : ""}`, label);
+      chip.type = "button";
+      chip.dataset.rankScope = scope;
+      rightControls.append(chip);
+    }
+    const sourcePill = makeEl("span", "rk-source-pill local");
+    const sourceDot = makeEl("span", "rk-source-dot");
+    const sourceText = makeEl("span", "", "CARREGANDO...");
+    sourcePill.append(sourceDot, sourceText);
+    rightControls.append(sourcePill);
+    toolbar.append(trackGroup, rightControls);
+
+    // Main 2-column layout
+    const layout = makeEl("div", "rk-layout");
+    const board = makeEl("div", "rk-board");
+    board.append(makeEl("div", "rk-loading", "BUSCANDO TEMPOS VERIFICADOS..."));
+
+    // Right sidebar (track card + PB + CTAs)
+    const sideCard = makeEl("aside", "rk-side-card");
+    sideCard.append(makeEl("div", "rk-side-stripe"));
+    const sideBody = makeEl("div", "rk-side-body");
+
+    const mapBox = makeEl("div", "rk-map-box");
+    const mapCanvas = makeEl("canvas", "rk-map-canvas");
+    mapCanvas.width = 320;
+    mapCanvas.height = 140;
+    mapBox.append(mapCanvas);
+
+    const sideHead = makeEl("div");
+    sideHead.append(
+      makeEl("div", "rk-side-kicker", "TIME TRIAL · PRO · SEM ASSIST."),
+      makeEl("div", "rk-side-title", activeTrackDef.name.toUpperCase()),
+      makeEl(
+        "div",
+        "rk-side-sub",
+        `${(trackObj.length / 1000).toFixed(2)} KM · 3 SETORES · 1 VOLTA LIMPA`,
+      ),
+    );
+
+    const pbSeconds =
+      rankingTrackId === activeTrackId && records.bestLapSeconds !== null
+        ? records.bestLapSeconds
+        : null;
+    const pbText = pbSeconds !== null ? formatTime(pbSeconds * 1000) : "--:--.---";
+
+    const statGrid = makeEl("div", "rk-stat-grid");
+    const makeStat = (lbl, val) => {
+      const box = makeEl("div", "rk-stat-box");
+      box.append(makeEl("div", "rk-stat-lbl", lbl), makeEl("div", "rk-stat-val", val));
+      return box;
+    };
+    const gapStatVal = makeEl("div", "rk-stat-val", "--");
+    const gapBox = makeEl("div", "rk-stat-box");
+    gapBox.append(makeEl("div", "rk-stat-lbl", "GAP P1"), gapStatVal);
+    statGrid.append(makeStat("SEU PB", pbText), gapBox, makeStat("CORRIDAS", String(records.racesCompleted)));
+
+    const ctaStack = makeEl("div", "rk-cta-stack");
+    const playTtBtn = makeEl("button", "rk-cta-btn", `CORRER TIME TRIAL · ${activeTrackDef.name.toUpperCase()}`);
+    playTtBtn.type = "button";
+    playTtBtn.dataset.rankAction = "timetrial";
+    const copyBoardBtn = makeEl("button", "rk-cta-btn secondary", "COPIAR LINK DO JOGO");
+    copyBoardBtn.type = "button";
+    copyBoardBtn.dataset.rankAction = "copy-game";
+    ctaStack.append(playTtBtn, copyBoardBtn);
+
+    const note = makeEl(
+      "div",
+      "rk-note",
+      "Todo tempo enviado é re-simulado no servidor. Ao concluir sua volta, você ganha um link de desafio com seu Ghost para mandar aos amigos.",
+    );
+
+    sideBody.append(mapBox, sideHead, statGrid, ctaStack, note);
+    sideCard.append(sideBody);
+    layout.append(board, sideCard);
+    subBodyEl.replaceChildren(toolbar, layout);
+    drawRankingMap(mapCanvas, trackObj);
 
     let entries = [];
     let isRemote = false;
     let weekLabel = "";
     if (remoteRankingClient?.isConfigured?.()) {
       const res = await remoteRankingClient.fetchLeaderboard({
-        trackId: activeTrackId,
+        trackId: rankingTrackId,
         scope: rankingScope,
         limit: 20,
       });
+      if (seq !== rankFetchSeq) return;
       if (res.ok && Array.isArray(res.data?.entries)) {
         entries = res.data.entries;
         isRemote = true;
@@ -186,88 +359,170 @@ export function createStartMenu({
     }
     if (!isRemote && rankingRepo) {
       entries = await rankingRepo.fetchAll();
+      if (seq !== rankFetchSeq) return;
     }
 
-    const pbBox = document.createElement("div");
-    pbBox.className = "rrt4-pb-box";
-    const pbLine = document.createElement("div");
-    pbLine.append(`${activeTrackDef.name.toUpperCase()} · MELHOR VOLTA: `);
-    const pbStrong = document.createElement("strong");
-    pbStrong.textContent = pbText;
-    pbLine.append(pbStrong);
+    // Update weekly chip label & source pill
+    const weeklyChip = toolbar.querySelector('[data-rank-scope="weekly"]');
+    if (weeklyChip && weekLabel) weeklyChip.textContent = `SEMANA ${weekLabel}`;
+    sourcePill.className = `rk-source-pill${isRemote ? "" : " local"}`;
+    sourceText.textContent = isRemote ? "ONLINE · VERIFICADO" : "LOCAL · OFFLINE";
 
-    const statsLine = document.createElement("div");
-    statsLine.append("CORRIDAS: ");
-    const racesStrong = document.createElement("strong");
-    racesStrong.textContent = String(records.racesCompleted);
-    statsLine.append(racesStrong, " · VITÓRIAS: ");
-    const winsStrong = document.createElement("strong");
-    winsStrong.textContent = String(records.wins);
-    statsLine.append(winsStrong);
-    pbBox.append(pbLine, statsLine);
+    board.replaceChildren();
 
-    const scopeBar = document.createElement("div");
-    scopeBar.className = "rrt4-rank-scope-bar";
-    const scopeTabs = document.createElement("div");
-    scopeTabs.className = "rrt4-rank-scope-tabs";
-    for (const [scope, label] of [
-      ["weekly", weekLabel ? `SEMANA ${weekLabel}` : "SEMANAL"],
-      ["all", "GERAL"],
+    if (entries.length === 0) {
+      const empty = makeEl("div", "rk-empty-card");
+      empty.append(
+        makeEl("div", "rk-empty-title", "PISTA LIVRE — SEJA O P1"),
+        makeEl(
+          "div",
+          "rk-empty-sub",
+          `Ainda não há voltas verificadas em ${activeTrackDef.name}. Marque o primeiro tempo e desafie seus amigos com seu Ghost!`,
+        ),
+      );
+      const cta = makeEl("button", "rk-cta-btn", "MARCAR PRIMEIRO TEMPO");
+      cta.type = "button";
+      cta.style.maxWidth = "280px";
+      cta.dataset.rankAction = "timetrial";
+      empty.append(cta);
+      board.append(empty);
+      return;
+    }
+
+    const leader = entries[0];
+    const leaderTeam = TEAMS.find((t) => t.id === leader.teamId) ?? TEAMS[0];
+    const leaderColor = hexToCss(leaderTeam.primary);
+
+    if (pbSeconds !== null && Number.isFinite(leader.time)) {
+      const deltaMs = Math.round(pbSeconds * 1000) - leader.time;
+      if (deltaMs <= 0) gapStatVal.textContent = "LÍDER";
+      else gapStatVal.textContent = `+${(deltaMs / 1000).toFixed(2)}s`;
+    }
+
+    // P1 Leader spotlight card
+    const leaderCard = makeEl("div", "rk-leader-card");
+    const stripe = makeEl("div", "rk-leader-stripe");
+    stripe.style.background = leaderColor;
+    leaderCard.style.borderColor = "var(--rrt4-gold)";
+    const leaderPos = makeEl("div", "rk-leader-pos", "P1");
+    const leaderInfo = makeEl("div", "rk-leader-info");
+    leaderInfo.append(
+      makeEl(
+        "div",
+        "rk-leader-kicker",
+        rankingScope === "weekly" && weekLabel
+          ? `RECORDE DA SEMANA · ${weekLabel}`
+          : "RECORDE DA PISTA",
+      ),
+      makeEl("div", "rk-leader-name", sanitizePilot(leader.name)),
+    );
+    const metaRow = makeEl("div", "rk-leader-meta");
+    metaRow.append(makeEl("span", "", `#${leaderTeam.number} ${leaderTeam.name.toUpperCase()}`));
+    for (const [lbl, ms] of [
+      ["S1", leader.s1Ms],
+      ["S2", leader.s2Ms],
+      ["S3", leader.s3Ms],
     ]) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `rrt4-rank-scope-btn${rankingScope === scope ? " active" : ""}`;
-      btn.dataset.rankScope = scope;
-      btn.textContent = label;
-      scopeTabs.append(btn);
+      const sTxt = formatSectorShort(ms);
+      if (sTxt) metaRow.append(makeEl("span", "rk-sector-pill", `${lbl} ${sTxt}`));
     }
-    const sourceBadge = document.createElement("span");
-    sourceBadge.className = `rrt4-rank-source${isRemote ? "" : " local"}`;
-    sourceBadge.textContent = isRemote
-      ? "ONLINE · REPLAY VERIFICADO"
-      : "LOCAL · TIME TRIAL OFFLINE";
-    scopeBar.append(scopeTabs, sourceBadge);
+    if (leader.date) metaRow.append(makeEl("span", "", leader.date));
+    leaderInfo.append(metaRow);
 
-    const listEl = document.createElement("div");
-    listEl.className = "rrt4-rank-list";
-    if (entries.length > 0) {
-      for (const [idx, e] of entries.slice(0, 10).entries()) {
-        const row = document.createElement("div");
-        row.className = "rrt4-rank-row";
-        const nameSpan = document.createElement("span");
-        const safeName = String(e.name ?? "")
-          .toUpperCase()
-          .replace(/[^A-Z0-9]/g, "")
-          .slice(0, 8);
-        nameSpan.textContent = `${String(idx + 1).padStart(2, "0")}  ${safeName || "ACE"}`;
-
-        const rightBox = document.createElement("span");
-        rightBox.className = "rrt4-rank-actions";
-        const timeSpan = document.createElement("span");
-        timeSpan.textContent = formatTime(e.time);
-        rightBox.append(timeSpan);
-        if (isRemote && e.id && onChallengeGhost) {
-          const ghostBtn = document.createElement("button");
-          ghostBtn.type = "button";
-          ghostBtn.className = "rrt4-ghost-btn";
-          ghostBtn.dataset.ghostId = String(e.id);
-          ghostBtn.textContent = "GHOST";
-          rightBox.append(ghostBtn);
-        }
-
-        row.append(nameSpan, rightBox);
-        listEl.append(row);
+    const leaderRight = makeEl("div", "rk-leader-right");
+    leaderRight.append(makeEl("div", "rk-leader-time", formatTime(leader.time)));
+    if (isRemote && leader.id) {
+      const pair = makeEl("div", "rk-btn-pair");
+      if (onChallengeGhost) {
+        const gBtn = makeEl("button", "rk-mini-btn", "CORRER vs GHOST");
+        gBtn.type = "button";
+        gBtn.dataset.ghostId = String(leader.id);
+        pair.append(gBtn);
       }
-    } else {
-      const empty = document.createElement("div");
-      empty.className = "rrt4-rank-empty";
-      empty.textContent = isRemote
-        ? "Nenhum tempo verificado ainda nesta categoria. Seja o P1!"
-        : "Sem tempos de Time Trial registrados localmente.";
-      listEl.append(empty);
+      const cBtn = makeEl("button", "rk-mini-btn secondary", "COPIAR DESAFIO");
+      cBtn.type = "button";
+      cBtn.dataset.copyChallenge = String(leader.id);
+      cBtn.dataset.copyTrack = activeTrackDef.id;
+      pair.append(cBtn);
+      leaderRight.append(pair);
+    }
+    leaderCard.append(stripe, leaderPos, leaderInfo, leaderRight);
+    board.append(leaderCard);
+
+    // Table header + rows P2..P20 (plus inviting open slots up to P5)
+    const tableHead = makeEl("div", "rk-table-head");
+    tableHead.append(
+      makeEl("span", "", "POS"),
+      makeEl("span", "", "PILOTO / EQUIPE"),
+      makeEl("span", "", "TEMPO"),
+      makeEl("span", "rk-head-gap", "GAP"),
+      makeEl("span", "", ""),
+    );
+    tableHead.children[2].style.textAlign = "right";
+    tableHead.children[3].style.textAlign = "right";
+    board.append(tableHead);
+
+    const rowsEl = makeEl("div", "rk-rows");
+    const rest = entries.slice(1, 20);
+    for (const [i, e] of rest.entries()) {
+      const rank = i + 2;
+      const team = TEAMS.find((t) => t.id === e.teamId) ?? TEAMS[0];
+      const row = makeEl("div", `rk-row${rank <= 3 ? " is-podium" : ""}`);
+      row.style.borderLeftColor = hexToCss(team.primary);
+
+      const pilot = makeEl("div", "rk-pilot");
+      pilot.append(makeEl("div", "rk-pilot-name", sanitizePilot(e.name)));
+      const subParts = [`#${team.number} ${team.name.toUpperCase()}`];
+      const s1 = formatSectorShort(e.s1Ms);
+      const s2 = formatSectorShort(e.s2Ms);
+      const s3 = formatSectorShort(e.s3Ms);
+      if (s1 && s2 && s3) subParts.push(`${s1} · ${s2} · ${s3}`);
+      pilot.append(makeEl("div", "rk-pilot-sub", subParts.join("  ·  ")));
+
+      const gapMs = Math.max(0, e.time - leader.time);
+      const actionCell = makeEl("div", "rk-action-cell");
+      if (isRemote && e.id && onChallengeGhost) {
+        const gBtn = makeEl("button", "rk-mini-btn secondary", "GHOST");
+        gBtn.type = "button";
+        gBtn.dataset.ghostId = String(e.id);
+        actionCell.append(gBtn);
+      }
+
+      row.append(
+        makeEl("span", "rk-pos", String(rank).padStart(2, "0")),
+        pilot,
+        makeEl("span", "rk-time", formatTime(e.time)),
+        makeEl("span", "rk-gap", `+${(gapMs / 1000).toFixed(3)}`),
+        actionCell,
+      );
+      rowsEl.append(row);
     }
 
-    subBodyEl.replaceChildren(pbBox, scopeBar, listEl);
+    // Show open grid slots up to P5 so early small boards still look alive & inviting
+    const filledCount = entries.length;
+    for (let slot = filledCount + 1; slot <= 5; slot++) {
+      const row = makeEl("div", "rk-row is-slot");
+      const pilot = makeEl("div", "rk-pilot");
+      pilot.append(
+        makeEl("div", "rk-pilot-name", "VAGA ABERTA"),
+        makeEl("div", "rk-pilot-sub", "Entre no Top 5 com uma volta limpa"),
+      );
+      const actionCell = makeEl("div", "rk-action-cell");
+      const goBtn = makeEl("button", "rk-mini-btn secondary", "CORRER");
+      goBtn.type = "button";
+      goBtn.dataset.rankAction = "timetrial";
+      actionCell.append(goBtn);
+      row.append(
+        makeEl("span", "rk-pos", String(slot).padStart(2, "0")),
+        pilot,
+        makeEl("span", "rk-time", "--:--.---"),
+        makeEl("span", "rk-gap", "--"),
+        actionCell,
+      );
+      rowsEl.append(row);
+    }
+
+    board.append(rowsEl);
   }
 
   function renderSettingsSubpanel() {
@@ -305,7 +560,7 @@ export function createStartMenu({
         </button>
         <a class="rrt4-opt-btn" href="../play/">
           <span>ABRIR VERSÃO CLÁSSICA 2D</span>
-          <span class="rrt4-opt-box"></span>
+          <span class="rrt4-opt-arrow" aria-hidden="true">↗</span>
         </a>
       </div>
       <aside class="rrt4-detail-card">
@@ -383,10 +638,52 @@ export function createStartMenu({
   }
 
   function onSubBodyClick(e) {
+    const trackChip = e.target.closest("[data-rank-track]");
+    if (trackChip) {
+      rankingTrackId = trackChip.dataset.rankTrack;
+      renderRankingSubpanel();
+      return;
+    }
     const scopeBtn = e.target.closest("[data-rank-scope]");
     if (scopeBtn) {
       rankingScope = scopeBtn.dataset.rankScope === "all" ? "all" : "weekly";
       renderRankingSubpanel();
+      return;
+    }
+    const copyChallengeBtn = e.target.closest("[data-copy-challenge]");
+    if (copyChallengeBtn && globalThis.window) {
+      const url = new URL(globalThis.window.location.href);
+      url.searchParams.set("challenge", copyChallengeBtn.dataset.copyChallenge);
+      url.searchParams.set("track", copyChallengeBtn.dataset.copyTrack || rankingTrackId);
+      const prev = copyChallengeBtn.textContent;
+      globalThis.navigator?.clipboard?.writeText(url.toString()).catch(() => {});
+      copyChallengeBtn.textContent = "LINK COPIADO!";
+      setTimeout(() => {
+        copyChallengeBtn.textContent = prev;
+      }, 1500);
+      return;
+    }
+    const rankActionBtn = e.target.closest("[data-rank-action]");
+    if (rankActionBtn) {
+      const act = rankActionBtn.dataset.rankAction;
+      if (act === "timetrial") {
+        if (rankingTrackId !== activeTrackId) {
+          activeTrackId = rankingTrackId;
+          onSelectTrack?.(rankingTrackId);
+        }
+        closeSubpanel();
+        (onStartTimeTrial ?? onStartRace)?.();
+      } else if (act === "copy-game" && globalThis.window) {
+        const url = new URL(globalThis.window.location.href);
+        url.search = "";
+        url.searchParams.set("track", rankingTrackId);
+        const prev = rankActionBtn.textContent;
+        globalThis.navigator?.clipboard?.writeText(url.toString()).catch(() => {});
+        rankActionBtn.textContent = "LINK COPIADO!";
+        setTimeout(() => {
+          rankActionBtn.textContent = prev;
+        }, 1500);
+      }
       return;
     }
     const ghostBtn = e.target.closest("[data-ghost-id]");
@@ -511,6 +808,7 @@ export function createStartMenu({
   function setTrack(nextTrack) {
     if (!nextTrack) return;
     activeTrackId = nextTrack.id;
+    rankingTrackId = nextTrack.id;
     currentSettings.trackId = nextTrack.id;
     minimap.setTrack(nextTrack);
     syncTrackBadge();
