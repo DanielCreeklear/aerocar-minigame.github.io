@@ -11,6 +11,7 @@ export function createInputController({
   onUserGesture,
   onStartMenuConfirm,
   initialSteeringMode = "tilt",
+  initialTiltSensitivity = "medium",
 } = {}) {
   const keys = new Set();
   const touchState = {
@@ -34,6 +35,7 @@ export function createInputController({
   }
 
   const deviceSteering = new DeviceSteering({
+    sensitivity: initialTiltSensitivity,
     onChange: (value) => {
       touchState.deviceSteer = value;
       syncSteeringMode();
@@ -222,6 +224,10 @@ export function createInputController({
     syncSteeringMode();
   }
 
+  function setTiltSensitivity(level) {
+    return deviceSteering.setSensitivity(level);
+  }
+
   function setTouchControlsEnabled(enabled) {
     touchControlsEnabled = Boolean(enabled);
     if (!touchControlsEnabled) {
@@ -274,9 +280,17 @@ export function createInputController({
     read,
     attachTouchControls,
     setSteeringMode,
+    setTiltSensitivity,
     setTouchControlsEnabled,
     requestGyroPermission: () => deviceSteering.requestPermission(),
+    prepareGyroForRace: () => deviceSteering.prepareRaceStart(),
     calibrateGyro: () => deviceSteering.calibrate(),
+    getTiltStatus: () => ({
+      active: deviceSteering.active,
+      source: deviceSteering.activeSource,
+      sensitivity: deviceSteering.sensitivity,
+      value: touchState.deviceSteer,
+    }),
     resetAero,
     releaseAllInputs,
     destroy,

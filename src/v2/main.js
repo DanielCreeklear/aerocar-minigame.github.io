@@ -273,7 +273,7 @@ export function mountPrototypeApp(canvas) {
     session.setSeed(RACE_DEFAULTS.seed);
     if (settings.steeringMode === "tilt") {
       inputController?.requestGyroPermission();
-      inputController?.calibrateGyro?.();
+      inputController?.prepareGyroForRace?.();
     }
     session.startCountdown();
   }
@@ -288,7 +288,7 @@ export function mountPrototypeApp(canvas) {
     session.setSeed(RACE_DEFAULTS.seed);
     if (settings.steeringMode === "tilt") {
       inputController?.requestGyroPermission();
-      inputController?.calibrateGyro?.();
+      inputController?.prepareGyroForRace?.();
     }
     if (remoteRankingClient.isConfigured()) {
       const startRes = await remoteRankingClient.startTimeTrial({ trackId: track.id });
@@ -385,12 +385,26 @@ export function mountPrototypeApp(canvas) {
     return next;
   }
 
+  const TILT_SENS_ORDER = ["low", "medium", "high"];
+
   function handleToggleSteeringMode() {
     settings.steeringMode = settings.steeringMode === "tilt" ? "touch" : "tilt";
     settingsRepo.save({ steeringMode: settings.steeringMode });
     inputController?.setSteeringMode(settings.steeringMode);
-    if (settings.steeringMode === "tilt") inputController?.requestGyroPermission();
+    if (settings.steeringMode === "tilt") {
+      inputController?.requestGyroPermission();
+      inputController?.prepareGyroForRace?.();
+    }
     return settings.steeringMode;
+  }
+
+  function handleCycleTiltSensitivity() {
+    const cur = settings.tiltSensitivity || "medium";
+    const next = TILT_SENS_ORDER[(TILT_SENS_ORDER.indexOf(cur) + 1) % TILT_SENS_ORDER.length];
+    settings.tiltSensitivity = next;
+    settingsRepo.save({ tiltSensitivity: next });
+    inputController?.setTiltSensitivity?.(next);
+    return next;
   }
 
   function handleToggleDifficulty() {
@@ -449,6 +463,7 @@ export function mountPrototypeApp(canvas) {
     onToggleCamera: handleCameraToggle,
     onCycleTouchControls: handleCycleTouchControls,
     onToggleSteeringMode: handleToggleSteeringMode,
+    onCycleTiltSensitivity: handleCycleTiltSensitivity,
     onToggleDifficulty: handleToggleDifficulty,
   });
 
@@ -456,6 +471,7 @@ export function mountPrototypeApp(canvas) {
     canvas,
     isRaceActive: () => session.getPhase() === "racing",
     initialSteeringMode: settings.steeringMode,
+    initialTiltSensitivity: settings.tiltSensitivity,
     onReset: () => {
       if (session.getPhase() !== "menu") startRace();
     },

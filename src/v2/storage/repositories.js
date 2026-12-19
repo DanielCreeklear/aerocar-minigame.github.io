@@ -40,6 +40,7 @@ function writeJson(storage, key, value) {
 
 const VALID_TOUCH_MODES = new Set(["auto", "on", "off"]);
 const VALID_STEERING_MODES = new Set(["tilt", "touch"]);
+const VALID_TILT_SENSITIVITIES = new Set(["low", "medium", "high"]);
 
 export function sanitizeSettings(raw) {
   const obj = raw && typeof raw === "object" ? raw : {};
@@ -50,6 +51,9 @@ export function sanitizeSettings(raw) {
     cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",
     touchControls: VALID_TOUCH_MODES.has(obj.touchControls) ? obj.touchControls : "auto",
     steeringMode: VALID_STEERING_MODES.has(obj.steeringMode) ? obj.steeringMode : "tilt",
+    tiltSensitivity: VALID_TILT_SENSITIVITIES.has(obj.tiltSensitivity)
+      ? obj.tiltSensitivity
+      : "medium",
     difficulty: obj.difficulty === "pro" ? "pro" : "easy",
   };
 }

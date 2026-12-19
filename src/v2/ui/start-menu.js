@@ -21,6 +21,7 @@ export function createStartMenu({
   onToggleCamera,
   onCycleTouchControls,
   onToggleSteeringMode,
+  onCycleTiltSensitivity,
   onToggleDifficulty,
 }) {
   const trackList = listTrackDefinitions();
@@ -213,8 +214,8 @@ export function createStartMenu({
     subpanelEl?.classList.add("is-team-showroom");
     const activeTeam = TEAMS.find((item) => item.id === activeTeamId) ?? TEAMS[0];
     const p = activeTeam.personality;
-    const velRatio = (p.topSpeedBias - 0.99) / 0.03 * 0.55 + 0.45;
-    const brakeRatio = (p.brakingSkill - 0.9) / 0.14 * 0.6 + 0.38;
+    const velRatio = ((p.topSpeedBias - 0.99) / 0.03) * 0.55 + 0.45;
+    const brakeRatio = ((p.brakingSkill - 0.9) / 0.14) * 0.6 + 0.38;
     const aggRatio = p.aggression;
     const stratKey = `team.strategy.${p.ersStrategy || "balanced"}`;
 
@@ -253,11 +254,7 @@ export function createStartMenu({
       "tm-spec-title",
       `#${activeTeam.number} ${activeTeam.name.toUpperCase()}`,
     );
-    const stratLine = makeEl(
-      "div",
-      "tm-spec-sub",
-      `${t("team.ersStrategy")} / ${t(stratKey)}`,
-    );
+    const stratLine = makeEl("div", "tm-spec-sub", `${t("team.ersStrategy")} / ${t(stratKey)}`);
     infoLeft.append(teamTitle, stratLine);
 
     const accentHex = hexToCss(activeTeam.primary);
@@ -288,7 +285,11 @@ export function createStartMenu({
     const trackTabs = makeEl("div", "rk-tabs");
     for (const def of trackList) {
       const shortName = def.name.replace(/^Circuito\s+/i, "").toUpperCase();
-      const key = makeEl("button", `rk-key${def.id === rankingTrackId ? " active" : ""}`, shortName);
+      const key = makeEl(
+        "button",
+        `rk-key${def.id === rankingTrackId ? " active" : ""}`,
+        shortName,
+      );
       key.type = "button";
       key.dataset.rankTrack = def.id;
       trackTabs.append(key);
@@ -400,7 +401,11 @@ export function createStartMenu({
       rankingTrackId === activeTrackId && records.bestLapSeconds !== null
         ? records.bestLapSeconds
         : null;
-    const pbVal = makeEl("span", "", pbSeconds !== null ? formatTime(pbSeconds * 1000) : "--:--.---");
+    const pbVal = makeEl(
+      "span",
+      "",
+      pbSeconds !== null ? formatTime(pbSeconds * 1000) : "--:--.---",
+    );
     const gapVal = makeEl("span", "", "---");
 
     const kv = makeEl("div", "rk-kv");
@@ -426,7 +431,11 @@ export function createStartMenu({
 
     specBody.append(
       makeEl("div", "rk-spec-title", activeTrackDef.name.toUpperCase()),
-      makeEl("div", "rk-spec-meta", t("rank.specMeta", { km: (trackObj.length / 1000).toFixed(2) })),
+      makeEl(
+        "div",
+        "rk-spec-meta",
+        t("rank.specMeta", { km: (trackObj.length / 1000).toFixed(2) }),
+      ),
       kv,
       launchBtn,
       copyBtn,
@@ -492,6 +501,7 @@ export function createStartMenu({
 
     const touchMode = currentSettings.touchControls || "auto";
     const steeringMode = currentSettings.steeringMode || "tilt";
+    const tiltSensitivity = currentSettings.tiltSensitivity || "medium";
     const isEasy = (currentSettings.difficulty || "easy") === "easy";
     const activeTrackDef = trackList.find((item) => item.id === activeTrackId) ?? trackList[0];
 
@@ -532,8 +542,13 @@ export function createStartMenu({
       buildHardwareOptionRow({
         id: "sub-toggle-steering",
         label: t("settings.steering"),
-        value:
-          steeringMode === "tilt" ? t("settings.steer.tilt") : t("settings.steer.touch"),
+        value: steeringMode === "tilt" ? t("settings.steer.tilt") : t("settings.steer.touch"),
+      }),
+      buildHardwareOptionRow({
+        id: "sub-cycle-tilt-sens",
+        label: t("settings.tiltSens"),
+        value: t(`settings.tilt.${tiltSensitivity}`),
+        isAccent: tiltSensitivity !== "medium",
       }),
     );
 
@@ -621,8 +636,7 @@ export function createStartMenu({
         e.preventDefault();
         onMenuSound?.("move");
         const curIdx = Math.max(0, opts.indexOf(document.activeElement));
-        const nextIdx =
-          (curIdx + (e.code === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
+        const nextIdx = (curIdx + (e.code === "ArrowDown" ? 1 : -1) + opts.length) % opts.length;
         opts[nextIdx].focus?.({ preventScroll: true });
       }
       return;
@@ -751,6 +765,13 @@ export function createStartMenu({
     if (e.target.closest("#sub-toggle-steering")) {
       currentSettings.steeringMode =
         onToggleSteeringMode?.() ?? currentSettings.steeringMode ?? "tilt";
+      onMenuSound?.("confirm");
+      renderSettingsSubpanel();
+      return;
+    }
+    if (e.target.closest("#sub-cycle-tilt-sens")) {
+      currentSettings.tiltSensitivity =
+        onCycleTiltSensitivity?.() ?? currentSettings.tiltSensitivity ?? "medium";
       onMenuSound?.("confirm");
       renderSettingsSubpanel();
     }

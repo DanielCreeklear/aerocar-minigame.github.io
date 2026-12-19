@@ -14,6 +14,13 @@ import { HybridRankingRepository } from "../src/ranking/HybridRankingRepository.
 import { RankingService } from "../src/ranking/RankingService.js";
 import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS } from "../src/ranking/validation.js";
 import { createInputController } from "../src/v2/input/input.js";
+import {
+  DeviceSteering,
+  TILT_PRESETS,
+  motionGravityToTiltDeg,
+  normalizeTilt,
+  wrapDegrees,
+} from "../src/systems/device-steering.js";
 
 function createMemoryStorage(shouldThrowWrite = false) {
   const map = new Map();
@@ -124,6 +131,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
       cameraMode: "chase",
       touchControls: "auto",
       steeringMode: "tilt",
+      tiltSensitivity: "medium",
       difficulty: "easy",
     },
   );
@@ -131,6 +139,8 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
   assert.equal(sanitizeSettings({ trackId: "missing-track" }).trackId, "aurora-prototype");
   assert.equal(sanitizeSettings({ steeringMode: "touch" }).steeringMode, "touch");
   assert.equal(sanitizeSettings({ steeringMode: "unsupported" }).steeringMode, "tilt");
+  assert.equal(sanitizeSettings({ tiltSensitivity: "high" }).tiltSensitivity, "high");
+  assert.equal(sanitizeSettings({ tiltSensitivity: "invalid" }).tiltSensitivity, "medium");
 
   assert.deepEqual(sanitizeRecords({ bestLapSeconds: NaN, racesCompleted: -4, wins: "bad" }), {
     bestLapSeconds: null,
@@ -283,4 +293,73 @@ test("RaceSession launch timing rewards timely ERS on GO and penalizes holding e
   session.setTrack(pmTrack);
   assert.equal(session.getTrack().id, "port-meridian");
   assert.ok(events.some((e) => e.type === "track_selected" && e.trackId === "port-meridian"));
+});
+
+test("DeviceSteering curve, wraparound, gravity pitch-invariance and auto-recenter", () => {
+  assert.equal(normalizeTilt(0, TILT_PRESETS.medium), 0);
+  assert.equal(normalizeTilt(1.2, TILT_PRESETS.medium), 0);
+  assert.ok(
+    normalizeTilt(8, TILT_PRESETS.medium) > 0.48,
+    "medium curve must stay responsive mid-turn",
+  );
+  assert.equal(normalizeTilt(14, TILT_PRESETS.medium), 1);
+  assert.ok(
+    normalizeTilt(9, TILT_PRESETS.high) > normalizeTilt(9, TILT_PRESETS.low),
+    "high sensitivity must exceed low sensitivity for the same tilt",
+  );
+
+  // Angle wrap prevents ±180° jumps
+  assert.equal(wrapDegrees(179 - -179), -2);
+  assert.equal(wrapDegrees(-179 - 179), 2);
+
+  // Gravity angle stays pitch-invariant whether phone is held flat or tilted 60° toward face
+  const flatDeg = motionGravityToTiltDeg({ x: 2.5, y: 0, z: 9.48 });
+  const seatedDeg = motionGravityToTiltDeg({ x: 2.5, y: 8.21, z: 4.74 });
+  assert.ok(
+    Math.abs(flatDeg - seatedDeg) < 0.5,
+    `expected ~equal angles, got ${flatDeg} vs ${seatedDeg}`,
+  );
+
+  // Null orientation events must be ignored; prepareRaceStart averages neutral frames cleanly
+  const prevWin = globalThis.window;
+  const listeners = new Map();
+  globalThis.window = {
+    addEventListener: (ev, fn) => listeners.set(ev, fn),
+    removeEventListener: (ev) => listeners.delete(ev),
+  };
+  try {
+    let last = null;
+    const ds = new DeviceSteering({
+      sensitivity: "medium",
+      onChange: (v) => {
+        last = v;
+      },
+    });
+    ds._bindOrientation();
+    const fire = listeners.get("deviceorientation");
+    fire({ alpha: null, beta: null, gamma: null });
+    assert.equal(ds.active, false);
+
+    ds.prepareRaceStart();
+    for (let i = 0; i < 5; i++) {
+      fire({ beta: 10, gamma: 12 });
+    }
+    assert.equal(ds.active, true);
+    assert.equal(ds.baselineRaw, 12);
+    assert.equal(last, 0);
+
+    fire({ beta: 10, gamma: 25.5 });
+    assert.ok(
+      last > 0.1 && last < 0.5,
+      `expected smooth positive initial response after tilting +13.5°, got ${last}`,
+    );
+    const firstStep = last;
+    for (let i = 0; i < 6; i++) {
+      fire({ beta: 10, gamma: 25.5 });
+    }
+    assert.ok(last > firstStep, `expected progressive rise toward full lock, got ${last}`);
+    ds.destroy();
+  } finally {
+    globalThis.window = prevWin;
+  }
 });
