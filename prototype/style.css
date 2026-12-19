@@ -1556,6 +1556,12 @@ body[data-touch-controls="off"] .aero-panel {
   background: transparent;
 }
 
+.rrt4-subpanel.is-team-showroom .rrt4-sub-inner {
+  max-width: none;
+  padding-left: max(clamp(18px, 4vw, 48px), calc((100% - 1180px) / 2 + clamp(18px, 4vw, 48px)));
+  padding-right: max(clamp(18px, 4vw, 48px), calc((100% - 1180px) / 2 + clamp(18px, 4vw, 48px)));
+}
+
 .rrt4-subpanel.is-team-showroom .rrt4-sub-headbar,
 .rrt4-subpanel.is-team-showroom .rrt4-sub-bottom,
 .rrt4-subpanel.is-team-showroom .tm-list,
@@ -2690,7 +2696,7 @@ body[data-touch-controls="on"] .modal-controls {
   }
   .rk-head,
   .rk-line {
-    grid-template-columns: 32px minmax(0, 1fr) 86px 64px 56px;
+    grid-template-columns: 32px minmax(0, 1fr) 96px 56px 108px;
   }
   .rk-sectors,
   .rk-head-sec {
