@@ -255,6 +255,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
   );
   assert.equal(sanitizeSettings({ trackId: "port-meridian" }).trackId, "port-meridian");
   assert.equal(sanitizeSettings({ trackId: "missing-track" }).trackId, "aurora-prototype");
+  assert.equal(sanitizeSettings({ steeringMode: "analog" }).steeringMode, "analog");
   assert.equal(sanitizeSettings({ steeringMode: "touch" }).steeringMode, "touch");
   assert.equal(sanitizeSettings({ steeringMode: "unsupported" }).steeringMode, "tilt");
   assert.equal(sanitizeSettings({ tiltSensitivity: "high" }).tiltSensitivity, "high");
@@ -281,7 +282,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
     });
 
     try {
-      assert.equal(sanitizeSettings({}).steeringMode, "touch");
+      assert.equal(sanitizeSettings({}).steeringMode, "analog");
       assert.equal(sanitizeSettings({ steeringMode: "tilt" }).steeringMode, "tilt");
     } finally {
       restoreGlobalProperty("navigator", previousNavigator);
@@ -583,6 +584,74 @@ test("arcade touch pad supports slide-thumb steering and independent brake/ERS b
   assert.equal(input.read().brake, 0);
   assert.equal(input.read().boost, false);
 
+  input.destroy();
+});
+
+test("horizontal analog stick provides proportional steering with deadzone and simultaneous pedals", () => {
+  const makeEl = (width = 180, height = 70) => {
+    const listeners = new Map();
+    const classes = new Set();
+    return {
+      style: { transform: "" },
+      classList: {
+        toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)),
+        has: (name) => classes.has(name),
+      },
+      addEventListener: (type, fn) => listeners.set(type, fn),
+      removeEventListener: (type) => listeners.delete(type),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width, height }),
+      setPointerCapture: () => {},
+      dispatch: (type, ev) => listeners.get(type)?.(ev),
+    };
+  };
+  const canvas = createPointerCanvas(390, 844);
+  const analogPad = makeEl(200, 70);
+  const analogKnob = makeEl(52, 52);
+  const pedalPad = makeEl(164, 72);
+  const brakeBtn = makeEl(72, 64);
+  const boostBtn = makeEl(84, 72);
+
+  const input = createInputController({
+    canvas,
+    isRaceActive: () => true,
+    initialSteeringMode: "analog",
+  });
+  input.attachTouchControls({ analogPad, analogKnob, pedalPad, brakeBtn, boostBtn });
+
+  const mk = (pointerId, clientX) => ({
+    pointerId,
+    clientX,
+    clientY: 35,
+    pointerType: "touch",
+    preventDefault() {},
+    stopPropagation() {},
+  });
+
+  // Inside 6% center deadzone -> 0 steering
+  analogPad.dispatch("pointerdown", mk(1, 102));
+  assert.equal(input.read().steering, 0);
+  assert.equal(analogPad.classList.has("active"), true);
+
+  // Mid-right pull -> smooth proportional steering (between 0.25 and 0.65)
+  analogPad.dispatch("pointermove", mk(1, 138));
+  const mid = input.read().steering;
+  assert.ok(mid > 0.25 && mid < 0.65, `expected proportional mid steer, got ${mid}`);
+  assert.ok(analogKnob.style.transform.includes("translateX("));
+
+  // Full-left lock while holding ERS with right thumb
+  analogPad.dispatch("pointermove", mk(1, 10));
+  pedalPad.dispatch("pointerdown", mk(2, 130));
+  assert.equal(input.read().steering, -1);
+  assert.equal(input.read().boost, true);
+  assert.equal(analogKnob.classList.has("full"), true);
+
+  // Releasing analog snaps steering back to neutral without dropping ERS
+  analogPad.dispatch("pointerup", mk(1, 10));
+  assert.equal(input.read().steering, 0);
+  assert.equal(input.read().boost, true);
+  assert.equal(analogKnob.style.transform, "");
+
+  pedalPad.dispatch("pointerup", mk(2, 130));
   input.destroy();
 });
 

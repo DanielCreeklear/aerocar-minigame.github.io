@@ -337,8 +337,7 @@ export function mountPrototypeApp(canvas) {
     Promise.resolve(unlockResult)
       .then((unlocked) => {
         if (!unlocked) {
-          audioGateStatusEl.textContent =
-            "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
+          audioGateStatusEl.textContent = "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
           return;
         }
         audioGateStatusEl.textContent =
@@ -538,9 +537,11 @@ export function mountPrototypeApp(canvas) {
   }
 
   const TILT_SENS_ORDER = ["low", "medium", "high"];
+  const STEERING_ORDER = ["analog", "touch", "tilt"];
 
   function handleToggleSteeringMode() {
-    settings.steeringMode = settings.steeringMode === "tilt" ? "touch" : "tilt";
+    const idx = STEERING_ORDER.indexOf(settings.steeringMode);
+    settings.steeringMode = STEERING_ORDER[(idx + 1) % STEERING_ORDER.length];
     settingsRepo.save({ steeringMode: settings.steeringMode });
     inputController?.setSteeringMode(settings.steeringMode);
     if (settings.steeringMode === "tilt") {
@@ -733,7 +734,12 @@ export function mountPrototypeApp(canvas) {
         warning || (brakeAssistHold > 0 ? { speedExcess: 4.0, curvature: 0 } : null),
         settings.difficulty,
       );
-      const nextControls = applyDrivingAssist(brakeAssistedControls, player, track, settings.difficulty);
+      const nextControls = applyDrivingAssist(
+        brakeAssistedControls,
+        player,
+        track,
+        settings.difficulty,
+      );
 
       // In ARCADE (easy) mode, only close Aero X on genuine tight corners and reopen cleanly on exits.
       if (settings.difficulty === "easy" && upcoming) {

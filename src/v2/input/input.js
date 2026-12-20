@@ -30,9 +30,12 @@ export function createInputController({
   let padBrake = false;
   let padBoost = false;
   const steerPadPointers = new Map();
+  const analogPadPointers = new Map();
   const pedalPadPointers = new Map();
   const brakeBtnPointers = new Set();
   const boostBtnPointers = new Set();
+  let analogKnobEl = null;
+  let analogFullLock = false;
 
   function pulseHaptic(ms = 8) {
     try {
@@ -75,9 +78,16 @@ export function createInputController({
     keys.clear();
     screenPointers.clear();
     steerPadPointers.clear();
+    analogPadPointers.clear();
     pedalPadPointers.clear();
     brakeBtnPointers.clear();
     boostBtnPointers.clear();
+    analogFullLock = false;
+    if (analogKnobEl) {
+      analogKnobEl.style.transform = "";
+      analogKnobEl.classList.toggle("active", false);
+      analogKnobEl.classList.toggle("full", false);
+    }
     touchState.deviceSteer = 0;
     screenBrake = false;
     screenBoost = false;
@@ -232,6 +242,8 @@ export function createInputController({
 
   function attachTouchControls({
     aeroBtn,
+    analogPad,
+    analogKnob,
     steerPad,
     steerLeftBtn,
     steerRightBtn,
@@ -239,6 +251,7 @@ export function createInputController({
     brakeBtn,
     boostBtn,
   } = {}) {
+    analogKnobEl = analogKnob || null;
     bindScreenTouchControls();
     if (aeroBtn) {
       const onAero = (ev) => {
@@ -250,6 +263,83 @@ export function createInputController({
       };
       aeroBtn.addEventListener("pointerdown", onAero);
       cleanupFns.push(() => aeroBtn.removeEventListener("pointerdown", onAero));
+    }
+
+    if (analogPad) {
+      const computeAnalogValue = (clientX, originX = null) => {
+        const rect = analogPad.getBoundingClientRect();
+        if (rect.width <= 0) return { steer: 0, ratio: 0 };
+        const halfTravel = Math.max(24, rect.width * 0.38);
+        const anchor = originX !== null ? originX : rect.left + rect.width * 0.5;
+        const raw = Math.max(-1, Math.min(1, (clientX - anchor) / halfTravel));
+        const abs = Math.abs(raw);
+        // Small 6% center deadzone + progressive curve for silky high-speed precision
+        const deadzone = 0.06;
+        if (abs <= deadzone) return { steer: 0, ratio: raw };
+        const normalized = (abs - deadzone) / (1 - deadzone);
+        const curved = Math.sign(raw) * Math.pow(normalized, 1.18);
+        return { steer: Math.max(-1, Math.min(1, curved)), ratio: raw };
+      };
+      const syncAnalogUi = (steer, ratio, active) => {
+        padSteer = active ? steer : null;
+        analogPad.classList.toggle("active", active);
+        if (analogKnobEl) {
+          const rect = analogPad.getBoundingClientRect();
+          const maxShift = Math.max(18, rect.width * 0.34);
+          analogKnobEl.style.transform = active
+            ? `translateX(${(ratio * maxShift).toFixed(1)}px)`
+            : "";
+          analogKnobEl.classList.toggle("active", active);
+          analogKnobEl.classList.toggle("full", active && Math.abs(steer) >= 0.96);
+        }
+        const nowFull = active && Math.abs(steer) >= 0.96;
+        if (nowFull && !analogFullLock) pulseHaptic(6);
+        analogFullLock = nowFull;
+      };
+      const onAnalogDown = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onUserGesture?.();
+        const rect = analogPad.getBoundingClientRect();
+        const centerX = rect.left + rect.width * 0.5;
+        // Hybrid feel: touching inside the pad uses pad center for muscle memory;
+        // dragging immediately updates smoothly without abrupt jumps.
+        analogPadPointers.set(ev.pointerId, { originX: centerX });
+        const { steer, ratio } = computeAnalogValue(ev.clientX, centerX);
+        pulseHaptic(6);
+        try {
+          analogPad.setPointerCapture(ev.pointerId);
+        } catch {
+          // ignore
+        }
+        syncAnalogUi(steer, ratio, true);
+      };
+      const onAnalogMove = (ev) => {
+        const entry = analogPadPointers.get(ev.pointerId);
+        if (!entry) return;
+        ev.preventDefault();
+        const { steer, ratio } = computeAnalogValue(ev.clientX, entry.originX);
+        syncAnalogUi(steer, ratio, true);
+      };
+      const onAnalogEnd = (ev) => {
+        if (!analogPadPointers.delete(ev.pointerId)) return;
+        ev.preventDefault?.();
+        if (analogPadPointers.size === 0) {
+          syncAnalogUi(0, 0, false);
+        }
+      };
+      analogPad.addEventListener("pointerdown", onAnalogDown, { passive: false });
+      analogPad.addEventListener("pointermove", onAnalogMove, { passive: false });
+      analogPad.addEventListener("pointerup", onAnalogEnd, { passive: false });
+      analogPad.addEventListener("pointercancel", onAnalogEnd);
+      analogPad.addEventListener("lostpointercapture", onAnalogEnd);
+      cleanupFns.push(
+        () => analogPad.removeEventListener("pointerdown", onAnalogDown),
+        () => analogPad.removeEventListener("pointermove", onAnalogMove),
+        () => analogPad.removeEventListener("pointerup", onAnalogEnd),
+        () => analogPad.removeEventListener("pointercancel", onAnalogEnd),
+        () => analogPad.removeEventListener("lostpointercapture", onAnalogEnd),
+      );
     }
 
     if (steerPad) {
@@ -415,7 +505,7 @@ export function createInputController({
   }
 
   function setSteeringMode(mode) {
-    if (mode !== "tilt" && mode !== "touch") {
+    if (mode !== "analog" && mode !== "tilt" && mode !== "touch") {
       throw new TypeError(`Unsupported steering mode: ${mode}`);
     }
     steeringMode = mode;

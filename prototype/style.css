@@ -1613,6 +1613,85 @@ body {
   z-index: 9;
 }
 
+/* Horizontal proportional analog stick (default mobile steering mode) */
+.touch-analog-pad {
+  display: none;
+  position: relative;
+  width: clamp(148px, 40vw, 198px);
+  height: clamp(64px, 16vw, 76px);
+  border-radius: 999px;
+  background: rgba(14, 16, 22, 0.78);
+  border: 2px solid rgba(243, 238, 220, 0.48);
+  box-shadow: inset 0 4px 14px rgba(0, 0, 0, 0.52);
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  touch-action: none;
+  transition: border-color 0.08s ease;
+}
+
+.touch-analog-pad.active {
+  border-color: var(--rrt4-gold);
+}
+
+.analog-center-tick {
+  position: absolute;
+  top: 16%;
+  bottom: 16%;
+  left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(243, 238, 220, 0.28);
+  pointer-events: none;
+}
+
+.analog-arrow {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-54%);
+  font-size: 24px;
+  font-weight: 700;
+  color: rgba(243, 238, 220, 0.45);
+  pointer-events: none;
+  line-height: 1;
+}
+
+.analog-arrow.left {
+  left: 14px;
+}
+
+.analog-arrow.right {
+  right: 14px;
+}
+
+.touch-analog-knob {
+  position: relative;
+  width: clamp(46px, 12vw, 56px);
+  height: clamp(46px, 12vw, 56px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 30%, #f7f3e6, #bfb7a2 72%, #757063);
+  border: 2px solid #201d18;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.6),
+    inset 0 2px 4px rgba(255, 255, 255, 0.55);
+  pointer-events: none;
+  will-change: transform;
+  transition:
+    box-shadow 0.08s ease,
+    border-color 0.08s ease;
+}
+
+.touch-analog-knob.active {
+  background: radial-gradient(circle at 32% 30%, #ffe066, #ffb808 68%, #996900);
+  border-color: #ffffff;
+  box-shadow: 0 0 18px rgba(255, 184, 8, 0.72);
+}
+
+.touch-analog-knob.full {
+  background: radial-gradient(circle at 32% 30%, #ff7070, #e52222 68%, #7a0c0c);
+  box-shadow: 0 0 20px rgba(229, 34, 34, 0.85);
+}
+
 .touch-steer-pad {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1623,7 +1702,7 @@ body {
 
 .touch-pedal-pad {
   display: flex;
-  gap: 8px;
+  gap: 10px;
   align-items: flex-end;
   pointer-events: auto;
   touch-action: none;
@@ -1631,6 +1710,17 @@ body {
 
 .touch-pedal-pad .touch-pad-btn {
   pointer-events: none;
+}
+
+/* Ergonomic console arc: BRK slightly lower/inward, ERS higher/primary thumb reach */
+.touch-pedal-pad .touch-pad-btn.brake {
+  margin-bottom: 0;
+  border-radius: 12px;
+}
+
+.touch-pedal-pad .touch-pad-btn.ers {
+  margin-bottom: 10px;
+  border-radius: 14px;
 }
 
 .touch-pad-btn {
@@ -1712,22 +1802,42 @@ body {
   body[data-steering-mode="tilt"] .tilt-gauge {
     display: flex;
   }
+  body[data-steering-mode="analog"] .touch-arcade-pad,
   body[data-steering-mode="touch"] .touch-arcade-pad {
     display: flex;
   }
+  body[data-steering-mode="analog"] .touch-analog-pad {
+    display: flex;
+  }
+  body[data-steering-mode="analog"] .touch-steer-pad {
+    display: none;
+  }
+  body[data-steering-mode="touch"] .touch-analog-pad {
+    display: none;
+  }
+  body[data-steering-mode="analog"] .touch-zone-rails,
   body[data-steering-mode="touch"] .touch-zone-rails {
     display: none;
   }
+  /* Balanced 2-left / 2-right console layout: move AERO to left shoulder above steering */
+  body[data-steering-mode="analog"] .touch-btn,
   body[data-steering-mode="touch"] .touch-btn {
-    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
-  }
-  body[data-steering-mode="touch"] .hud-bottom {
-    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
-    right: auto;
     left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
   }
+  body[data-steering-mode="analog"] .hud-bottom,
+  body[data-steering-mode="touch"] .hud-bottom {
+    position: fixed;
+    z-index: 6;
+    pointer-events: none;
+    bottom: max(102px, calc(env(safe-area-inset-bottom) + 96px));
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+  }
+  body[data-steering-mode="analog"] .speed-readout,
   body[data-steering-mode="touch"] .speed-readout {
-    justify-content: flex-start;
+    justify-content: flex-end;
   }
   .aero-panel {
     display: none;
@@ -1735,17 +1845,32 @@ body {
 }
 
 @media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
+  body[data-steering-mode="analog"] .hud-bottom,
   body[data-steering-mode="touch"] .hud-bottom {
+    position: fixed;
+    z-index: 6;
+    pointer-events: none;
     bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px));
-    left: 50%;
-    right: auto;
-    transform: translateX(-50%);
-    gap: 14px;
+    left: 0;
+    right: 0;
+    transform: none;
+    justify-content: center;
+    gap: 0;
     align-items: center;
   }
+  body[data-steering-mode="analog"] .speed-readout,
+  body[data-steering-mode="touch"] .speed-readout {
+    justify-content: center;
+  }
+  body[data-steering-mode="analog"] .touch-btn,
   body[data-steering-mode="touch"] .touch-btn {
-    bottom: max(86px, calc(env(safe-area-inset-bottom) + 80px));
-    right: max(12px, env(safe-area-inset-right));
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(90px, calc(env(safe-area-inset-bottom) + 84px));
+  }
+  .touch-analog-pad {
+    width: 176px;
+    height: 66px;
   }
   .touch-pad-btn.steer {
     width: 68px;
@@ -1774,27 +1899,89 @@ body[data-touch-controls="on"][data-steering-mode="tilt"] .tilt-gauge {
   display: flex;
 }
 
+body[data-touch-controls="on"][data-steering-mode="analog"] .touch-arcade-pad,
 body[data-touch-controls="on"][data-steering-mode="touch"] .touch-arcade-pad {
   display: flex;
 }
 
+body[data-touch-controls="on"][data-steering-mode="analog"] .touch-analog-pad {
+  display: flex;
+}
+
+body[data-touch-controls="on"][data-steering-mode="analog"] .touch-steer-pad,
+body[data-touch-controls="on"][data-steering-mode="touch"] .touch-analog-pad {
+  display: none;
+}
+
+body[data-touch-controls="on"][data-steering-mode="analog"] .touch-zone-rails,
+body[data-touch-controls="on"][data-steering-mode="analog"] .tilt-gauge,
 body[data-touch-controls="on"][data-steering-mode="touch"] .touch-zone-rails,
 body[data-touch-controls="on"][data-steering-mode="touch"] .tilt-gauge {
   display: none;
 }
 
+body[data-touch-controls="on"][data-steering-mode="analog"] .touch-btn,
 body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
-  bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
-}
-
-body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
-  bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
-  right: auto;
   left: max(12px, env(safe-area-inset-left));
+  right: auto;
+  bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
 }
 
+body[data-touch-controls="on"][data-steering-mode="analog"] .hud-bottom,
+body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
+  position: fixed;
+  z-index: 6;
+  pointer-events: none;
+  bottom: max(102px, calc(env(safe-area-inset-bottom) + 96px));
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
+}
+
+body[data-touch-controls="on"][data-steering-mode="analog"] .speed-readout,
 body[data-touch-controls="on"][data-steering-mode="touch"] .speed-readout {
-  justify-content: flex-start;
+  justify-content: flex-end;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  body[data-touch-controls="on"][data-steering-mode="analog"] .hud-bottom,
+  body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
+    position: fixed;
+    z-index: 6;
+    pointer-events: none;
+    bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px));
+    left: 0;
+    right: 0;
+    transform: none;
+    justify-content: center;
+    gap: 0;
+    align-items: center;
+  }
+  body[data-touch-controls="on"][data-steering-mode="analog"] .speed-readout,
+  body[data-touch-controls="on"][data-steering-mode="touch"] .speed-readout {
+    justify-content: center;
+  }
+  body[data-touch-controls="on"][data-steering-mode="analog"] .touch-btn,
+  body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
+    left: max(12px, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(90px, calc(env(safe-area-inset-bottom) + 84px));
+  }
+  body[data-touch-controls="on"] .touch-analog-pad {
+    width: 176px;
+    height: 66px;
+  }
+  body[data-touch-controls="on"] .touch-pad-btn.steer {
+    width: 68px;
+    height: 64px;
+  }
+  body[data-touch-controls="on"] .touch-pad-btn.brake {
+    width: 62px;
+    height: 60px;
+  }
+  body[data-touch-controls="on"] .touch-pad-btn.ers {
+    width: 74px;
+    height: 66px;
+  }
 }
 
 body[data-touch-controls="on"] .aero-panel {
@@ -2261,11 +2448,9 @@ body[data-touch-controls="off"] .aero-panel {
 
 @keyframes rrt4PanelIn {
   from {
-    opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(5px);
   }
   to {
-    opacity: 1;
     transform: translateY(0);
   }
 }
@@ -2768,6 +2953,10 @@ body[data-gyro-active="false"] .gyro-only-btn {
     font-size: 18px;
     gap: 8px;
   }
+  .tm-item:hover,
+  .tm-item.selected {
+    transform: none;
+  }
   .tm-item-cap {
     width: 30px;
   }
@@ -3035,6 +3224,11 @@ body[data-gyro-active="false"] .gyro-only-btn {
 }
 
 .pause-resume {
+  grid-column: 1 / -1;
+}
+
+#btn-reset,
+.gyro-only-btn {
   grid-column: 1 / -1;
 }
 
@@ -3868,16 +4062,24 @@ body[data-touch-controls="on"] .modal-controls {
   }
   .res-poster-col {
     display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
+    grid-template-columns: 108px minmax(0, 1fr);
     align-items: center;
     gap: 12px;
   }
   .res-share-btn {
-    font-size: 16px;
-    height: 44px;
+    min-width: 0;
+    font-size: 15px;
+    height: auto;
+    min-height: 48px;
+    line-height: 1.05;
+  }
+  .res-share-btn .rk-launch-label {
+    padding: 6px 10px;
+    text-align: left;
   }
   .res-share-btn .rk-launch-cap {
-    width: 34px;
+    width: 30px;
+    flex-shrink: 0;
   }
   .res-actions {
     grid-template-columns: 1fr 1fr;

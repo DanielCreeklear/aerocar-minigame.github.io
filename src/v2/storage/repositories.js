@@ -39,7 +39,7 @@ function writeJson(storage, key, value) {
 }
 
 const VALID_TOUCH_MODES = new Set(["auto", "on", "off"]);
-const VALID_STEERING_MODES = new Set(["tilt", "touch"]);
+const VALID_STEERING_MODES = new Set(["analog", "touch", "tilt"]);
 const VALID_TILT_SENSITIVITIES = new Set(["low", "medium", "high"]);
 const VALID_DIFFICULTIES = new Set(["easy", "guided", "pro"]);
 
@@ -47,7 +47,7 @@ function getDefaultSteeringMode() {
   const hasTouchInput =
     (globalThis.navigator?.maxTouchPoints ?? 0) > 0 ||
     globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
-  return hasTouchInput ? "touch" : "tilt";
+  return hasTouchInput ? "analog" : "tilt";
 }
 
 export function sanitizeSettings(raw) {

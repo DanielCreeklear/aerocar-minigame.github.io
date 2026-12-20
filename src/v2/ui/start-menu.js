@@ -572,7 +572,8 @@ export function createStartMenu({
       buildHardwareOptionRow({
         id: "sub-toggle-steering",
         label: t("settings.steering"),
-        value: steeringMode === "tilt" ? t("settings.steer.tilt") : t("settings.steer.touch"),
+        value: t(`settings.steer.${steeringMode}`),
+        isAccent: steeringMode === "analog",
       }),
       buildHardwareOptionRow({
         id: "sub-cycle-tilt-sens",
@@ -622,9 +623,7 @@ export function createStartMenu({
       makeEl(
         "p",
         "cfg-manual-tip",
-        steeringMode === "tilt"
-          ? t("settings.steerHelp.tilt")
-          : t("settings.steerHelp.touch"),
+        steeringMode === "tilt" ? t("settings.steerHelp.tilt") : t("settings.steerHelp.touch"),
       ),
     );
 

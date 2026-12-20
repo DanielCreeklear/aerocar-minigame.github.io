@@ -69,6 +69,8 @@ export function createRaceOverlays({
   function getTouchElements() {
     return {
       aeroBtn: document.getElementById("btn-aero"),
+      analogPad: document.getElementById("touch-analog-pad"),
+      analogKnob: document.getElementById("touch-analog-knob"),
       steerPad: document.getElementById("touch-steer-pad"),
       steerLeftBtn: document.getElementById("btn-steer-left"),
       steerRightBtn: document.getElementById("btn-steer-right"),

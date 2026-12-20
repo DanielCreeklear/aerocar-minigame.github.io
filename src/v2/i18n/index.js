@@ -79,12 +79,15 @@ const MESSAGES = {
     "settings.touch.auto": "AUTO",
     "settings.touch.on": "LIGADO",
     "settings.touch.off": "DESLIG.",
-    "settings.steer.tilt": "INCLINAR O CELULAR",
-    "settings.steer.touch": "BOTÕES / ARRASTO",
+    "settings.steer.analog": "ANALÓGICO",
+    "settings.steer.tilt": "INCLINAR",
+    "settings.steer.touch": "BOTÕES",
+    "settings.steerHelp.analog":
+      "No celular: analógico e AERO à esquerda; BRK e ERS em arco à direita (2 ações por mão).",
     "settings.steerHelp.tilt":
-      "No celular: incline para dirigir ou arraste no centro. Freio à esquerda, ERS à direita. Toque no indicador para recalibrar.",
+      "No celular: incline para dirigir. Freio à esquerda, ERS à direita. Toque no indicador para recalibrar.",
     "settings.steerHelp.touch":
-      "No celular: use os botões de direção ou arraste no centro. Freio à esquerda, ERS à direita.",
+      "No celular: setas e AERO à esquerda; BRK e ERS à direita (2 ações por mão).",
     "settings.tilt.low": "SUAVE",
     "settings.tilt.medium": "PADRÃO",
     "settings.tilt.high": "ÁGIL",
