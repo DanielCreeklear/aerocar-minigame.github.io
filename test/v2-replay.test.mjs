@@ -17,6 +17,7 @@ import {
   buildResultCardData,
   drawResultCard,
   formatResultCardFilename,
+  shareChallengeLink,
 } from "../src/v2/ui/result-card.js";
 import worker from "../worker/src/index.js";
 
@@ -484,6 +485,70 @@ test("Result card builder sanitizes pilot names, formats filenames, and renders 
   assert.ok(texts.includes("00:39.412"));
   assert.ok(texts.includes("DAN"));
   assert.ok(texts.includes("P1 NA SEMANA · BATE ESSE?"));
+});
+
+test("challenge sharing uses the native share sheet when available", async () => {
+  let shared;
+  const navigatorRef = {
+    share: async (data) => {
+      shared = data;
+    },
+    clipboard: {
+      writeText: async () => assert.fail("Should not copy when native sharing succeeds"),
+    },
+  };
+
+  const result = await shareChallengeLink("https://sector26.example/?challenge=abc", navigatorRef);
+
+  assert.deepEqual(result, { method: "shared" });
+  assert.deepEqual(shared, {
+    title: "SECTOR 26",
+    text: "Topa bater meu tempo? Corre no SECTOR 26.",
+    url: "https://sector26.example/?challenge=abc",
+  });
+});
+
+test("challenge sharing falls back to copying and leaves cancelled shares untouched", async () => {
+  const copied = [];
+  const clipboardOnly = {
+    clipboard: {
+      writeText: async (url) => copied.push(url),
+    },
+  };
+  const url = "https://sector26.example/?challenge=abc";
+
+  assert.deepEqual(await shareChallengeLink(url, clipboardOnly), { method: "copied" });
+  assert.deepEqual(copied, [url]);
+
+  const failingNativeShare = {
+    share: async () => {
+      throw new Error("Native sharing failed");
+    },
+    clipboard: {
+      writeText: async (sharedUrl) => copied.push(sharedUrl),
+    },
+  };
+  assert.deepEqual(await shareChallengeLink(url, failingNativeShare), { method: "copied" });
+  assert.deepEqual(copied, [url, url]);
+
+  const unavailableNavigator = {
+    clipboard: {
+      writeText: async () => {
+        throw new Error("Clipboard unavailable");
+      },
+    },
+  };
+  assert.deepEqual(await shareChallengeLink(url, unavailableNavigator), { method: "unavailable" });
+
+  const cancelledNavigator = {
+    share: async () => {
+      throw new DOMException("Share dismissed", "AbortError");
+    },
+    clipboard: {
+      writeText: async () => assert.fail("A cancelled share must not copy unexpectedly"),
+    },
+  };
+  assert.deepEqual(await shareChallengeLink(url, cancelledNavigator), { method: "cancelled" });
 });
 
 test("Finishing a session snaps previous car pose and clears shake timers", () => {

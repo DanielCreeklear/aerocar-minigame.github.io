@@ -410,6 +410,30 @@ export async function generateResultCardBlob(options) {
   return { blob, filename: formatResultCardFilename(data), data };
 }
 
+export async function shareChallengeLink(url, navigatorRef = globalThis.navigator) {
+  if (typeof navigatorRef?.share === "function") {
+    try {
+      await navigatorRef.share({
+        title: "SECTOR 26",
+        text: "Topa bater meu tempo? Corre no SECTOR 26.",
+        url,
+      });
+      return { method: "shared" };
+    } catch (error) {
+      if (error?.name === "AbortError") return { method: "cancelled" };
+    }
+  }
+
+  const writeText = navigatorRef?.clipboard?.writeText;
+  if (typeof writeText !== "function") return { method: "unavailable" };
+  try {
+    await writeText.call(navigatorRef.clipboard, url);
+    return { method: "copied" };
+  } catch {
+    return { method: "unavailable" };
+  }
+}
+
 export async function shareOrDownloadResultCard(options) {
   const { blob, filename, data } = await generateResultCardBlob(options);
   const shareText = `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})`;

@@ -428,7 +428,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   function playSilentUnlockBuffer() {
     if (!ctx || ctx.state === "closed") return;
     try {
-      const buf = ctx.createBuffer(1, 1, 22050);
+      const buf = ctx.createBuffer(1, 1, ctx.sampleRate);
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.connect(ctx.destination);
@@ -448,8 +448,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       return;
     }
     if (ctx.state === "suspended" || ctx.state === "interrupted") {
-      ctx.resume().catch(() => {});
       playSilentUnlockBuffer();
+      ctx.resume().catch(() => {});
     }
   }
 
@@ -494,8 +494,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
 
     noiseSrc.start();
     if (ctx.state === "suspended" || ctx.state === "interrupted") {
-      ctx.resume().catch(() => {});
       playSilentUnlockBuffer();
+      ctx.resume().catch(() => {});
     }
     started = true;
     if (!muted && music.isEnabled()) {

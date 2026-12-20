@@ -877,10 +877,15 @@ export function createStartMenu({
       onMenuHover?.({ id: "", blur: true });
     }
   };
-  const onFirstPointerDown = () => {
+  const onFirstTouchStart = () => {
+    onMenuSound?.("unlock");
+  };
+  const onFirstPointerDown = (e) => {
+    if (e.pointerType === "touch") return;
     onMenuSound?.("unlock");
   };
 
+  rootEl?.addEventListener("touchstart", onFirstTouchStart, { passive: true });
   rootEl?.addEventListener("pointerdown", onFirstPointerDown, { passive: true });
   rootEl?.addEventListener("pointerover", onPointerOverMenu);
   rootEl?.addEventListener("pointerout", onPointerOutMenu);
@@ -935,6 +940,7 @@ export function createStartMenu({
   }
 
   function destroy() {
+    rootEl?.removeEventListener("touchstart", onFirstTouchStart);
     rootEl?.removeEventListener("pointerdown", onFirstPointerDown);
     rootEl?.removeEventListener("pointerover", onPointerOverMenu);
     rootEl?.removeEventListener("pointerout", onPointerOutMenu);

@@ -25,7 +25,11 @@ import { createRecordsRepository, createSettingsRepository } from "./storage/rep
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
-import { renderResultCardToCanvas, shareOrDownloadResultCard } from "./ui/result-card.js";
+import {
+  renderResultCardToCanvas,
+  shareChallengeLink,
+  shareOrDownloadResultCard,
+} from "./ui/result-card.js";
 import { createStartMenu } from "./ui/start-menu.js";
 
 /**
@@ -238,14 +242,20 @@ export function mountPrototypeApp(canvas) {
     const shareUrl = new URL(globalThis.window.location.href);
     shareUrl.searchParams.set("challenge", lastVerifiedRunId);
     shareUrl.searchParams.set("track", track.id);
-    try {
-      await globalThis.navigator?.clipboard?.writeText(shareUrl.toString());
-      if (ttShareBtnEl) ttShareBtnEl.textContent = "LINK COPIADO!";
-    } catch {
-      if (ttShareBtnEl) ttShareBtnEl.textContent = shareUrl.toString();
+    const previousLabel = ttShareBtnEl?.textContent || "COMPARTILHAR DESAFIO";
+    const result = await shareChallengeLink(shareUrl.toString());
+    if (ttShareBtnEl) {
+      ttShareBtnEl.textContent =
+        result.method === "shared"
+          ? "DESAFIO COMPARTILHADO!"
+          : result.method === "copied"
+            ? "LINK COPIADO!"
+            : result.method === "cancelled"
+              ? previousLabel
+              : shareUrl.toString();
     }
     setTimeout(() => {
-      if (ttShareBtnEl) ttShareBtnEl.textContent = "COPIAR LINK DE DESAFIO";
+      if (ttShareBtnEl) ttShareBtnEl.textContent = previousLabel;
     }, 1800);
   }
 
