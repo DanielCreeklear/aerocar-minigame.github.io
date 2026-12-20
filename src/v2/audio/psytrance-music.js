@@ -1815,8 +1815,8 @@ export function createPsytranceMusic({
       if (!buildAudioGraph()) return;
     }
     startScheduler();
-    // Instant welcoming sub + power chord on the very first user gesture (zero hesitant wait!)
-    if (!hasPlayedWelcome && ctx && ctx.state === "running" && enabled && !muted) {
+    // Start the welcome sound in the unlocking gesture, even if resume is still pending.
+    if (!hasPlayedWelcome && ctx && enabled && !muted) {
       hasPlayedWelcome = true;
       const t = ctx.currentTime;
       triggerSubImpact(t, 0.34, 0.35);

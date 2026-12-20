@@ -34,6 +34,42 @@ function createMemoryStorage(shouldThrowWrite = false) {
   };
 }
 
+function createSuspendedAudioContext() {
+  let oscillatorStarts = 0;
+  const param = {
+    value: 0,
+    setValueAtTime() {},
+    setTargetAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    cancelScheduledValues() {},
+  };
+  const node = new Proxy(
+    {
+      connect() {},
+      disconnect() {},
+      start() {
+        oscillatorStarts += 1;
+      },
+      stop() {},
+    },
+    {
+      get(target, property) {
+        return property in target ? target[property] : param;
+      },
+    },
+  );
+  const context = new Proxy(
+    { currentTime: 0, destination: node, state: "suspended" },
+    {
+      get(target, property) {
+        return property in target ? target[property] : () => node;
+      },
+    },
+  );
+  return { context, getOscillatorStarts: () => oscillatorStarts };
+}
+
 function createPointerCanvas(width, height) {
   const listeners = new Map();
   return {
@@ -493,5 +529,20 @@ test("psytrance section map covers intro, groove, breakdown, build and peak clea
   assert.equal(music.isEnabled(), true);
   assert.equal(music.setEnabled(false), false);
   assert.equal(music.isEnabled(), false);
+  music.destroy();
+});
+
+test("psytrance starts an audible welcome cue while unlocking a suspended context", () => {
+  const audio = createSuspendedAudioContext();
+  const music = createPsytranceMusic({
+    getContext: () => audio.context,
+    getNoiseBuffer: () => ({}),
+    initialEnabled: true,
+    initialMuted: false,
+  });
+
+  music.unlock();
+
+  assert.ok(audio.getOscillatorStarts() > 0);
   music.destroy();
 });
