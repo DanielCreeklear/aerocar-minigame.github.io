@@ -49,19 +49,18 @@ body {
   position: fixed;
   inset: 0;
   z-index: 100;
-  display: grid;
-  align-content: center;
-  justify-items: center;
-  gap: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
   min-height: 100%;
-  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  padding: max(16px, env(safe-area-inset-top)) clamp(14px, 4.5vw, 56px)
+    max(14px, env(safe-area-inset-bottom));
   border: 0;
-  background:
-    radial-gradient(ellipse at center, rgba(32, 44, 70, 0.72), rgba(15, 20, 31, 0.98)), #10141d;
-  color: var(--rrt4-ivory);
+  background: var(--rrt4-gold);
+  color: var(--rrt4-ink);
   font: inherit;
-  text-align: center;
+  text-align: left;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -70,45 +69,146 @@ body {
   display: none;
 }
 
-.audio-gate-brand {
-  color: var(--rrt4-gold);
-  font-family: var(--font-display);
-  font-size: clamp(24px, 5vw, 36px);
-  font-weight: 700;
-  font-style: italic;
-  letter-spacing: 0.12em;
+.audio-gate-layout {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  width: min(100%, 760px);
+  min-height: min(72vh, 500px);
+  padding: clamp(22px, 5vw, 54px);
+  border: 2px solid var(--rrt4-ink);
+  background: var(--rrt4-ivory);
+  box-shadow: 8px 8px 0 var(--rrt4-ink);
+  overflow: hidden;
+  isolation: isolate;
 }
 
-.audio-gate-brand strong {
-  color: var(--rrt4-ivory);
+.audio-gate-layout::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image: radial-gradient(rgba(87, 50, 6, 0.2) 1.5px, transparent 1.5px);
+  background-position: right top;
+  background-size: 9px 9px;
+  content: "";
+  mask-image: linear-gradient(135deg, transparent 36%, #000 100%);
+}
+
+.audio-gate-number {
+  position: absolute;
+  right: -0.035em;
+  bottom: -0.22em;
+  z-index: -1;
+  color: rgba(32, 29, 24, 0.075);
+  font-size: clamp(180px, 42vw, 360px);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: -0.08em;
+  line-height: 0.9;
+}
+
+.audio-gate-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--rrt4-ink);
+}
+
+.audio-gate-logo {
+  display: block;
+  width: auto;
+  height: clamp(32px, 5vw, 50px);
+}
+
+.audio-gate-edition {
+  font-size: clamp(12px, 2vw, 18px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: right;
+}
+
+.audio-gate-title {
+  margin: clamp(30px, 7vh, 64px) 0 clamp(20px, 4vh, 36px);
+  font-size: clamp(52px, 11vw, 110px);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 0.82;
+}
+
+.audio-gate-title strong {
+  color: var(--rrt4-red);
+}
+
+.audio-gate-rule {
+  width: 100%;
+  height: 5px;
+  margin-bottom: 20px;
+  background: var(--rrt4-ink);
+}
+
+.audio-gate-action {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  min-height: 58px;
+  border: 2px solid var(--rrt4-ink);
+  background: var(--rrt4-btn-primary);
+  color: var(--rrt4-gold);
+  transition: transform 0.1s ease-out;
 }
 
 .audio-gate-prompt {
-  animation: audio-gate-pulse 1.8s ease-in-out infinite;
+  display: flex;
+  align-items: center;
+  padding: 10px 16px;
   font-family: var(--font-mono);
-  font-size: clamp(13px, 3vw, 17px);
+  font-size: clamp(14px, 2.5vw, 20px);
+  font-weight: 700;
   letter-spacing: 0.16em;
 }
 
+.audio-gate-action-cap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  flex-shrink: 0;
+  border-left: 2px solid var(--rrt4-ink);
+  background: var(--rrt4-cap);
+}
+
+.audio-gate-action-dot {
+  width: 14px;
+  height: 14px;
+  background: var(--rrt4-ink);
+}
+
 .audio-gate-hint {
-  color: rgba(243, 238, 220, 0.65);
-  font-size: 15px;
+  margin-top: 12px;
+  color: var(--rrt4-graphite);
+  font-family: var(--font-mono);
+  font-size: clamp(10px, 1.6vw, 13px);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+}
+
+.audio-gate:hover .audio-gate-action,
+.audio-gate:focus-visible .audio-gate-action {
+  transform: translateX(4px);
 }
 
 .audio-gate:focus-visible {
-  outline: 2px solid var(--rrt4-gold);
+  outline: 3px solid var(--rrt4-ink);
   outline-offset: -8px;
 }
 
-@keyframes audio-gate-pulse {
-  50% {
-    opacity: 0.55;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .audio-gate-prompt {
-    animation: none;
+  .audio-gate-action {
+    transition: none;
   }
 }
 
