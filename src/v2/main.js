@@ -308,6 +308,11 @@ export function mountPrototypeApp(canvas) {
     initialMuted: settings.muted,
     initialMusicEnabled: settings.musicEnabled,
   });
+  const audioGateEl = globalThis.document?.getElementById("audio-gate");
+  audioGateEl?.addEventListener("click", () => {
+    audio.unlock();
+    audioGateEl.classList.add("hidden");
+  });
   const hud = createHud({
     track,
     initialDifficulty: settings.difficulty,

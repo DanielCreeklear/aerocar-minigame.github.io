@@ -45,6 +45,73 @@ body {
   display: none !important;
 }
 
+.audio-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  width: 100%;
+  min-height: 100%;
+  padding: max(24px, env(safe-area-inset-top)) 24px max(24px, env(safe-area-inset-bottom));
+  border: 0;
+  background:
+    radial-gradient(ellipse at center, rgba(32, 44, 70, 0.72), rgba(15, 20, 31, 0.98)), #10141d;
+  color: var(--rrt4-ivory);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.audio-gate.hidden {
+  display: none;
+}
+
+.audio-gate-brand {
+  color: var(--rrt4-gold);
+  font-family: var(--font-display);
+  font-size: clamp(24px, 5vw, 36px);
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.12em;
+}
+
+.audio-gate-brand strong {
+  color: var(--rrt4-ivory);
+}
+
+.audio-gate-prompt {
+  animation: audio-gate-pulse 1.8s ease-in-out infinite;
+  font-family: var(--font-mono);
+  font-size: clamp(13px, 3vw, 17px);
+  letter-spacing: 0.16em;
+}
+
+.audio-gate-hint {
+  color: rgba(243, 238, 220, 0.65);
+  font-size: 15px;
+}
+
+.audio-gate:focus-visible {
+  outline: 2px solid var(--rrt4-gold);
+  outline-offset: -8px;
+}
+
+@keyframes audio-gate-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audio-gate-prompt {
+    animation: none;
+  }
+}
+
 .grip-vignette {
   position: fixed;
   inset: 0;
