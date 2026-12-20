@@ -29,6 +29,8 @@ export function createStartMenu({
   const trackList = listTrackDefinitions();
   const rootEl = document.getElementById("start-overlay");
   const showcaseEl = document.getElementById("menu-showcase");
+  const showcaseTagEl = document.getElementById("menu-showcase-tag");
+  const cupLabelEl = document.getElementById("menu-cup-label");
   const bgNumEl = document.getElementById("menu-bg-num");
   const teamLabelEl = document.getElementById("menu-team-label");
   const trackNameEl = document.getElementById("menu-track-name");
@@ -182,9 +184,11 @@ export function createStartMenu({
 
   function syncTeamBadge() {
     const team = TEAMS.find((item) => item.id === activeTeamId) ?? TEAMS[0];
+    const numStr = String(team.number).padStart(2, "0");
     if (teamLabelEl) teamLabelEl.textContent = `#${team.number}`;
     if (specTeamEl) specTeamEl.textContent = `#${team.number} ${team.name.toUpperCase()}`;
-    if (bgNumEl) bgNumEl.textContent = String(team.number).padStart(2, "0");
+    if (showcaseTagEl) showcaseTagEl.textContent = `${t("menu.showroomTag")} #${numStr}`;
+    if (bgNumEl) bgNumEl.textContent = numStr;
   }
 
   function closeSubpanel() {
@@ -236,7 +240,9 @@ export function createStartMenu({
       stripe.style.background = hexToCss(item.primary);
       const num = makeEl("span", "tm-item-num", String(item.number).padStart(2, "0"));
       const name = makeEl("span", "tm-item-name", item.name.toUpperCase());
-      btn.append(stripe, num, name);
+      const cap = makeEl("span", "tm-item-cap");
+      cap.append(makeEl("span", "tm-item-dot"));
+      btn.append(stripe, num, name, cap);
       list.append(btn);
     }
 
@@ -889,6 +895,7 @@ export function createStartMenu({
   for (const el of subTabEls) el.addEventListener("click", onSubTabClick);
   globalThis.window?.addEventListener("keydown", onMenuKeyDown);
 
+  if (cupLabelEl) cupLabelEl.textContent = t("cup.label");
   syncTeamBadge();
   syncTrackBadge();
   syncMainFocus();

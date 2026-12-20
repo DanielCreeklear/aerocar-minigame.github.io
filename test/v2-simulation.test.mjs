@@ -473,3 +473,137 @@ test("APEX X exit grants upgraded ERS bonus and instant forward thrust impulse",
   assert.ok(car.ersEnergy >= 0.57, `expected +0.08 ERS bonus, got ${car.ersEnergy}`);
   assert.ok(car.speed > 53.0, `expected instant forward thrust impulse, got ${car.speed}`);
 });
+
+test("car-to-car collision records contact point, emits car_hit event, applies hitYawVel, and resolves 3-car pileup", () => {
+  const c1 = createVehicleState({
+    id: "c1",
+    name: "A",
+    number: "01",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 50,
+    startD: -1.1,
+  });
+  const c2 = createVehicleState({
+    id: "c2",
+    name: "B",
+    number: "02",
+    teamId: "strada",
+    track,
+    startS: 50,
+    startD: 0.0,
+  });
+  const c3 = createVehicleState({
+    id: "c3",
+    name: "C",
+    number: "03",
+    teamId: "kairo",
+    track,
+    startS: 50,
+    startD: 1.1,
+  });
+  c1.vx = 9;
+  c1.vz = -40;
+  c2.vx = 0;
+  c2.vz = -40;
+  c3.vx = -9;
+  c3.vz = -40;
+
+  const events = [];
+  const touched = new Set();
+  const contacts = resolveCarCollisions([c1, c2, c3], { outEvents: events, touchedCars: touched });
+  assert.ok(contacts >= 2, `expected multi-car contacts, got ${contacts}`);
+  assert.ok(touched.size === 3, "all three cars should be marked touched");
+  assert.ok(events.some((e) => e.type === "car_hit" && e.isPlayer), "should emit car_hit event");
+  assert.ok(c1.hitBurstSeq >= 1 && Number.isFinite(c1.hitBurstX), "should record impact burst pos");
+  assert.ok(Number.isFinite(c1.hitYawVel), "hitYawVel must be finite");
+  assert.ok(
+    Math.hypot(c1.x - c3.x, c1.z - c3.z) > 2.2,
+    "outer cars must separate cleanly in 3-car pack",
+  );
+});
+
+test("parallel barrier scrape sets isWallScraping with exact contact point without spamming hit bursts", () => {
+  const car = createVehicleState({
+    id: "scrape",
+    name: "Apex",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 60,
+    startD: 12.6,
+  });
+  car.vx = 0;
+  car.vz = -45;
+  car.speed = 45;
+
+  let scrapedFrames = 0;
+  let maxScrapeInt = 0;
+  for (let i = 0; i < 20; i++) {
+    stepVehicle(
+      car,
+      { steering: 1.0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" },
+      track,
+      1 / 60,
+      i / 60,
+    );
+    if (car.isWallScraping) {
+      scrapedFrames += 1;
+      maxScrapeInt = Math.max(maxScrapeInt, car.wallScrapeIntensity);
+    }
+  }
+
+  assert.ok(scrapedFrames >= 8, `barrier rub should trigger continuous isWallScraping, got ${scrapedFrames}`);
+  assert.ok(maxScrapeInt > 0.2, "scrape intensity should scale with speed");
+  assert.ok(Number.isFinite(car.hitContactX) && Number.isFinite(car.hitContactZ));
+  assert.ok(
+    car.hitBurstSeq <= 4,
+    `hitBurstSeq should be cooldown-gated rather than spamming every tick, got ${car.hitBurstSeq}`,
+  );
+});
+
+test("stepRace re-clamps cars shoved sideways near tunnel walls so nobody clips through", () => {
+  const tunnelSample = track.samples.find((s) => s.surface === "tunnel");
+  assert.ok(tunnelSample, "Aurora track must include a tunnel section");
+  const race = createRace({ track, rivalCount: 1, totalLaps: 1, seed: 42 });
+  const [rival, player] = race.cars;
+
+  const pPos = trackCoordsToWorld(track, tunnelSample.s + 16, 6.2, 0);
+  const rPos = trackCoordsToWorld(track, tunnelSample.s + 16, 8.2, 0);
+  Object.assign(player, {
+    x: pPos.x,
+    y: pPos.y,
+    z: pPos.z,
+    yaw: pPos.yaw,
+    s: pPos.sample.s,
+    d: 6.2,
+    trackIndex: pPos.sample.index,
+    vx: Math.sin(pPos.yaw) * 45 + Math.cos(pPos.yaw) * 14,
+    vz: -Math.cos(pPos.yaw) * 45 + Math.sin(pPos.yaw) * 14,
+    speed: 47,
+  });
+  Object.assign(rival, {
+    x: rPos.x,
+    y: rPos.y,
+    z: rPos.z,
+    yaw: rPos.yaw,
+    s: rPos.sample.s,
+    d: 8.2,
+    trackIndex: rPos.sample.index,
+    vx: Math.sin(rPos.yaw) * 40,
+    vz: -Math.cos(rPos.yaw) * 40,
+    speed: 40,
+  });
+
+  stepRace(race, { steering: 0.8, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, 1 / 60);
+  assert.ok(
+    Math.abs(rival.d) <= 9.25,
+    `rival shoved into tunnel wall must stay clamped inside, got d=${rival.d.toFixed(2)}`,
+  );
+  assert.ok(
+    race.events.some((e) => e.type === "car_hit"),
+    "stepRace must emit car_hit event on contact",
+  );
+});

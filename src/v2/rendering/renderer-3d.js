@@ -255,6 +255,12 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
     updateTunnelExposure(race.player.trackSurface, dt);
 
+    // Subtle optical shutter pop on each live-broadcast camera cut during countdown
+    if (isCountdown && (camRig.cutFlashTimer || 0) > 0) {
+      const cutRatio = camRig.cutFlashTimer / 0.16;
+      renderer.toneMappingExposure += Math.min(0.22, cutRatio * 0.24);
+    }
+
     if (!isFinished && !isPaused) {
       effects.update(isMenu ? [] : race.cars, dt, camRig.camera);
     }

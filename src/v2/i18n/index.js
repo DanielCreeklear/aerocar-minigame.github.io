@@ -15,6 +15,7 @@ const MESSAGES = {
     "menu.controlsDesktop": "A D  Direção   ·   S  Freio   ·   Espaço / ↑  ERS   ·   E  Aero X/Z",
     "menu.controlsMobile": "Incline ou arraste no centro · Freio esq. · ERS dir.",
     "menu.trackSummary": "{cars} pilotos · {laps} voltas · {km} km",
+    "menu.showroomTag": "SHOWROOM",
 
     "tab.team": "EQUIPE",
     "tab.ranking": "RANKING",

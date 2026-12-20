@@ -36,6 +36,14 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     prevAeroMode: "Z",
     lastRank: null,
     lastCutBeat: -1,
+    cutFlashTimer: 0,
+    lastHitBurstSeq: 0,
+    impactTimer: 0,
+    impactMax: 0.28,
+    impactSeverity: 0,
+    impactDirX: 0,
+    impactDirZ: 0,
+    impactKind: "wall",
     swoopTimer: 0,
     swoopStartPos: new THREE.Vector3(),
     swoopStartLookAt: new THREE.Vector3(),
@@ -49,9 +57,11 @@ export function toggleCameraMode(camRig) {
 
 function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   const { camera } = camRig;
-  camRig.menuAngle = (camRig.menuAngle + dt * 0.32) % (Math.PI * 2);
+  camRig.menuAngle = (camRig.menuAngle + dt * 0.28) % (Math.PI * 2);
 
-  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(42 * 0.5));
+  // Live pit-lane studio turntable: gentle zoom breathe & sweeping jib elevation
+  const baseFov = 41.5 + Math.sin(camRig.menuAngle * 1.5) * 2.5;
+  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(baseFov * 0.5));
   let radius = 7.4;
   if (showcaseRect && showcaseRect.vh > 0) {
     const horizSpanPerMeter = 2 * tanHalfV * (showcaseRect.width / showcaseRect.vh);
@@ -62,17 +72,24 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
       2.5 / Math.max(0.18, vertSpanPerMeter),
     );
   }
-  const height = radius * 0.28 + Math.sin(camRig.menuAngle * 2) * 0.12;
-  const orbitYaw = playerCar.yaw + camRig.menuAngle;
+  const height = radius * (0.27 + Math.sin(camRig.menuAngle * 2.0) * 0.055);
+  const orbitYaw = playerCar.yaw + camRig.menuAngle + Math.sin(camRig.menuAngle * 3) * 0.06;
+  const rightX = Math.cos(orbitYaw);
+  const rightZ = Math.sin(orbitYaw);
+  const lookLead = Math.sin(camRig.menuAngle * 2) * 0.22;
   camera.position.set(
     playerCar.x + Math.sin(orbitYaw) * radius,
     playerCar.y + height,
     playerCar.z - Math.cos(orbitYaw) * radius,
   );
-  camera.lookAt(playerCar.x, playerCar.y + 0.45, playerCar.z);
+  camera.lookAt(
+    playerCar.x + rightX * lookLead,
+    playerCar.y + 0.45 + Math.cos(camRig.menuAngle * 2) * 0.05,
+    playerCar.z + rightZ * lookLead,
+  );
 
-  if (Math.abs(camera.fov - 42) > 0.05) {
-    camera.fov = 42;
+  if (Math.abs(camera.fov - baseFov) > 0.05) {
+    camera.fov = baseFov;
     camera.updateProjectionMatrix();
   }
 
@@ -108,12 +125,16 @@ export function updateChaseCamera(
     camRig.initialized = false;
     camRig.swoopTimer = 0;
     camRig.lastCutBeat = -1;
+    camRig.cutFlashTimer = 0;
     camRig.smoothCornerLoad = 0;
     camRig.smoothAccelLag = 0;
     camRig.prevSpeed = playerCar.speed || 0;
     camRig.lastRank = null;
     camRig.lastGear = playerCar.gear || 1;
     camRig.prevNearMissTimer = 0;
+    camRig.lastHitBurstSeq = playerCar.hitBurstSeq || 0;
+    camRig.impactTimer = 0;
+    camRig.impactSeverity = 0;
     return;
   }
 
@@ -127,6 +148,7 @@ export function updateChaseCamera(
     camRig.overtakeKickTimer = 0;
     camRig.boostSurgeTimer = 0;
     camRig.aeroKickTimer = 0;
+    camRig.impactTimer = 0;
     camRig.swoopTimer = 0;
     camera.clearViewOffset();
 
@@ -173,6 +195,23 @@ export function updateChaseCamera(
   camRig.boostSurgeTimer = Math.max(0, camRig.boostSurgeTimer - dt);
   camRig.aeroKickTimer = Math.max(0, camRig.aeroKickTimer - dt);
   camRig.swoopTimer = Math.max(0, camRig.swoopTimer - dt);
+  camRig.cutFlashTimer = Math.max(0, (camRig.cutFlashTimer || 0) - dt);
+  camRig.impactTimer = Math.max(0, (camRig.impactTimer || 0) - dt);
+
+  // Trigger a crisp damped impact punch once per real collision burst
+  const burstSeq = playerCar.hitBurstSeq || 0;
+  if (phase === "racing" && burstSeq !== camRig.lastHitBurstSeq) {
+    camRig.lastHitBurstSeq = burstSeq;
+    const sev = clamp(playerCar.hitBurstSeverity || 0.35, 0.18, 1.0);
+    camRig.impactSeverity = sev;
+    camRig.impactKind = playerCar.hitBurstKind || "wall";
+    camRig.impactMax = camRig.impactKind === "wall" ? 0.28 + sev * 0.1 : 0.22 + sev * 0.08;
+    camRig.impactTimer = camRig.impactMax;
+    camRig.impactDirX = playerCar.hitBurstNx || 0;
+    camRig.impactDirZ = playerCar.hitBurstNz || 0;
+  } else if (phase !== "racing") {
+    camRig.lastHitBurstSeq = burstSeq;
+  }
 
   camera.clearViewOffset();
 
@@ -326,106 +365,145 @@ export function updateChaseCamera(
     camRightX = Math.cos(playerCar.yaw);
     camRightZ = Math.sin(playerCar.yaw);
 
-    // 6-shot Persona / RRT4 rhythmic hard-cut storyboard synced to every 152 BPM beat.
-    // Beat 5 ("HOLD") locks directly behind the car so the player is 100% oriented on GO!
+    // 6-shot Live TV / RRT4 rhythmic broadcast storyboard synced to every countdown beat.
+    // Distinct lens focal lengths, crane arcs, subtle handheld float, and Beat 5 lock-on for GO!
     const SHOTS = [
-      // 0: Wide heroic P6 flank showing full pack & sunset
-      {
-        fwd: -7.8,
-        right: 4.1,
-        y: 2.1,
-        lookFwd: 22,
-        lookRight: -1.1,
-        lookY: 2.4,
-        fov: 62,
-        roll: 0.056,
-        driftFwd: 0.9,
-      },
-      // 1: Low exhaust / rear-wheel diffuser punch
-      {
-        fwd: -3.25,
-        right: -1.45,
-        y: 0.72,
-        lookFwd: 4.5,
-        lookRight: 0.15,
-        lookY: 0.42,
-        fov: 46,
-        roll: -0.088,
-        driftFwd: 0.35,
-      },
-      // 2: Low front 3/4 nose & rival line hero shot
-      {
-        fwd: 4.5,
-        right: 2.35,
-        y: 0.98,
-        lookFwd: -1.0,
-        lookRight: 0.0,
-        lookY: 0.62,
-        fov: 50,
-        roll: 0.066,
-        driftFwd: -0.45,
-      },
-      // 3: Aggressive side cockpit / helmet close-up
-      {
-        fwd: 1.0,
-        right: -3.2,
-        y: 1.15,
-        lookFwd: 0.35,
-        lookRight: 0.0,
-        lookY: 0.62,
-        fov: 42,
-        roll: -0.072,
-        driftFwd: -0.45,
-      },
-      // 4: High F1 gantry broadcast sweep with all 5 lights lit
+      // 0: Heli/drone wide sweep arcing across the grid & sunset sky
       {
         fwd: -8.6,
-        right: -2.4,
-        y: 4.75,
+        right: 4.8,
+        y: 2.85,
         lookFwd: 20,
-        lookRight: 0.6,
-        lookY: 1.65,
-        fov: 55,
-        roll: 0.048,
-        driftFwd: 1.1,
+        lookRight: -0.9,
+        lookY: 2.1,
+        fov: 60,
+        roll: 0.046,
+        driftFwd: 1.5,
+        driftRight: -1.45,
+        driftY: -0.55,
+        arcY: 0.32,
+        handheld: 0.035,
       },
-      // 5: HOLD — tight dead-center behind rear wing before lights out!
+      // 1: Ultra-low trackside kerb telephoto framing rear diffuser & tire
       {
-        fwd: -5.45,
+        fwd: -3.55,
+        right: -1.65,
+        y: 0.56,
+        lookFwd: 4.2,
+        lookRight: 0.12,
+        lookY: 0.44,
+        fov: 38,
+        roll: -0.078,
+        driftFwd: 0.45,
+        driftRight: 0.35,
+        driftY: 0.06,
+        arcY: 0.04,
+        handheld: 0.045,
+      },
+      // 2: Reverse nose-wing crane pulling laterally across front wing & rival grid
+      {
+        fwd: 4.85,
+        right: 2.45,
+        y: 0.88,
+        lookFwd: -1.2,
+        lookRight: 0.0,
+        lookY: 0.58,
+        fov: 46,
+        roll: 0.058,
+        driftFwd: -0.55,
+        driftRight: -1.05,
+        driftY: 0.34,
+        arcY: 0.12,
+        handheld: 0.032,
+      },
+      // 3: Long telephoto side cockpit / helmet dolly arc
+      {
+        fwd: 1.35,
+        right: -3.75,
+        y: 1.18,
+        lookFwd: 0.25,
+        lookRight: 0.0,
+        lookY: 0.64,
+        fov: 34,
+        roll: -0.062,
+        driftFwd: -0.95,
+        driftRight: 0.32,
+        driftY: 0.08,
+        arcY: 0.08,
+        handheld: 0.05,
+      },
+      // 4: Elevated gantry jib sweeping down to frame pack + 5 blazing red lights
+      {
+        fwd: -9.2,
+        right: -2.9,
+        y: 4.95,
+        lookFwd: 21,
+        lookRight: 0.55,
+        lookY: 1.75,
+        fov: 54,
+        roll: 0.042,
+        driftFwd: 1.45,
+        driftRight: 1.1,
+        driftY: -0.75,
+        arcY: 0.22,
+        handheld: 0.025,
+      },
+      // 5: HOLD — rock-solid chase lock-on pushing in behind rear wing before lights out!
+      {
+        fwd: -5.55,
         right: 0.0,
-        y: 1.72,
+        y: 1.76,
         lookFwd: 22,
         lookRight: 0.0,
-        lookY: 1.65,
+        lookY: 1.62,
         fov: 49,
         roll: 0.0,
-        driftFwd: -0.55,
+        driftFwd: 0.58,
+        driftRight: 0.0,
+        driftY: -0.08,
+        arcY: 0.0,
+        handheld: 0.0,
       },
     ];
     const shot = SHOTS[beatIndex];
-    const creep = beatPhase;
+    // Fast entry whip settling smoothly into a controlled broadcast drift
+    const easedPhase = 1 - Math.pow(1 - beatPhase, 2.4);
+    const portraitShotScale = aspect < 0.9 ? clamp((0.9 - aspect) * 0.42, 0, 0.22) : 0;
+    const portraitShotFov = aspect < 0.9 ? clamp((0.9 - aspect) * 32, 0, 18) : 0;
     const revBuzz = (beatIndex === 5 ? 0.019 : 0.008) + beatPulse * 0.016;
-    const fwdOff = shot.fwd + shot.driftFwd * creep;
+    const fwdOff = (shot.fwd + shot.driftFwd * easedPhase) * (1 + portraitShotScale);
+    const rightOff = (shot.right + shot.driftRight * easedPhase) * (1 + portraitShotScale * 0.55);
+    const heightOff = shot.y + shot.driftY * easedPhase + Math.sin(easedPhase * Math.PI) * shot.arcY;
 
-    // Hard cut immediately when beat changes — zero sloppy lerp between Persona shots!
+    // Hard cut immediately when beat changes + brief optical switcher shutter flash
     if (camRig.lastCutBeat !== beatIndex) {
       camRig.lastCutBeat = beatIndex;
       camRig.swoopTimer = 0;
+      camRig.cutFlashTimer = beatIndex === 5 ? 0.16 : 0.12;
       camRig.currentRoll = shot.roll;
-      camRig.currentFov = shot.fov + 5.8;
+      camRig.currentFov = shot.fov + portraitShotFov + 5.2;
     }
+
+    // Subtle live telephoto operator breathing (zero float on Beat 5 launch lock)
+    const opTime = elapsedTime || 0;
+    const opFloatX = Math.sin(opTime * 2.1 + beatIndex) * shot.handheld;
+    const opFloatY = Math.cos(opTime * 1.7 + beatIndex * 1.3) * shot.handheld * 0.65;
 
     camRig.smoothCamYaw = playerCar.yaw;
     camRig.smoothLookYaw = playerCar.yaw;
     targetPos.set(
-      playerCar.x + sy * fwdOff + camRightX * (shot.right + Math.sin(elapsedTime * 64) * revBuzz),
-      playerCar.y + shot.y + Math.cos(elapsedTime * 71) * revBuzz,
-      playerCar.z + cz * fwdOff + camRightZ * (shot.right + Math.sin(elapsedTime * 64) * revBuzz),
+      playerCar.x +
+        sy * fwdOff +
+        camRightX * (rightOff + opFloatX + Math.sin(opTime * 64) * revBuzz),
+      playerCar.y + heightOff + opFloatY + Math.cos(opTime * 71) * revBuzz,
+      playerCar.z +
+        cz * fwdOff +
+        camRightZ * (rightOff + opFloatX + Math.sin(opTime * 64) * revBuzz),
     );
     targetLookAt.set(
-      playerCar.x + sy * shot.lookFwd + camRightX * shot.lookRight,
-      playerCar.y + shot.lookY,
-      playerCar.z + cz * shot.lookFwd + camRightZ * shot.lookRight,
+      playerCar.x + sy * shot.lookFwd + camRightX * (shot.lookRight + opFloatX * 0.45),
+      playerCar.y + shot.lookY + opFloatY * 0.45,
+      playerCar.z + cz * shot.lookFwd + camRightZ * (shot.lookRight + opFloatX * 0.45),
     );
 
     camRig.currentPos.copy(targetPos);
@@ -435,9 +513,10 @@ export function updateChaseCamera(
     camRig.currentRoll += (shot.roll - camRig.currentRoll) * (1 - Math.exp(-10 * dt));
     camera.rotateZ(camRig.currentRoll);
 
-    // Crisp Persona snap-zoom on each beat impact (wider at cut edge -> punches inward!)
-    const cutFov = shot.fov + beatPulse * 4.8 - (beatIndex === 5 ? creep * 4.0 : 0);
-    camRig.currentFov += (cutFov - camRig.currentFov) * (1 - Math.exp(-16 * dt));
+    // Crisp optical snap-zoom on each beat impact + tight tension squeeze on HOLD
+    const cutFov =
+      shot.fov + portraitShotFov + beatPulse * 4.4 - (beatIndex === 5 ? easedPhase * 5.2 : 0);
+    camRig.currentFov += (cutFov - camRig.currentFov) * (1 - Math.exp(-15 * dt));
     if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
       camera.fov = camRig.currentFov;
       camera.updateProjectionMatrix();
@@ -559,16 +638,37 @@ export function updateChaseCamera(
   const nmEnv = camRig.nearMissKickTimer > 0 ? camRig.nearMissKickTimer / 0.22 : 0;
   const nmShake = nmEnv * Math.sin(elapsedTime * 52) * 0.095;
 
-  const hitIntensity = Math.max(playerCar.wallHitTimer || 0, playerCar.carHitTimer || 0);
+  const impactNorm =
+    camRig.impactTimer > 0 && camRig.impactMax > 0 ? camRig.impactTimer / camRig.impactMax : 0;
+  const impactAge = 1 - impactNorm;
+  // Sharp initial spring punch + rapid damped settle (feels weighty, never sluggish).
+  const impactEnvelope =
+    impactNorm > 0 ? Math.exp(-6.2 * impactAge) * Math.sin(Math.min(1, impactAge * 6.5) * Math.PI * 0.5) * camRig.impactSeverity : 0;
+  const impactWave = impactNorm > 0 ? Math.cos(impactAge * 38) * Math.exp(-7.5 * impactAge) : 0;
+  const scrapeInt = playerCar.isWallScraping ? clamp(playerCar.wallScrapeIntensity || 0.4, 0.2, 1) : 0;
+  const scrapeBuzzX = scrapeInt > 0 ? Math.sin(elapsedTime * 74) * 0.042 * scrapeInt : 0;
+  const scrapeBuzzY = scrapeInt > 0 ? Math.cos(elapsedTime * 89) * 0.028 * scrapeInt : 0;
+
+  const hitWorldPush = impactEnvelope * (camRig.impactKind === "wall" ? 0.36 : 0.26);
   const hitSideKick =
-    (playerCar.hitRollImpulse || 0) * 5.6 + Math.sin(elapsedTime * 44) * hitIntensity * 0.09;
-  const hitBackKick = Math.abs(playerCar.hitPitchImpulse || 0) * 9.5 + hitIntensity * 0.26;
-  const hitBounceY = hitIntensity > 0 ? Math.sin(elapsedTime * 39) * 0.11 * hitIntensity : 0;
+    (playerCar.hitRollImpulse || 0) * 5.2 +
+    impactWave * camRig.impactSeverity * 0.14 +
+    scrapeBuzzX;
+  const hitBackKick =
+    Math.abs(playerCar.hitPitchImpulse || 0) * 8.5 + impactEnvelope * 0.34;
+  const hitBounceY =
+    impactWave * camRig.impactSeverity * 0.1 + scrapeBuzzY;
 
   const totalSide = hitSideKick + kerbShakeX + boostShakeX + nmShake;
   camera.position.copy(camRig.currentPos);
-  camera.position.x += camRightX * totalSide - Math.sin(camRig.smoothCamYaw) * hitBackKick;
-  camera.position.z += camRightZ * totalSide + Math.cos(camRig.smoothCamYaw) * hitBackKick;
+  camera.position.x +=
+    camRightX * totalSide -
+    Math.sin(camRig.smoothCamYaw) * hitBackKick +
+    camRig.impactDirX * hitWorldPush;
+  camera.position.z +=
+    camRightZ * totalSide +
+    Math.cos(camRig.smoothCamYaw) * hitBackKick +
+    camRig.impactDirZ * hitWorldPush;
   camera.position.y += kerbShakeY + boostShakeY + hitBounceY;
   camera.lookAt(camRig.currentLookAt);
 
@@ -607,7 +707,8 @@ export function updateChaseCamera(
   const cornerFov = -camRig.smoothCornerLoad * 1.5 + driftIntensity * 1.6;
   const tunnelFov = inTunnel ? 4.8 : 0;
   const nmFov = nmEnv * 2.6;
-  const impactFov = hitIntensity > 0 ? -hitIntensity * 5.6 : 0;
+  const impactFov =
+    impactEnvelope > 0 ? -impactEnvelope * (camRig.impactKind === "wall" ? 6.2 : 4.2) : 0;
 
   const targetFov =
     52 +

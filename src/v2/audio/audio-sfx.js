@@ -173,10 +173,27 @@ export function createSfxPlayer({ getContext, getMasterGain, getNoiseBuffer, isM
     }
   }
 
-  function playCollision(severity = 1) {
-    const s = clamp(severity, 0.4, 1.2);
-    playTone(118, 34, 0.15, 0.24 * s);
-    playNoiseBurst(1900, 1.1, 0.12, 0.15 * s);
+  function playCollision(severity = 1, kind = "wall", inTunnel = false) {
+    const s = clamp(severity, 0.25, 1.15);
+    if (kind === "car") {
+      // Hollow carbon-fiber composite thwack + tire rub chirp + punchy short sub-thump
+      playTone(152, 46, 0.11, 0.2 * s, "triangle");
+      playTone(390, 140, 0.065, 0.11 * s, "square");
+      playNoiseBurst(2250, 1.8, 0.085, 0.13 * s, "bandpass");
+      if (s > 0.65) {
+        playNoiseBurst(780, 1.4, 0.12, 0.1 * s, "bandpass", 0.015);
+      }
+      return;
+    }
+
+    // Concrete / guardrail barrier slam with deeper body thud & metallic ping (extra resonant in tunnel)
+    const decayScale = inTunnel ? 1.35 : 1.0;
+    playTone(108, 28, 0.18 * decayScale, 0.28 * s, "triangle");
+    playNoiseBurst(1050, 1.0, 0.16 * decayScale, 0.18 * s, "lowpass");
+    playNoiseBurst(2750, 2.2, 0.095 * decayScale, 0.1 * s, "bandpass", 0.01);
+    if (s > 0.55) {
+      playTone(inTunnel ? 420 : 510, 220, 0.12 * decayScale, 0.06 * s, "sawtooth", 0.012);
+    }
   }
 
   return {

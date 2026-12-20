@@ -4,7 +4,8 @@ import { F1_2026_RULES } from "../config/rules.js";
 import { computeRivalInput } from "../ai/driver.js";
 import { resolveCarCollisions } from "./collisions.js";
 import { createGhostTracker } from "./ghost.js";
-import { createVehicleState, stepVehicle } from "./vehicle.js";
+import { createVehicleState, resolveBarrierBoundary, stepVehicle } from "./vehicle.js";
+import { projectOntoTrack } from "../tracks/geometry.js";
 
 export function createSeededRng(seed = 1337) {
   let state = seed >>> 0;
@@ -357,9 +358,17 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
       ? playerInput
       : computeRivalInput(car, race.cars, race.track, race.rng, race);
 
-    const { lapCompleted, hitWall } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
-    if (hitWall && car.wallHitTimer > 0.34) {
-      race.events.push({ type: "wall_hit", carId: car.id, isPlayer: car.isPlayer });
+    const { lapCompleted, wallImpact } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
+    if (wallImpact) {
+      race.events.push({
+        type: "wall_hit",
+        carId: car.id,
+        isPlayer: car.isPlayer,
+        severity: car.hitBurstSeverity,
+        x: car.hitBurstX,
+        y: car.hitBurstY,
+        z: car.hitBurstZ,
+      });
     }
     if (lapCompleted) {
       race.events.push({
@@ -387,7 +396,23 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
     }
   }
 
-  resolveCarCollisions(race.cars);
+  const touchedCars = new Set();
+  resolveCarCollisions(race.cars, { outEvents: race.events, touchedCars });
+  // Re-clamp cars shoved sideways during pack battles so no rival ever clips through a wall or tunnel.
+  for (const car of touchedCars) {
+    const proj = projectOntoTrack(race.track, car.x, car.z, car.trackIndex);
+    if (resolveBarrierBoundary(car, proj, false)) {
+      const clamped = projectOntoTrack(race.track, car.x, car.z, proj.index);
+      car.s = clamped.s;
+      car.d = clamped.d;
+      car.trackIndex = clamped.index;
+      car.surfaceType = clamped.surfaceType;
+      car.trackSurface = clamped.sample.surface;
+      car.sector = clamped.sample.sector;
+      car.y = clamped.sample.position.y + clamped.sample.right.y * clamped.d;
+      car.speed = Math.hypot(car.vx, car.vz);
+    }
+  }
   updateStandings(race);
   updateSectorSplits(race, prevSector, playerLapCompleted, dt);
 

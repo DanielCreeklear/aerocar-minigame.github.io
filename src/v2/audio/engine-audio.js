@@ -278,6 +278,16 @@ function buildAuxiliaryLayers(ctx, noiseSrc, engineMix, masterGain) {
   windFilter.connect(windGain);
   windGain.connect(masterGain);
 
+  const scrapeFilter = ctx.createBiquadFilter();
+  scrapeFilter.type = "bandpass";
+  scrapeFilter.frequency.value = 2100;
+  scrapeFilter.Q.value = 2.6;
+  const scrapeGain = ctx.createGain();
+  scrapeGain.gain.value = 0;
+  noiseSrc.connect(scrapeFilter);
+  scrapeFilter.connect(scrapeGain);
+  scrapeGain.connect(masterGain);
+
   oscGearWhine.start();
   oscMgukA.start();
   oscMgukB.start();
@@ -302,6 +312,8 @@ function buildAuxiliaryLayers(ctx, noiseSrc, engineMix, masterGain) {
     gravelGain,
     windFilter,
     windGain,
+    scrapeFilter,
+    scrapeGain,
   };
 }
 
@@ -327,8 +339,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   let lastResumeTryMs = 0;
   let lastGear = 1;
   let lastAeroMode = "Z";
-  let lastWallTimer = 0;
-  let lastCarTimer = 0;
+  let lastHitBurstSeq = 0;
+  let lastCollisionAudioAt = 0;
   let lastDownshiftTimer = 0;
   let lastOvertakeReady = false;
   let lastLap = 0;
@@ -526,6 +538,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     aux.kerbGain.gain.setTargetAtTime(0, now, 0.04);
     aux.gravelGain.gain.setTargetAtTime(0, now, 0.04);
     aux.windGain.gain.setTargetAtTime(0, now, 0.04);
+    aux.scrapeGain.gain.setTargetAtTime(0, now, 0.04);
     tunnelSend.gain.setTargetAtTime(0, now, 0.05);
   }
 
@@ -533,8 +546,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     lastGear = car.gear || 1;
     lastLap = car.lap || 0;
     lastAeroMode = car.aeroMode || "Z";
-    lastWallTimer = car.wallHitTimer || 0;
-    lastCarTimer = car.carHitTimer || 0;
+    lastHitBurstSeq = car.hitBurstSeq || 0;
     lastDownshiftTimer = car.downshiftPopTimer || 0;
     lastOvertakeReady = Boolean(car.overtakeReady);
   }
@@ -568,15 +580,21 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       lastAeroMode = car.aeroMode;
     }
 
-    if ((car.wallHitTimer || 0) > lastWallTimer + 0.08) {
-      sfx.playCollision(1.0);
-      music.triggerEvent("collision");
-    } else if ((car.carHitTimer || 0) > lastCarTimer + 0.08) {
-      sfx.playCollision(0.7);
-      music.triggerEvent("collision");
+    const burstSeq = car.hitBurstSeq || 0;
+    if (burstSeq === 0 && lastHitBurstSeq !== 0) {
+      lastHitBurstSeq = 0;
+    } else if (burstSeq !== lastHitBurstSeq) {
+      lastHitBurstSeq = burstSeq;
+      if (now - lastCollisionAudioAt >= 0.07) {
+        lastCollisionAudioAt = now;
+        const sev = clamp(car.hitBurstSeverity || 0.5, 0.25, 1.0);
+        const kind = car.hitBurstKind === "car" ? "car" : "wall";
+        sfx.playCollision(sev, kind, car.trackSurface === "tunnel");
+        if (sev > 0.35) {
+          music.triggerEvent("collision");
+        }
+      }
     }
-    lastWallTimer = car.wallHitTimer || 0;
-    lastCarTimer = car.carHitTimer || 0;
 
     if (car.overtakeReady && !lastOvertakeReady && car.speed > 15) {
       sfx.playChime("overtake_ready");
@@ -681,6 +699,15 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       now,
       0.05,
     );
+
+    const scrapeLevel = car.isWallScraping ? clamp(car.wallScrapeIntensity || 0.4, 0.2, 1.0) : 0;
+    const inTunnel = car.trackSurface === "tunnel";
+    aux.scrapeFilter.frequency.setTargetAtTime(
+      (inTunnel ? 2450 : 1850) + scrapeLevel * 1200,
+      now,
+      0.03,
+    );
+    aux.scrapeGain.gain.setTargetAtTime(scrapeLevel * (inTunnel ? 0.14 : 0.1), now, 0.025);
   }
 
   function update(car, uiState = null) {

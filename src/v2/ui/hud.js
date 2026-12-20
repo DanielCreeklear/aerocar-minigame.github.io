@@ -107,6 +107,17 @@ export function createHud({
   const gripVignetteEl = document.getElementById("grip-vignette");
   const speedLinesEl = document.getElementById("speed-lines");
   const beatCutFlashEl = document.getElementById("beat-cut-flash");
+  const broadcastFrameEl = document.getElementById("broadcast-frame");
+  const broadcastCamEl = document.getElementById("broadcast-cam");
+  const broadcastLabelEl = document.getElementById("broadcast-label");
+  const BROADCAST_SHOTS = [
+    { cam: "CAM 01", label: "GRID WIDE" },
+    { cam: "CAM 02", label: "KERB LOW" },
+    { cam: "CAM 03", label: "NOSE WING" },
+    { cam: "CAM 04", label: "COCKPIT" },
+    { cam: "CAM 05", label: "GANTRY" },
+    { cam: "CAM 06", label: "LAUNCH" },
+  ];
   const proxLeftEl = document.getElementById("prox-left");
   const proxRightEl = document.getElementById("prox-right");
   const proxRearEl = document.getElementById("prox-rear");
@@ -158,6 +169,8 @@ export function createHud({
     railErs: null,
     tiltFillKey: "",
     startLightsKey: "",
+    broadcastActive: null,
+    broadcastBeat: -1,
     lastLitCount: 0,
     lastHoldFlashed: false,
     lastGoPlayed: false,
@@ -725,6 +738,21 @@ export function createHud({
     const isHold = isCountdown && beatIndex >= 5;
     const result = isGoFlash ? countdown.launchResult || "" : "";
 
+    if (cache.broadcastActive !== isCountdown) {
+      cache.broadcastActive = isCountdown;
+      broadcastFrameEl?.classList.toggle("active", isCountdown);
+      if (globalThis.document?.body) {
+        globalThis.document.body.dataset.broadcast = isCountdown ? "true" : "false";
+      }
+      if (!isCountdown) cache.broadcastBeat = -1;
+    }
+    if (isCountdown && cache.broadcastBeat !== beatIndex) {
+      cache.broadcastBeat = beatIndex;
+      const meta = BROADCAST_SHOTS[Math.max(0, Math.min(BROADCAST_SHOTS.length - 1, beatIndex))];
+      if (broadcastCamEl) broadcastCamEl.textContent = meta.cam;
+      if (broadcastLabelEl) broadcastLabelEl.textContent = meta.label;
+    }
+
     if (show) {
       const pulse = isCountdown ? countdown.beatPulse || 0 : 0;
       startLightsHudEl.style.setProperty("--beat-pulse", pulse.toFixed(3));
@@ -804,6 +832,10 @@ export function createHud({
         cache.speedLines = false;
         speedLinesEl?.classList.remove("active");
         cache.startLightsKey = "";
+        cache.broadcastActive = false;
+        cache.broadcastBeat = -1;
+        broadcastFrameEl?.classList.remove("active");
+        if (globalThis.document?.body) globalThis.document.body.dataset.broadcast = "false";
         startLightsHudEl?.classList.add("hidden");
       }
     }
@@ -855,9 +887,8 @@ export function createHud({
     const p = race.player;
     const isSolo = race.cars.length === 1;
     if (isSolo && Number.isFinite(p.bestLapTime)) {
-      resultsTitle.textContent = formatTime(p.bestLapTime * 1000);
-      const pbSuffix = saveResult?.isNewPersonalBest ? " / NOVO RECORDE" : "";
-      resultsBest.textContent = `TIME TRIAL / ${track?.name?.toUpperCase() || "AURORA"}${pbSuffix}`;
+      resultsTitle.textContent = saveResult?.isNewPersonalBest ? "NOVO RECORDE" : "VOLTA COMPLETA";
+      resultsBest.textContent = `TIME TRIAL / ${track?.name?.toUpperCase() || "AURORA"}`;
     } else {
       resultsTitle.textContent = `${pad2(p.positionRank)}º ${p.positionRank === 1 ? "VITÓRIA" : "CHEGADA"}`;
       const bestLabel =
@@ -924,6 +955,10 @@ export function createHud({
     startLightsHudEl?.classList.remove("is-go", "is-hold", "is-perfect", "is-bogged");
     cache.vignetteMode = "";
     cache.proxMask = -1;
+    cache.broadcastActive = false;
+    cache.broadcastBeat = -1;
+    broadcastFrameEl?.classList.remove("active");
+    if (globalThis.document?.body) globalThis.document.body.dataset.broadcast = "false";
     cache.minimapTimer = 0.05;
     proxState.left.on = 0;
     proxState.left.hold = 0;

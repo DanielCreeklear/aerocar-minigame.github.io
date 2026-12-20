@@ -28,6 +28,16 @@
     <div id="speed-lines" class="speed-lines"></div>
     <div id="beat-cut-flash" class="beat-cut-flash" aria-hidden="true"></div>
 
+    <div id="broadcast-frame" class="broadcast-frame" aria-hidden="true">
+      <div class="broadcast-bar top"></div>
+      <div class="broadcast-bar bottom"></div>
+      <div id="broadcast-bug" class="broadcast-bug">
+        <span class="broadcast-live"><span class="broadcast-dot"></span>LIVE</span>
+        <span id="broadcast-cam" class="broadcast-cam">CAM 01</span>
+        <span id="broadcast-label" class="broadcast-label">GRID WIDE</span>
+      </div>
+    </div>
+
     <div id="race-hud" class="hud hidden">
       <div class="hud-top">
         <div class="hud-top-left">
@@ -262,7 +272,7 @@
             />
             <h1 class="rrt4-title">SECTOR 26</h1>
           </div>
-          <div class="rrt4-cup">COPA AURORA &nbsp;/&nbsp; 3D EDITION</div>
+          <div id="menu-cup-label" class="rrt4-cup">COPA AURORA &nbsp;/&nbsp; EDIÇÃO 3D</div>
         </header>
 
         <div class="rrt4-rule"></div>
@@ -297,6 +307,7 @@
           <section class="rrt4-art-col">
             <div id="menu-showcase" class="rrt4-showcase">
               <div class="rrt4-halftone"></div>
+              <div id="menu-showcase-tag" class="rrt4-showcase-tag">SHOWROOM #07</div>
             </div>
 
             <div class="rrt4-info-box">
@@ -308,16 +319,9 @@
                     type="button"
                     aria-label="Trocar circuito"
                   >
+                    <span class="rrt4-track-arrow" aria-hidden="true">‹</span>
                     <span id="menu-track-name">Circuito Aurora</span>
-                    <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
-                      <path
-                        d="M4 2l4 4-4 4"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2"
-                        stroke-linecap="square"
-                      />
-                    </svg>
+                    <span class="rrt4-track-arrow" aria-hidden="true">›</span>
                   </button>
                   <span class="rrt4-info-sep">/</span>
                   <span id="menu-spec-team">#07 APEX</span>
@@ -333,11 +337,11 @@
 
         <footer class="rrt4-footer">
           <span class="rrt4-hint-desktop">
-            A D &nbsp;Direção &nbsp;&nbsp;&nbsp; S &nbsp;Freio &nbsp;&nbsp;&nbsp; Espaço / ↑
-            &nbsp;ERS &nbsp;&nbsp;&nbsp; E &nbsp;Modo X/Z
+            A D &nbsp;Direção &nbsp;·&nbsp; S &nbsp;Freio &nbsp;·&nbsp; Espaço / ↑ &nbsp;ERS
+            &nbsp;·&nbsp; E &nbsp;Aero X/Z
           </span>
           <span class="rrt4-hint-mobile">
-            INCLINE / ARRASTE NO CENTRO &nbsp;·&nbsp; FREIO ESQ. &nbsp;·&nbsp; ERS DIR.
+            Incline ou arraste no centro &nbsp;·&nbsp; Freio esq. &nbsp;·&nbsp; ERS dir.
           </span>
         </footer>
       </div>
@@ -375,34 +379,47 @@
     </div>
 
     <div id="pause-overlay" class="modal-overlay hidden">
-      <div class="modal-card">
-        <div class="modal-kicker">PAUSA</div>
-        <div class="modal-controls">
-          <div><strong>← / →</strong> ou <strong>A / D</strong> · Esterçar</div>
-          <div><strong>↓ / S</strong> · Frear (fecha Aero Z + regenera ERS)</div>
-          <div><strong>Espaço / ↑</strong> · ERS / Overtake</div>
-          <div><strong>E / Shift</strong> · Modo Aero X / Z</div>
-          <div><strong>C</strong> · Câmera · <strong>F3</strong> · Debug</div>
+      <div class="modal-card pause-sheet">
+        <div class="pause-head">
+          <div class="modal-kicker">PAUSA</div>
+          <div class="pause-brand">SECTOR 26</div>
         </div>
-        <div class="modal-stack">
-          <button id="btn-resume" class="action-btn primary" type="button">CONTINUAR</button>
-          <button id="btn-cam" class="action-btn secondary" type="button">
-            ALTERNAR CÂMERA [C]
-          </button>
-          <button id="btn-difficulty" class="action-btn secondary" type="button">
-            AUTO-FREIO: ARCADE
-          </button>
-          <button id="btn-calibrate-gyro" class="action-btn secondary gyro-only-btn" type="button">
-            RECALIBRAR INCLINAÇÃO
-          </button>
-          <button id="btn-mute" class="action-btn secondary" type="button">SOM: ON [M]</button>
-          <button id="btn-music" class="action-btn secondary" type="button">MÚSICA: ON</button>
-          <button id="btn-reset" class="action-btn secondary" type="button">
-            REINICIAR CORRIDA [R]
-          </button>
-          <button id="btn-back-menu" class="action-btn secondary" type="button">
-            MENU PRINCIPAL
-          </button>
+        <div class="pause-body">
+          <div class="modal-controls pause-keys">
+            <div class="pause-key-row"><kbd>A / D</kbd><span>Esterçar</span></div>
+            <div class="pause-key-row"><kbd>S / ↓</kbd><span>Frear / regen ERS</span></div>
+            <div class="pause-key-row"><kbd>ESPAÇO</kbd><span>ERS / Overtake</span></div>
+            <div class="pause-key-row"><kbd>E / SHIFT</kbd><span>Aero X / Z</span></div>
+            <div class="pause-key-row"><kbd>C</kbd><span>Câmera</span></div>
+            <div class="pause-key-row"><kbd>R</kbd><span>Reiniciar</span></div>
+          </div>
+          <div class="modal-stack pause-stack">
+            <button id="btn-resume" class="rk-launch pause-resume" type="button">
+              <span class="rk-launch-label">CONTINUAR</span>
+              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+            </button>
+            <button id="btn-cam" class="action-btn secondary" type="button">
+              CÂMERA [C]
+            </button>
+            <button id="btn-difficulty" class="action-btn secondary" type="button">
+              AUTO-FREIO: ARCADE
+            </button>
+            <button
+              id="btn-calibrate-gyro"
+              class="action-btn secondary gyro-only-btn"
+              type="button"
+            >
+              CALIBRAR INCLINAÇÃO
+            </button>
+            <button id="btn-mute" class="action-btn secondary" type="button">SOM: ON [M]</button>
+            <button id="btn-music" class="action-btn secondary" type="button">MÚSICA: ON</button>
+            <button id="btn-reset" class="action-btn secondary" type="button">
+              REINICIAR [R]
+            </button>
+            <button id="btn-back-menu" class="action-btn pause-exit" type="button">
+              MENU PRINCIPAL
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -411,7 +428,10 @@
       <div class="res-shell">
         <div class="res-left">
           <div class="res-banner">
-            <div id="results-title" class="res-title">01 · VITÓRIA</div>
+            <div class="res-banner-top">
+              <div id="results-title" class="res-title">01º VITÓRIA</div>
+              <div class="res-brand-stamp">SECTOR 26</div>
+            </div>
             <div id="results-best" class="res-best">MELHOR VOLTA: 00:00.000</div>
           </div>
           <div class="res-body">
@@ -456,8 +476,9 @@
             height="675"
             aria-label="Prévia do pôster para compartilhar"
           ></canvas>
-          <button id="btn-share-card" class="res-share-btn" type="button">
-            COMPARTILHAR PÔSTER
+          <button id="btn-share-card" class="rk-launch res-share-btn" type="button">
+            <span class="rk-launch-label">COMPARTILHAR PÔSTER</span>
+            <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
           </button>
         </aside>
       </div>

@@ -67,10 +67,28 @@ export function createVehicleState({
     brakeRamp: 0,
     slipstreamActive: false,
     wallHitTimer: 0,
+    wallScrapeTimer: 0,
+    isWallScraping: false,
+    wallScrapeIntensity: 0,
     carHitTimer: 0,
+    hitSeverity: 0,
+    hitKind: null,
     hitRollImpulse: 0,
     hitPitchImpulse: 0,
+    hitYawVel: 0,
     hitSide: 0,
+    hitCooldown: 0,
+    hitContactX: 0,
+    hitContactY: 0,
+    hitContactZ: 0,
+    hitBurstSeq: 0,
+    hitBurstKind: null,
+    hitBurstSeverity: 0,
+    hitBurstX: 0,
+    hitBurstY: 0,
+    hitBurstZ: 0,
+    hitBurstNx: 0,
+    hitBurstNz: 0,
     aiPaceFactor: 1.0,
     aiBasePace: 1.0,
     lap: 0,
@@ -96,9 +114,18 @@ function snapshotPreviousPose(car) {
 
 function decayTransientTimers(car, dt) {
   car.wallHitTimer = Math.max(0, car.wallHitTimer - dt);
+  car.wallScrapeTimer = Math.max(0, (car.wallScrapeTimer || 0) - dt);
   car.carHitTimer = Math.max(0, car.carHitTimer - dt);
+  car.hitCooldown = Math.max(0, (car.hitCooldown || 0) - dt);
+  car.hitSeverity = Math.max(0, (car.hitSeverity || 0) - dt * 2.6);
+  if (car.hitSeverity <= 0.01) car.hitKind = null;
   car.hitRollImpulse *= Math.exp(-9.5 * dt);
   car.hitPitchImpulse *= Math.exp(-10.5 * dt);
+  // Allow player counter-steering to settle collision yaw kicks even more naturally.
+  const counterSteer = car.hitYawVel * (car.steerInput || 0) < 0 ? 1.55 : 1.0;
+  car.hitYawVel = (car.hitYawVel || 0) * Math.exp(-8.5 * counterSteer * dt);
+  car.isWallScraping = false;
+  car.wallScrapeIntensity = (car.wallScrapeIntensity || 0) * Math.exp(-12 * dt);
   car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);
   car.apexXFlashTimer = Math.max(0, car.apexXFlashTimer - dt);
   car.launchFlashTimer = Math.max(0, (car.launchFlashTimer || 0) - dt);
@@ -116,7 +143,20 @@ function updateSteeringAngle(car, rawSteer, speed, dt) {
   car.steerAngle = car.steerInput * maxAngle;
 }
 
-function resolveBarrierBoundary(car, proj) {
+export function recordImpactBurst(car, kind, severity, x, y, z, nx, nz) {
+  car.hitBurstSeq = (car.hitBurstSeq || 0) + 1;
+  car.hitBurstKind = kind;
+  car.hitBurstSeverity = clamp(severity, 0.12, 1.0);
+  car.hitBurstX = x;
+  car.hitBurstY = y;
+  car.hitBurstZ = z;
+  car.hitBurstNx = nx;
+  car.hitBurstNz = nz;
+  car.hitSeverity = Math.max(car.hitSeverity || 0, car.hitBurstSeverity);
+  car.hitKind = kind;
+}
+
+export function resolveBarrierBoundary(car, proj, emitImpact = true) {
   const minD = -proj.wallHalfLeft + VEHICLE_SPEC.halfWidth;
   const maxD = proj.wallHalfRight - VEHICLE_SPEC.halfWidth;
   if (proj.d >= minD && proj.d <= maxD) return false;
@@ -129,38 +169,67 @@ function resolveBarrierBoundary(car, proj) {
   car.z += sample.right.z * push;
 
   const outwardSign = proj.d > maxD ? 1 : -1;
+  const normalX = -sample.right.x * outwardSign;
+  const normalZ = -sample.right.z * outwardSign;
+  const contactX = car.x - normalX * VEHICLE_SPEC.halfWidth;
+  const contactY = car.y + 0.42;
+  const contactZ = car.z - normalZ * VEHICLE_SPEC.halfWidth;
+
   const vDotRight = car.vx * sample.right.x + car.vz * sample.right.z;
   const outwardSpeed = vDotRight * outwardSign;
   const trackYaw = Math.atan2(sample.tangent.x, -sample.tangent.z);
-  const targetYaw = trackYaw - outwardSign * 0.06;
+  const targetYaw = trackYaw - outwardSign * 0.055;
   const yawDiff = wrapAngle(targetYaw - car.yaw);
 
-  // Progressive wall deflection: aligns nose smoothly along barrier without 1-frame snap or soft-lock.
-  car.yaw = wrapAngle(car.yaw + clamp(yawDiff, -0.15, 0.15));
+  // Progressive RRT4-style wall deflection: aligns nose smoothly along barrier without snap or soft-lock.
+  car.yaw = wrapAngle(car.yaw + clamp(yawDiff, -0.16, 0.16));
+
+  car.hitContactX = contactX;
+  car.hitContactY = contactY;
+  car.hitContactZ = contactZ;
+  car.hitSide = outwardSign;
 
   const vDotForward = car.vx * sample.tangent.x + car.vz * sample.tangent.z;
+  const preSpeed = Math.hypot(car.vx, car.vz);
+  let impactTriggered = false;
+
   if (outwardSpeed > 0) {
-    const impactSeverity = clamp(outwardSpeed / Math.max(12, car.speed), 0.1, 0.55);
-    const retain = clamp(0.78 - impactSeverity * 0.58, 0.38, 0.76);
-    const slideForward = Math.max(Math.min(car.speed * retain, 12), vDotForward * retain);
-    const bounceInward = Math.min(outwardSpeed * 0.24, 4.5);
-    car.vx = sample.tangent.x * slideForward - sample.right.x * outwardSign * bounceInward;
-    car.vz = sample.tangent.z * slideForward - sample.right.z * outwardSign * bounceInward;
-    if (outwardSpeed > 4.5) {
-      car.wallHitTimer = 0.35;
-      const severity = clamp(outwardSpeed / 22, 0.25, 1.0);
-      car.hitRollImpulse = outwardSign * severity * 0.055;
-      car.hitPitchImpulse = -severity * 0.028;
-      car.hitSide = outwardSign;
+    const impactSeverity = clamp(outwardSpeed / Math.max(12, preSpeed), 0.08, 0.58);
+    const retain = clamp(0.8 - impactSeverity * 0.54, 0.4, 0.78);
+    const slideForward = Math.max(Math.min(preSpeed * retain, 12), vDotForward * retain);
+    const bounceInward = Math.min(outwardSpeed * 0.25, 4.8);
+    car.vx = sample.tangent.x * slideForward + normalX * bounceInward;
+    car.vz = sample.tangent.z * slideForward + normalZ * bounceInward;
+
+    if (outwardSpeed > 2.2 && emitImpact) {
+      const severity = clamp((outwardSpeed - 2.0) / 22, 0.18, 1.0);
+      car.wallHitTimer = Math.max(car.wallHitTimer || 0, 0.16 + severity * 0.26);
+      car.hitRollImpulse = outwardSign * severity * 0.058;
+      car.hitPitchImpulse = -severity * 0.032;
+      car.hitYawVel = clamp((car.hitYawVel || 0) - outwardSign * severity * 0.24, -1.6, 1.6);
+
+      if ((car.hitCooldown || 0) <= 0) {
+        recordImpactBurst(car, "wall", severity, contactX, contactY, contactZ, normalX, normalZ);
+        car.hitCooldown = 0.11;
+        impactTriggered = true;
+      }
     }
   } else {
-    // Scraping parallel to the barrier keeps forward slide with noticeable friction.
-    const slideForward = Math.max(0, vDotForward * 0.92);
+    // Scraping parallel to the barrier keeps forward slide with realistic friction.
+    const slideForward = Math.max(0, vDotForward * 0.94);
     const inwardSpeed = Math.min(0, outwardSpeed) * 0.5;
     car.vx = sample.tangent.x * slideForward + sample.right.x * outwardSign * inwardSpeed;
     car.vz = sample.tangent.z * slideForward + sample.right.z * outwardSign * inwardSpeed;
   }
-  return true;
+
+  const speedNow = Math.hypot(car.vx, car.vz);
+  if (speedNow > 4.5 && emitImpact) {
+    car.isWallScraping = true;
+    car.wallScrapeTimer = 0.14;
+    car.wallScrapeIntensity = clamp(speedNow / 55, 0.2, 1.0);
+  }
+
+  return impactTriggered ? "impact" : true;
 }
 
 function updateLapProgress(car, track, newS, raceTime) {
@@ -267,7 +336,7 @@ function stepChassisDynamics(
       clamp(excess / totalGrip, 0, trailDriftActive ? 0.42 : 0.34) * Math.sign(car.steerAngle);
   }
 
-  car.yaw += effectiveYawRate * dt;
+  car.yaw = wrapAngle(car.yaw + (effectiveYawRate + (car.hitYawVel || 0)) * dt);
 
   const targetLateralSpeed = -nextForward * targetSlipRatio * 0.46;
   const latStiffness = car.surfaceType === "runoff" ? 5.2 : 10.5;
@@ -394,11 +463,16 @@ export function stepVehicle(car, input, track, dt, raceTime) {
   );
 
   const proj = projectOntoTrack(track, car.x, car.z, car.trackIndex);
-  const hitWall = resolveBarrierBoundary(car, proj);
+  const wallResult = resolveBarrierBoundary(car, proj);
+  const hitWall = Boolean(wallResult);
+  const wallImpact = wallResult === "impact";
+  if (car.wallScrapeTimer > 0 && car.speed > 4.5) {
+    car.isWallScraping = true;
+  }
   const finalProj = hitWall ? projectOntoTrack(track, car.x, car.z, proj.index) : proj;
   const lapCompleted = updateLapProgress(car, track, finalProj.s, raceTime);
 
   updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynamics, dt);
 
-  return { lapCompleted, hitWall };
+  return { lapCompleted, hitWall, wallImpact };
 }

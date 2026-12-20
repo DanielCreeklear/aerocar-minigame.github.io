@@ -473,6 +473,7 @@ test("Result card builder sanitizes pilot names, formats filenames, and renders 
     translate: noop,
     save: noop,
     restore: noop,
+    measureText: (str) => ({ width: String(str).length * 20 }),
     fillText(str) {
       texts.push(str);
     },

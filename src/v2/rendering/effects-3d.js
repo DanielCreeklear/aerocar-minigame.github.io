@@ -1,7 +1,8 @@
 import * as THREE from "three";
 
 const MAX_PUFFS = 72;
-const MAX_SPARKS = 84;
+const MAX_SPARKS = 112;
+const MAX_DEBRIS = 48;
 const MAX_SKIDS = 180;
 const MAX_VORTICES = 72;
 const MAX_SPEED_STREAKS = 84;
@@ -219,6 +220,19 @@ export function createEffects3D(scene) {
     sparkMat,
   );
 
+  const debrisMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.45,
+    metalness: 0.35,
+    side: THREE.DoubleSide,
+  });
+  const debris = createParticlePool(
+    scene,
+    MAX_DEBRIS,
+    new THREE.PlaneGeometry(0.18, 0.12),
+    debrisMat,
+  );
+
   const vortexTex = createWingVortexTexture();
   const vortexMat = new THREE.MeshBasicMaterial({
     map: vortexTex,
@@ -254,6 +268,86 @@ export function createEffects3D(scene) {
 
   const skids = createPersistentSkidPool(scene);
   const lastGearByCar = new Map();
+  const lastBurstSeqByCar = new Map();
+
+  function spawnImpactBurst(car, fwdX, fwdZ) {
+    const seq = car.hitBurstSeq || 0;
+    const prevSeq = lastBurstSeqByCar.get(car.id) ?? 0;
+    // Note: reset burst sequence tracker when cars are replaced (e.g. rematch)
+    if (car.hitBurstSeq === 0 && prevSeq !== 0) {
+      lastBurstSeqByCar.set(car.id, 0);
+      return;
+    }
+    if (seq === prevSeq) return;
+    lastBurstSeqByCar.set(car.id, seq);
+
+    const sev = Math.max(0.15, Math.min(1, car.hitBurstSeverity || 0.4));
+    const isWall = car.hitBurstKind === "wall";
+    const bx = car.hitBurstX ?? car.x;
+    const by = car.hitBurstY ?? car.y + 0.4;
+    const bz = car.hitBurstZ ?? car.z;
+    const nx = car.hitBurstNx || 0;
+    const nz = car.hitBurstNz || 0;
+    const tx = -nz;
+    const tz = nx;
+
+    // Directional spark fan right from the real world-space contact point
+    const sparkCount = Math.round(6 + sev * (isWall ? 12 : 9));
+    for (let k = 0; k < sparkCount; k++) {
+      const fanSpread = (Math.random() - 0.5) * 9.0;
+      const bounceSpd = 3.2 + Math.random() * (4.5 + sev * 5.0);
+      const trailSpd = 3.5 + Math.random() * (4.5 + sev * 6.0);
+      sparks.spawn(
+        bx + (Math.random() - 0.5) * 0.25,
+        by + Math.random() * 0.22,
+        bz + (Math.random() - 0.5) * 0.25,
+        nx * bounceSpd + tx * fanSpread - fwdX * trailSpd * 0.55,
+        2.0 + Math.random() * (3.2 + sev * 3.8),
+        nz * bounceSpd + tz * fanSpread - fwdZ * trailSpd * 0.55,
+        Math.random() > 0.35 ? 0xffb808 : 0xfff4c2,
+        0.95 + sev * 0.55,
+        0.22 + sev * 0.14,
+      );
+    }
+
+    // Carbon-fiber & paint shard debris on medium/hard impacts
+    if (sev > 0.28) {
+      const chipCount = Math.round(3 + sev * (isWall ? 7 : 6));
+      for (let d = 0; d < chipCount; d++) {
+        const chipColors = isWall
+          ? [0x1c1e26, 0x383c48, 0xffb808, 0xd8dce6]
+          : [0x1c1e26, 0xe52222, 0xffb808, 0xf3eedc];
+        const colorHex = chipColors[d % chipColors.length];
+        debris.spawn(
+          bx + (Math.random() - 0.5) * 0.3,
+          by + 0.08 + Math.random() * 0.25,
+          bz + (Math.random() - 0.5) * 0.3,
+          nx * (2.5 + Math.random() * 5.5) + (Math.random() - 0.5) * 6.5 - fwdX * (2 + Math.random() * 4),
+          3.2 + Math.random() * (3.8 + sev * 4.2),
+          nz * (2.5 + Math.random() * 5.5) + (Math.random() - 0.5) * 6.5 - fwdZ * (2 + Math.random() * 4),
+          colorHex,
+          0.75 + Math.random() * 0.75,
+          0.42 + Math.random() * 0.32,
+        );
+      }
+    }
+
+    // Brief contact puff / dust cloud at the impact point
+    const puffCount = sev > 0.5 ? 2 : 1;
+    for (let p = 0; p < puffCount; p++) {
+      puffs.spawn(
+        bx + nx * 0.25,
+        by + 0.12,
+        bz + nz * 0.25,
+        nx * (1.5 + Math.random() * 2.0) + (Math.random() - 0.5) * 2.0,
+        0.9 + Math.random() * 1.1,
+        nz * (1.5 + Math.random() * 2.0) + (Math.random() - 0.5) * 2.0,
+        isWall ? 0xbfc4ce : 0xd8dce6,
+        0.85 + sev * 0.65,
+        0.3 + sev * 0.16,
+      );
+    }
+  }
 
   function emitFromCars(cars) {
     for (const car of cars) {
@@ -402,20 +496,25 @@ export function createEffects3D(scene) {
         );
       }
 
-      // Impact spark shower when brushing barriers or bumping rivals
-      if (car.wallHitTimer > 0.18 || car.carHitTimer > 0.12) {
-        const hitSide = car.hitSide || (Math.random() > 0.5 ? 1 : -1);
-        for (let k = 0; k < 5; k++) {
+      // Discrete one-shot impact burst at exact contact point (sparks + carbon debris + dust puff)
+      spawnImpactBurst(car, fwdX, fwdZ);
+
+      // Continuous metallic rooster-tail sparks while scraping along a barrier or tunnel wall
+      if (car.isWallScraping) {
+        const scrapeInt = Math.max(0.2, Math.min(1, car.wallScrapeIntensity || 0.5));
+        const hitSide = car.hitSide || 1;
+        const scrapeCount = car.isPlayer ? 3 : 2;
+        for (let k = 0; k < scrapeCount; k++) {
           sparks.spawn(
-            car.x + rightX * (hitSide * 0.8) + (Math.random() - 0.5) * 0.7,
-            car.y + 0.38 + Math.random() * 0.2,
-            car.z + rightZ * (hitSide * 0.8) + (Math.random() - 0.5) * 0.7,
-            -fwdX * (4 + Math.random() * 6) - rightX * hitSide * (3 + Math.random() * 4),
-            2.4 + Math.random() * 4.2,
-            -fwdZ * (4 + Math.random() * 6) - rightZ * hitSide * (3 + Math.random() * 4),
-            Math.random() > 0.3 ? 0xffb808 : 0xfff2b0,
-            1.1,
-            0.26,
+            car.hitContactX + (Math.random() - 0.5) * 0.35,
+            car.hitContactY + (Math.random() - 0.5) * 0.18,
+            car.hitContactZ + (Math.random() - 0.5) * 0.35,
+            -fwdX * (6 + Math.random() * 8 * scrapeInt) - rightX * hitSide * (1.5 + Math.random() * 2.8),
+            1.4 + Math.random() * (2.6 * scrapeInt),
+            -fwdZ * (6 + Math.random() * 8 * scrapeInt) - rightZ * hitSide * (1.5 + Math.random() * 2.8),
+            Math.random() > 0.32 ? 0xffb808 : 0xfff4c2,
+            0.78 + scrapeInt * 0.42,
+            0.18 + Math.random() * 0.1,
           );
         }
       }
@@ -545,7 +644,17 @@ export function createEffects3D(scene) {
       const remaining = Math.max(0, p.life / p.maxLife);
       dummy.position.set(p.x, p.y, p.z);
 
-      if (mode === "spark") {
+      if (mode === "debris") {
+        if (p.y < p.groundY + 0.04 && p.vy < 0) {
+          p.y = p.groundY + 0.04;
+          p.vy = -p.vy * 0.38;
+          p.vx *= 0.68;
+          p.vz *= 0.68;
+        }
+        p.spin += dt * 11.5;
+        dummy.rotation.set(p.spin * 1.7, p.spin * 2.3, p.spin * 1.3);
+        dummy.scale.set(p.scale, p.scale * (0.55 + 0.45 * remaining), 1);
+      } else if (mode === "spark") {
         _vel.set(p.vx, p.vy, p.vz);
         const spd = _vel.length();
         if (spd > 0.2) {
@@ -618,6 +727,7 @@ export function createEffects3D(scene) {
     const camQuat = camera ? camera.quaternion : null;
     stepPool(puffs, dt, camQuat, 1.2, "smoke");
     stepPool(sparks, dt, camQuat, 11.5, "spark");
+    stepPool(debris, dt, camQuat, 14.5, "debris");
     stepPool(vortices, dt, camQuat, 0, "streak");
     stepPool(speedStreaks, dt, camQuat, 0, "wind");
   }
