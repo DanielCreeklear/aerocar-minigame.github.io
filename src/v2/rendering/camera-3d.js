@@ -15,6 +15,8 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     smoothHeight: 2.2,
     smoothLatOffset: 0,
     smoothCornerLoad: 0,
+    smoothAccelLag: 0,
+    prevSpeed: 0,
     currentFov: 58,
     currentRoll: 0,
     currentPitchDip: 0,
@@ -107,6 +109,8 @@ export function updateChaseCamera(
     camRig.swoopTimer = 0;
     camRig.lastCutBeat = -1;
     camRig.smoothCornerLoad = 0;
+    camRig.smoothAccelLag = 0;
+    camRig.prevSpeed = playerCar.speed || 0;
     camRig.lastRank = null;
     camRig.lastGear = playerCar.gear || 1;
     camRig.prevNearMissTimer = 0;
@@ -462,35 +466,46 @@ export function updateChaseCamera(
       (playerCar.apexXFlashTimer || 0) > 0
         ? Math.sin(clamp((playerCar.apexXFlashTimer || 0) / 0.9, 0, 1) * Math.PI) * 0.55
         : 0;
+    // NFS 2015 Action Camera: elastic longitudinal lag lets the car surge forward on ERS/shifts
+    const safeDt = Math.max(1 / 240, Math.min(dt, 0.05));
+    const longAccel = clamp(((playerCar.speed || 0) - (camRig.prevSpeed || 0)) / safeDt, -42, 32);
+    camRig.prevSpeed = playerCar.speed || 0;
+    const targetAccelLag = clamp(longAccel * 0.022, -0.78, 0.62);
+    camRig.smoothAccelLag =
+      (camRig.smoothAccelLag ?? 0) +
+      (targetAccelLag - (camRig.smoothAccelLag ?? 0)) * (1 - Math.exp(-5.8 * dt));
+
     // Gentle corner focus squeeze (never crowds high-speed bends)
-    const cornerDistDelta = -camRig.smoothCornerLoad * 0.18 + driftIntensity * 0.16;
+    const cornerDistDelta = -camRig.smoothCornerLoad * 0.14 + driftIntensity * 0.18;
     const goalDist =
-      5.45 +
+      5.38 +
       portraitPullBack +
       kickOffset +
       apexPull +
       shiftKickDist +
-      boostSurgeEnv * 0.62 +
-      aeroKickEnv * 0.38 +
+      camRig.smoothAccelLag +
+      boostSurgeEnv * 0.72 +
+      aeroKickEnv * 0.44 +
       cornerDistDelta +
-      speedRatio * 0.32 -
-      (playerCar.isBraking ? 0.68 : 0) +
-      (playerCar.isBoosting ? 0.35 : 0);
-    // Drop camera lower over the tarmac at extreme speed, inside tunnel, & mid-corner attack
+      speedRatio * 0.24 -
+      (playerCar.isBraking ? 0.62 : 0) +
+      (playerCar.isBoosting ? 0.36 : 0);
+    // Low bumper-hugging Action Cam height brings asphalt racing straight under the lens
     const goalHeight =
-      2.08 +
+      1.92 +
       portraitHeightBoost -
-      speedRush * 0.48 -
+      speedRush * 0.44 -
       camRig.smoothCornerLoad * 0.06 -
-      (inTunnel ? 0.22 : 0) +
+      (inTunnel ? 0.2 : 0) +
       camRig.currentPitchDip;
 
+    // Slight elastic yaw lag lets drifts kick the tail out organically inside the frame
     camRig.smoothCamYaw +=
-      wrapAngle(targetCamYaw - camRig.smoothCamYaw) * (1 - Math.exp(-9.2 * dt));
+      wrapAngle(targetCamYaw - camRig.smoothCamYaw) * (1 - Math.exp(-7.6 * dt));
     camRig.smoothLookYaw +=
-      wrapAngle(targetLookYaw - camRig.smoothLookYaw) * (1 - Math.exp(-11.8 * dt));
-    camRig.smoothDist += (goalDist - camRig.smoothDist) * (1 - Math.exp(-8.5 * dt));
-    camRig.smoothHeight += (goalHeight - camRig.smoothHeight) * (1 - Math.exp(-8.5 * dt));
+      wrapAngle(targetLookYaw - camRig.smoothLookYaw) * (1 - Math.exp(-10.8 * dt));
+    camRig.smoothDist += (goalDist - camRig.smoothDist) * (1 - Math.exp(-7.8 * dt));
+    camRig.smoothHeight += (goalHeight - camRig.smoothHeight) * (1 - Math.exp(-7.8 * dt));
 
     const cx = Math.sin(camRig.smoothCamYaw);
     const cz = -Math.cos(camRig.smoothCamYaw);
@@ -504,10 +519,10 @@ export function updateChaseCamera(
       playerCar.y + camRig.smoothHeight,
       playerCar.z - cz * camRig.smoothDist + camRightZ * camRig.smoothLatOffset,
     );
-    const lookDist = 15 + speedRush * 4 + camRig.smoothCornerLoad * 2.2;
+    const lookDist = 15 + speedRush * 4.8 + camRig.smoothCornerLoad * 2.0;
     targetLookAt.set(
       playerCar.x + lx * lookDist,
-      playerCar.y + 0.9 - speedRush * 0.12 - (playerCar.isBraking ? 0.1 : 0),
+      playerCar.y + 0.84 - speedRush * 0.14 - (playerCar.isBraking ? 0.1 : 0),
       playerCar.z + lz * lookDist,
     );
   }
@@ -557,17 +572,17 @@ export function updateChaseCamera(
   camera.position.y += kerbShakeY + boostShakeY + hitBounceY;
   camera.lookAt(camRig.currentLookAt);
 
-  // Silky horizon-tilt banking roll carries the corner sensation without dragging the car off-center
-  const maxRoll = camRig.mode === "hood" ? 0.052 : 0.072;
+  // Weighted gyro-arm Action Cam horizon roll (smooth, planted, never jerky)
+  const maxRoll = camRig.mode === "hood" ? 0.056 : 0.078;
   const gForceRoll =
-    cornerSign * camRig.smoothCornerLoad * 0.036 +
-    steerSigned * 0.024 +
-    playerCar.roll * 0.22 +
-    slipSigned * -0.045 +
+    cornerSign * camRig.smoothCornerLoad * 0.038 +
+    steerSigned * 0.026 +
+    playerCar.roll * 0.24 +
+    slipSigned * -0.052 +
     (playerCar.hitRollImpulse || 0) * 0.85 +
     nmEnv * 0.014;
   const targetRoll = clamp(gForceRoll, -maxRoll, maxRoll);
-  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-6.8 * dt));
+  camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-6.0 * dt));
   camera.rotateZ(camRig.currentRoll);
 
   // Responsive FOV: dynamic speed/event punches (portraitFovBoost computed above)
@@ -595,16 +610,16 @@ export function updateChaseCamera(
   const impactFov = hitIntensity > 0 ? -hitIntensity * 5.6 : 0;
 
   const targetFov =
-    54 +
+    52 +
     portraitFovBoost +
     litZoom +
-    speedRush * 23.5 +
-    (playerCar.isBoosting ? 9.2 : 0) +
-    boostSurgeEnv * 3.2 +
-    aeroKickEnv * 3.6 +
-    (playerCar.slipstreamActive ? 2.6 : 0) +
-    apexEnv * 6.4 +
-    launchEnv * 7.2 +
+    Math.pow(clamp(speedRatio, 0, 1.15), 1.45) * 24.5 +
+    (playerCar.isBoosting ? 9.8 : 0) +
+    boostSurgeEnv * 4.0 +
+    aeroKickEnv * 3.8 +
+    (playerCar.slipstreamActive ? 2.8 : 0) +
+    apexEnv * 6.8 +
+    launchEnv * 7.6 +
     shiftFov +
     overtakeFov +
     brakeFov +
@@ -612,7 +627,7 @@ export function updateChaseCamera(
     tunnelFov +
     nmFov +
     impactFov;
-  camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-9.5 * dt));
+  camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-8.5 * dt));
   if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
     camera.fov = camRig.currentFov;
     camera.updateProjectionMatrix();
