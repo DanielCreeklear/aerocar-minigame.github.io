@@ -461,6 +461,12 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
 
+    // Safari's default ambient session is silenced by the iPhone Silent switch.
+    const audioSession = globalThis.navigator?.audioSession;
+    if (audioSession) {
+      audioSession.type = "playback";
+    }
+
     ctx = new AudioCtx();
     noiseBuffer = createNoiseBuffer(ctx);
 

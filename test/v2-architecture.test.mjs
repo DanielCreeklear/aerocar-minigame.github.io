@@ -15,6 +15,7 @@ import { RankingService } from "../src/ranking/RankingService.js";
 import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS } from "../src/ranking/validation.js";
 import { createInputController } from "../src/v2/input/input.js";
 import { createPsytranceMusic, getPsytranceSection } from "../src/v2/audio/psytrance-music.js";
+import { createEngineAudio } from "../src/v2/audio/engine-audio.js";
 import {
   DeviceSteering,
   TILT_PRESETS,
@@ -68,6 +69,53 @@ function createSuspendedAudioContext() {
     },
   );
   return { context, getOscillatorStarts: () => oscillatorStarts };
+}
+
+function createMockEngineAudioContext() {
+  const param = {
+    value: 0,
+    setValueAtTime() {},
+    setTargetAtTime() {},
+    linearRampToValueAtTime() {},
+    exponentialRampToValueAtTime() {},
+    cancelScheduledValues() {},
+  };
+  const node = new Proxy(
+    {
+      connect() {},
+      disconnect() {},
+      start() {},
+      stop() {},
+      setPeriodicWave() {},
+    },
+    {
+      get(target, property) {
+        return property in target ? target[property] : param;
+      },
+    },
+  );
+  const context = {
+    currentTime: 0,
+    destination: node,
+    sampleRate: 8000,
+    state: "suspended",
+    createBuffer(_channels, length) {
+      return { getChannelData: () => new Float32Array(length) };
+    },
+    resume: () => Promise.resolve(),
+    close: () => Promise.resolve(),
+  };
+  return new Proxy(context, {
+    get(target, property) {
+      if (property in target) return target[property];
+      return typeof property === "string" && property.startsWith("create") ? () => node : undefined;
+    },
+  });
+}
+
+function restoreGlobalProperty(name, descriptor) {
+  if (descriptor) Object.defineProperty(globalThis, name, descriptor);
+  else delete globalThis[name];
 }
 
 function createPointerCanvas(width, height) {
@@ -545,4 +593,41 @@ test("psytrance starts an audible welcome cue while unlocking a suspended contex
 
   assert.ok(audio.getOscillatorStarts() > 0);
   music.destroy();
+});
+
+test("engine audio selects playback session before creating AudioContext", () => {
+  const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const audioSession = { type: "auto" };
+  let audioSessionTypeAtContextCreation = null;
+  const context = createMockEngineAudioContext();
+  class MockAudioContext {
+    constructor() {
+      audioSessionTypeAtContextCreation = audioSession.type;
+      return context;
+    }
+  }
+
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: { audioSession },
+  });
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      AudioContext: MockAudioContext,
+      addEventListener() {},
+      removeEventListener() {},
+    },
+  });
+
+  const audio = createEngineAudio();
+  try {
+    audio.unlock();
+    assert.equal(audioSessionTypeAtContextCreation, "playback");
+  } finally {
+    audio.destroy();
+    restoreGlobalProperty("navigator", previousNavigator);
+    restoreGlobalProperty("window", previousWindow);
+  }
 });
