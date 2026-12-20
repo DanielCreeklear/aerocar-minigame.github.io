@@ -336,6 +336,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
 
   let muted = initialMuted;
   let started = false;
+  let shouldResumeAfterHidden = false;
   let lastResumeTryMs = 0;
   let lastGear = 1;
   let lastAeroMode = "Z";
@@ -517,8 +518,21 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   }
 
   function onVisibilityOrPageShow() {
-    if (globalThis.document?.hidden) return;
     if (!started || !ctx) return;
+    if (globalThis.document?.hidden) {
+      if (ctx.state === "running" && !shouldResumeAfterHidden) {
+        shouldResumeAfterHidden = true;
+        ctx.suspend().catch((error) => {
+          console.error("[Audio] Failed to suspend audio while the page is hidden:", error);
+        });
+      }
+      return;
+    }
+    if (shouldResumeAfterHidden) {
+      shouldResumeAfterHidden = false;
+      resumeContext();
+      return;
+    }
     if (ctx.state !== "running") {
       resumeContext();
     }

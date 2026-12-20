@@ -102,7 +102,14 @@ function createMockEngineAudioContext() {
     createBuffer(_channels, length) {
       return { getChannelData: () => new Float32Array(length) };
     },
-    resume: () => Promise.resolve(),
+    resume() {
+      this.state = "running";
+      return Promise.resolve();
+    },
+    suspend() {
+      this.state = "suspended";
+      return Promise.resolve();
+    },
     close: () => Promise.resolve(),
   };
   return new Proxy(context, {
@@ -595,12 +602,23 @@ test("psytrance starts an audible welcome cue while unlocking a suspended contex
   music.destroy();
 });
 
-test("engine audio selects playback session before creating AudioContext", () => {
+test("engine audio selects playback session and suspends while the page is hidden", () => {
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
   const audioSession = { type: "auto" };
   let audioSessionTypeAtContextCreation = null;
   const context = createMockEngineAudioContext();
+  const documentListeners = new Map();
+  const document = {
+    hidden: false,
+    addEventListener(type, listener) {
+      documentListeners.set(type, listener);
+    },
+    removeEventListener(type) {
+      documentListeners.delete(type);
+    },
+  };
   class MockAudioContext {
     constructor() {
       audioSessionTypeAtContextCreation = audioSession.type;
@@ -611,6 +629,10 @@ test("engine audio selects playback session before creating AudioContext", () =>
   Object.defineProperty(globalThis, "navigator", {
     configurable: true,
     value: { audioSession },
+  });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: document,
   });
   Object.defineProperty(globalThis, "window", {
     configurable: true,
@@ -625,9 +647,19 @@ test("engine audio selects playback session before creating AudioContext", () =>
   try {
     audio.unlock();
     assert.equal(audioSessionTypeAtContextCreation, "playback");
+    assert.equal(context.state, "running");
+
+    document.hidden = true;
+    documentListeners.get("visibilitychange")();
+    assert.equal(context.state, "suspended");
+
+    document.hidden = false;
+    documentListeners.get("visibilitychange")();
+    assert.equal(context.state, "running");
   } finally {
     audio.destroy();
     restoreGlobalProperty("navigator", previousNavigator);
+    restoreGlobalProperty("document", previousDocument);
     restoreGlobalProperty("window", previousWindow);
   }
 });
