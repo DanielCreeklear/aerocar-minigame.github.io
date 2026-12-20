@@ -142,7 +142,11 @@ export function createRace({
   seed = 42,
 } = {}) {
   const playerTeam = TEAMS.find((t) => t.id === playerTeamId) ?? TEAMS[0];
-  const rivalTeams = TEAMS.filter((t) => t.id !== playerTeam.id).slice(0, rivalCount);
+  // Sort rivals from hardest (tier 1 Boss on Pole) to easiest (tier 6 Rookie in front of the player)
+  // so climbing through the pack feels like a true progressive showdown.
+  const rivalTeams = TEAMS.filter((t) => t.id !== playerTeam.id)
+    .sort((a, b) => (a.personality?.tier ?? 9) - (b.personality?.tier ?? 9))
+    .slice(0, rivalCount);
 
   const cars = [];
   const totalCars = 1 + rivalTeams.length;
@@ -166,8 +170,15 @@ export function createRace({
       personality: team.personality,
     });
     car.laneBias = laneSign * (2.2 + (slot % 3) * 0.55);
-    car.launchReactionDelay = 0.04 + rng() * 0.24;
-    car.launchBurst = rng();
+    car.aiBasePace = team.personality?.basePace ?? 1.0;
+    const isTopTier = (team.personality?.tier ?? 3) <= 2;
+    const isRookie = team.personality?.style === "rookie";
+    car.launchReactionDelay = isTopTier
+      ? 0.02 + rng() * 0.08
+      : isRookie
+        ? 0.24 + rng() * 0.22
+        : 0.08 + rng() * 0.16;
+    car.launchBurst = isTopTier ? 0.7 + rng() * 0.3 : isRookie ? rng() * 0.35 : rng();
     cars.push(car);
   }
 
@@ -261,9 +272,12 @@ export function updateRubberBanding(race, playerInput) {
     slotIdx += 1;
 
     if (gapMeters > 32) {
-      // Ease leaders proportionally so active players can recover from mistakes and stay in the fight
+      // Ease leaders proportionally so active players can recover from mistakes, while keeping
+      // top-tier bosses tougher to reel in than the backmarkers.
       const t = Math.min(1, (gapMeters - 32) / 150);
-      targetFactor -= t * 0.095;
+      const tier = car.personality?.tier ?? 3;
+      const easeScale = tier <= 1 ? 0.65 : tier === 2 ? 0.8 : 1.0;
+      targetFactor -= t * 0.095 * easeScale;
     } else if (gapMeters < -24) {
       // Stronger progressive catch-up when the player pulls far ahead (keeps pressure real & fair)
       const distBehind = -gapMeters - 24;

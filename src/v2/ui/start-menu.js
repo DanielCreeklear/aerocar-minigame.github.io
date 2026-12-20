@@ -216,9 +216,10 @@ export function createStartMenu({
     subpanelEl?.classList.add("is-team-showroom");
     const activeTeam = TEAMS.find((item) => item.id === activeTeamId) ?? TEAMS[0];
     const p = activeTeam.personality;
-    const velRatio = ((p.topSpeedBias - 0.99) / 0.03) * 0.55 + 0.45;
-    const brakeRatio = ((p.brakingSkill - 0.9) / 0.14) * 0.6 + 0.38;
+    const velRatio = Math.min(1, Math.max(0.18, ((p.topSpeedBias - 0.98) / 0.04) * 0.72 + 0.25));
+    const brakeRatio = Math.min(1, Math.max(0.18, ((p.brakingSkill - 0.9) / 0.18) * 0.72 + 0.25));
     const aggRatio = p.aggression;
+    const styleKey = `team.style.${p.style || "tactical"}`;
     const stratKey = `team.strategy.${p.ersStrategy || "balanced"}`;
 
     const grid = makeEl("div", "tm-grid");
@@ -256,7 +257,7 @@ export function createStartMenu({
       "tm-spec-title",
       `#${activeTeam.number} ${activeTeam.name.toUpperCase()}`,
     );
-    const stratLine = makeEl("div", "tm-spec-sub", `${t("team.ersStrategy")} / ${t(stratKey)}`);
+    const stratLine = makeEl("div", "tm-spec-sub", `${t(styleKey)} · ${t(stratKey)}`);
     infoLeft.append(teamTitle, stratLine);
 
     const accentHex = hexToCss(activeTeam.primary);

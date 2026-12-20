@@ -72,6 +72,7 @@ export function createVehicleState({
     hitPitchImpulse: 0,
     hitSide: 0,
     aiPaceFactor: 1.0,
+    aiBasePace: 1.0,
     lap: 0,
     checkpointMask: 0,
     lapStartTime: 0,
@@ -203,7 +204,7 @@ function stepChassisDynamics(
   dt,
 ) {
   const isModeX = car.aeroMode === "X";
-  const paceScale = car.isPlayer ? 1.0 : (car.aiPaceFactor ?? 1.0);
+  const paceScale = car.isPlayer ? 1.0 : (car.aiPaceFactor ?? 1.0) * (car.aiBasePace ?? 1.0);
   const topSpeedBias = (car.personality?.topSpeedBias ?? 1.0) * paceScale;
   const maxSpeed =
     (isModeX ? VEHICLE_SPEC.maxSpeedX : VEHICLE_SPEC.maxSpeedZ) * topSpeedBias +
