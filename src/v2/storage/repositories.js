@@ -43,6 +43,13 @@ const VALID_STEERING_MODES = new Set(["tilt", "touch"]);
 const VALID_TILT_SENSITIVITIES = new Set(["low", "medium", "high"]);
 const VALID_DIFFICULTIES = new Set(["easy", "guided", "pro"]);
 
+function getDefaultSteeringMode() {
+  const hasTouchInput =
+    (globalThis.navigator?.maxTouchPoints ?? 0) > 0 ||
+    globalThis.matchMedia?.("(pointer: coarse)")?.matches === true;
+  return hasTouchInput ? "touch" : "tilt";
+}
+
 export function sanitizeSettings(raw) {
   const obj = raw && typeof raw === "object" ? raw : {};
   return {
@@ -52,7 +59,9 @@ export function sanitizeSettings(raw) {
     musicEnabled: typeof obj.musicEnabled === "boolean" ? obj.musicEnabled : true,
     cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",
     touchControls: VALID_TOUCH_MODES.has(obj.touchControls) ? obj.touchControls : "auto",
-    steeringMode: VALID_STEERING_MODES.has(obj.steeringMode) ? obj.steeringMode : "tilt",
+    steeringMode: VALID_STEERING_MODES.has(obj.steeringMode)
+      ? obj.steeringMode
+      : getDefaultSteeringMode(),
     tiltSensitivity: VALID_TILT_SENSITIVITIES.has(obj.tiltSensitivity)
       ? obj.tiltSensitivity
       : "medium",

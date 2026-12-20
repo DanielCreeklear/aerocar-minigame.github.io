@@ -80,6 +80,11 @@ Entering a hairpin in Mode X will cause the car to lose grip and spin out. Switc
 | Tap bottom-center        | Toggle Aero Mode          |
 | Tilt device              | Optional steering control |
 
+Use **Treino rápido · 1 volta** no menu para praticar sem rivais nem registro de tempo.
+Em **Ajustes → Direção mobile**, escolha inclinação ou botões/arrasto antes de começar;
+ARCADE e GUIADO incluem recuperação de pista e impactos mais suaves, enquanto PRO mantém
+a física sem essas assistências.
+
 ### Device Tilt (Gyroscope)
 
 Tilt left/right to steer. A ±3° dead zone prevents drift; full steering authority at ±35°. On iOS, the browser will request motion permission on first interaction.

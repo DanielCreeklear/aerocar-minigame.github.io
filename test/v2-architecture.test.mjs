@@ -213,6 +213,31 @@ test("RaceSession manages menu -> countdown -> racing -> rematch transitions cle
   assert.ok(observed.some((e) => e.type === "phase_changed" && e.phase === "racing"));
 });
 
+test("Practice mode runs one solo lap and does not record a race result", () => {
+  const track = createTrack("aurora-prototype");
+  let recordCalls = 0;
+  const session = createRaceSession({
+    track,
+    initialMode: "practice",
+    rivalCount: 3,
+    totalLaps: 3,
+    recordsRepo: { recordFinish: () => (recordCalls += 1) },
+  });
+
+  assert.equal(session.getMode(), "practice");
+  assert.equal(session.getRace().totalLaps, 1);
+  assert.equal(session.getRace().cars.length, 1);
+
+  session.startCountdown();
+  const controls = { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" };
+  for (let i = 0; i < 220; i++) session.stepFixed(controls, 1 / 60);
+  session.getRace().player.finished = true;
+  session.stepFixed(controls, 1 / 60);
+
+  assert.equal(session.getPhase(), "finished");
+  assert.equal(recordCalls, 0);
+});
+
 test("Settings and Records repositories validate corrupted/NaN inputs and expose write failures", () => {
   assert.deepEqual(
     sanitizeSettings({ teamId: "unknown", muted: "yes", cameraMode: 123, touchControls: "bad" }),
@@ -241,6 +266,27 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
     bestLapSeconds: null,
     racesCompleted: 0,
     wins: 0,
+  });
+
+  test("New settings choose touch controls on coarse-pointer devices but retain explicit preferences", () => {
+    const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+    const previousMatchMedia = Object.getOwnPropertyDescriptor(globalThis, "matchMedia");
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { maxTouchPoints: 0 },
+    });
+    Object.defineProperty(globalThis, "matchMedia", {
+      configurable: true,
+      value: (query) => ({ matches: query === "(pointer: coarse)" }),
+    });
+
+    try {
+      assert.equal(sanitizeSettings({}).steeringMode, "touch");
+      assert.equal(sanitizeSettings({ steeringMode: "tilt" }).steeringMode, "tilt");
+    } finally {
+      restoreGlobalProperty("navigator", previousNavigator);
+      restoreGlobalProperty("matchMedia", previousMatchMedia);
+    }
   });
 
   assert.deepEqual(sanitizeRecords({ bestLapSeconds: 31.2, racesCompleted: 2, wins: 99 }), {
@@ -602,7 +648,7 @@ test("psytrance starts an audible welcome cue while unlocking a suspended contex
   music.destroy();
 });
 
-test("engine audio selects playback session and suspends while the page is hidden", () => {
+test("engine audio unlock returns running state, uses iOS playback mode, and resumes after visibility", async () => {
   const previousWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
   const previousNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -645,7 +691,7 @@ test("engine audio selects playback session and suspends while the page is hidde
 
   const audio = createEngineAudio();
   try {
-    audio.unlock();
+    assert.equal(await audio.unlock(), true);
     assert.equal(audioSessionTypeAtContextCreation, "playback");
     assert.equal(context.state, "running");
 

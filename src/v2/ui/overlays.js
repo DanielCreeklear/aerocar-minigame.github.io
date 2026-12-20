@@ -42,10 +42,10 @@ export function createRaceOverlays({
     if (!diffBtn) return;
     const label =
       mode === "pro"
-        ? "AUTO-FREIO: OFF (PRO)"
+        ? "ASSIST.: OFF (PRO)"
         : mode === "guided"
-          ? "AUTO-FREIO: GUIADO"
-          : "AUTO-FREIO: ARCADE";
+          ? "ASSIST.: GUIADO"
+          : "ASSIST.: ARCADE";
     diffBtn.textContent = label;
   }
 

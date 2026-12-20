@@ -20,6 +20,7 @@ import {
   getUpcomingCurveSamples,
   shouldAssistCloseAero,
 } from "./simulation/curve-warning.js";
+import { applyDrivingAssist } from "./simulation/driving-assist.js";
 import { createReplayRecorder, packInput, unpackInput } from "./simulation/replay.js";
 import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
 import { createTrack } from "./tracks/index.js";
@@ -309,15 +310,73 @@ export function mountPrototypeApp(canvas) {
     initialMusicEnabled: settings.musicEnabled,
   });
   const audioGateEl = globalThis.document?.getElementById("audio-gate");
-  audioGateEl?.addEventListener("click", () => {
-    audio.unlock();
-    audioGateEl.classList.add("hidden");
-  });
+  const audioGateActivateEl = globalThis.document?.getElementById("audio-gate-activate");
+  const audioGateSilentEl = globalThis.document?.getElementById("audio-gate-silent");
+  const audioGateStatusEl = globalThis.document?.getElementById("audio-gate-status");
+  let audioGateHideTimer = null;
+
+  function hideAudioGate() {
+    audioGateEl?.classList.add("hidden");
+  }
+
+  function handleAudioGateActivate() {
+    if (!audioGateActivateEl || audioGateActivateEl.disabled) return;
+    audioGateActivateEl.disabled = true;
+    audioGateStatusEl.textContent = "LIBERANDO ÁUDIO...";
+
+    let unlockResult;
+    try {
+      unlockResult = audio.unlock();
+    } catch (error) {
+      console.error("[Audio] Failed to unlock audio:", error);
+      audioGateStatusEl.textContent = "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
+      audioGateActivateEl.disabled = false;
+      return;
+    }
+
+    Promise.resolve(unlockResult)
+      .then((unlocked) => {
+        if (!unlocked) {
+          audioGateStatusEl.textContent =
+            "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
+          return;
+        }
+        audioGateStatusEl.textContent =
+          audio.isMusicEnabled() && !audio.isMuted()
+            ? "MÚSICA ATIVA · TOQUE PARA ENTRAR"
+            : "ÁUDIO LIBERADO · MÚSICA DESLIGADA";
+        audioGateHideTimer = globalThis.setTimeout(hideAudioGate, 850);
+      })
+      .catch((error) => {
+        console.error("[Audio] Failed to unlock audio:", error);
+        audioGateStatusEl.textContent = "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
+      })
+      .finally(() => {
+        audioGateActivateEl.disabled = audioGateHideTimer !== null;
+      });
+  }
+
+  function handleAudioGateSilent() {
+    if (!audio.isMuted()) {
+      settings.muted = audio.toggleMute();
+      settingsRepo.save({ muted: settings.muted });
+      overlays.setMuted(settings.muted);
+    }
+    hideAudioGate();
+  }
+
+  audioGateActivateEl?.addEventListener("click", handleAudioGateActivate);
+  audioGateSilentEl?.addEventListener("click", handleAudioGateSilent);
+
   const hud = createHud({
     track,
     initialDifficulty: settings.difficulty,
     onRematch: () =>
-      session.getMode() === "time_trial" ? startTimeTrial({ keepGhost: true }) : startRace(),
+      session.getMode() === "time_trial"
+        ? startTimeTrial({ keepGhost: true })
+        : session.getMode() === "practice"
+          ? startPractice()
+          : startRace(),
     onEventSound: (kind) => audio.playChime(kind),
   });
 
@@ -326,6 +385,8 @@ export function mountPrototypeApp(canvas) {
     activeRunToken = null;
     replayRecorder.reset();
     resetTimeTrialUi();
+    brakeAssistHold = 0;
+    autoClosedAero = false;
     session.setMode("race");
     session.setSeed(RACE_DEFAULTS.seed);
     if (settings.steeringMode === "tilt") {
@@ -374,6 +435,23 @@ export function mountPrototypeApp(canvas) {
       });
       await startTimeTrial({ keepGhost: true });
     }
+  }
+
+  function startPractice() {
+    audio.unlock();
+    activeRunToken = null;
+    replayRecorder.reset();
+    resetTimeTrialUi();
+    brakeAssistHold = 0;
+    autoClosedAero = false;
+    session.setExternalGhost(null);
+    session.setMode("practice");
+    session.setSeed(RACE_DEFAULTS.seed);
+    if (settings.steeringMode === "tilt") {
+      inputController?.requestGyroPermission();
+      inputController?.prepareGyroForRace?.();
+    }
+    session.startCountdown();
   }
 
   function returnToMenu() {
@@ -430,7 +508,11 @@ export function mountPrototypeApp(canvas) {
     onToggleDifficulty: handleToggleDifficulty,
     onCalibrateGyro: handleCalibrateGyro,
     onRestartRace: () =>
-      session.getMode() === "time_trial" ? startTimeTrial({ keepGhost: true }) : startRace(),
+      session.getMode() === "time_trial"
+        ? startTimeTrial({ keepGhost: true })
+        : session.getMode() === "practice"
+          ? startPractice()
+          : startRace(),
     onToggleMute: handleMuteToggle,
     onToggleMusic: handleMusicToggle,
     onReturnToMenu: returnToMenu,
@@ -516,6 +598,7 @@ export function mountPrototypeApp(canvas) {
     remoteRankingClient,
     onStartRace: startRace,
     onStartTimeTrial: () => startTimeTrial(),
+    onStartPractice: startPractice,
     onChallengeGhost: handleChallengeGhost,
     onMenuSound: (kind) => {
       audio.unlock();
@@ -645,11 +728,12 @@ export function mountPrototypeApp(canvas) {
       brakeAssistHold = warning ? 0.06 : Math.max(0, brakeAssistHold - dt);
       const assistActive = Boolean(warning) || brakeAssistHold > 0;
       const shouldCloseAero = Boolean(warning && shouldAssistCloseAero(warning));
-      const nextControls = applyCornerBrakeAssist(
+      const brakeAssistedControls = applyCornerBrakeAssist(
         controls,
         warning || (brakeAssistHold > 0 ? { speedExcess: 4.0, curvature: 0 } : null),
         settings.difficulty,
       );
+      const nextControls = applyDrivingAssist(brakeAssistedControls, player, track, settings.difficulty);
 
       // In ARCADE (easy) mode, only close Aero X on genuine tight corners and reopen cleanly on exits.
       if (settings.difficulty === "easy" && upcoming) {
@@ -715,6 +799,9 @@ export function mountPrototypeApp(canvas) {
 
   return function destroy() {
     loop.stop();
+    if (audioGateHideTimer !== null) globalThis.clearTimeout(audioGateHideTimer);
+    audioGateActivateEl?.removeEventListener("click", handleAudioGateActivate);
+    audioGateSilentEl?.removeEventListener("click", handleAudioGateSilent);
     unsubscribeSession();
     ttNameInputEl?.removeEventListener("input", onNameInputPreview);
     ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);

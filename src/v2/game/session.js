@@ -16,7 +16,8 @@ export function createRaceSession({
 } = {}) {
   let track = initialTrack;
   let teamId = initialTeamId;
-  let mode = initialMode === "time_trial" ? "time_trial" : "race";
+  let mode =
+    initialMode === "time_trial" || initialMode === "practice" ? initialMode : "race";
   let seed = initialSeed;
   let externalGhost = null;
   let phase = "menu";
@@ -33,15 +34,15 @@ export function createRaceSession({
   let lastSaveResult = null;
 
   function buildRace() {
-    const isTT = mode === "time_trial";
+    const isSolo = mode === "time_trial" || mode === "practice";
     const nextRace = createRace({
       track,
       playerTeamId: teamId,
-      rivalCount: isTT ? 0 : rivalCount,
-      totalLaps: isTT ? 1 : totalLaps,
+      rivalCount: isSolo ? 0 : rivalCount,
+      totalLaps: isSolo ? 1 : totalLaps,
       seed,
     });
-    if (isTT && externalGhost?.samples?.length) {
+    if (mode === "time_trial" && externalGhost?.samples?.length) {
       nextRace.ghostTracker.loadExternalSamples(externalGhost.samples, externalGhost.lapSeconds);
     }
     return nextRace;
@@ -75,14 +76,15 @@ export function createRaceSession({
     lastSaveResult = null;
     boostHeldBeforeGo = false;
     launchWindowElapsed = 0;
-    launchEvaluated = mode === "time_trial";
+    launchEvaluated = mode !== "race";
     launchResult = null;
     launchBannerTimer = 0;
     return race;
   }
 
   function setMode(nextMode) {
-    const normalized = nextMode === "time_trial" ? "time_trial" : "race";
+    const normalized =
+      nextMode === "time_trial" || nextMode === "practice" ? nextMode : "race";
     mode = normalized;
     emit({ type: "mode_changed", mode });
     return mode;
@@ -237,7 +239,7 @@ export function createRaceSession({
       }
       race.player.nearMissTimer = 0;
       setPhase("finished");
-      if (recordsRepo) {
+      if (recordsRepo && mode !== "practice") {
         lastSaveResult = recordsRepo.recordFinish({
           bestLapSeconds: race.player.bestLapTime,
           won: mode !== "time_trial" && race.player.positionRank === 1,

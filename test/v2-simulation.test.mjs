@@ -7,6 +7,7 @@ import { createRace, stepRace, updateRubberBanding } from "../src/v2/simulation/
 import { createVehicleState, stepVehicle } from "../src/v2/simulation/vehicle.js";
 import { resolveCarCollisions } from "../src/v2/simulation/collisions.js";
 import { createGhostTracker } from "../src/v2/simulation/ghost.js";
+import { applyDrivingAssist } from "../src/v2/simulation/driving-assist.js";
 
 const track = createAuroraPrototypeTrack();
 
@@ -188,6 +189,58 @@ test("runoff slows vehicle and car-to-car collisions resolve overlap cleanly", (
   }
   assert.equal(offTrack.surfaceType, "runoff");
   assert.ok(offTrack.speed < 28, `runoff should cap speed, got ${offTrack.speed.toFixed(1)}`);
+});
+
+test("beginner driving assist guides runoff recovery and keeps PRO controls unchanged", () => {
+  const car = createVehicleState({
+    id: "player",
+    name: "Player",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 0,
+    startD: 6,
+  });
+  car.surfaceType = "runoff";
+  car.speed = 50;
+  car.d = 6;
+
+  const controls = { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" };
+  const assisted = applyDrivingAssist(controls, car, track, "easy");
+  assert.notEqual(assisted.steering, controls.steering);
+  assert.equal(assisted.collisionAssist, 0.32);
+  assert.equal(applyDrivingAssist(controls, car, track, "pro"), controls);
+});
+
+test("beginner collision protection softens player impacts without changing rival collisions", () => {
+  function playerImpactDelta(assist) {
+    const player = createVehicleState({
+      id: "player",
+      name: "Player",
+      number: "07",
+      teamId: "apex",
+      isPlayer: true,
+      track,
+      startS: 20,
+    });
+    const rival = createVehicleState({
+      id: "rival",
+      name: "Rival",
+      number: "02",
+      teamId: "strada",
+      track,
+      startS: 20.5,
+      startD: 0.4,
+    });
+    player.vx = 10;
+    rival.vx = -5;
+    const before = { vx: player.vx, vz: player.vz };
+    resolveCarCollisions([player, rival], { playerImpactAssist: assist });
+    return Math.hypot(player.vx - before.vx, player.vz - before.vz);
+  }
+
+  assert.ok(playerImpactDelta(0.32) < playerImpactDelta(0));
 });
 
 test("seeded races are 100% deterministic for rematch verification", () => {

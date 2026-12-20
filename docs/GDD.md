@@ -123,6 +123,8 @@ Traçado costeiro fechado (~1,85 km na versão protótipo 3D), estruturado em **
 
 - Botões dedicados em áreas seguras (`env(safe-area-inset-*)`), `100dvh` e `touch-action: none`.
 - Modo paisagem e retrato suportados, com opção de direção por inclinação (giroscópio) ou botões/arrasto.
+- O menu oferece um treino solo de uma volta para experimentar controles e calibrar a inclinação sem rivais ou registro.
+- As assistências ARCADE e GUIADO ajudam na recuperação para a pista e suavizam impactos; PRO preserva a simulação sem essas ajudas.
 
 ---
 

@@ -440,27 +440,32 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   }
 
   function resumeContext() {
-    if (!ctx) return;
+    if (!ctx) return Promise.resolve(false);
     if (ctx.state === "closed") {
       workletNode = null;
       workletReady = false;
       started = false;
-      init();
-      return;
+      return init();
     }
     if (ctx.state === "suspended" || ctx.state === "interrupted") {
       playSilentUnlockBuffer();
-      ctx.resume().catch(() => {});
+      return ctx
+        .resume()
+        .then(() => ctx?.state === "running")
+        .catch((error) => {
+          console.error("[Audio] Failed to resume AudioContext:", error);
+          return false;
+        });
     }
+    return Promise.resolve(ctx.state === "running");
   }
 
   function init() {
     if (started) {
-      resumeContext();
-      return;
+      return resumeContext();
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
+    if (!AudioCtx) return Promise.resolve(false);
 
     // Safari's default ambient session is silenced by the iPhone Silent switch.
     const audioSession = globalThis.navigator?.audioSession;
@@ -500,14 +505,11 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     initAudioWorkletEngine();
 
     noiseSrc.start();
-    if (ctx.state === "suspended" || ctx.state === "interrupted") {
-      playSilentUnlockBuffer();
-      ctx.resume().catch(() => {});
-    }
     started = true;
     if (!muted && music.isEnabled()) {
       music.unlock();
     }
+    return resumeContext();
   }
 
   function onGlobalResumeGesture() {

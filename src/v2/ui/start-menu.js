@@ -13,6 +13,7 @@ export function createStartMenu({
   remoteRankingClient = null,
   onStartRace,
   onStartTimeTrial,
+  onStartPractice,
   onChallengeGhost,
   onMenuSound,
   onMenuHover,
@@ -46,10 +47,18 @@ export function createStartMenu({
 
   const btnCorrer = document.getElementById("btn-start-race");
   const btnTimeTrial = document.getElementById("btn-start-timetrial");
+  const btnPractice = document.getElementById("btn-start-practice");
   const btnEquipe = document.getElementById("btn-menu-team");
   const btnRanking = document.getElementById("btn-menu-ranking");
   const btnAjustes = document.getElementById("btn-menu-settings");
-  const mainButtons = [btnCorrer, btnTimeTrial, btnEquipe, btnRanking, btnAjustes].filter(Boolean);
+  const mainButtons = [
+    btnCorrer,
+    btnTimeTrial,
+    btnPractice,
+    btnEquipe,
+    btnRanking,
+    btnAjustes,
+  ].filter(Boolean);
   const SUB_ORDER = ["team", "ranking", "settings"];
 
   let activeTeamId = initialTeamId;
@@ -609,6 +618,15 @@ export function createStartMenu({
       r.append(makeEl("kbd", "cfg-kbd", keys), makeEl("span", "cfg-key-act", action));
       manual.append(r);
     }
+    manual.append(
+      makeEl(
+        "p",
+        "cfg-manual-tip",
+        steeringMode === "tilt"
+          ? t("settings.steerHelp.tilt")
+          : t("settings.steerHelp.touch"),
+      ),
+    );
 
     split.append(stack, manual);
     subBodyEl.replaceChildren(split);
@@ -822,6 +840,11 @@ export function createStartMenu({
     closeSubpanel();
     (onStartTimeTrial ?? onStartRace)?.();
   };
+  const onPractice = () => {
+    onMenuSound?.("start");
+    closeSubpanel();
+    onStartPractice?.();
+  };
   const onEquipe = () => {
     onMenuSound?.("confirm");
     openSubpanel("team");
@@ -890,6 +913,7 @@ export function createStartMenu({
   rootEl?.addEventListener("pointerover", onPointerOverMenu);
   rootEl?.addEventListener("pointerout", onPointerOutMenu);
   btnCorrer?.addEventListener("click", onCorrer);
+  btnPractice?.addEventListener("click", onPractice);
   btnTimeTrial?.addEventListener("click", onTimeTrial);
   btnEquipe?.addEventListener("click", onEquipe);
   btnRanking?.addEventListener("click", onRanking);
@@ -945,6 +969,7 @@ export function createStartMenu({
     rootEl?.removeEventListener("pointerover", onPointerOverMenu);
     rootEl?.removeEventListener("pointerout", onPointerOutMenu);
     btnCorrer?.removeEventListener("click", onCorrer);
+    btnPractice?.removeEventListener("click", onPractice);
     btnTimeTrial?.removeEventListener("click", onTimeTrial);
     btnEquipe?.removeEventListener("click", onEquipe);
     btnRanking?.removeEventListener("click", onRanking);

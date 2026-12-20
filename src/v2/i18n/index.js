@@ -64,7 +64,7 @@ const MESSAGES = {
     "settings.audio": "ÁUDIO DO MOTOR",
     "settings.music": "MÚSICA",
     "settings.camera": "CÂMERA",
-    "settings.difficulty": "AUTO-FREIO / ASSIST.",
+    "settings.difficulty": "NÍVEL DE ASSISTÊNCIA",
     "settings.touch": "CONTROLES TOQUE",
     "settings.steering": "DIREÇÃO MOBILE",
     "settings.tiltSens": "SENSIBILIDADE TILT",
@@ -79,8 +79,12 @@ const MESSAGES = {
     "settings.touch.auto": "AUTO",
     "settings.touch.on": "LIGADO",
     "settings.touch.off": "DESLIG.",
-    "settings.steer.tilt": "INCLINAÇÃO",
-    "settings.steer.touch": "TOQUE",
+    "settings.steer.tilt": "INCLINAR O CELULAR",
+    "settings.steer.touch": "BOTÕES / ARRASTO",
+    "settings.steerHelp.tilt":
+      "No celular: incline para dirigir ou arraste no centro. Freio à esquerda, ERS à direita. Toque no indicador para recalibrar.",
+    "settings.steerHelp.touch":
+      "No celular: use os botões de direção ou arraste no centro. Freio à esquerda, ERS à direita.",
     "settings.tilt.low": "SUAVE",
     "settings.tilt.medium": "PADRÃO",
     "settings.tilt.high": "ÁGIL",

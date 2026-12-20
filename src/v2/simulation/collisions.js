@@ -1,4 +1,4 @@
-import { clamp } from "../../utils/math.js";
+import { clamp, wrapAngle } from "../../utils/math.js";
 import { recordImpactBurst } from "./vehicle.js";
 
 const CIRCLE_OFFSET = 1.15;
@@ -35,7 +35,7 @@ function applyCarImpactFeedback(car, signLat, signLong, hitOffset, sev, nx, nz, 
   return false;
 }
 
-function resolvePair(a, b, pass, outEvents, touchedCars) {
+function resolvePair(a, b, pass, outEvents, touchedCars, playerImpactAssist) {
   const dxCenter = b.x - a.x;
   const dzCenter = b.z - a.z;
   if (dxCenter * dxCenter + dzCenter * dzCenter > 25) return false;
@@ -75,6 +75,28 @@ function resolvePair(a, b, pass, outEvents, touchedCars) {
 
   if (deepest <= 0) return false;
 
+  const initialA =
+    playerImpactAssist > 0 && a.isPlayer
+      ? {
+          vx: a.vx,
+          vz: a.vz,
+          yaw: a.yaw,
+          hitYawVel: a.hitYawVel,
+          hitRollImpulse: a.hitRollImpulse,
+          hitPitchImpulse: a.hitPitchImpulse,
+        }
+      : null;
+  const initialB =
+    playerImpactAssist > 0 && b.isPlayer
+      ? {
+          vx: b.vx,
+          vz: b.vz,
+          yaw: b.yaw,
+          hitYawVel: b.hitYawVel,
+          hitRollImpulse: b.hitRollImpulse,
+          hitPitchImpulse: b.hitPitchImpulse,
+        }
+      : null;
   const contactY = (a.y + b.y) * 0.5 + 0.44;
   touchedCars?.add(a);
   touchedCars?.add(b);
@@ -146,13 +168,15 @@ function resolvePair(a, b, pass, outEvents, touchedCars) {
       const longSignA = Math.sign(bestNx * aFwdX + bestNz * aFwdZ) || 0;
       const latSignB = -Math.sign(bestNx * bRightX + bestNz * bRightZ) || -1;
       const longSignB = -Math.sign(bestNx * bFwdX + bestNz * bFwdZ) || 0;
+      const impactSeverityA = sev * (a.isPlayer ? 1 - playerImpactAssist : 1);
+      const impactSeverityB = sev * (b.isPlayer ? 1 - playerImpactAssist : 1);
 
       const burstA = applyCarImpactFeedback(
         a,
         latSignA,
         longSignA,
         hitOffsetA,
-        sev,
+        impactSeverityA,
         -bestNx,
         -bestNz,
         contactX,
@@ -164,7 +188,7 @@ function resolvePair(a, b, pass, outEvents, touchedCars) {
         latSignB,
         longSignB,
         hitOffsetB,
-        sev,
+        impactSeverityB,
         bestNx,
         bestNz,
         contactX,
@@ -179,7 +203,11 @@ function resolvePair(a, b, pass, outEvents, touchedCars) {
           carBId: b.id,
           isPlayer: Boolean(a.isPlayer || b.isPlayer),
           kind: isRearEnd ? "rear_end" : isSideRub ? "side_rub" : "slam",
-          severity: sev,
+          severity: a.isPlayer
+            ? impactSeverityA
+            : b.isPlayer
+              ? impactSeverityB
+              : sev,
           relSpeed: absRel,
           x: contactX,
           y: contactY,
@@ -189,15 +217,39 @@ function resolvePair(a, b, pass, outEvents, touchedCars) {
     }
   }
 
+  for (const [car, initial] of [
+    [a, initialA],
+    [b, initialB],
+  ]) {
+    if (!initial) continue;
+    car.vx = initial.vx + (car.vx - initial.vx) * (1 - playerImpactAssist);
+    car.vz = initial.vz + (car.vz - initial.vz) * (1 - playerImpactAssist);
+    car.yaw = initial.yaw + wrapAngle(car.yaw - initial.yaw) * (1 - playerImpactAssist);
+    car.hitYawVel =
+      initial.hitYawVel + (car.hitYawVel - initial.hitYawVel) * (1 - playerImpactAssist);
+    car.hitRollImpulse =
+      initial.hitRollImpulse + (car.hitRollImpulse - initial.hitRollImpulse) * (1 - playerImpactAssist);
+    car.hitPitchImpulse =
+      initial.hitPitchImpulse +
+      (car.hitPitchImpulse - initial.hitPitchImpulse) * (1 - playerImpactAssist);
+  }
+
   return true;
 }
 
-export function resolveCarCollisions(cars, { outEvents = null, touchedCars = null } = {}) {
+export function resolveCarCollisions(
+  cars,
+  { outEvents = null, touchedCars = null, playerImpactAssist = 0 } = {},
+) {
+  const impactAssist = clamp(playerImpactAssist, 0, 0.5);
   let contacts = 0;
   for (let pass = 0; pass < SOLVER_ITERATIONS; pass++) {
     for (let i = 0; i < cars.length; i++) {
       for (let j = i + 1; j < cars.length; j++) {
-        if (resolvePair(cars[i], cars[j], pass, outEvents, touchedCars) && pass === 0) {
+        if (
+          resolvePair(cars[i], cars[j], pass, outEvents, touchedCars, impactAssist) &&
+          pass === 0
+        ) {
           contacts += 1;
         }
       }

@@ -24,29 +24,37 @@
   <body>
     <canvas id="proto-canvas"></canvas>
 
-    <button
+    <div
       id="audio-gate"
       class="audio-gate"
-      type="button"
-      aria-label="Toque para ativar o som e continuar"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="audio-gate-title"
     >
-      <span class="audio-gate-layout">
+      <div class="audio-gate-layout">
         <span class="audio-gate-number" aria-hidden="true">07</span>
         <span class="audio-gate-header">
           <img class="audio-gate-logo" src="../sector26-badge.svg" alt="" />
           <span class="audio-gate-edition">COPA AURORA / EDIÇÃO 3D</span>
         </span>
-        <span class="audio-gate-title">SECTOR <strong>26</strong></span>
+        <span id="audio-gate-title" class="audio-gate-title">SECTOR <strong>26</strong></span>
         <span class="audio-gate-rule" aria-hidden="true"></span>
-        <span class="audio-gate-action">
-          <span class="audio-gate-prompt">TOQUE PARA CONTINUAR</span>
+        <div class="audio-gate-action">
+          <button id="audio-gate-activate" class="audio-gate-prompt" type="button">
+            ENTRAR E ATIVAR A MÚSICA
+          </button>
           <span class="audio-gate-action-cap" aria-hidden="true">
             <span class="audio-gate-action-dot"></span>
           </span>
+        </div>
+        <span id="audio-gate-status" class="audio-gate-hint" aria-live="polite">
+          Navegadores móveis podem exigir um toque para liberar o áudio.
         </span>
-        <span class="audio-gate-hint">TOQUE NA TELA PARA ATIVAR O SOM</span>
-      </span>
-    </button>
+        <button id="audio-gate-silent" class="audio-gate-silent" type="button">
+          ENTRAR SEM SOM
+        </button>
+      </div>
+    </div>
 
     <div id="grip-vignette" class="grip-vignette"></div>
     <div id="speed-lines" class="speed-lines"></div>
@@ -311,6 +319,10 @@
               <span class="rrt4-btn-label">Time Trial</span>
               <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
             </button>
+            <button id="btn-start-practice" class="rrt4-btn training" type="button">
+              <span class="rrt4-btn-label">Treino rápido · 1 volta</span>
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
             <button id="btn-menu-team" class="rrt4-btn" type="button">
               <span class="rrt4-btn-label">
                 <span>Equipe</span>
@@ -424,7 +436,7 @@
             </button>
             <button id="btn-cam" class="action-btn secondary" type="button">CÂMERA [C]</button>
             <button id="btn-difficulty" class="action-btn secondary" type="button">
-              AUTO-FREIO: ARCADE
+              ASSIST.: ARCADE
             </button>
             <button
               id="btn-calibrate-gyro"

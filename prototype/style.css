@@ -61,7 +61,7 @@ body {
   color: var(--rrt4-ink);
   font: inherit;
   text-align: left;
-  cursor: pointer;
+  cursor: default;
   touch-action: manipulation;
 }
 
@@ -162,13 +162,43 @@ body {
 }
 
 .audio-gate-prompt {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   padding: 10px 16px;
+  border: 0;
+  appearance: none;
+  background: transparent;
+  color: inherit;
   font-family: var(--font-mono);
   font-size: clamp(14px, 2.5vw, 20px);
   font-weight: 700;
   letter-spacing: 0.16em;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.audio-gate-prompt:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.audio-gate-silent {
+  align-self: flex-start;
+  margin-top: 12px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--rrt4-graphite);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
 }
 
 .audio-gate-action-cap {
@@ -196,14 +226,15 @@ body {
   letter-spacing: 0.1em;
 }
 
-.audio-gate:hover .audio-gate-action,
-.audio-gate:focus-visible .audio-gate-action {
-  transform: translateX(4px);
+#audio-gate-activate:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
 }
 
-.audio-gate:focus-visible {
-  outline: 3px solid var(--rrt4-ink);
-  outline-offset: -8px;
+#audio-gate-activate:focus-visible,
+#audio-gate-silent:focus-visible {
+  outline: 2px solid var(--rrt4-ivory);
+  outline-offset: -5px;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1918,6 +1949,11 @@ body[data-touch-controls="off"] .aero-panel {
   border-width: 2px;
 }
 
+.rrt4-btn.training {
+  background: #294c4a;
+  color: #ffffff;
+}
+
 .rrt4-btn.primary:hover,
 .rrt4-btn.primary.kbd-focus {
   background: #141210;
@@ -2857,6 +2893,15 @@ body[data-gyro-active="false"] .gyro-only-btn {
 
 .cfg-key-row:last-child {
   border-bottom: none;
+}
+
+.cfg-manual-tip {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(243, 238, 220, 0.18);
+  color: var(--rrt4-gold);
+  font-size: 15px;
+  line-height: 1.35;
 }
 
 .cfg-kbd {

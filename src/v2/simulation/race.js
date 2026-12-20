@@ -397,7 +397,11 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
   }
 
   const touchedCars = new Set();
-  resolveCarCollisions(race.cars, { outEvents: race.events, touchedCars });
+  resolveCarCollisions(race.cars, {
+    outEvents: race.events,
+    touchedCars,
+    playerImpactAssist: playerInput?.collisionAssist ?? 0,
+  });
   // Re-clamp cars shoved sideways during pack battles so no rival ever clips through a wall or tunnel.
   for (const car of touchedCars) {
     const proj = projectOntoTrack(race.track, car.x, car.z, car.trackIndex);
