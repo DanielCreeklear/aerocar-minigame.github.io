@@ -4,7 +4,7 @@ import { F1_2026_RULES, RACE_DEFAULTS, VEHICLE_SPEC } from "../config/rules.js";
 import { TRACK_CATALOG, createTrack } from "../tracks/index.js";
 import { createRace, stepRace } from "./race.js";
 
-export const RULES_VERSION = "2026.2";
+export const RULES_VERSION = "2026.3";
 export const REPLAY_FIXED_DT = 1 / 60;
 export const MAX_TIME_TRIAL_TICKS = 60 * 180; // 3 minutes at 60 Hz
 export const MAX_ENCODED_REPLAY_CHARS = 64 * 1024;

@@ -34,6 +34,8 @@ Por que **Cloudflare Worker + D1** vence o Firebase gratuito (Spark) para este j
 
 ### Fluxo de Anti-Cheat (Server-Side Replay Verification)
 
+Sempre que uma mudança em `src/v2/simulation/` ou `src/v2/tracks/` alterar o resultado da simulação, incremente `RULES_VERSION` e publique o Worker antes do frontend. Assim, versões incompatíveis são rejeitadas explicitamente em vez de falharem como uma volta incompleta.
+
 1. **`POST /api/runs/start`**
    - Recebe `{ trackId, mode: "time_trial", rulesVersion }`.
    - Valida Turnstile (opcional/recomendado contra bots).
