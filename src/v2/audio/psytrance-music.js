@@ -1324,7 +1324,7 @@ export function createPsytranceMusic({
         const noteOff = scale[Math.abs(idx) % scale.length];
         const pan = clamp(((Math.abs(idx) % 5) - 2) * 0.28, -0.6, 0.6);
 
-        if (id === "btn-start-race") {
+        if (id === "btn-menu-race" || id === "btn-start-race") {
           menuHoverMode = "race";
           menuPulse = 1.0;
           hypeBoost = Math.min(1.4, hypeBoost + 0.55);

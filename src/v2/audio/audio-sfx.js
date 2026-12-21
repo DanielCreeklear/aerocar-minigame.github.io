@@ -10,6 +10,11 @@ const CHIME_PATTERNS = {
     [659, 659, 0.032, 0.03, 0, "triangle"],
     [988, 988, 0.055, 0.036, 0.034, "triangle"],
   ],
+  menu_modes: [
+    [132, 68, 0.095, 0.09, 0, "sine"],
+    [660, 920, 0.045, 0.034, 0.018, "triangle"],
+    [1244, 1244, 0.065, 0.045, 0.105, "triangle"],
+  ],
   menu_back: [
     [880, 740, 0.028, 0.028, 0, "triangle"],
     [587, 520, 0.05, 0.026, 0.03, "triangle"],
@@ -137,7 +142,7 @@ export function createSfxPlayer({ getContext, getMasterGain, getNoiseBuffer, isM
     if (!ctx || ctx.state !== "running" || isMuted()) return;
     if (kind === "menu_move") {
       playNoiseBurst(2600, 3.0, 0.018, 0.018, "bandpass", 0);
-    } else if (kind === "menu_confirm" || kind === "menu_start") {
+    } else if (kind === "menu_confirm" || kind === "menu_start" || kind === "menu_modes") {
       playNoiseBurst(3200, 2.5, 0.022, 0.02, "highpass", 0);
     }
     const notes = CHIME_PATTERNS[kind];

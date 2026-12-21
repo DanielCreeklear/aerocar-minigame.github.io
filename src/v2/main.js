@@ -490,6 +490,7 @@ export function mountPrototypeApp(canvas) {
   function handleMuteToggle() {
     audio.unlock();
     const muted = audio.toggleMute();
+    settings.muted = muted;
     settingsRepo.save({ muted });
     overlays.setMuted(muted);
     return muted;
@@ -506,6 +507,7 @@ export function mountPrototypeApp(canvas) {
 
   function handleCameraToggle() {
     const cameraMode = renderer.toggleCamera();
+    settings.cameraMode = cameraMode;
     settingsRepo.save({ cameraMode });
     return cameraMode;
   }
@@ -535,6 +537,7 @@ export function mountPrototypeApp(canvas) {
 
   function applyTouchMode(mode) {
     touchMode = mode;
+    settings.touchControls = mode;
     if (globalThis.document?.body) {
       globalThis.document.body.dataset.touchControls = mode;
     }
@@ -604,7 +607,7 @@ export function mountPrototypeApp(canvas) {
   const startMenu = createStartMenu({
     track,
     initialTeamId: session.getTeamId(),
-    initialSettings: settings,
+    settings,
     recordsRepo,
     rankingRepo,
     remoteRankingClient,
@@ -619,6 +622,7 @@ export function mountPrototypeApp(canvas) {
         move: "menu_move",
         tab: "menu_tab",
         confirm: "menu_confirm",
+        modes: "menu_modes",
         back: "menu_back",
         start: "menu_start",
       };
@@ -656,16 +660,17 @@ export function mountPrototypeApp(canvas) {
     onReset: () => {
       if (session.getPhase() !== "menu") startRace();
     },
-    onToggleCamera: handleCameraToggle,
-    onToggleMute: handleMuteToggle,
+    onToggleCamera: () => {
+      handleCameraToggle();
+      startMenu.refreshSettings();
+    },
+    onToggleMute: () => {
+      handleMuteToggle();
+      startMenu.refreshSettings();
+    },
     onTogglePause: handlePauseToggle,
     onToggleDebug: () => hud.toggleDebug(),
     onUserGesture: () => audio.unlock(),
-    onStartMenuConfirm: (code) => {
-      if (session.getPhase() === "menu" && !startMenu.isSubpanelOpen()) {
-        if (code === "Space" || startMenu.isPrimaryFocused()) startRace();
-      }
-    },
   });
   inputController.setTouchControlsEnabled(touchMode !== "off");
 

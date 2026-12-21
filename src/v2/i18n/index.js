@@ -5,8 +5,10 @@
 const MESSAGES = {
   "pt-BR": {
     "cup.label": "COPA AURORA / EDIÇÃO 3D",
-    "menu.race": "Correr",
+    "menu.track.change": "Trocar circuito · {name}",
     "menu.timeTrial": "Time Trial",
+    "menu.timeSummary": "1 volta cronometrada · {km} km",
+    "menu.practiceSummary": "1 volta livre · {km} km",
     "menu.team": "Equipe",
     "menu.ranking": "Ranking",
     "menu.settings": "Ajustes",
@@ -60,14 +62,14 @@ const MESSAGES = {
     "rank.races": "CORRIDAS",
     "rank.startTimeTrial": "TIME TRIAL",
 
-    "settings.track": "CIRCUITO",
-    "settings.audio": "ÁUDIO DO MOTOR",
+    "settings.mobile": "CONTROLES DO CELULAR",
+    "settings.audio": "SOM GERAL",
     "settings.music": "MÚSICA",
     "settings.camera": "CÂMERA",
-    "settings.difficulty": "NÍVEL DE ASSISTÊNCIA",
-    "settings.touch": "CONTROLES TOQUE",
-    "settings.steering": "DIREÇÃO MOBILE",
-    "settings.tiltSens": "SENSIBILIDADE TILT",
+    "settings.difficulty": "ASSISTÊNCIA",
+    "settings.touch": "TOQUE",
+    "settings.steering": "DIREÇÃO",
+    "settings.tiltSens": "SENSIBILIDADE",
     "settings.classic2d": "VERSÃO CLÁSSICA 2D",
     "settings.on": "LIGADO",
     "settings.off": "DESLIG.",
@@ -83,11 +85,10 @@ const MESSAGES = {
     "settings.steer.tilt": "INCLINAR",
     "settings.steer.touch": "BOTÕES",
     "settings.steerHelp.analog":
-      "No celular: analógico e AERO à esquerda; BRK e ERS em arco à direita (2 ações por mão).",
+      "Use o analógico e o AERO à esquerda. Freio e ERS ficam à direita.",
     "settings.steerHelp.tilt":
-      "No celular: incline para dirigir. Freio à esquerda, ERS à direita. Toque no indicador para recalibrar.",
-    "settings.steerHelp.touch":
-      "No celular: setas e AERO à esquerda; BRK e ERS à direita (2 ações por mão).",
+      "Incline para dirigir. Freio à esquerda, ERS à direita. Toque no indicador para recalibrar.",
+    "settings.steerHelp.touch": "Use as setas e o AERO à esquerda. Freio e ERS ficam à direita.",
     "settings.tilt.low": "SUAVE",
     "settings.tilt.medium": "PADRÃO",
     "settings.tilt.high": "ÁGIL",

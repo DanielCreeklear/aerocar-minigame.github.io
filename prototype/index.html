@@ -316,18 +316,18 @@
         <div class="rrt4-rule"></div>
 
         <main class="rrt4-body">
-          <nav class="rrt4-menu" aria-label="Menu principal">
-            <button id="btn-start-race" class="rrt4-btn primary" type="button">
+          <nav id="menu-main" class="rrt4-menu" aria-label="Menu principal">
+            <button
+              id="btn-menu-race"
+              class="rrt4-btn primary"
+              type="button"
+              aria-controls="menu-race-modes"
+              aria-expanded="false"
+            >
               <span class="rrt4-btn-label">Correr</span>
-              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
-            </button>
-            <button id="btn-start-timetrial" class="rrt4-btn" type="button">
-              <span class="rrt4-btn-label">Time Trial</span>
-              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
-            </button>
-            <button id="btn-start-practice" class="rrt4-btn training" type="button">
-              <span class="rrt4-btn-label">Treino rápido · 1 volta</span>
-              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
             </button>
             <button id="btn-menu-team" class="rrt4-btn" type="button">
               <span class="rrt4-btn-label">
@@ -343,6 +343,33 @@
             <button id="btn-menu-settings" class="rrt4-btn" type="button">
               <span class="rrt4-btn-label">Ajustes</span>
               <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+          </nav>
+
+          <nav id="menu-race-modes" class="rrt4-menu hidden" aria-label="Modos de corrida">
+            <button id="btn-start-race" class="rrt4-btn primary" type="button">
+              <span class="rrt4-btn-label">Corrida</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+            <button id="btn-start-timetrial" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Time Trial</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+            <button id="btn-start-practice" class="rrt4-btn training" type="button">
+              <span class="rrt4-btn-label">Treino rápido</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+            <button id="btn-race-back" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Voltar</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
             </button>
           </nav>
 

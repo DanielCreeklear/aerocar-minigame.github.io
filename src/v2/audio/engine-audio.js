@@ -802,7 +802,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       resumeContext();
     }
     sfx.playChime(kind);
-    music.triggerEvent(kind);
+    music.triggerEvent(kind === "menu_modes" ? "menu_confirm" : kind);
   }
 
   function triggerMusicEvent(kind, meta = null) {
