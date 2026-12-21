@@ -140,7 +140,7 @@ export function createInputController({
     const getLocalX = (clientX) => clientX - canvas.getBoundingClientRect().left;
 
     const onPointerDown = (event) => {
-      if (!touchControlsEnabled || !isRaceActive()) return;
+      if (!touchControlsEnabled || !isRaceActive() || steeringMode !== "tilt") return;
       if (
         event.pointerType === "mouse" &&
         globalThis.document?.body?.dataset.touchControls !== "on"
@@ -228,16 +228,44 @@ export function createInputController({
     if (globalThis.document?.hidden) releaseAllInputs();
   }
 
+  // Block iOS Safari pinch-zoom and double-tap-zoom without affecting multi-touch pointer controls.
+  function preventZoomEvent(event) {
+    if (event?.cancelable !== false) event?.preventDefault?.();
+  }
+
+  let lastRaceTouchEnd = 0;
+  function preventRapidTouchZoom(event) {
+    const now = Date.now();
+    if (now - lastRaceTouchEnd <= 350 && event?.cancelable !== false) {
+      event?.preventDefault?.();
+    }
+    lastRaceTouchEnd = now;
+  }
+
+  function bindRaceZoomGuard(el) {
+    if (!el?.addEventListener) return;
+    el.addEventListener("touchend", preventRapidTouchZoom, { passive: false });
+    cleanupFns.push(() => el.removeEventListener?.("touchend", preventRapidTouchZoom));
+  }
+
   globalThis.window?.addEventListener("keydown", onKeyDown, { passive: false });
   globalThis.window?.addEventListener("keyup", onKeyUp);
   globalThis.window?.addEventListener("blur", releaseAllInputs);
   globalThis.document?.addEventListener("visibilitychange", onVisibilityChange);
+  globalThis.document?.addEventListener?.("gesturestart", preventZoomEvent, { passive: false });
+  globalThis.document?.addEventListener?.("gesturechange", preventZoomEvent, { passive: false });
+  globalThis.document?.addEventListener?.("gestureend", preventZoomEvent, { passive: false });
+  globalThis.document?.addEventListener?.("dblclick", preventZoomEvent, { passive: false });
 
   cleanupFns.push(() => {
     globalThis.window?.removeEventListener("keydown", onKeyDown);
     globalThis.window?.removeEventListener("keyup", onKeyUp);
     globalThis.window?.removeEventListener("blur", releaseAllInputs);
     globalThis.document?.removeEventListener("visibilitychange", onVisibilityChange);
+    globalThis.document?.removeEventListener?.("gesturestart", preventZoomEvent);
+    globalThis.document?.removeEventListener?.("gesturechange", preventZoomEvent);
+    globalThis.document?.removeEventListener?.("gestureend", preventZoomEvent);
+    globalThis.document?.removeEventListener?.("dblclick", preventZoomEvent);
   });
 
   function attachTouchControls({
@@ -253,6 +281,13 @@ export function createInputController({
   } = {}) {
     analogKnobEl = analogKnob || null;
     bindScreenTouchControls();
+    bindRaceZoomGuard(canvas);
+    bindRaceZoomGuard(aeroBtn);
+    bindRaceZoomGuard(analogPad);
+    bindRaceZoomGuard(steerPad);
+    bindRaceZoomGuard(pedalPad);
+    bindRaceZoomGuard(brakeBtn);
+    bindRaceZoomGuard(boostBtn);
     if (aeroBtn) {
       const onAero = (ev) => {
         ev.preventDefault();
@@ -509,6 +544,10 @@ export function createInputController({
       throw new TypeError(`Unsupported steering mode: ${mode}`);
     }
     steeringMode = mode;
+    if (steeringMode !== "tilt" && screenPointers.size > 0) {
+      screenPointers.clear();
+      updateScreenTouchState();
+    }
     syncSteeringMode();
   }
 
@@ -528,24 +567,32 @@ export function createInputController({
     const steerLeft = keys.has("ArrowLeft") || keys.has("KeyA");
     const steerRight = keys.has("ArrowRight") || keys.has("KeyD");
     const digitalSteering = (steerRight ? 1 : 0) - (steerLeft ? 1 : 0);
+    const useScreenZones = steeringMode === "tilt";
     const steering =
       digitalSteering !== 0
         ? digitalSteering
         : padSteer !== null
           ? padSteer
-          : screenSteer !== null
+          : useScreenZones && screenSteer !== null
             ? screenSteer
-            : steeringMode === "tilt" && deviceSteering.active
+            : useScreenZones && deviceSteering.active
               ? touchState.deviceSteer
               : 0;
-    const brake = keys.has("ArrowDown") || keys.has("KeyS") || screenBrake || padBrake ? 1 : 0;
+    const brake =
+      keys.has("ArrowDown") || keys.has("KeyS") || (useScreenZones && screenBrake) || padBrake
+        ? 1
+        : 0;
     // F1 2026 rule + mobile ergonomics: braking automatically closes active aero to Mode Z (High Downforce).
     if (brake > 0 && aeroMode === "X") {
       aeroMode = "Z";
     }
     // Preserve original 2D control binding: Space or ArrowUp/W triggers ERS Boost while keeping auto-throttle
     const boost =
-      keys.has("Space") || keys.has("ArrowUp") || keys.has("KeyW") || screenBoost || padBoost;
+      keys.has("Space") ||
+      keys.has("ArrowUp") ||
+      keys.has("KeyW") ||
+      (useScreenZones && screenBoost) ||
+      padBoost;
 
     return {
       steering,

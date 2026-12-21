@@ -655,6 +655,61 @@ test("horizontal analog stick provides proportional steering with deadzone and s
   input.destroy();
 });
 
+test("button and analog modes ignore full-screen canvas brake/steer/ERS zones and clear on mode switch", () => {
+  const canvas = createPointerCanvas(390, 844);
+  const input = createInputController({
+    canvas,
+    isRaceActive: () => true,
+    initialSteeringMode: "touch",
+  });
+  input.attachTouchControls({});
+
+  const touchEv = (pointerId, clientX) => ({
+    pointerId,
+    clientX,
+    clientY: 700,
+    pointerType: "touch",
+    preventDefault() {},
+  });
+
+  // In button mode, missing the steer button on left/center/right canvas must NOT brake, steer, or boost
+  canvas.dispatch("pointerdown", touchEv(1, 50));
+  assert.equal(input.read().brake, 0);
+  canvas.dispatch("pointerdown", touchEv(2, 195));
+  canvas.dispatch("pointermove", touchEv(2, 120));
+  assert.equal(input.read().steering, 0);
+  canvas.dispatch("pointerdown", touchEv(3, 340));
+  assert.equal(input.read().boost, false);
+
+  // Same in analog mode
+  input.setSteeringMode("analog");
+  canvas.dispatch("pointerdown", touchEv(4, 40));
+  canvas.dispatch("pointerdown", touchEv(5, 340));
+  assert.equal(input.read().brake, 0);
+  assert.equal(input.read().boost, false);
+
+  // Switching to tilt enables screen zones; switching back to touch clears held brake immediately
+  input.setSteeringMode("tilt");
+  canvas.dispatch("pointerdown", touchEv(6, 40));
+  assert.equal(input.read().brake, 1);
+  input.setSteeringMode("touch");
+  assert.equal(input.read().brake, 0);
+
+  // Rapid double-tap touchend on canvas is prevented on iOS Safari
+  let prevented = 0;
+  const tapEnd = () => ({
+    cancelable: true,
+    preventDefault() {
+      prevented += 1;
+    },
+  });
+  canvas.dispatch("touchend", tapEnd());
+  canvas.dispatch("touchend", tapEnd());
+  assert.equal(prevented, 1);
+
+  input.destroy();
+});
+
 test("psytrance section map covers intro, groove, breakdown, build and peak cleanly", () => {
   const intro = getPsytranceSection(0);
   assert.equal(intro.name, "intro");
