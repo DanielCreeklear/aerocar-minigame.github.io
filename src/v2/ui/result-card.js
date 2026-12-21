@@ -1,4 +1,4 @@
-import { drawLapPoster } from "./lap-poster.js";
+import { drawLapPoster, loadLapPosterArt } from "./lap-poster.js";
 import { formatTime, hexToCss } from "../../utils/math.js";
 import { COMMUNITY_LINKS } from "../config/community.js";
 import { TEAMS } from "../config/palette.js";
@@ -60,6 +60,8 @@ export function buildResultCardData({
     trackName: String(track?.name ?? "CIRCUITO AURORA").toUpperCase(),
     trackId: String(track?.id ?? "aurora-prototype"),
     lengthKm,
+    teamId: team.id,
+    weeklyRank,
     teamNumber: String(team.number).padStart(2, "0"),
     teamName: team.name.toUpperCase(),
     teamColor: hexToCss(team.primary),
@@ -211,8 +213,8 @@ function drawArcadeBarcode(ctx, x, y, width, height, seedInt) {
  * Draws an authentic R4: Ridge Racer Type 4 (1998) printed poster card (flat warm gold +
  * warm charcoal sleeve, Swiss editorial grid, halftone dots, zero gradients/pills).
  */
-export function drawResultCard(ctx, data, track) {
-  if (data.mode === "time_trial" || data.story) return drawLapPoster(ctx, data, data.story);
+export function drawResultCard(ctx, data, track, art) {
+  if (data.mode === "time_trial" || data.story) return drawLapPoster(ctx, data, art);
   const INK = "#1a1714";
   const GOLD = "#ffb808";
   const CHARCOAL = "#23201c";
@@ -388,23 +390,30 @@ export function drawResultCard(ctx, data, track) {
   ctx.fillRect(CARD_W - 99, 1215, 16, 16);
 }
 
-export function renderResultCardToCanvas(canvasEl, options) {
+export function renderResultCardToCanvas(canvasEl, options, art) {
   if (!canvasEl) return null;
   canvasEl.width = CARD_W;
   canvasEl.height = options?.format === "story" ? 1920 : CARD_H;
   const ctx = canvasEl.getContext("2d");
   if (!ctx) return null;
   const data = buildResultCardData(options);
-  drawResultCard(ctx, data, options?.track);
+  drawResultCard(ctx, data, options?.track, art);
   return data;
 }
 
+export async function prepareResultCard(options) {
+  const { teamId, mode, story } = buildResultCardData(options);
+  const [, art] = await Promise.all([
+    document.fonts?.load('italic 700 80px "Barlow Condensed"').catch(() => {}),
+    mode === "time_trial" || story ? loadLapPosterArt(teamId) : null,
+  ]);
+  return art;
+}
+
 export async function generateResultCardBlob(options) {
-  if (document.fonts?.load) {
-    await document.fonts.load('italic 700 80px "Barlow Condensed"').catch(() => {});
-  }
+  const art = await prepareResultCard(options);
   const canvas = document.createElement("canvas");
-  const data = renderResultCardToCanvas(canvas, options);
+  const data = renderResultCardToCanvas(canvas, options, art);
   if (!data) throw new Error("canvas_unavailable");
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
   if (!blob) throw new Error("png_export_failed");

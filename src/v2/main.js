@@ -29,6 +29,7 @@ import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
 import {
+  prepareResultCard,
   renderResultCardToCanvas,
   shareChallengeLink,
   shareOrDownloadResultCard,
@@ -55,6 +56,7 @@ export function mountPrototypeApp(canvas) {
   let lastVerifiedRunId = null;
   let lastFinishedLapMs = null;
   let lastVerifiedMeta = null;
+  let previewRevision = 0;
 
   const ttPanelEl = globalThis.document?.getElementById("tt-submit-panel");
   const ttStatusEl = globalThis.document?.getElementById("tt-submit-status");
@@ -115,6 +117,7 @@ export function mountPrototypeApp(canvas) {
   if (ttNameInputEl && savedName) ttNameInputEl.value = savedName;
 
   function resetTimeTrialUi() {
+    previewRevision++;
     lastVerifiedRunId = null;
     lastVerifiedMeta = null;
     lastFinishedLapMs = null;
@@ -171,9 +174,12 @@ export function mountPrototypeApp(canvas) {
     };
   }
 
-  function refreshCardPreview() {
+  async function refreshCardPreview() {
     if (!cardPreviewCanvasEl) return;
-    renderResultCardToCanvas(cardPreviewCanvasEl, getCardOptions());
+    const revision = ++previewRevision;
+    const options = getCardOptions();
+    const art = await prepareResultCard(options);
+    if (revision === previewRevision) renderResultCardToCanvas(cardPreviewCanvasEl, options, art);
   }
 
   async function handleSubmitTimeTrial() {
