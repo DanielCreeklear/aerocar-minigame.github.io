@@ -94,14 +94,6 @@
               </div>
             </div>
           </div>
-
-          <div id="hud-tv-feed" class="f1-tv-feed" aria-live="off">
-            <div id="hud-tv-tab" class="f1-tv-tab">
-              <span class="f1-tv-stripe"></span>
-              <span id="hud-tv-tag" class="f1-tv-tag">RACE</span>
-              <span id="hud-tv-msg" class="f1-tv-msg"></span>
-            </div>
-          </div>
         </div>
 
         <div class="hud-top-right">
@@ -125,6 +117,17 @@
             </button>
           </div>
           <div id="hud-sector-split" class="f1-split-tab">S1 00.000</div>
+          <div id="hud-tv-feed" class="f1-radio-feed" aria-live="off">
+            <div id="hud-tv-tab" class="f1-radio-card">
+              <div class="f1-radio-head">
+                <span class="f1-radio-wave" aria-hidden="true">
+                  <i></i><i></i><i></i><i></i><i></i>
+                </span>
+                <span id="hud-tv-tag" class="f1-radio-tag">RADIO</span>
+              </div>
+              <div id="hud-tv-msg" class="f1-radio-msg"></div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -151,38 +154,35 @@
       </div>
 
       <div class="proximity-ring">
-        <div id="prox-left" class="prox-indicator left">
+        <div id="prox-left" class="prox-indicator left" aria-label="Rival à esquerda">
           <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
             <path
               d="M8 2L3 6l5 4"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.4"
               stroke-linecap="square"
             />
           </svg>
-          <span>RIVAL</span>
         </div>
-        <div id="prox-rear" class="prox-indicator rear">
+        <div id="prox-rear" class="prox-indicator rear" aria-label="Rival atrás">
           <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
             <path
               d="M2 4l4 5 4-5"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.4"
               stroke-linecap="square"
             />
           </svg>
-          <span>ATRÁS</span>
         </div>
-        <div id="prox-right" class="prox-indicator right">
-          <span>RIVAL</span>
+        <div id="prox-right" class="prox-indicator right" aria-label="Rival à direita">
           <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
             <path
               d="M4 2l5 4-5 4"
               fill="none"
               stroke="currentColor"
-              stroke-width="2"
+              stroke-width="2.4"
               stroke-linecap="square"
             />
           </svg>

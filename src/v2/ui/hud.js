@@ -17,9 +17,6 @@ function pad2(n) {
 }
 
 function renderBrakeWarning(el, direction, isGuided = false) {
-  const label = document.createElement("span");
-  label.textContent = isGuided ? "FREIE!" : "AUTO-FREIO";
-
   const arrow = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   arrow.setAttribute("class", "curve-arrow");
   arrow.setAttribute("viewBox", "0 0 24 24");
@@ -28,7 +25,14 @@ function renderBrakeWarning(el, direction, isGuided = false) {
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", direction === "right" ? "M5 12h14m-6-6 6 6-6 6" : "M19 12H5m6-6-6 6 6 6");
   arrow.appendChild(path);
-  el.replaceChildren(...(direction === "right" ? [label, arrow] : [arrow, label]));
+
+  if (isGuided) {
+    const label = document.createElement("span");
+    label.textContent = "FREIE";
+    el.replaceChildren(...(direction === "right" ? [label, arrow] : [arrow, label]));
+  } else {
+    el.replaceChildren(arrow);
+  }
   el.setAttribute(
     "aria-label",
     `Frenagem assistida na curva à ${direction === "right" ? "direita" : "esquerda"}`,
@@ -75,6 +79,7 @@ export function createHud({
   const speedEl = document.getElementById("hud-speed");
   const gearEl = document.getElementById("hud-gear");
   const shiftLedsEl = document.getElementById("hud-shift-leds");
+  const ersPanelEl = document.querySelector(".ers-panel");
   const ersSegmentsEl = document.getElementById("hud-ers-segments");
   const ersTagEl = document.getElementById("hud-ers-tag");
   const aeroPanelEl = document.querySelector(".aero-panel");
@@ -160,7 +165,9 @@ export function createHud({
     tvKey: "",
     vignette: null,
     vignetteMode: "",
-    speedLines: null,
+    ersPulse: false,
+    speedLinesMode: "",
+    sectorVisible: null,
     railBrake: null,
     railErs: null,
     tiltFillKey: "",
@@ -211,6 +218,8 @@ export function createHud({
   let prevNearMissTimer = 0;
   let lastSplitRef = null;
   let splitBannerTimer = 0;
+  let lastShownSectorKey = "";
+  let sectorBannerTimer = 0;
   const proxState = {
     left: { on: 0, hold: 0 },
     right: { on: 0, hold: 0 },
@@ -354,8 +363,8 @@ export function createHud({
       pendingRankTimer += dt;
       if (pendingRankTimer >= 0.45) {
         deltaBannerLost = rank > lastRank;
-        deltaBannerTag = `${deltaBannerLost ? "-" : "+"} P${rank}`;
-        deltaBannerMsg = deltaBannerLost ? "POSIÇÃO PERDIDA" : "ULTRAPASSAGEM";
+        deltaBannerTag = `P${pad2(rank)}`;
+        deltaBannerMsg = deltaBannerLost ? "Perdemos a posição." : "Boa ultrapassagem!";
         callouts.trigger("delta");
         if (!deltaBannerLost) {
           posDrumTimer = 0.22;
@@ -549,11 +558,22 @@ export function createHud({
 
     const displaySector = p.lap === 0 ? 1 : p.sector;
     const sectorMap = track?.sectorNames || SECTOR_NAMES;
-    setText(
-      sectorEl,
-      "sector",
-      sectorMap[displaySector] || SECTOR_NAMES[displaySector] || "SECTOR",
-    );
+    const sectorName = sectorMap[displaySector] || SECTOR_NAMES[displaySector] || "SECTOR";
+    const sectorKey = `${p.lap === 0 ? 0 : p.lap}:${displaySector}:${sectorName}`;
+    if (countdown?.phase === "racing" && sectorKey !== lastShownSectorKey) {
+      lastShownSectorKey = sectorKey;
+      sectorBannerTimer = 2.4;
+      setText(sectorEl, "sector", sectorName);
+    } else if (countdown?.phase === "countdown") {
+      sectorBannerTimer = 0;
+    } else {
+      sectorBannerTimer = Math.max(0, sectorBannerTimer - dt);
+    }
+    const showSector = sectorBannerTimer > 0;
+    if (cache.sectorVisible !== showSector) {
+      cache.sectorVisible = showSector;
+      sectorEl?.classList.toggle("visible", showSector);
+    }
     updateCurveIndicator(race, p, dt);
     if (debugEl) {
       if (cache.debugVisible !== debugVisible) {
@@ -652,7 +672,7 @@ export function createHud({
       splitEl?.classList.toggle("visible", showSplit);
     }
 
-    // Edge-triggered events feed the lateral F1 TV broadcast tab
+    // Edge-triggered visual events + F1 Team Radio (only high-signal moments use text!)
     if (p.apexXFlashTimer > 0 && prevApexTimer <= 0) callouts.trigger("apex");
     prevApexTimer = p.apexXFlashTimer;
     const nearMiss = p.nearMissTimer || 0;
@@ -666,38 +686,48 @@ export function createHud({
 
     const activeKind = callouts.step(dt);
     if (tvTabEl && tvTagEl && tvMsgEl) {
+      const team = TEAMS.find((t) => t.id === p.teamId);
+      const teamLabel = team ? team.name.toUpperCase() : "RADIO";
       if (cache.tvColor !== p.teamId) {
         cache.tvColor = p.teamId;
-        const team = TEAMS.find((t) => t.id === p.teamId);
         const teamColor = team ? hexToCss(team.primary) : "#ffb808";
         tvTabEl.style.setProperty("--team-color", teamColor);
       }
 
-      if (activeKind) {
-        const meta = {
-          finalLap: { tag: "VOLTA FINAL", msg: "ÚLTIMA VOLTA", tone: "red" },
-          launchPerfect: { tag: "LARGADA", msg: "PERFEITA! +IMPULSO", tone: "gold" },
-          launchBogged: { tag: "LARGADA", msg: "ANTECIPADA · -ERS", tone: "red" },
-          offTrack: { tag: "PISTA", msg: "FORA DA PISTA", tone: "red" },
-          apex: { tag: "APEX X", msg: "+ERS E IMPULSO", tone: "gold" },
-          delta: {
-            tag: deltaBannerTag || "POS",
-            msg: deltaBannerMsg || "POSIÇÃO",
-            tone: deltaBannerLost ? "red" : "team",
-          },
-          nearMiss: { tag: "DUELO", msg: "PASSAGEM RENTE", tone: "gold" },
-          drift: { tag: "DRIFT", msg: "+ERS REGEN", tone: "cyan" },
-          slipstream: { tag: "VÁCUO", msg: "SLIPSTREAM ATIVO", tone: "team" },
-        }[activeKind];
+      // Only narrative / tactical moments appear on the F1 Team Radio card.
+      // Continuous physical states (off-track, drift, slipstream, apex, near-miss) use pure visual FX.
+      const radioMeta = activeKind
+        ? {
+            finalLap: {
+              tag: `RADIO · VOLTA FINAL`,
+              msg: "Última volta. Tudo ou nada.",
+              tone: "red",
+            },
+            launchPerfect: {
+              tag: `RADIO · ${teamLabel}`,
+              msg: "Saída perfeita!",
+              tone: "gold",
+            },
+            launchBogged: {
+              tag: `RADIO · ${teamLabel}`,
+              msg: "Queimou a largada · -ERS",
+              tone: "red",
+            },
+            delta: {
+              tag: `${deltaBannerTag || "POS"} · ${teamLabel}`,
+              msg: deltaBannerMsg || "Boa manobra!",
+              tone: deltaBannerLost ? "red" : "team",
+            },
+          }[activeKind]
+        : null;
 
-        if (meta) {
-          const tvKey = `${activeKind}:${meta.tag}:${meta.msg}:${meta.tone}`;
-          if (cache.tvKey !== tvKey) {
-            cache.tvKey = tvKey;
-            tvTagEl.textContent = meta.tag;
-            tvMsgEl.textContent = meta.msg;
-            tvTabEl.className = `f1-tv-tab visible tone-${meta.tone}`;
-          }
+      if (radioMeta) {
+        const tvKey = `${activeKind}:${radioMeta.tag}:${radioMeta.msg}:${radioMeta.tone}`;
+        if (cache.tvKey !== tvKey) {
+          cache.tvKey = tvKey;
+          tvTagEl.textContent = radioMeta.tag;
+          tvMsgEl.textContent = radioMeta.msg;
+          tvTabEl.className = `f1-radio-card visible tone-${radioMeta.tone}`;
         }
       } else if (cache.tvKey !== "") {
         cache.tvKey = "";
@@ -706,17 +736,44 @@ export function createHud({
     }
 
     const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
-    const goldFlash = (p.apexXFlashTimer || 0) > 0.65 || (p.nearMissTimer || 0) > 0.3;
-    const nextVignetteMode = offTrack || hitActive ? "red" : goldFlash ? "gold" : "";
+    const goldFlash = (p.apexXFlashTimer || 0) > 0.35 || (p.nearMissTimer || 0) > 0.2;
+    const driftGlow = Boolean(p.isDrifting) && !offTrack && !hitActive && !goldFlash;
+    const nextVignetteMode =
+      offTrack || hitActive
+        ? offTrack
+          ? "offtrack"
+          : "red"
+        : goldFlash
+          ? "gold"
+          : driftGlow
+            ? "cyan"
+            : "";
     if (cache.vignetteMode !== nextVignetteMode) {
       cache.vignetteMode = nextVignetteMode;
-      gripVignetteEl?.classList.toggle("active", nextVignetteMode === "red");
+      gripVignetteEl?.classList.toggle(
+        "active",
+        nextVignetteMode === "red" || nextVignetteMode === "offtrack",
+      );
+      gripVignetteEl?.classList.toggle("offtrack", nextVignetteMode === "offtrack");
       gripVignetteEl?.classList.toggle("flash-gold", nextVignetteMode === "gold");
+      gripVignetteEl?.classList.toggle("flash-cyan", nextVignetteMode === "cyan");
     }
-    const showSpeedLines = p.isBoosting || kmh > 265;
-    if (cache.speedLines !== showSpeedLines) {
-      cache.speedLines = showSpeedLines;
-      speedLinesEl?.classList.toggle("active", showSpeedLines);
+
+    const showErsPulse = (p.apexXFlashTimer || 0) > 0.25;
+    if (cache.ersPulse !== showErsPulse) {
+      cache.ersPulse = showErsPulse;
+      ersPanelEl?.classList.toggle("pulse-gold", showErsPulse);
+    }
+
+    const nextSpeedLinesMode = p.slipstreamActive
+      ? "draft"
+      : p.isBoosting || kmh > 265
+        ? "boost"
+        : "";
+    if (cache.speedLinesMode !== nextSpeedLinesMode) {
+      cache.speedLinesMode = nextSpeedLinesMode;
+      speedLinesEl?.classList.toggle("active", nextSpeedLinesMode === "boost");
+      speedLinesEl?.classList.toggle("draft", nextSpeedLinesMode === "draft");
     }
   }
 
@@ -821,8 +878,8 @@ export function createHud({
       cache.inMenu = inMenu;
       hudRoot?.classList.toggle("hidden", inMenu);
       if (inMenu) {
-        cache.speedLines = false;
-        speedLinesEl?.classList.remove("active");
+        cache.speedLinesMode = "";
+        speedLinesEl?.classList.remove("active", "draft");
         cache.startLightsKey = "";
         cache.broadcastActive = false;
         cache.broadcastBeat = -1;
@@ -841,13 +898,17 @@ export function createHud({
     const isFinished = Boolean(p.finished) || countdown?.phase === "finished";
 
     if (isFinished) {
-      if (cache.speedLines) {
-        cache.speedLines = false;
-        speedLinesEl?.classList.remove("active");
+      if (cache.speedLinesMode !== "") {
+        cache.speedLinesMode = "";
+        speedLinesEl?.classList.remove("active", "draft");
       }
       if (cache.vignetteMode !== "") {
         cache.vignetteMode = "";
-        gripVignetteEl?.classList.remove("active", "flash-gold");
+        gripVignetteEl?.classList.remove("active", "offtrack", "flash-gold", "flash-cyan");
+      }
+      if (cache.ersPulse) {
+        cache.ersPulse = false;
+        ersPanelEl?.classList.remove("pulse-gold");
       }
       if (!showingResults) {
         showingResults = true;
@@ -931,8 +992,13 @@ export function createHud({
     prevNearMissTimer = 0;
     lastSplitRef = null;
     splitBannerTimer = 0;
+    lastShownSectorKey = "";
+    sectorBannerTimer = 0;
     cache.splitVisible = false;
+    cache.sectorVisible = false;
     cache.tvKey = "";
+    cache.ersPulse = false;
+    cache.speedLinesMode = "";
     cache.overtakeKey = "";
     cache.bestEmpty = null;
     cache.railBrake = null;
@@ -967,7 +1033,10 @@ export function createHud({
     bestEl?.classList.add("is-empty");
     touchRailBrakeEl?.classList.remove("active");
     touchRailErsEl?.classList.remove("active");
-    gripVignetteEl?.classList.remove("active", "flash-gold");
+    gripVignetteEl?.classList.remove("active", "offtrack", "flash-gold", "flash-cyan");
+    ersPanelEl?.classList.remove("pulse-gold");
+    speedLinesEl?.classList.remove("active", "draft");
+    sectorEl?.classList.remove("visible");
     for (const pip of secPipEls) pip?.classList.remove("purple", "green", "yellow");
     callouts.reset();
   }

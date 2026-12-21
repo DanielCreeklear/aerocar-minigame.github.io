@@ -255,6 +255,16 @@ a,
   }
 }
 
+@keyframes offtrackPulse {
+  0%,
+  100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
 .grip-vignette {
   position: fixed;
   inset: 0;
@@ -262,24 +272,80 @@ a,
   z-index: 3;
   opacity: 0;
   box-shadow: inset 0 0 0 3px rgba(229, 34, 34, 0.78);
-  transition: opacity 0.1s ease-out;
+  transition: opacity 0.14s ease-out;
 }
 
 .grip-vignette.active {
   opacity: 1;
+  box-shadow:
+    inset 0 0 38px 4px rgba(229, 34, 34, 0.42),
+    inset 0 0 0 3px rgba(229, 34, 34, 0.88);
+}
+
+.grip-vignette.offtrack {
+  box-shadow:
+    inset 0 0 56px 10px rgba(229, 34, 34, 0.56),
+    inset 0 0 0 4px rgba(229, 34, 34, 0.96);
+  animation: offtrackPulse 0.48s ease-in-out infinite;
 }
 
 .grip-vignette.flash-gold {
   opacity: 1;
-  box-shadow: inset 0 0 0 3px rgba(255, 184, 8, 0.8);
+  box-shadow:
+    inset 0 0 46px 6px rgba(255, 184, 8, 0.46),
+    inset 0 0 0 3px rgba(255, 184, 8, 0.9);
+}
+
+.grip-vignette.flash-cyan {
+  opacity: 1;
+  box-shadow:
+    inset 0 0 40px 4px rgba(0, 229, 255, 0.34),
+    inset 0 0 0 2px rgba(0, 229, 255, 0.72);
+}
+
+.ers-panel.pulse-gold {
+  filter: drop-shadow(0 0 8px rgba(255, 184, 8, 0.85));
 }
 
 .speed-lines {
-  display: none;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(243, 238, 220, 0.16) 0%,
+      rgba(243, 238, 220, 0.04) 7%,
+      transparent 16%,
+      transparent 84%,
+      rgba(243, 238, 220, 0.04) 93%,
+      rgba(243, 238, 220, 0.16) 100%
+    ),
+    repeating-linear-gradient(0deg, transparent 0 28px, rgba(243, 238, 220, 0.09) 28px 30px);
+  mask-image: linear-gradient(90deg, #000 0%, transparent 15%, transparent 85%, #000 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 15%, transparent 85%, #000 100%);
 }
 
 .speed-lines.active {
-  display: none;
+  opacity: 0.55;
+}
+
+.speed-lines.draft {
+  opacity: 0.9;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(0, 229, 255, 0.26) 0%,
+      rgba(0, 229, 255, 0.06) 8%,
+      transparent 18%,
+      transparent 82%,
+      rgba(0, 229, 255, 0.06) 92%,
+      rgba(0, 229, 255, 0.26) 100%
+    ),
+    repeating-linear-gradient(0deg, transparent 0 22px, rgba(220, 252, 255, 0.18) 22px 24px);
 }
 
 /* ==================== RACE HUD ==================== */
@@ -490,6 +556,16 @@ a,
   color: rgba(243, 238, 220, 0.92);
   white-space: nowrap;
   text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.78);
+  opacity: 0;
+  transform: translateY(-6px);
+  transition:
+    opacity 0.24s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sector-pill.visible {
+  opacity: 1;
+  transform: translateY(0);
 }
 
 .pause-btn {
@@ -613,73 +689,140 @@ a,
   background: #ffffff;
 }
 
-.f1-tv-feed {
-  pointer-events: none;
+@keyframes radioWaveBar {
+  0%,
+  100% {
+    transform: scaleY(0.32);
+  }
+  50% {
+    transform: scaleY(1);
+  }
 }
 
-.f1-tv-tab {
+.f1-radio-feed {
+  pointer-events: none;
+  margin-top: 6px;
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
+}
+
+.f1-radio-card {
   --team-color: var(--rrt4-gold);
   display: inline-flex;
-  align-items: stretch;
-  gap: 0;
-  background: rgba(14, 16, 20, 0.9);
-  border-top: 1px solid rgba(243, 238, 220, 0.2);
-  border-bottom: 1px solid rgba(243, 238, 220, 0.2);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  white-space: nowrap;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 224px;
+  max-width: min(304px, 46vw);
+  padding: 9px 14px 10px 14px;
+  background: rgba(14, 16, 22, 0.93);
+  border-right: 4px solid var(--team-color);
+  border-top: 1px solid rgba(243, 238, 220, 0.22);
+  border-bottom: 1px solid rgba(243, 238, 220, 0.22);
+  border-left: 1px solid rgba(243, 238, 220, 0.12);
+  text-align: right;
   opacity: 0;
   visibility: hidden;
-  transform: translateX(-16px);
+  transform: translateX(22px);
   transition:
-    opacity 0.2s ease,
-    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1),
-    visibility 0.2s ease;
+    opacity 0.18s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0.18s ease;
 }
 
-.f1-tv-tab.visible {
+.f1-radio-card.visible {
   opacity: 1;
   visibility: visible;
   transform: translateX(0);
 }
 
-.f1-tv-stripe {
-  display: none;
+.f1-radio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  gap: 14px;
 }
 
-.f1-tv-tag {
-  padding: 2px 8px;
-  font-size: 11px;
-  font-style: italic;
+.f1-radio-tag {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: rgba(243, 238, 220, 0.92);
+  white-space: nowrap;
+  text-shadow: none;
+}
+
+.f1-radio-card.tone-gold .f1-radio-tag {
+  color: var(--rrt4-gold);
+}
+
+.f1-radio-card.tone-red .f1-radio-tag {
+  color: #ff6b6b;
+}
+
+.f1-radio-card.tone-cyan .f1-radio-tag {
+  color: var(--rrt4-cyan);
+}
+
+.f1-radio-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 14px;
+}
+
+.f1-radio-wave i {
+  display: block;
+  width: 3px;
+  height: 100%;
   background: var(--team-color);
-  color: #ffffff;
-  text-shadow: none;
+  filter: brightness(1.35);
+  transform-origin: center;
+  transform: scaleY(0.4);
 }
 
-.f1-tv-msg {
-  padding: 2px 10px 2px 8px;
+.f1-radio-card.visible .f1-radio-wave i {
+  animation: radioWaveBar 0.55s ease-in-out infinite;
+}
+
+.f1-radio-card.visible .f1-radio-wave i:nth-child(2) {
+  animation-delay: 0.1s;
+}
+
+.f1-radio-card.visible .f1-radio-wave i:nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.f1-radio-card.visible .f1-radio-wave i:nth-child(4) {
+  animation-delay: 0.3s;
+}
+
+.f1-radio-card.visible .f1-radio-wave i:nth-child(5) {
+  animation-delay: 0.16s;
+}
+
+.f1-radio-msg {
+  font-size: 18px;
+  font-weight: 700;
+  font-style: italic;
+  letter-spacing: 0.04em;
+  line-height: 1.15;
   color: var(--rrt4-ivory);
-}
-
-.f1-tv-tab.tone-gold .f1-tv-stripe,
-.f1-tv-tab.tone-gold .f1-tv-tag {
-  background: var(--rrt4-gold);
-  color: var(--rrt4-ink);
   text-shadow: none;
 }
 
-.f1-tv-tab.tone-red .f1-tv-stripe,
-.f1-tv-tab.tone-red .f1-tv-tag {
-  background: var(--rrt4-red);
-  color: #ffffff;
+.f1-radio-card.tone-gold {
+  --team-color: var(--rrt4-gold);
 }
 
-.f1-tv-tab.tone-cyan .f1-tv-stripe,
-.f1-tv-tab.tone-cyan .f1-tv-tag {
-  background: var(--rrt4-cyan);
-  color: var(--rrt4-ink);
-  text-shadow: none;
+.f1-radio-card.tone-red {
+  --team-color: var(--rrt4-red);
+}
+
+.f1-radio-card.tone-cyan {
+  --team-color: var(--rrt4-cyan);
 }
 
 .f1-sector-blocks {
@@ -1261,18 +1404,30 @@ a,
     min-height: 28px;
     padding: 2px 12px;
   }
-  .f1-tv-feed {
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    top: max(140px, calc(env(safe-area-inset-top) + 132px));
+  .f1-radio-feed {
+    position: static;
+    margin-top: 4px;
+    justify-content: flex-end;
     z-index: 6;
   }
-  .f1-tv-tab {
-    font-size: 12px;
+  .f1-radio-card {
+    min-width: 170px;
+    max-width: min(230px, 60vw);
+    padding: 6px 10px 7px 10px;
+    gap: 3px;
   }
-  .f1-tv-tag {
-    font-size: 11px;
+  .f1-radio-tag {
+    font-size: 10px;
+  }
+  .f1-radio-wave {
+    height: 11px;
+    gap: 2px;
+  }
+  .f1-radio-wave i {
+    width: 2px;
+  }
+  .f1-radio-msg {
+    font-size: 15px;
   }
   .prox-indicator span,
   .prox-indicator .ui-icon {
@@ -1439,18 +1594,30 @@ a,
     min-height: 26px;
     padding: 2px 12px;
   }
-  .f1-tv-feed {
-    position: fixed;
-    left: 50%;
-    transform: translateX(-50%);
-    top: max(50px, calc(env(safe-area-inset-top) + 44px));
+  .f1-radio-feed {
+    position: static;
+    margin-top: 4px;
+    justify-content: flex-end;
     z-index: 6;
   }
-  .f1-tv-tab {
-    font-size: 12px;
+  .f1-radio-card {
+    min-width: 184px;
+    max-width: 248px;
+    padding: 6px 11px 7px 11px;
+    gap: 3px;
   }
-  .f1-tv-tag {
+  .f1-radio-tag {
     font-size: 11px;
+  }
+  .f1-radio-wave {
+    height: 12px;
+    gap: 2.5px;
+  }
+  .f1-radio-wave i {
+    width: 2.5px;
+  }
+  .f1-radio-msg {
+    font-size: 15px;
   }
   .prox-indicator span,
   .prox-indicator .ui-icon {
