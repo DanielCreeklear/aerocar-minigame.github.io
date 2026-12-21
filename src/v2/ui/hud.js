@@ -1,10 +1,6 @@
 import { formatTime, hexToCss, wrapDelta } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
-import {
-  EASY_BRAKE_ASSIST_MARGIN,
-  getAssistCornerWarning,
-  getUpcomingCurveSamples,
-} from "../simulation/curve-warning.js";
+import { getAssistCornerWarning, getUpcomingCurveSamples } from "../simulation/curve-warning.js";
 import { createCalloutScheduler } from "./callout-scheduler.js";
 import { createTrackMinimap } from "./minimap.js";
 
@@ -449,13 +445,9 @@ export function createHud({
       return;
     }
     const samples = getUpcomingCurveSamples(race.track, p.s);
-    const warning = getAssistCornerWarning(
-      samples,
-      p.speed,
-      difficulty === "guided" ? 9 : EASY_BRAKE_ASSIST_MARGIN,
-    );
+    const warning = getAssistCornerWarning(samples, p.speed, p.aeroMode, difficulty);
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
-    const detected = warning !== null;
+    const detected = warning !== null && (difficulty === "guided" || warning.autoBrake > 0);
     const visible = curveShownFor > 0;
     if (detected) {
       const isRight = warning.curvature > 0;
