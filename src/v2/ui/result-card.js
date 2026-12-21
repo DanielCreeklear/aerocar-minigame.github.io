@@ -1,3 +1,4 @@
+import { drawLapPoster } from "./lap-poster.js";
 import { formatTime, hexToCss } from "../../utils/math.js";
 import { COMMUNITY_LINKS } from "../config/community.js";
 import { TEAMS } from "../config/palette.js";
@@ -14,6 +15,7 @@ function getShortHost(rawHost) {
 
 export function buildResultCardData({
   mode = "race",
+  format = "poster",
   track,
   teamId = "apex",
   playerName = "",
@@ -48,6 +50,7 @@ export function buildResultCardData({
       : `${String(positionRank).padStart(2, "0")}º LUGAR · ${String(totalCars).padStart(2, "0")} PILOTOS`;
 
   return {
+    story: format === "story",
     mode: isTimeTrial ? "time_trial" : "race",
     modeLabel: isTimeTrial ? "TIME TRIAL" : "COPA AURORA",
     trackSpecLine: isTimeTrial
@@ -88,7 +91,7 @@ export function buildResultCardData({
 export function formatResultCardFilename(data) {
   const safeTrack = String(data?.trackId ?? "aurora").replace(/[^a-z0-9-]/gi, "");
   const safeTime = String(data?.primaryTimeText ?? "00-00-000").replace(/[^0-9]/g, "-");
-  return `sector26-${safeTrack}-${safeTime}.png`;
+  return `sector26-${safeTrack}-${safeTime}${data.story ? "-story" : ""}.png`;
 }
 
 function drawHalftoneBand(ctx, x, y, w, h, step, radius, color, invert = false) {
@@ -209,6 +212,7 @@ function drawArcadeBarcode(ctx, x, y, width, height, seedInt) {
  * warm charcoal sleeve, Swiss editorial grid, halftone dots, zero gradients/pills).
  */
 export function drawResultCard(ctx, data, track) {
+  if (data.mode === "time_trial" || data.story) return drawLapPoster(ctx, data, data.story);
   const INK = "#1a1714";
   const GOLD = "#ffb808";
   const CHARCOAL = "#23201c";
@@ -252,7 +256,7 @@ export function drawResultCard(ctx, data, track) {
   ctx.textAlign = "left";
   ctx.fillStyle = INK;
   ctx.font = 'italic 700 62px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.trackName, 64, 236);
+  ctx.fillText(data.trackName, 64, 236, 505);
 
   ctx.fillStyle = "rgba(26, 23, 20, 0.78)";
   ctx.font = '700 25px "IBM Plex Mono", ui-monospace, monospace';
@@ -268,7 +272,7 @@ export function drawResultCard(ctx, data, track) {
 
   ctx.fillStyle = INK;
   ctx.font = 'italic 700 48px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.teamName, 240, 392);
+  ctx.fillText(data.teamName, 240, 392, 321);
 
   ctx.fillStyle = "rgba(26, 23, 20, 0.76)";
   ctx.font = '700 22px "IBM Plex Mono", ui-monospace, monospace';
@@ -292,7 +296,7 @@ export function drawResultCard(ctx, data, track) {
   // Giant stark black time — instant scroll-stopper
   ctx.fillStyle = INK;
   ctx.font = 'italic 700 224px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.primaryTimeText, 54, 750);
+  ctx.fillText(data.primaryTimeText, 54, 750, 958);
 
   // Solid team accent separator stripe (flat, zero gradients)
   ctx.fillStyle = data.teamColor;
@@ -308,7 +312,7 @@ export function drawResultCard(ctx, data, track) {
   ctx.textAlign = "left";
   ctx.fillStyle = IVORY;
   ctx.font = 'italic 700 98px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText(data.playerName, 64, 944);
+  ctx.fillText(data.playerName, 64, 944, 624);
 
   ctx.fillStyle = GOLD;
   ctx.font = '700 30px "IBM Plex Mono", ui-monospace, monospace';
@@ -341,10 +345,7 @@ export function drawResultCard(ctx, data, track) {
 
   const cols =
     data.sectors.length === 3
-      ? data.sectors.map(([lbl, ms]) => [
-          `SETOR ${lbl.slice(1)}`,
-          `${(ms / 1000).toFixed(2)}s`,
-        ])
+      ? data.sectors.map(([lbl, ms]) => [`SETOR ${lbl.slice(1)}`, `${(ms / 1000).toFixed(2)}s`])
       : [
           ["MODO", data.modeLabel],
           ["EQUIPE", `#${data.teamNumber} ${data.teamName}`],
@@ -365,7 +366,7 @@ export function drawResultCard(ctx, data, track) {
     ctx.fillText(k, textX, stripTop + 44);
     ctx.fillStyle = IVORY;
     ctx.font = 'italic 700 44px "Barlow Condensed", "Arial Narrow", sans-serif';
-    ctx.fillText(v, textX, stripTop + 94);
+    ctx.fillText(v, textX, stripTop + 94, colW - 46);
   });
 
   // Crisp barcode + legible footer URL
@@ -378,7 +379,7 @@ export function drawResultCard(ctx, data, track) {
 
   ctx.fillStyle = IVORY;
   ctx.font = '700 28px "IBM Plex Mono", ui-monospace, monospace';
-  ctx.fillText(data.shortHostLabel, 316, 1266);
+  ctx.fillText(data.hostLabel, 316, 1266, 618);
 
   // Signature RRT4 brushed-silver square keycap motif
   ctx.fillStyle = "#d8d4cb";
@@ -390,7 +391,7 @@ export function drawResultCard(ctx, data, track) {
 export function renderResultCardToCanvas(canvasEl, options) {
   if (!canvasEl) return null;
   canvasEl.width = CARD_W;
-  canvasEl.height = CARD_H;
+  canvasEl.height = options?.format === "story" ? 1920 : CARD_H;
   const ctx = canvasEl.getContext("2d");
   if (!ctx) return null;
   const data = buildResultCardData(options);
@@ -399,8 +400,8 @@ export function renderResultCardToCanvas(canvasEl, options) {
 }
 
 export async function generateResultCardBlob(options) {
-  if (typeof document !== "undefined" && document.fonts?.ready) {
-    await document.fonts.ready.catch(() => {});
+  if (document.fonts?.load) {
+    await document.fonts.load('italic 700 80px "Barlow Condensed"').catch(() => {});
   }
   const canvas = document.createElement("canvas");
   const data = renderResultCardToCanvas(canvas, options);
@@ -435,20 +436,28 @@ export async function shareChallengeLink(url, navigatorRef = globalThis.navigato
 }
 
 export async function shareOrDownloadResultCard(options) {
-  const { blob, filename, data } = await generateResultCardBlob(options);
+  const card = await generateResultCardBlob(options);
+  return sharePreparedCard(card, options?.challengeUrl);
+}
+
+export async function sharePreparedCard({ blob, filename, data }, challengeUrl) {
   const shareText = `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})`;
-  const shareUrl = options?.challengeUrl || COMMUNITY_LINKS.gameUrl;
+  const shareUrl = challengeUrl || COMMUNITY_LINKS.gameUrl;
 
   if (typeof File !== "undefined" && typeof navigator !== "undefined" && navigator.canShare) {
     try {
       const file = new File([blob], filename, { type: "image/png" });
       if (navigator.canShare({ files: [file] })) {
-        await navigator.share({
-          title: "SECTOR 26",
-          text: shareText,
-          url: shareUrl,
-          files: [file],
-        });
+        await navigator.share(
+          data.story
+            ? { files: [file] }
+            : {
+                title: "SECTOR 26",
+                text: shareText,
+                url: shareUrl,
+                files: [file],
+              },
+        );
         return { method: "shared", filename };
       }
     } catch (err) {
@@ -458,6 +467,10 @@ export async function shareOrDownloadResultCard(options) {
     }
   }
 
+  return downloadCard({ blob, filename });
+}
+
+export function downloadCard({ blob, filename }) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;

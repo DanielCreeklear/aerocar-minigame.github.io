@@ -16,6 +16,8 @@ import { createTrack } from "../src/v2/tracks/index.js";
 import {
   buildResultCardData,
   drawResultCard,
+  renderResultCardToCanvas,
+  sharePreparedCard,
   formatResultCardFilename,
   shareChallengeLink,
 } from "../src/v2/ui/result-card.js";
@@ -580,4 +582,46 @@ test("Finishing a session snaps previous car pose and clears shake timers", () =
   assert.equal(race.player.carHitTimer, 0);
   assert.equal(race.player.kerbIntensity, 0);
   assert.equal(race.player.isBoosting, false);
+});
+
+test("both modes export a distinct vertical Story and retain 4:5 posters", () => {
+  const noop = () => {};
+  const ctx = new Proxy(
+    { measureText: () => ({ width: 200 }) },
+    { get: (obj, k) => obj[k] ?? noop },
+  );
+  const canvas = { getContext: () => ctx };
+  for (const mode of ["time_trial", "race"]) {
+    for (const format of ["story", "poster"]) {
+      const data = renderResultCardToCanvas(canvas, { mode, format, timeMs: 65321 });
+      assert.equal(canvas.width, 1080);
+      assert.equal(canvas.height, format === "story" ? 1920 : 1350);
+      assert.equal(formatResultCardFilename(data).endsWith("-story.png"), format === "story");
+    }
+  }
+});
+
+test("Stories share only a PNG and respect cancellation", async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      canShare: () => true,
+      share: async (payload) => {
+        assert.deepEqual(Object.keys(payload), ["files"]);
+        assert.equal(payload.files[0].type, "image/png");
+        throw new DOMException("cancel", "AbortError");
+      },
+    },
+  });
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, "navigator", original);
+    else delete globalThis.navigator;
+  });
+  const result = await sharePreparedCard({
+    blob: new Blob(["png"]),
+    filename: "story.png",
+    data: buildResultCardData({ format: "story" }),
+  });
+  assert.equal(result.method, "cancelled");
 });

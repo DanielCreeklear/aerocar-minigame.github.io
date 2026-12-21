@@ -16,7 +16,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,700;1,700&family=IBM+Plex+Mono:wght@500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=IBM+Plex+Mono:wght@500;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
@@ -514,14 +514,35 @@
             height="675"
             aria-label="Prévia do pôster para compartilhar"
           ></canvas>
-          <button id="btn-share-card" class="rk-launch res-share-btn" type="button">
-            <span class="rk-launch-label">COMPARTILHAR PÔSTER</span>
-            <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
-          </button>
+          <div class="res-exports">
+            <button id="btn-share-card" class="rk-launch res-share-btn" type="button">
+              <span class="rk-launch-label">COMPARTILHAR PÔSTER</span>
+              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+            </button>
+            <button id="btn-story" class="rk-launch" type="button" aria-haspopup="dialog">
+              <span class="rk-launch-label">INSTAGRAM STORIES</span>
+              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+            </button>
+          </div>
         </aside>
       </div>
     </div>
 
+    <dialog id="story-dialog" aria-labelledby="story-title">
+      <img alt="Prévia do resultado em formato vertical" />
+      <section>
+        <h2 id="story-title">Instagram Stories</h2>
+        <p>
+          Escolha o Instagram ao compartilhar ou salve a imagem e abra nos Stories. Use a figurinha
+          de link para convidar amigos.
+        </p>
+        <button type="button" data-send>COMPARTILHAR</button>
+        <button type="button" data-save>SALVAR IMAGEM</button>
+        <button type="button" data-link>COPIAR LINK</button>
+        <output aria-live="polite"></output>
+        <form method="dialog"><button>VOLTAR</button></form>
+      </section>
+    </dialog>
     <script type="module" src="../src/v2/main.js"></script>
   </body>
 </html>

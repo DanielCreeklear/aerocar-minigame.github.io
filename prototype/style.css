@@ -3885,6 +3885,7 @@ body[data-touch-controls="on"] .modal-controls {
 /* ==================== RRT4 1998 RESULTS & SHARE POSTER ==================== */
 
 .res-shell {
+  touch-action: pan-y;
   width: min(95vw, 830px);
   max-height: 92dvh;
   overflow-y: auto;
@@ -4075,7 +4076,7 @@ body[data-touch-controls="on"] .modal-controls {
 
 @media (max-width: 720px) {
   .res-shell {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     gap: 12px;
     width: min(94vw, 440px);
   }
@@ -4455,5 +4456,117 @@ body[data-broadcast="true"] .proximity-ring {
   .broadcast-bug {
     left: max(10px, env(safe-area-inset-left));
     font-size: 10px;
+  }
+}
+
+.res-exports {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  display: grid;
+  gap: 8px;
+}
+.res-exports .rk-launch-label {
+  text-align: left;
+  line-height: 1.05;
+}
+.res-exports .rk-launch-cap {
+  flex-shrink: 0;
+}
+#btn-story {
+  min-width: 0;
+  font-size: 18px;
+}
+#story-dialog {
+  margin: auto;
+  max-width: 96vw;
+  max-height: 94dvh;
+  padding: 16px;
+  background: #26231f;
+  color: var(--rrt4-ivory);
+  border: 2px solid var(--rrt4-ink);
+  font:
+    500 18px/1.15 "Barlow Condensed",
+    sans-serif;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#story-dialog[open] {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+#story-dialog::backdrop {
+  background: #171411e6;
+}
+#story-dialog img {
+  width: min(36vw, 45dvh, 360px);
+  aspect-ratio: 9/16;
+  background: var(--rrt4-gold);
+}
+#story-dialog section {
+  width: min(42vw, 280px);
+  display: grid;
+  gap: 8px;
+}
+#story-dialog h2 {
+  font-style: italic;
+  color: var(--rrt4-gold);
+}
+#story-dialog button {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  font-weight: 700;
+  background: var(--rrt4-ivory);
+  color: var(--rrt4-ink);
+  cursor: pointer;
+  border: none;
+}
+#story-dialog [data-send] {
+  background: var(--rrt4-gold);
+}
+#story-dialog button:disabled {
+  opacity: 0.55;
+}
+#story-dialog form button {
+  background: transparent;
+  color: inherit;
+  border: 1px solid;
+}
+#story-dialog output {
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
+  color: var(--rrt4-gold);
+}
+#story-dialog output:empty {
+  display: none;
+}
+@media (max-width: 540px) and (orientation: portrait) {
+  #story-dialog[open] {
+    flex-direction: column;
+    gap: 10px;
+  }
+  #story-dialog img {
+    width: min(24dvh, 50vw);
+  }
+  #story-dialog section {
+    width: min(75vw, 300px);
+  }
+  #story-dialog h2 {
+    display: none;
+  }
+}
+@media (max-height: 420px) {
+  #story-dialog[open] {
+    align-items: flex-start;
+    padding: 8px;
+  }
+  #story-dialog section {
+    gap: 4px;
+    width: min(52vw, 400px);
+  }
+  #story-dialog h2 {
+    font-size: 21px;
   }
 }

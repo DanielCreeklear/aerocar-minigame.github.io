@@ -1,3 +1,5 @@
+import "@fontsource/barlow-condensed/latin-700-italic.css";
+import { bindStoryDialog } from "./ui/story-dialog.js";
 import { LocalStorageRankingRepository } from "../ranking/LocalStorageRankingRepository.js";
 import { RankingService } from "../ranking/RankingService.js";
 import {
@@ -113,6 +115,9 @@ export function mountPrototypeApp(canvas) {
   if (ttNameInputEl && savedName) ttNameInputEl.value = savedName;
 
   function resetTimeTrialUi() {
+    lastVerifiedRunId = null;
+    lastVerifiedMeta = null;
+    lastFinishedLapMs = null;
     ttPanelEl?.classList.add("hidden");
     ttShareBtnEl?.classList.add("hidden");
     if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
@@ -162,6 +167,7 @@ export function mountPrototypeApp(canvas) {
       weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
       weekKey: lastVerifiedMeta?.weekKey ?? "",
       challengeUrl,
+      hasChallenge: Boolean(lastVerifiedRunId),
     };
   }
 
@@ -193,13 +199,15 @@ export function mountPrototypeApp(canvas) {
         return;
       }
 
+      const runToken = activeRunToken;
       const res = await remoteRankingClient.submitTimeTrial({
-        runToken: activeRunToken,
+        runToken,
         name,
         teamId: session.getTeamId(),
         inputs: encodedInputs,
         claimedLapMs: lastFinishedLapMs,
       });
+      if (activeRunToken !== runToken) return;
       if (res.ok) {
         activeRunToken = null;
         lastVerifiedRunId = res.data?.runId ?? null;
@@ -260,25 +268,27 @@ export function mountPrototypeApp(canvas) {
     }, 1800);
   }
 
+  const destroyStory = bindStoryDialog(getCardOptions);
   async function handleShareCard() {
     if (!shareCardBtnEl) return;
     shareCardBtnEl.disabled = true;
-    const prevLabel = shareCardBtnEl.textContent;
-    shareCardBtnEl.textContent = "GERANDO...";
+    const label = shareCardBtnEl.querySelector(".rk-launch-label");
+    const prevLabel = label.textContent;
+    label.textContent = "GERANDO...";
     try {
       const res = await shareOrDownloadResultCard(getCardOptions());
-      shareCardBtnEl.textContent =
+      label.textContent =
         res.method === "shared"
           ? "COMPARTILHADO"
           : res.method === "cancelled"
             ? prevLabel
             : "PNG SALVO";
     } catch {
-      shareCardBtnEl.textContent = "ERRO AO GERAR";
+      label.textContent = "ERRO AO GERAR";
     } finally {
-      shareCardBtnEl.disabled = false;
       setTimeout(() => {
-        if (shareCardBtnEl) shareCardBtnEl.textContent = prevLabel;
+        shareCardBtnEl.disabled = false;
+        label.textContent = prevLabel;
       }, 1800);
     }
   }
@@ -812,6 +822,7 @@ export function mountPrototypeApp(canvas) {
     ttNameInputEl?.removeEventListener("input", onNameInputPreview);
     ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);
     ttShareBtnEl?.removeEventListener("click", handleShareChallenge);
+    destroyStory();
     shareCardBtnEl?.removeEventListener("click", handleShareCard);
     tiltGaugeBtnEl?.removeEventListener("pointerdown", handleQuickCalibrateTilt);
     overlays.destroy();
