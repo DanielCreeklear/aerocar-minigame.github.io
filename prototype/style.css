@@ -4875,53 +4875,59 @@ body[data-broadcast="true"] .proximity-ring {
   animation: tutorial-slide-in 0.24s cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 .lesson-copy {
-  background: rgba(14, 16, 22, 0.9);
+  background: rgba(14, 16, 22, 0.88);
   backdrop-filter: blur(10px);
   display: grid;
   grid-template-columns: auto 1fr;
-  grid-template-rows: 1fr 4px;
+  grid-template-rows: 1fr 3px;
   color: var(--rrt4-ivory);
   border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 10px;
+  border-radius: 999px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
   font-style: normal;
   font-weight: 700;
-  line-height: 1.15;
-  width: min(460px, calc(100vw - 88px));
-  max-width: 460px;
+  line-height: 1.05;
+  width: auto;
+  max-width: min(320px, calc(100vw - 92px));
 }
 .lesson-body {
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  padding: 8px 12px 7px;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 14px 0 10px;
+  gap: 10px;
   min-width: 0;
 }
 #tutorial-kicker {
   font: 700 10px/1 "IBM Plex Mono", ui-monospace, monospace;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--rrt4-gold);
-  opacity: 0.95;
+  color: rgba(246, 243, 234, 0.58);
+  order: 2;
+  white-space: nowrap;
 }
 #tutorial-label {
   display: grid;
   place-items: center;
-  padding: 0 12px;
-  min-width: 62px;
+  padding: 0 14px;
+  min-width: 58px;
+  min-height: 44px;
   background: var(--rrt4-gold);
   color: #141210;
-  font: italic 700 clamp(14px, 3vw, 18px)/1 "Barlow Condensed", sans-serif;
+  font: italic 700 clamp(14px, 3vw, 17px)/1 "Barlow Condensed", sans-serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
 #tutorial-prompt {
-  font-size: clamp(13px, 3.2vw, 16px);
-  font-weight: 600;
+  font: italic 700 clamp(16px, 3.8vw, 20px)/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   padding: 0;
   color: #f6f3ea;
+  order: 1;
+  white-space: nowrap;
 }
 .lesson-progress {
   display: flex;
