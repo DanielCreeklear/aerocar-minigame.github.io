@@ -32,6 +32,9 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     nearMissKickTimer: 0,
     prevNearMissTimer: 0,
     overtakeKickTimer: 0,
+    overtakeCooldown: 0,
+    pendingRank: null,
+    pendingRankTimer: 0,
     boostSurgeTimer: 0,
     prevBoosting: false,
     aeroKickTimer: 0,
@@ -179,6 +182,9 @@ export function updateChaseCamera(
     camRig.smoothAccelLag = 0;
     camRig.prevSpeed = playerCar.speed || 0;
     camRig.lastRank = null;
+    camRig.pendingRank = null;
+    camRig.pendingRankTimer = 0;
+    camRig.overtakeCooldown = 0;
     camRig.lastGear = playerCar.gear || 1;
     camRig.prevNearMissTimer = 0;
     camRig.lastHitBurstSeq = playerCar.hitBurstSeq || 0;
@@ -241,6 +247,7 @@ export function updateChaseCamera(
   camRig.shiftKickTimer = Math.max(0, camRig.shiftKickTimer - dt);
   camRig.nearMissKickTimer = Math.max(0, camRig.nearMissKickTimer - dt);
   camRig.overtakeKickTimer = Math.max(0, camRig.overtakeKickTimer - dt);
+  camRig.overtakeCooldown = Math.max(0, (camRig.overtakeCooldown || 0) - dt);
   camRig.boostSurgeTimer = Math.max(0, camRig.boostSurgeTimer - dt);
   camRig.aeroKickTimer = Math.max(0, camRig.aeroKickTimer - dt);
   camRig.swoopTimer = Math.max(0, camRig.swoopTimer - dt);
@@ -298,10 +305,27 @@ export function updateChaseCamera(
 
   const rank = playerCar.positionRank || null;
   if (phase === "racing" && elapsedTime > 0.8 && rank !== null) {
-    if (camRig.lastRank !== null && rank < camRig.lastRank) {
-      camRig.overtakeKickTimer = 0.34;
+    if (camRig.lastRank === null) {
+      camRig.lastRank = rank;
+    } else if (rank !== camRig.lastRank) {
+      if (camRig.pendingRank !== rank) {
+        camRig.pendingRank = rank;
+        camRig.pendingRankTimer = 0;
+      }
+      camRig.pendingRankTimer = (camRig.pendingRankTimer || 0) + dt;
+      if (camRig.pendingRankTimer >= 0.75) {
+        if (rank < camRig.lastRank && (camRig.overtakeCooldown || 0) <= 0) {
+          camRig.overtakeKickTimer = 0.34;
+          camRig.overtakeCooldown = 3.5;
+        }
+        camRig.lastRank = rank;
+        camRig.pendingRank = null;
+        camRig.pendingRankTimer = 0;
+      }
+    } else {
+      camRig.pendingRank = null;
+      camRig.pendingRankTimer = 0;
     }
-    camRig.lastRank = rank;
   }
 
   const speedRatio = clamp(playerCar.speed / 90, 0, 1.18);

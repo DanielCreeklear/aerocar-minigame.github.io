@@ -191,6 +191,7 @@ export function createHud({
   let difficulty =
     initialDifficulty === "pro" || initialDifficulty === "guided" ? initialDifficulty : "easy";
   let lastRank = null;
+  let rankCalloutCooldown = 0;
   let lastGear = 1;
   let lastLapAnnounced = 0;
   let lastSectorLap = 0;
@@ -342,7 +343,8 @@ export function createHud({
   }
 
   function updateRankAndEvents(race, p, rank, dt) {
-    // Only announce a position change once it has been stable for a moment (no flicker when side-by-side).
+    rankCalloutCooldown = Math.max(0, rankCalloutCooldown - dt);
+    // Only announce a position change once it has been stable (prevents spam when battling side-by-side).
     if (lastRank === null || race.elapsedTime <= 0.5) {
       lastRank = rank;
       pendingRank = null;
@@ -352,12 +354,15 @@ export function createHud({
         pendingRankTimer = 0;
       }
       pendingRankTimer += dt;
-      if (pendingRankTimer >= 0.45) {
-        const lost = rank > lastRank;
-        const neighbor = race.standings[lost ? rank - 2 : rank];
-        positionChange = { tag: "P" + pad2(rank), lost, rival: neighbor?.name };
-        callouts.trigger("delta");
-        if (!lost) posDrumTimer = 0.22;
+      if (pendingRankTimer >= 0.9) {
+        if (rankCalloutCooldown <= 0) {
+          const lost = rank > lastRank;
+          const neighbor = race.standings[lost ? rank - 2 : rank];
+          positionChange = { tag: "P" + pad2(rank), lost, rival: neighbor?.name };
+          callouts.trigger("delta");
+          if (!lost) posDrumTimer = 0.22;
+          rankCalloutCooldown = 2.5;
+        }
         lastRank = rank;
         pendingRank = null;
       }
@@ -831,6 +836,7 @@ export function createHud({
 
   function resetTrackers() {
     lastRank = null;
+    rankCalloutCooldown = 0;
     lastGear = 1;
     lastLapAnnounced = 0;
     lastSectorLap = 0;

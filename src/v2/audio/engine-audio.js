@@ -344,6 +344,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   let lastCollisionAudioAt = 0;
   let lastDownshiftTimer = 0;
   let lastOvertakeReady = false;
+  let lastOvertakeChimeAt = -99;
   let lastLap = 0;
   let lastFinished = false;
   let shiftCutUntil = 0;
@@ -618,8 +619,14 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       }
     }
 
-    if (car.overtakeReady && !lastOvertakeReady && car.speed > 15) {
+    if (
+      car.overtakeReady &&
+      !lastOvertakeReady &&
+      car.speed > 15 &&
+      now - lastOvertakeChimeAt >= 5.0
+    ) {
       sfx.playChime("overtake_ready");
+      lastOvertakeChimeAt = now;
     }
     lastOvertakeReady = Boolean(car.overtakeReady);
 
