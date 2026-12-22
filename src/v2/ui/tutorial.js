@@ -15,10 +15,10 @@ export function createTutorialView(settings, skip, playSound) {
     const steer = tilt ? "INCLINE →" : settings.steeringMode === "analog" ? "ARRASTE →" : "→";
     const lessons = [
       [touch ? steer : "D / →", "VIRE →", "ISSO!"],
-      [touch ? (tilt ? "DIR" : "ERS") : "ESPAÇO", "SEGURE ERS", "IMPULSO!"],
-      [touch ? (tilt ? "ESQ" : "FREIO") : "S / ↓", "FREIE", "RECARREGOU!"],
-      [touch ? "AERO" : "X", "ATIVE X", "+VELOCIDADE!"],
-      [touch ? "AERO" : "Z", "ATIVE Z", "+ADERÊNCIA!"],
+      [touch ? "AERO" : "X", "RETA · ATIVE X", "+VELOCIDADE!"],
+      [touch ? (tilt ? "DIR" : "ERS") : "ESPAÇO", "RETA · ERS", "IMPULSO!"],
+      [touch ? (tilt ? "ESQ" : "FREIO") : "S / ↓", "CURVA · FREIE", "RECARREGOU!"],
+      [touch ? "AERO" : "Z", "CURVA · ATIVE Z", "+ADERÊNCIA!"],
     ];
     const [control, cue, win] = lessons[step];
     document.body.dataset.lesson = String(step);

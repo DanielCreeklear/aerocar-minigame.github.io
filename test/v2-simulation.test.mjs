@@ -701,7 +701,7 @@ test("driving school waits on both tracks without finishing, hitting walls or wr
     assert.equal(session.getPhase(), "racing");
     assert.equal(race.cars.length, 1);
     assert.deepEqual(steps, []);
-    for (const input of [{ steering: 1 }, { boost: true }, { brake: 1 }, { aeroMode: "X" }, {}]) {
+    for (const input of [{ steering: 1 }, { aeroMode: "X" }, { boost: true }, { brake: 1 }, {}]) {
       drive(input, 110);
     }
     assert.deepEqual(steps, [0, 1, 2, 3, 4]);
@@ -715,21 +715,31 @@ test("lightweight curvature matches 3D sampling across the lap seam", () => {
   }
 });
 
-test("tutorial keeps the car rolling smoothly at racing speed without freezing", () => {
+test("tutorial rolls forward and pauses contextually until player triggers the action", () => {
   const session = createRaceSession({ track, initialMode: "practice" });
   const race = session.startCountdown({ tutorial: true });
+  const waitingSteps = [];
   const advance = createTutorial(
-    () => {},
+    (step, success, waiting) => {
+      if (waiting && !success) waitingSteps.push(step);
+    },
     () => {},
   );
   const idle = { steering: 0, brake: 0, boost: false, aeroMode: "Z" };
-  for (let i = 0; i < 60 * 4; i++) {
+  let paused = false;
+  for (let i = 0; i < 60 * 3; i++) {
     const out = advance(idle, race, 1 / 60);
-    assert.ok(out !== null, "tutorial must never freeze the car");
-    assert.equal(race.lessonWaiting, false);
+    if (out === null && race.lessonWaiting) {
+      paused = true;
+      break;
+    }
     session.stepFixed(out, 1 / 60);
   }
-  assert.ok(race.player.speed > 30, `tutorial car should be cruising fast, got ${race.player.speed}`);
+  assert.ok(paused, "tutorial must pause on the contextual cue");
+  assert.deepEqual(waitingSteps, [0]);
+  const resumed = advance({ ...idle, steering: 1 }, race, 1 / 60);
+  assert.ok(resumed !== null, "tutorial must resume immediately on the right control");
+  assert.equal(race.lessonWaiting, false);
 });
 
 test("new mechanic-focused tracks close cleanly with upright normals and distinct profiles", async () => {

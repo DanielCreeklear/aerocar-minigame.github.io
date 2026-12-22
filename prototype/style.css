@@ -5013,11 +5013,33 @@ body[data-lesson]
   display: none !important;
 }
 body[data-lesson="0"] :is(#touch-analog-pad, #btn-steer-right),
-body[data-lesson="1"] :is(#btn-touch-ers, #touch-rail-ers),
-body[data-lesson="2"] :is(#btn-touch-brake, #touch-rail-brake),
-body:is([data-lesson="3"], [data-lesson="4"]) #btn-aero {
+body[data-lesson="1"] #btn-aero,
+body[data-lesson="2"] :is(#btn-touch-ers, #touch-rail-ers),
+body[data-lesson="3"] :is(#btn-touch-brake, #touch-rail-brake),
+body[data-lesson="4"] #btn-aero {
   border-color: var(--rrt4-gold);
   box-shadow: inset 0 -5px var(--rrt4-gold);
+}
+
+/* Signature RRT4 arcade-broadcast identity filter (zero JS overhead) */
+#proto-canvas {
+  filter: contrast(1.06) saturate(1.13);
+}
+.identity-filter {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at center, transparent 58%, rgba(10, 12, 20, 0.34) 100%),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.018) 0px,
+      rgba(255, 255, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+  mix-blend-mode: soft-light;
 }
 @media (prefers-reduced-motion: no-preference) {
   body[data-lesson="0"] #touch-analog-pad:not(.active) #touch-analog-knob {

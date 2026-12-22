@@ -4,7 +4,7 @@ import { trackCoordsToWorld } from "../tracks/geometry.js";
 
 const COUNT = 8;
 const SPACING = 5.5;
-const COLORS = [0xffcf33, 0xffe45c, 0xff4d3b, 0xffa818, 0x3ce0eb];
+const COLORS = [0xffcf33, 0xffa818, 0xffe45c, 0xff4d3b, 0x3ce0eb];
 
 // Recycle animated glowing road chevrons ahead of the car in a single draw call.
 export function createTutorialLine(scene) {
