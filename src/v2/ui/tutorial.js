@@ -29,8 +29,20 @@ export function createTutorialView(settings, skip, playSound) {
     });
     label.textContent = success ? "✓" : control;
     prompt.textContent = success
-      ? ["Na faixa!", "60 km/h", "Boa freada!", "X · Reta", "Pronto para correr!"][step]
-      : goal;
+      ? [
+          "Mudou de faixa!",
+          "Impulso sentido.",
+          "Freada aplicada.",
+          "X · Menos arrasto.",
+          "Z · Mais apoio na curva.",
+        ][step]
+      : [
+          "Siga a linha amarela pela direita.",
+          "Segure ERS e veja o impulso no velocímetro.",
+          "Pise no freio. Observe a velocidade e a carga.",
+          "Ligue X e sinta a aceleração na reta.",
+          "Vire e ligue Z para segurar a curva.",
+        ][step];
     if (success) playSound(step === lessons.length - 1 ? "menu_confirm" : "lesson");
   }
   function hide() {

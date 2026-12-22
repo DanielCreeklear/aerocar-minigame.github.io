@@ -22,6 +22,37 @@ function mtof(midi) {
 
 // Base root F#1 = 30 (46.25 Hz); shifts per circuit (Aurora = F#, Port Meridian = G)
 const BASE_ROOT_FS1 = 30;
+const PLAYLIST_ROOTS = [0, 2, -2, 5];
+const ALTERNATE_HOOKS = [
+  null,
+  [
+    [0, 2, 7, 5],
+    [3, 7, 10, 7],
+    [5, 3, 2, 0],
+    [7, 5, 2, -2],
+  ],
+  [
+    [0, 7, 12, 7],
+    [-2, 5, 10, 5],
+    [3, 10, 15, 10],
+    [1, 8, 13, 8],
+  ],
+  [
+    [0, 3, 7, 10],
+    [5, 7, 12, 10],
+    [3, 2, 0, -2],
+    [1, 5, 7, 0],
+  ],
+];
+function playlistHook(index, bar, step) {
+  const pattern = ALTERNATE_HOOKS[index];
+  if (!pattern) return SIGNATURE_RIFF[bar % SIGNATURE_RIFF.length][step];
+  const rhythm = index === 1 ? [0, 3, 8, 12] : index === 2 ? [0, 4, 8, 12] : [0, 5, 8, 14];
+  const note = rhythm.indexOf(step);
+  return note < 0
+    ? null
+    : { o: pattern[bar % 4][note], len: index === 2 ? 3 : 2, a: note === 0, throw: note === 3 };
+}
 const BASS_BAR_OFFSETS = [
   0,
   0,
@@ -376,6 +407,7 @@ export function createPsytranceMusic({
 
   // Dynamic beat-synced interactive state
   let keyTranspose = 0; // Aurora = 0 (F#), Port Meridian = +1 (G)
+  let playlistIndex = -1;
   let teamBiteOffset = 0;
   let teamDetuneBoost = 0;
   let teamHookInterval = 12; // subtle team personality on accent octave/fifth
@@ -389,7 +421,7 @@ export function createPsytranceMusic({
   let hasPlayedWelcome = false;
 
   function currentRoot() {
-    return BASE_ROOT_FS1 + keyTranspose;
+    return BASE_ROOT_FS1 + keyTranspose + PLAYLIST_ROOTS[Math.max(0, playlistIndex)];
   }
 
   function createPanner(panValue) {
@@ -1513,7 +1545,7 @@ export function createPsytranceMusic({
     if (tom) triggerTom(t, tom.pitch, tom.vel * (0.86 + menuPulse * 0.2), tom.pan);
 
     // Signature riff hits RIGHT FROM BAR 0 — instant addiction on the start screen!
-    const hook = SIGNATURE_RIFF[barIndex % SIGNATURE_RIFF.length][stepInBar];
+    const hook = playlistHook(Math.max(0, playlistIndex), barIndex, stepInBar);
     if (hook) {
       triggerSignatureHook(
         t,
@@ -1664,7 +1696,7 @@ export function createPsytranceMusic({
 
     // SIGNATURE 4-BAR RAVE HOOK (with dramatic quarter-note throw delays on phrase ends!)
     if (sec.stab && !inMiniFillCut) {
-      const hook = SIGNATURE_RIFF[barIndex % SIGNATURE_RIFF.length][stepInBar];
+      const hook = playlistHook(Math.max(0, playlistIndex), barIndex, stepInBar);
       if (hook) {
         const oct = finalLapMode && hook.a ? 12 : 0;
         triggerSignatureHook(
@@ -1857,6 +1889,7 @@ export function createPsytranceMusic({
       brakeTension = 0;
       pendingQuantizedEvents = [];
     } else if (mode === "racing" && (prevMode === "menu" || prevMode === "countdown")) {
+      playlistIndex = (playlistIndex + 1) % PLAYLIST_ROOTS.length;
       currentStep = 48 * STEPS_PER_BAR;
       nextNoteTime = now + 0.015;
       finalLapMode = false;

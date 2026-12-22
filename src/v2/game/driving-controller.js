@@ -9,6 +9,7 @@ import { packInput, unpackInput } from "../simulation/replay.js";
 // Keep competitive inputs on the same quantized path as the replay verifier.
 export function createDrivingController({ input, session, settings, replayRecorder }) {
   let autoClosedAero = false;
+  let assistedBrake = 0;
 
   function step(dt) {
     const phase = session.getPhase();
@@ -19,6 +20,7 @@ export function createDrivingController({ input, session, settings, replayRecord
     const track = race.track;
     const isTimeTrial = session.getMode() === "time_trial";
     if (isTimeTrial) {
+      assistedBrake = 0;
       const packed = packInput(controls);
       const quantized = unpackInput(packed.steer, packed.flags);
       if (session.getPhase() === "racing") {
@@ -35,7 +37,17 @@ export function createDrivingController({ input, session, settings, replayRecord
     const warning = upcoming
       ? getAssistCornerWarning(upcoming, player.speed, controls.aeroMode, settings.difficulty)
       : null;
-    const brakeAssistedControls = applyCornerBrakeAssist(controls, warning);
+    const targetBrake = warning?.autoBrake ?? 0;
+    const response = targetBrake > assistedBrake ? 6 : 10;
+    assistedBrake += (targetBrake - assistedBrake) * (1 - Math.exp(-response * dt));
+    if (assistedBrake < 0.005) assistedBrake = 0;
+    const brakeAssistedControls = applyCornerBrakeAssist(
+      controls,
+      warning && {
+        ...warning,
+        autoBrake: assistedBrake,
+      },
+    );
     const nextControls = applyDrivingAssist(
       brakeAssistedControls,
       player,
@@ -73,6 +85,7 @@ export function createDrivingController({ input, session, settings, replayRecord
   }
   function reset() {
     autoClosedAero = false;
+    assistedBrake = 0;
     input.resetAero();
   }
   return { step, reset };

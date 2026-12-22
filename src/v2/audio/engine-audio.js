@@ -639,7 +639,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       : Math.max(blip, car.isBraking ? 0.05 : (car.throttleInput ?? 1));
     const onLimiter = rpm > 0.965 && !car.isBraking && speed > 65;
     const limiterBounce = onLimiter ? Math.sin(now * 145) * 6 : 0;
-    const firingHz = 24 + rpm * 385 + blip * 48 + limiterBounce;
+    const firingHz = 42 + rpm * 250 + blip * 30 + limiterBounce;
     const shiftGainFactor = now < shiftCutUntil ? 0.18 : 1.0;
 
     if (workletReady && workletNode) {
@@ -672,7 +672,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       fallback.throttleCutoff.frequency.setTargetAtTime(cutoff, now, 0.035);
     }
 
-    const baseLevel = isIdle ? 0.22 : car.isBraking ? 0.28 : 0.45;
+    const baseLevel = isIdle ? 0.17 : car.isBraking ? 0.2 : 0.3;
     engineGain.gain.setTargetAtTime(baseLevel * shiftGainFactor, now, 0.022);
     return shiftGainFactor;
   }

@@ -56,6 +56,7 @@ export function createStartMenu({
   const btnRanking = document.getElementById("btn-menu-ranking");
   const btnAjustes = document.getElementById("btn-menu-settings");
   const mainButtons = [btnCorrer, btnEquipe, btnRanking, btnAjustes, btnCycleTrack];
+  const tutorialBtn = document.getElementById("btn-start-tutorial");
   const modes = new Map([
     [
       document.getElementById("btn-start-race"),
@@ -70,7 +71,7 @@ export function createStartMenu({
       { summary: "menu.practiceSummary", start: onStartPractice },
     ],
   ]);
-  const raceButtons = [...modes.keys(), btnRaceBack, btnCycleTrack];
+  const raceButtons = [...modes.keys(), tutorialBtn, btnRaceBack, btnCycleTrack].filter(Boolean);
   let menuButtons = mainButtons;
   let menuExit = null;
   let raceSummary = "menu.trackSummary";
@@ -923,6 +924,11 @@ export function createStartMenu({
   const onCorrer = () => transitionRaceMenu(true);
   const onRaceBack = () => transitionRaceMenu(false);
   const onRaceModeClick = (e) => {
+    if (e.target.closest("#btn-start-tutorial")) {
+      onMenuSound?.("start");
+      onStartTutorial?.();
+      return;
+    }
     const mode = modes.get(e.target.closest("button"));
     if (!mode || e.detail > 1) return;
     onMenuSound?.("start");
