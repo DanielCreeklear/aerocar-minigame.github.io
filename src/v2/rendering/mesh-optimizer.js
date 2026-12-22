@@ -91,5 +91,6 @@ export function freezeStaticTransforms(root) {
   root.updateMatrixWorld(true);
   root.traverse((obj) => {
     obj.matrixAutoUpdate = false;
+    obj.matrixWorldAutoUpdate = false;
   });
 }

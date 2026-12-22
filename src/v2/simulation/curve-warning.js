@@ -1,5 +1,5 @@
 import { VEHICLE_SPEC } from "../config/rules.js";
-import { sampleTrackAtS } from "../tracks/geometry.js";
+import { sampleCurvatureAtS } from "../tracks/geometry.js";
 
 const MIN_SPEED_EXCESS = 3.5;
 const LOOKAHEAD_DISTANCES = [0, 7, 14, 22, 32, 46, 64, 86, 112, 140, 170, 205];
@@ -10,7 +10,7 @@ export const MIN_ASSIST_Z_CURVATURE = 0.0072;
 
 export function getUpcomingCurveSamples(track, s) {
   return LOOKAHEAD_DISTANCES.map((distance) => ({
-    ...sampleTrackAtS(track, s + distance),
+    curvature: sampleCurvatureAtS(track, s + distance),
     distance,
   }));
 }

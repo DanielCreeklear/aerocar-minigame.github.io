@@ -14,6 +14,7 @@ export function createStartMenu({
   onStartRace,
   onStartTimeTrial,
   onStartPractice,
+  onStartTutorial,
   onChallengeGhost,
   onMenuSound,
   onMenuHover,
@@ -664,6 +665,14 @@ export function createStartMenu({
       }
     }
     stack.append(mobile, options);
+    if (onStartTutorial)
+      stack.append(
+        buildHardwareOptionRow({
+          id: "sub-tutorial",
+          label: "Tutorial de pilotagem",
+          value: "Iniciar",
+        }),
+      );
 
     const classicLink = makeEl("a", "cfg-classic");
     classicLink.href = "../play/";
@@ -890,6 +899,11 @@ export function createStartMenu({
       subBodyEl.querySelector(".tm-item.selected")?.focus({ preventScroll: true });
       return;
     }
+    if (e.target.closest("#sub-tutorial")) {
+      closeSubpanel();
+      onStartTutorial();
+      return;
+    }
     if (e.target.closest("#sub-mobile")) {
       mobileExpanded = !mobileExpanded;
       onMenuSound?.("tab");
@@ -1075,6 +1089,9 @@ export function createStartMenu({
     setTrack,
     drawMinimap,
     getShowcaseRect,
+    showChallengeStatus(text) {
+      trackSubEl.textContent = text;
+    },
     isSubpanelOpen: () => activeSubpanel !== null,
     refreshSettings() {
       if (activeSubpanel === "settings") renderSettingsSubpanel();

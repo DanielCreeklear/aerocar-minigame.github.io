@@ -150,7 +150,7 @@
         <div class="start-lights-track">
           <div id="start-lights-progress" class="start-lights-progress"></div>
         </div>
-        <div id="start-lights-label" class="start-lights-label">ERS QUANDO APAGAR!</div>
+        <div id="start-lights-label" class="start-lights-label">ERS = IMPULSO AO APAGAR</div>
       </div>
 
       <div class="proximity-ring">
@@ -258,12 +258,6 @@
           <button id="btn-touch-brake" class="touch-pad-btn brake" type="button">BRK</button>
           <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
         </div>
-      </div>
-
-      <div id="aero-onboard-tip" class="aero-onboard-tip" aria-live="off">
-        <span class="aero-tip-x">X · RETA (+VEL)</span>
-        <span class="aero-tip-sep">/</span>
-        <span class="aero-tip-z">Z · CURVA (+GRIP)</span>
       </div>
 
       <div class="hud-bottom">
@@ -406,11 +400,10 @@
 
         <footer class="rrt4-footer">
           <span class="rrt4-hint-desktop">
-            A D &nbsp;Direção &nbsp;·&nbsp; S &nbsp;Freio &nbsp;·&nbsp; Espaço / ↑ &nbsp;ERS
-            &nbsp;·&nbsp; E &nbsp;Aero X/Z
+            ← → / A D Direção · ↓ / S Freio · ↑ / Espaço Impulso (ERS) · X Reta · Z Curva
           </span>
           <span class="rrt4-hint-mobile">
-            Incline ou arraste no centro &nbsp;·&nbsp; Freio esq. &nbsp;·&nbsp; ERS dir.
+            Aceleração automática · ERS dá impulso · X reta / Z curva
           </span>
         </footer>
       </div>
@@ -447,6 +440,15 @@
       </div>
     </div>
 
+    <section id="tutorial" hidden>
+      <div class="lesson-copy" aria-live="polite">
+        <small id="tutorial-label"></small>
+        <strong id="tutorial-prompt"></strong>
+        <span id="tutorial-hint"></span>
+      </div>
+      <button id="tutorial-skip" type="button">Pular</button>
+    </section>
+
     <div id="pause-overlay" class="modal-overlay hidden">
       <div class="modal-card pause-sheet">
         <div class="pause-head">
@@ -456,9 +458,11 @@
         <div class="pause-body">
           <div class="modal-controls pause-keys">
             <div class="pause-key-row"><kbd>A / D</kbd><span>Esterçar</span></div>
-            <div class="pause-key-row"><kbd>S / ↓</kbd><span>Frear / regen ERS</span></div>
-            <div class="pause-key-row"><kbd>ESPAÇO</kbd><span>ERS / Overtake</span></div>
-            <div class="pause-key-row"><kbd>E / SHIFT</kbd><span>Aero X / Z</span></div>
+            <div class="pause-key-row"><kbd>S / ↓</kbd><span>Frear e recarregar ERS</span></div>
+            <div class="pause-key-row"><kbd>ESPAÇO</kbd><span>Impulso (ERS)</span></div>
+            <div class="pause-key-row">
+              <kbd>E / SHIFT</kbd><span>Alternar reta (X) e curva (Z)</span>
+            </div>
             <div class="pause-key-row"><kbd>C</kbd><span>Câmera</span></div>
             <div class="pause-key-row"><kbd>R</kbd><span>Reiniciar</span></div>
           </div>

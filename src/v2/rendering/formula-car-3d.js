@@ -903,10 +903,17 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   };
 }
 
+function pruneEmptyGroups(node) {
+  for (const child of [...node.children]) {
+    pruneEmptyGroups(child);
+    if (child.isGroup && !child.children.length) node.remove(child);
+  }
+}
+
 export function createFormulaCarMesh(
   teamId = "apex",
   isPlayer = false,
-  { ghostMode = false } = {},
+  { ghostMode = false, compact = false } = {},
 ) {
   const team = TEAMS.find((t) => t.id === teamId) ?? TEAMS[0];
   const root = new THREE.Group();
@@ -976,8 +983,15 @@ export function createFormulaCarMesh(
 
   root.add(frontLeft.steerPivot, frontRight.steerPivot, rearLeft.steerPivot, rearRight.steerPivot);
 
+  // Group rival parts by paint on small screens. Keep lights and exhaust responsive.
+  if (compact) {
+    mergeStaticMeshesByMaterial(root, { exclude: new Set([exhaustGlow, exhaustCore]) });
+    pruneEmptyGroups(root);
+  }
+
   return {
     root,
+    compact,
     sprungGroup,
     driver,
     fwFlap: aero.fwFlap,
@@ -1043,6 +1057,11 @@ export function updateFormulaCarVisual(
 
   if (rig.ghostMode) return;
 
+  if (!rig.compact) updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse);
+  updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse);
+}
+
+function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
   // Spring-damped 4-corner F1 suspension travel (purely visual — never touches deterministic sim).
   const susp = rig.susp;
   const rawDt = susp.lastTime === null ? 1 / 60 : elapsedTime - susp.lastTime;
@@ -1246,7 +1265,9 @@ export function updateFormulaCarVisual(
   const targetFrontFlap = carState.aeroMode === "X" ? -0.06 : -0.24;
   rig.rwFlap.rotation.x += (targetRearFlap - rig.rwFlap.rotation.x) * 0.24;
   rig.fwFlap.rotation.x += (targetFrontFlap - rig.fwFlap.rotation.x) * 0.24;
+}
 
+function updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse) {
   rig.tCamLedMat.emissive.setHex(carState.aeroMode === "X" ? 0xe52222 : 0x00e5ff);
   rig.accentMat.emissiveIntensity =
     carState.apexXFlashTimer > 0.7 ? 2.2 : carState.isBoosting ? 0.55 : 0;

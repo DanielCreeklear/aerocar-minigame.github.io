@@ -1,3 +1,4 @@
+import { stepVehicle } from "../simulation/vehicle.js";
 import { COUNTDOWN_BEAT_SEC, F1_2026_RULES, RACE_DEFAULTS } from "../config/rules.js";
 import { createRace, stepRace } from "../simulation/race.js";
 
@@ -12,12 +13,13 @@ export function createRaceSession({
   totalLaps = RACE_DEFAULTS.totalLaps,
   seed: initialSeed = RACE_DEFAULTS.seed,
   initialMode = "race",
+  initialDifficulty = "pro",
   recordsRepo = null,
 } = {}) {
   let track = initialTrack;
+  let difficulty = initialDifficulty;
   let teamId = initialTeamId;
-  let mode =
-    initialMode === "time_trial" || initialMode === "practice" ? initialMode : "race";
+  let mode = initialMode === "time_trial" || initialMode === "practice" ? initialMode : "race";
   let seed = initialSeed;
   let externalGhost = null;
   let phase = "menu";
@@ -42,8 +44,17 @@ export function createRaceSession({
       totalLaps: isSolo ? 1 : totalLaps,
       seed,
     });
+    nextRace.mode = mode;
+    nextRace.difficulty = difficulty;
     if (mode === "time_trial" && externalGhost?.samples?.length) {
-      nextRace.ghostTracker.loadExternalSamples(externalGhost.samples, externalGhost.lapSeconds);
+      if (
+        nextRace.ghostTracker.loadExternalSamples(externalGhost.samples, externalGhost.lapSeconds)
+      ) {
+        nextRace.challenge = {
+          name: externalGhost.name || "Rival",
+          seconds: nextRace.ghostTracker.getBestLapTime(),
+        };
+      }
     }
     return nextRace;
   }
@@ -83,8 +94,7 @@ export function createRaceSession({
   }
 
   function setMode(nextMode) {
-    const normalized =
-      nextMode === "time_trial" || nextMode === "practice" ? nextMode : "race";
+    const normalized = nextMode === "time_trial" || nextMode === "practice" ? nextMode : "race";
     mode = normalized;
     emit({ type: "mode_changed", mode });
     return mode;
@@ -97,9 +107,6 @@ export function createRaceSession({
   function setExternalGhost(ghost) {
     externalGhost =
       ghost && Array.isArray(ghost.samples) && ghost.samples.length >= 2 ? ghost : null;
-    if (mode === "time_trial" && externalGhost) {
-      race.ghostTracker.loadExternalSamples(externalGhost.samples, externalGhost.lapSeconds);
-    }
   }
 
   function selectTeam(nextTeamId) {
@@ -119,13 +126,15 @@ export function createRaceSession({
     return race;
   }
 
-  function startCountdown() {
+  function startCountdown({ tutorial = false } = {}) {
     resetRaceData();
-    countdownTimer = RACE_DEFAULTS.countdownDuration;
-    litCount = 1;
+    race.tutorial = tutorial && mode === "practice";
+    countdownTimer = race.tutorial ? 0 : RACE_DEFAULTS.countdownDuration;
+    litCount = race.tutorial ? 0 : 1;
     displayNumber = 3;
     goFlashTimer = 0;
     setPhase("countdown");
+    if (race.tutorial) setPhase("racing");
     return race;
   }
 
@@ -212,6 +221,12 @@ export function createRaceSession({
     updateCountdown(fixedDt, controls);
     if (wasCountdown || phase !== "racing") return;
 
+    // Driving school has no lap limit, standings, ghosts or recorded results.
+    if (race.tutorial) {
+      race.elapsedTime += fixedDt;
+      stepVehicle(race.player, controls, race.track, fixedDt, race.elapsedTime);
+      return;
+    }
     evaluateLaunchTiming(controls, fixedDt);
     stepRace(race, controls, fixedDt);
 
@@ -261,6 +276,10 @@ export function createRaceSession({
     setTrack,
     setMode,
     setSeed,
+    setDifficulty(next) {
+      difficulty = next;
+      race.difficulty = next;
+    },
     setExternalGhost,
     startCountdown,
     togglePause,

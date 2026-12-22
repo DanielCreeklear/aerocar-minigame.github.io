@@ -1,3 +1,6 @@
+import { createRaceSession } from "../src/v2/game/session.js";
+import { createTutorial } from "../src/v2/game/tutorial.js";
+import { sampleCurvatureAtS } from "../src/v2/tracks/geometry.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuroraPrototypeTrack } from "../src/v2/tracks/aurora-prototype.js";
@@ -568,7 +571,10 @@ test("car-to-car collision records contact point, emits car_hit event, applies h
   const contacts = resolveCarCollisions([c1, c2, c3], { outEvents: events, touchedCars: touched });
   assert.ok(contacts >= 2, `expected multi-car contacts, got ${contacts}`);
   assert.ok(touched.size === 3, "all three cars should be marked touched");
-  assert.ok(events.some((e) => e.type === "car_hit" && e.isPlayer), "should emit car_hit event");
+  assert.ok(
+    events.some((e) => e.type === "car_hit" && e.isPlayer),
+    "should emit car_hit event",
+  );
   assert.ok(c1.hitBurstSeq >= 1 && Number.isFinite(c1.hitBurstX), "should record impact burst pos");
   assert.ok(Number.isFinite(c1.hitYawVel), "hitYawVel must be finite");
   assert.ok(
@@ -608,7 +614,10 @@ test("parallel barrier scrape sets isWallScraping with exact contact point witho
     }
   }
 
-  assert.ok(scrapedFrames >= 8, `barrier rub should trigger continuous isWallScraping, got ${scrapedFrames}`);
+  assert.ok(
+    scrapedFrames >= 8,
+    `barrier rub should trigger continuous isWallScraping, got ${scrapedFrames}`,
+  );
   assert.ok(maxScrapeInt > 0.2, "scrape intensity should scale with speed");
   assert.ok(Number.isFinite(car.hitContactX) && Number.isFinite(car.hitContactZ));
   assert.ok(
@@ -659,4 +668,49 @@ test("stepRace re-clamps cars shoved sideways near tunnel walls so nobody clips 
     race.events.some((e) => e.type === "car_hit"),
     "stepRace must emit car_hit event on contact",
   );
+});
+
+test("driving school waits on both tracks without finishing, hitting walls or writing records", () => {
+  for (const circuit of [track, createPortMeridianTrack()]) {
+    const session = createRaceSession({
+      track: circuit,
+      initialMode: "practice",
+      recordsRepo: { recordFinish: () => assert.fail("tutorial wrote a record") },
+    });
+    const race = session.startCountdown({ tutorial: true });
+    const steps = [];
+    let done = false;
+    const advance = createTutorial(
+      (index, success) => {
+        if (success) steps.push(index);
+      },
+      () => {
+        done = true;
+      },
+    );
+    const idle = { steering: 0, brake: 0, boost: false, aeroMode: "Z" };
+    function drive(input, frames) {
+      for (let i = 0; i < frames && !done; i++) {
+        const controls = advance({ ...idle, ...input }, race, 1 / 60);
+        if (controls) session.stepFixed(controls, 1 / 60);
+        assert.equal(race.player.wallHitTimer, 0);
+        assert.ok(race.player.speed < 23);
+      }
+    }
+    drive({}, 60 * 220);
+    assert.equal(session.getPhase(), "racing");
+    assert.equal(race.cars.length, 1);
+    assert.deepEqual(steps, []);
+    for (const input of [{ steering: 1 }, { boost: true }, { brake: 1 }, { aeroMode: "X" }, {}]) {
+      drive(input, 110);
+    }
+    assert.deepEqual(steps, [0, 1, 2, 3, 4]);
+    assert.equal(done, true);
+  }
+});
+
+test("lightweight curvature matches 3D sampling across the lap seam", () => {
+  for (const distance of [-13, 0, 38.4, track.length, track.length + 5]) {
+    assert.equal(sampleCurvatureAtS(track, distance), sampleTrackAtS(track, distance).curvature);
+  }
 });

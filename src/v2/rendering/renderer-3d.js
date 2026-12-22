@@ -1,11 +1,9 @@
 import * as THREE from "three";
-import { wrapAngle } from "../../utils/math.js";
-import { sampleTrackAtS } from "../tracks/geometry.js";
+import { createCarFleet } from "./car-fleet.js";
 import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera-3d.js";
 import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createEnvironment, createSunsetSkyDome } from "./environment-3d.js";
-import { createFormulaCarMesh, updateFormulaCarVisual } from "./formula-car-3d.js";
 
 function bakeSunsetEnvironment(renderer) {
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -14,24 +12,6 @@ function bakeSunsetEnvironment(renderer) {
   const envRT = pmrem.fromScene(envScene, 0.04);
   pmrem.dispose();
   return envRT;
-}
-
-const _poseScratch = {};
-const _playerPoseScratch = {};
-
-function fillInterpolatedPose(car, alpha, target = _poseScratch) {
-  if (alpha >= 0.999 || car.prevX === undefined) return car;
-  Object.assign(target, car);
-  target.x = car.prevX + (car.x - car.prevX) * alpha;
-  target.y = car.prevY + (car.y - car.prevY) * alpha;
-  target.z = car.prevZ + (car.z - car.prevZ) * alpha;
-  target.yaw = (car.prevYaw ?? car.yaw) + wrapAngle(car.yaw - (car.prevYaw ?? car.yaw)) * alpha;
-  target.pitch = (car.prevPitch ?? car.pitch) + (car.pitch - (car.prevPitch ?? car.pitch)) * alpha;
-  target.roll = (car.prevRoll ?? car.roll) + (car.roll - (car.prevRoll ?? car.roll)) * alpha;
-  target.wheelSpin =
-    (car.prevWheelSpin ?? car.wheelSpin) +
-    wrapAngle(car.wheelSpin - (car.prevWheelSpin ?? car.wheelSpin)) * alpha;
-  return target;
 }
 
 function isSoftwareWebGL(gl) {
@@ -53,7 +33,9 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     powerPreference: "high-performance",
   });
   const softwareRenderer = isSoftwareWebGL(renderer.getContext());
-  renderer.shadowMap.enabled = !softwareRenderer;
+  // Touch devices retain contact shadows under cars, without a second scene pass.
+  const mobile = window.matchMedia("(pointer: coarse)").matches;
+  renderer.shadowMap.enabled = !softwareRenderer && !mobile;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.06;
@@ -64,7 +46,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   scene.environmentIntensity = 0.65;
 
   const { keySun } = createEnvironment(scene);
-  if (softwareRenderer && keySun) {
+  if (!renderer.shadowMap.enabled && keySun) {
     keySun.castShadow = false;
   }
   let { group: circuitGroup, startLights } = createCircuitMesh(track);
@@ -93,31 +75,10 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
   const effects = createEffects3D(scene);
 
-  const carRigs = new Map();
-  let ghostRig = null;
+  const fleet = createCarFleet(scene, { compactRivals: mobile });
+  const { syncCars } = fleet;
   let lastPlayerSurface = "asphalt";
   let tunnelFlashTimer = 0;
-
-  function syncCars(nextCars) {
-    for (const rig of carRigs.values()) {
-      scene.remove(rig.root);
-    }
-    carRigs.clear();
-    if (ghostRig) {
-      scene.remove(ghostRig.root);
-      ghostRig = null;
-    }
-    for (const car of nextCars) {
-      const rig = createFormulaCarMesh(car.teamId, car.isPlayer);
-      scene.add(rig.root);
-      carRigs.set(car.id, rig);
-      if (car.isPlayer) {
-        ghostRig = createFormulaCarMesh(car.teamId, false, { ghostMode: true });
-        ghostRig.root.visible = false;
-        scene.add(ghostRig.root);
-      }
-    }
-  }
 
   syncCars(cars);
 
@@ -195,31 +156,9 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     const isPaused = countdownState.phase === "paused";
     const isFinished = countdownState.phase === "finished";
     const blend = isMenu || isCountdown || isPaused || isFinished ? 1 : alpha;
-    let interpolatedPlayer = race.player;
     const simTime = isMenu || isCountdown ? performance.now() * 0.001 : race.elapsedTime;
 
-    for (const car of race.cars) {
-      const rig = carRigs.get(car.id);
-      if (!rig) continue;
-      rig.root.visible = !isMenu || car.isPlayer;
-      if (!rig.root.visible) continue;
-      const pose = fillInterpolatedPose(
-        car,
-        blend,
-        car.isPlayer ? _playerPoseScratch : _poseScratch,
-      );
-      if (car.isPlayer) interpolatedPlayer = pose;
-      const sample = sampleTrackAtS(race.track, pose.s);
-      updateFormulaCarVisual(
-        rig,
-        pose,
-        sample,
-        simTime,
-        isCountdown,
-        countdownState.beatPulse || 0,
-      );
-    }
-
+    const interpolatedPlayer = fleet.update(race, countdownState, blend, simTime);
     if (keySun && interpolatedPlayer) {
       keySun.target.position.set(interpolatedPlayer.x, interpolatedPlayer.y, interpolatedPlayer.z);
       keySun.position.set(
@@ -241,15 +180,6 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
           dprCap = nextCap;
           applySize();
         }
-      }
-    }
-
-    if (ghostRig) {
-      if (!isMenu && race.ghostSample) {
-        ghostRig.root.visible = true;
-        updateFormulaCarVisual(ghostRig, race.ghostSample, null, race.elapsedTime, false);
-      } else {
-        ghostRig.root.visible = false;
       }
     }
 
@@ -280,6 +210,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
   function dispose() {
     window.removeEventListener("resize", resize);
+    fleet.dispose();
     envRT.dispose();
     renderer.dispose();
   }

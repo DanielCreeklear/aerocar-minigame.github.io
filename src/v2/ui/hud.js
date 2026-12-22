@@ -1,5 +1,6 @@
-import { formatTime, hexToCss, wrapDelta } from "../../utils/math.js";
-import { TEAMS } from "../config/palette.js";
+import { renderResults } from "./race-results.js";
+import { formatTime, wrapDelta } from "../../utils/math.js";
+import { createRaceRadio } from "./race-radio.js";
 import { getAssistCornerWarning, getUpcomingCurveSamples } from "../simulation/curve-warning.js";
 import { createCalloutScheduler } from "./callout-scheduler.js";
 import { createTrackMinimap } from "./minimap.js";
@@ -87,7 +88,6 @@ export function createHud({
   const aeroBtnEl = document.getElementById("btn-aero");
   const aeroBtnModeEl = document.getElementById("btn-aero-mode");
   const aeroBtnSubEl = document.getElementById("btn-aero-sub");
-  const aeroOnboardTipEl = document.getElementById("aero-onboard-tip");
   const touchRailBrakeEl = document.getElementById("touch-rail-brake");
   const touchRailErsEl = document.getElementById("touch-rail-ers");
   const tiltGaugeFillEl = document.getElementById("tilt-gauge-fill");
@@ -150,6 +150,8 @@ export function createHud({
     time: "",
     best: "",
     bestEmpty: null,
+    challenge: null,
+    challengeTarget: "",
     speed: "",
     gear: "",
     ersTag: "",
@@ -161,8 +163,6 @@ export function createHud({
     proxMask: -1,
     overtakeKey: "",
     splitVisible: null,
-    tvColor: "",
-    tvKey: "",
     vignette: null,
     vignetteMode: "",
     ersPulse: false,
@@ -189,13 +189,6 @@ export function createHud({
   let showingResults = false;
   let difficulty =
     initialDifficulty === "pro" || initialDifficulty === "guided" ? initialDifficulty : "easy";
-  let onboardTipTimer = 0;
-  let onboardTipDone = false;
-  try {
-    onboardTipDone = Boolean(globalThis.localStorage?.getItem("apex_v2_aero_tip_seen"));
-  } catch {
-    onboardTipDone = false;
-  }
   let lastRank = null;
   let lastGear = 1;
   let lastLapAnnounced = 0;
@@ -203,7 +196,6 @@ export function createHud({
   let gearPopTimer = 0;
   let posDrumTimer = 0;
   let deltaBannerTag = "";
-  let deltaBannerMsg = "";
   let deltaBannerLost = false;
   let apexSoundPlayed = false;
   let launchResultHandled = null;
@@ -225,6 +217,7 @@ export function createHud({
     right: { on: 0, hold: 0 },
     rear: { on: 0, hold: 0 },
   };
+  const radio = createRaceRadio(tvTabEl, tvTagEl, tvMsgEl);
   const callouts = createCalloutScheduler();
 
   function onRematchClick() {
@@ -364,7 +357,6 @@ export function createHud({
       if (pendingRankTimer >= 0.45) {
         deltaBannerLost = rank > lastRank;
         deltaBannerTag = `P${pad2(rank)}`;
-        deltaBannerMsg = deltaBannerLost ? "Perdemos a posição." : "Boa ultrapassagem!";
         callouts.trigger("delta");
         if (!deltaBannerLost) {
           posDrumTimer = 0.22;
@@ -382,7 +374,7 @@ export function createHud({
       lastGear = p.gear;
     }
 
-    if (p.lap === race.totalLaps && lastLapAnnounced < race.totalLaps) {
+    if (race.totalLaps > 1 && p.lap === race.totalLaps && lastLapAnnounced < race.totalLaps) {
       lastLapAnnounced = race.totalLaps;
       callouts.trigger("finalLap");
       onEventSound?.("final_lap");
@@ -400,7 +392,12 @@ export function createHud({
 
     let nextGapRival = "";
     let nextGapDelta = "";
-    if (rank === 1) {
+    if (race.challenge) {
+      nextGapRival = "FANTASMA";
+      nextGapDelta = race.challenge.name;
+    } else if (totalCars === 1) {
+      nextGapRival = race.mode === "practice" ? "TREINO" : "TIME TRIAL";
+    } else if (rank === 1) {
       const second = race.standings[1];
       nextGapRival = "LÍDER";
       nextGapDelta = second ? `-${second.gapAhead.toFixed(2)}s` : "";
@@ -424,7 +421,13 @@ export function createHud({
     setText(lapEl, "lap", `LAP ${displayLap}/${race.totalLaps}`);
     const currentLapMs = Math.max(0, (race.elapsedTime - p.lapStartTime) * 1000);
     setText(timeEl, "time", formatTime(currentLapMs));
-    const hasBest = p.bestLapTime !== null;
+    if (cache.challenge !== race.challenge) {
+      cache.challenge = race.challenge;
+      cache.challengeTarget = race.challenge
+        ? "ALVO " + formatTime(Math.round(race.challenge.seconds * 1000))
+        : "";
+    }
+    const hasBest = Boolean(race.challenge) || p.bestLapTime !== null;
     if (cache.bestEmpty !== !hasBest) {
       cache.bestEmpty = !hasBest;
       bestEl?.classList.toggle("is-empty", !hasBest);
@@ -432,7 +435,11 @@ export function createHud({
     setText(
       bestEl,
       "best",
-      hasBest ? `BEST ${formatTime(p.bestLapTime * 1000)}` : "BEST --:--.---",
+      race.challenge
+        ? cache.challengeTarget
+        : hasBest
+          ? `BEST ${formatTime(p.bestLapTime * 1000)}`
+          : "BEST --:--.---",
     );
 
     const kmh = Math.round(p.speed * 3.6);
@@ -445,7 +452,7 @@ export function createHud({
     return kmh;
   }
 
-  function updateCurveIndicator(race, p, dt) {
+  function updateCurveIndicator(samples, p, dt) {
     if (!curveWarnEl) return;
     if (difficulty === "pro") {
       curveHoldTimer = 0;
@@ -453,7 +460,6 @@ export function createHud({
       curveWarnEl.classList.remove("visible", "medium", "hard");
       return;
     }
-    const samples = getUpcomingCurveSamples(race.track, p.s);
     const warning = getAssistCornerWarning(samples, p.speed, p.aeroMode, difficulty);
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
     const detected = warning !== null && (difficulty === "guided" || warning.autoBrake > 0);
@@ -494,7 +500,7 @@ export function createHud({
     curveWarnEl.classList.toggle("hard", lastCurveSeverity === "hard");
   }
 
-  function updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown = null) {
+  function updateAero(p) {
     const isModeX = p.aeroMode === "X";
     const nextAero = isModeX ? "X · RETA (+VEL)" : "Z · CURVA (+GRIP)";
     if (cache.aero !== nextAero) {
@@ -513,10 +519,16 @@ export function createHud({
       }
     }
 
+    return isModeX;
+  }
+
+  function updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown = null) {
+    const isModeX = updateAero(p);
     // Contextual aero hint so new players immediately grasp X (straight) vs Z (corner)
+    const upcoming =
+      difficulty !== "pro" || p.speed > 32 ? getUpcomingCurveSamples(race.track, p.s) : [];
     let nextAeroHint = "";
     if (countdown?.phase === "racing" && p.speed > 32) {
-      const upcoming = getUpcomingCurveSamples(race.track, p.s);
       let maxCurv = 0;
       for (const s of upcoming) {
         if (s.distance <= 86) maxCurv = Math.max(maxCurv, Math.abs(s.curvature || 0));
@@ -537,25 +549,6 @@ export function createHud({
       aeroBtnEl?.classList.toggle("hint-to-z", toZ);
     }
 
-    // One-time 4.2s micro-tip on the player's first race start
-    if (aeroOnboardTipEl) {
-      if (!onboardTipDone && countdown?.phase === "racing") {
-        onboardTipDone = true;
-        onboardTipTimer = 4.2;
-        try {
-          globalThis.localStorage?.setItem("apex_v2_aero_tip_seen", "1");
-        } catch {
-          // ignore storage errors
-        }
-      }
-      if (onboardTipTimer > 0) {
-        onboardTipTimer = Math.max(0, onboardTipTimer - dt);
-        aeroOnboardTipEl.classList.add("visible");
-      } else {
-        aeroOnboardTipEl.classList.remove("visible");
-      }
-    }
-
     const displaySector = p.lap === 0 ? 1 : p.sector;
     const sectorMap = track?.sectorNames || SECTOR_NAMES;
     const sectorName = sectorMap[displaySector] || SECTOR_NAMES[displaySector] || "SECTOR";
@@ -574,7 +567,7 @@ export function createHud({
       cache.sectorVisible = showSector;
       sectorEl?.classList.toggle("visible", showSector);
     }
-    updateCurveIndicator(race, p, dt);
+    updateCurveIndicator(upcoming, p, dt);
     if (debugEl) {
       if (cache.debugVisible !== debugVisible) {
         cache.debugVisible = debugVisible;
@@ -685,54 +678,8 @@ export function createHud({
     callouts.setState("slipstream", p.slipstreamActive);
 
     const activeKind = callouts.step(dt);
-    if (tvTabEl && tvTagEl && tvMsgEl) {
-      const team = TEAMS.find((t) => t.id === p.teamId);
-      const teamLabel = team ? team.name.toUpperCase() : "RADIO";
-      if (cache.tvColor !== p.teamId) {
-        cache.tvColor = p.teamId;
-        const teamColor = team ? hexToCss(team.primary) : "#ffb808";
-        tvTabEl.style.setProperty("--team-color", teamColor);
-      }
-
-      // Only narrative / tactical moments appear on the F1 Team Radio card.
-      // Continuous physical states (off-track, drift, slipstream, apex, near-miss) use pure visual FX.
-      const radioMeta = activeKind
-        ? {
-            finalLap: {
-              tag: `RADIO · VOLTA FINAL`,
-              msg: "Última volta. Tudo ou nada.",
-              tone: "red",
-            },
-            launchPerfect: {
-              tag: `RADIO · ${teamLabel}`,
-              msg: "Saída perfeita!",
-              tone: "gold",
-            },
-            launchBogged: {
-              tag: `RADIO · ${teamLabel}`,
-              msg: "Queimou a largada · -ERS",
-              tone: "red",
-            },
-            delta: {
-              tag: `${deltaBannerTag || "POS"} · ${teamLabel}`,
-              msg: deltaBannerMsg || "Boa manobra!",
-              tone: deltaBannerLost ? "red" : "team",
-            },
-          }[activeKind]
-        : null;
-
-      if (radioMeta) {
-        const tvKey = `${activeKind}:${radioMeta.tag}:${radioMeta.msg}:${radioMeta.tone}`;
-        if (cache.tvKey !== tvKey) {
-          cache.tvKey = tvKey;
-          tvTagEl.textContent = radioMeta.tag;
-          tvMsgEl.textContent = radioMeta.msg;
-          tvTabEl.className = `f1-radio-card visible tone-${radioMeta.tone}`;
-        }
-      } else if (cache.tvKey !== "") {
-        cache.tvKey = "";
-        tvTabEl.classList.remove("visible");
-      }
+    if (countdown?.phase === "racing") {
+      radio.update(race, activeKind, deltaBannerTag, deltaBannerLost, dt);
     }
 
     const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
@@ -777,7 +724,7 @@ export function createHud({
     }
   }
 
-  function updateStartLightsHud(countdown) {
+  function updateStartLightsHud(countdown, race) {
     if (!startLightsHudEl) return;
     const isCountdown = countdown?.phase === "countdown";
     const isGoFlash = countdown?.phase === "racing" && (countdown?.goFlashTimer || 0) > 0;
@@ -862,12 +809,16 @@ export function createHud({
             : result === "bogged"
               ? "QUEIMOU LARGADA · -ERS"
               : "GO!";
+      } else if (race.challenge) {
+        startLightsLabelEl.textContent = "FANTASMA · " + race.challenge.name;
+      } else if (race.mode === "practice") {
+        startLightsLabelEl.textContent = "TREINO · SIGA AS DICAS DO RÁDIO";
       } else if (isHold) {
-        startLightsLabelEl.textContent = "AGORA... SEGURE!";
+        startLightsLabelEl.textContent = "ESPERE APAGAR!";
       } else if (lit >= 5) {
         startLightsLabelEl.textContent = "PREPARE O ERS...";
       } else {
-        startLightsLabelEl.textContent = "ERS QUANDO APAGAR!";
+        startLightsLabelEl.textContent = "ERS = IMPULSO AO APAGAR";
       }
     }
   }
@@ -890,7 +841,7 @@ export function createHud({
     }
     if (inMenu) return;
 
-    updateStartLightsHud(countdown);
+    updateStartLightsHud(countdown, race);
 
     const p = race.player;
     const totalCars = race.cars.length;
@@ -912,13 +863,23 @@ export function createHud({
       }
       if (!showingResults) {
         showingResults = true;
-        renderResults(race, saveResult);
+        renderResults(race, saveResult, {
+          resultsOverlay,
+          resultsTitle,
+          resultsBest,
+          resultsTable,
+        });
       }
       return;
     }
 
     const nowMs = performance.now();
 
+    if (race.tutorial) {
+      updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
+      updateAero(p);
+      return;
+    }
     updateRankAndEvents(race, p, rank, dt);
     const kmh = updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
     updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown);
@@ -934,44 +895,6 @@ export function createHud({
       showingResults = false;
       resultsOverlay.classList.add("hidden");
     }
-  }
-
-  function renderResults(race, saveResult) {
-    const p = race.player;
-    const isSolo = race.cars.length === 1;
-    if (isSolo && Number.isFinite(p.bestLapTime)) {
-      resultsTitle.textContent = saveResult?.isNewPersonalBest ? "NOVO RECORDE" : "VOLTA COMPLETA";
-      resultsBest.textContent = `TIME TRIAL / ${track?.name?.toUpperCase() || "AURORA"}`;
-    } else {
-      resultsTitle.textContent = `${pad2(p.positionRank)}º ${p.positionRank === 1 ? "VITÓRIA" : "CHEGADA"}`;
-      const bestLabel =
-        p.bestLapTime !== null
-          ? `MELHOR VOLTA ${formatTime(p.bestLapTime * 1000)}`
-          : "VOLTA COMPLETA";
-      const pbSuffix = saveResult?.isNewPersonalBest ? " / NOVO RECORDE" : "";
-      const storageWarn =
-        saveResult && saveResult.persisted === false ? " (SEM ARMAZENAMENTO LOCAL)" : "";
-      resultsBest.textContent = `${bestLabel}${pbSuffix}${storageWarn}`;
-    }
-
-    const rows = race.standings.map((car) => {
-      const tr = document.createElement("tr");
-      if (car.isPlayer) tr.className = "is-player";
-      const posTd = document.createElement("td");
-      posTd.textContent = pad2(car.positionRank);
-      const nameTd = document.createElement("td");
-      nameTd.textContent = `#${car.number} ${car.name.toUpperCase()}`;
-      const timeTd = document.createElement("td");
-      timeTd.style.textAlign = "right";
-      timeTd.textContent = car.finished
-        ? formatTime(car.totalTime * 1000)
-        : `+${car.gapToLeader.toFixed(2)}s`;
-      tr.append(posTd, nameTd, timeTd);
-      return tr;
-    });
-    resultsTable.replaceChildren(...rows);
-
-    resultsOverlay.classList.remove("hidden");
   }
 
   function resetTrackers() {
@@ -996,7 +919,7 @@ export function createHud({
     sectorBannerTimer = 0;
     cache.splitVisible = false;
     cache.sectorVisible = false;
-    cache.tvKey = "";
+    radio.reset();
     cache.ersPulse = false;
     cache.speedLinesMode = "";
     cache.overtakeKey = "";
@@ -1028,7 +951,6 @@ export function createHud({
     proxRightEl?.classList.remove("visible", "danger");
     proxRearEl?.classList.remove("visible", "danger");
     splitEl?.classList.remove("visible", "purple", "green", "yellow");
-    tvTabEl?.classList.remove("visible");
     overtakeBoxEl?.classList.remove("ready", "active");
     bestEl?.classList.add("is-empty");
     touchRailBrakeEl?.classList.remove("active");

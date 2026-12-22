@@ -216,19 +216,40 @@ export function buildTrackGeometry({
   };
 }
 
-export function sampleTrackAtS(track, rawS) {
-  const n = track.samples.length;
-  let s = rawS % track.length;
-  if (s < 0) s += track.length;
+function wrapDistance(distance, length) {
+  const remainder = distance % length;
+  return remainder < 0 ? remainder + length : remainder;
+}
 
+// The callback consumes two adjacent samples without allocating a lookup object.
+function interpolateTrack(track, rawS, interpolate) {
+  const s = wrapDistance(rawS, track.length);
   const exactIndex = s / track.spacing;
-  const idx0 = Math.floor(exactIndex) % n;
-  const idx1 = (idx0 + 1) % n;
-  const alpha = exactIndex - Math.floor(exactIndex);
+  const base = Math.floor(exactIndex);
+  const n = track.samples.length;
+  const idx0 = base % n;
+  return interpolate(
+    track.samples[idx0],
+    track.samples[(idx0 + 1) % n],
+    exactIndex - base,
+    s,
+    idx0,
+  );
+}
 
-  const a = track.samples[idx0];
-  const b = track.samples[idx1];
+function interpolateCurvature(a, b, alpha) {
+  return a.curvature + (b.curvature - a.curvature) * alpha;
+}
 
+export function sampleCurvatureAtS(track, rawS) {
+  return interpolateTrack(track, rawS, interpolateCurvature);
+}
+
+export function sampleTrackAtS(track, rawS) {
+  return interpolateTrack(track, rawS, interpolateFrame);
+}
+
+function interpolateFrame(a, b, alpha, s, idx0) {
   const tangent = normalize3({
     x: a.tangent.x + (b.tangent.x - a.tangent.x) * alpha,
     y: a.tangent.y + (b.tangent.y - a.tangent.y) * alpha,
@@ -252,7 +273,7 @@ export function sampleTrackAtS(track, rawS) {
     tangent,
     right,
     normal,
-    curvature: a.curvature + (b.curvature - a.curvature) * alpha,
+    curvature: interpolateCurvature(a, b, alpha),
     width: a.width + (b.width - a.width) * alpha,
     kerbLeft: alpha < 0.5 ? a.kerbLeft : b.kerbLeft,
     kerbRight: alpha < 0.5 ? a.kerbRight : b.kerbRight,

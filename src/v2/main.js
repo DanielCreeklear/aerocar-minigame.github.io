@@ -1,3 +1,6 @@
+import { createTutorial } from "./game/tutorial.js";
+import { needsTutorial, rememberTutorial } from "./storage/tutorial.js";
+import { createTutorialView } from "./ui/tutorial.js";
 import "@fontsource/barlow-condensed/latin-700-italic.css";
 import { bindStoryDialog } from "./ui/story-dialog.js";
 import { LocalStorageRankingRepository } from "../ranking/LocalStorageRankingRepository.js";
@@ -15,13 +18,8 @@ import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
 import { createRemoteRankingClient } from "./ranking/remote-client.js";
 import { createRenderer3D } from "./rendering/renderer-3d.js";
-import {
-  applyCornerBrakeAssist,
-  getAssistCornerWarning,
-  getUpcomingCurveSamples,
-} from "./simulation/curve-warning.js";
-import { applyDrivingAssist } from "./simulation/driving-assist.js";
-import { createReplayRecorder, packInput, unpackInput } from "./simulation/replay.js";
+import { createDrivingController } from "./game/driving-controller.js";
+import { createReplayRecorder } from "./simulation/replay.js";
 import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
@@ -310,6 +308,7 @@ export function mountPrototypeApp(canvas) {
   const session = createRaceSession({
     track,
     initialTeamId: settings.teamId,
+    initialDifficulty: settings.difficulty,
     rivalCount: RACE_DEFAULTS.rivalCount,
     totalLaps: RACE_DEFAULTS.totalLaps,
     seed: RACE_DEFAULTS.seed,
@@ -327,10 +326,17 @@ export function mountPrototypeApp(canvas) {
   const audioGateActivateEl = globalThis.document?.getElementById("audio-gate-activate");
   const audioGateSilentEl = globalThis.document?.getElementById("audio-gate-silent");
   const audioGateStatusEl = globalThis.document?.getElementById("audio-gate-status");
+  let pendingChallenge = null;
   let audioGateHideTimer = null;
 
   function hideAudioGate() {
+    if (audioGateEl?.classList.contains("hidden")) return;
     audioGateEl?.classList.add("hidden");
+    if (pendingChallenge) {
+      const runId = pendingChallenge;
+      pendingChallenge = null;
+      handleChallengeGhost(runId);
+    } else if (needsTutorial() && !tutorial) startTutorial();
   }
 
   function handleAudioGateActivate() {
@@ -384,92 +390,83 @@ export function mountPrototypeApp(canvas) {
   const hud = createHud({
     track,
     initialDifficulty: settings.difficulty,
-    onRematch: () =>
-      session.getMode() === "time_trial"
-        ? startTimeTrial({ keepGhost: true })
-        : session.getMode() === "practice"
-          ? startPractice()
-          : startRace(),
+    onRematch: restartCurrentMode,
     onEventSound: (kind) => audio.playChime(kind),
   });
 
-  function startRace() {
-    audio.unlock();
-    activeRunToken = null;
-    replayRecorder.reset();
-    resetTimeTrialUi();
-    autoClosedAero = false;
-    session.setMode("race");
-    session.setSeed(RACE_DEFAULTS.seed);
-    if (settings.steeringMode === "tilt") {
-      inputController?.requestGyroPermission();
-      inputController?.prepareGyroForRace?.();
-    }
-    session.startCountdown();
+  let startRevision = 0;
+  let tutorial = null;
+  const tutorialView = createTutorialView(settings, finishTutorial);
+
+  function finishTutorial() {
+    if (!tutorial) return;
+    rememberTutorial();
+    returnToMenu();
   }
 
-  async function startTimeTrial({ keepGhost = false } = {}) {
+  function startTutorial() {
+    tutorial = createTutorial(tutorialView.show, finishTutorial);
+    startMode("practice");
+  }
+
+  function restartCurrentMode() {
+    if (tutorial) return startTutorial();
+    return startMode(session.getMode(), session.getExternalGhost());
+  }
+
+  async function startMode(mode, ghost = null) {
+    const revision = ++startRevision;
     audio.unlock();
-    activeRunToken = null;
-    replayRecorder.reset();
-    resetTimeTrialUi();
-    if (!keepGhost) session.setExternalGhost(null);
-    session.setMode("time_trial");
-    session.setSeed(RACE_DEFAULTS.seed);
     if (settings.steeringMode === "tilt") {
       inputController?.requestGyroPermission();
       inputController?.prepareGyroForRace?.();
     }
-    if (remoteRankingClient.isConfigured()) {
-      const startRes = await remoteRankingClient.startTimeTrial({ trackId: track.id });
-      if (startRes.ok && startRes.data?.runToken) {
-        activeRunToken = startRes.data.runToken;
-        if (Number.isInteger(startRes.data.seed)) {
-          session.setSeed(startRes.data.seed);
-        }
-      }
+    const trial = mode === "time_trial";
+    let run = null;
+    if (trial && remoteRankingClient.isConfigured()) {
+      const response = await remoteRankingClient.startTimeTrial({ trackId: track.id });
+      if (revision !== startRevision) return;
+      if (response.ok && response.data?.runToken) run = response.data;
     }
-    session.startCountdown();
+    activeRunToken = run?.runToken ?? null;
+    replayRecorder.reset();
+    resetTimeTrialUi();
+    session.setMode(mode);
+    session.setExternalGhost(trial ? ghost : null);
+    session.setSeed(Number.isInteger(run?.seed) ? run.seed : RACE_DEFAULTS.seed);
+    session.startCountdown({ tutorial: Boolean(tutorial) });
   }
 
   async function handleChallengeGhost(runId) {
     if (!runId || !remoteRankingClient.isConfigured()) return;
+    const revision = ++startRevision;
+    startMenu.showChallengeStatus("Carregando fantasma…");
     const res = await remoteRankingClient.fetchGhost(runId);
-    if (res.ok && res.data?.samples?.length) {
+    if (revision !== startRevision) return;
+    if (res.ok && res.data?.samples?.length >= 2) {
       if (res.data.trackId && res.data.trackId !== track.id) {
         handleSelectTrack(res.data.trackId);
       }
-      session.setExternalGhost({
+      await startMode("time_trial", {
         id: res.data.id,
         name: res.data.name,
         lapSeconds: res.data.lapMs / 1000,
         samples: res.data.samples,
       });
-      await startTimeTrial({ keepGhost: true });
+    } else {
+      startMenu.showChallengeStatus("Fantasma indisponível. Tente outro piloto no ranking.");
     }
-  }
-
-  function startPractice() {
-    audio.unlock();
-    activeRunToken = null;
-    replayRecorder.reset();
-    resetTimeTrialUi();
-    autoClosedAero = false;
-    session.setExternalGhost(null);
-    session.setMode("practice");
-    session.setSeed(RACE_DEFAULTS.seed);
-    if (settings.steeringMode === "tilt") {
-      inputController?.requestGyroPermission();
-      inputController?.prepareGyroForRace?.();
-    }
-    session.startCountdown();
   }
 
   function returnToMenu() {
+    tutorial = null;
+    tutorialView.hide();
+    startRevision++;
     session.returnToMenu();
   }
 
   function openTeamFromResults() {
+    startRevision++;
     session.returnToMenu();
     startMenu.openSubpanel("team");
   }
@@ -520,12 +517,7 @@ export function mountPrototypeApp(canvas) {
     onToggleCamera: handleCameraToggle,
     onToggleDifficulty: handleToggleDifficulty,
     onCalibrateGyro: handleCalibrateGyro,
-    onRestartRace: () =>
-      session.getMode() === "time_trial"
-        ? startTimeTrial({ keepGhost: true })
-        : session.getMode() === "practice"
-          ? startPractice()
-          : startRace(),
+    onRestartRace: restartCurrentMode,
     onToggleMute: handleMuteToggle,
     onToggleMusic: handleMusicToggle,
     onReturnToMenu: returnToMenu,
@@ -582,16 +574,16 @@ export function mountPrototypeApp(canvas) {
     const next = DIFFICULTY_ORDER[(idx + 1) % DIFFICULTY_ORDER.length];
     settings.difficulty = next;
     settingsRepo.save({ difficulty: next });
+    session.setDifficulty(next);
     hud.setDifficulty(next);
     overlays.setDifficulty(next);
     return next;
   }
 
-  let autoClosedAero = false;
-
   applyTouchMode(touchMode);
 
   function handleSelectTrack(nextTrackId) {
+    startRevision++;
     const nextTrack = createTrack(nextTrackId);
     track = nextTrack;
     settings.trackId = nextTrack.id;
@@ -611,9 +603,10 @@ export function mountPrototypeApp(canvas) {
     recordsRepo,
     rankingRepo,
     remoteRankingClient,
-    onStartRace: startRace,
-    onStartTimeTrial: () => startTimeTrial(),
-    onStartPractice: startPractice,
+    onStartRace: () => startMode("race"),
+    onStartTimeTrial: () => startMode("time_trial"),
+    onStartTutorial: startTutorial,
+    onStartPractice: () => startMode("practice"),
     onChallengeGhost: handleChallengeGhost,
     onMenuSound: (kind) => {
       audio.unlock();
@@ -658,7 +651,7 @@ export function mountPrototypeApp(canvas) {
     initialSteeringMode: settings.steeringMode,
     initialTiltSensitivity: settings.tiltSensitivity,
     onReset: () => {
-      if (session.getPhase() !== "menu") startRace();
+      if (session.getPhase() !== "menu") restartCurrentMode();
     },
     onToggleCamera: () => {
       handleCameraToggle();
@@ -678,6 +671,7 @@ export function mountPrototypeApp(canvas) {
   input.attachTouchControls(overlays.getTouchElements());
 
   // Centralize UI/renderer reactions to lifecycle phase and team changes.
+  const driving = createDrivingController({ input, session, settings, replayRecorder });
   const unsubscribeSession = session.subscribe((event) => {
     if (event.type === "team_selected") {
       renderer.syncCars(session.getRace().cars);
@@ -698,7 +692,7 @@ export function mountPrototypeApp(canvas) {
       startMenu.hide();
       overlays.hideRaceModals();
       renderer.syncCars(session.getRace().cars);
-      input.resetAero();
+      driving.reset();
       hud.resetTrackers();
     } else if (event.phase === "menu") {
       overlays.hideRaceModals();
@@ -707,71 +701,21 @@ export function mountPrototypeApp(canvas) {
       hud.resetTrackers();
       startMenu.show();
     } else if (event.phase === "paused") {
+      if (tutorial) tutorialView.setPaused(true);
       overlays.setPaused(true);
       input.releaseAllInputs();
     } else if (event.phase === "racing" && event.prevPhase === "paused") {
+      if (tutorial) tutorialView.setPaused(false);
       overlays.setPaused(false);
     }
   });
 
   const loop = createGameLoop({
-    onFixedUpdate: (dt) => {
-      const controls = input.read();
-      const race = session.getRace();
-      const player = race.player;
-      const isTimeTrial = session.getMode() === "time_trial";
-      if (isTimeTrial) {
-        const packed = packInput(controls);
-        const quantized = unpackInput(packed.steer, packed.flags);
-        if (session.getPhase() === "racing") {
-          replayRecorder.record(controls);
-        }
-        session.stepFixed(quantized, dt);
-        return;
-      }
-      const isAssisted = settings.difficulty === "easy" || settings.difficulty === "guided";
-      const upcoming =
-        isAssisted && session.getPhase() === "racing"
-          ? getUpcomingCurveSamples(track, player.s)
-          : null;
-      const warning = upcoming
-        ? getAssistCornerWarning(upcoming, player.speed, controls.aeroMode, settings.difficulty)
-        : null;
-      const brakeAssistedControls = applyCornerBrakeAssist(controls, warning);
-      const nextControls = applyDrivingAssist(
-        brakeAssistedControls,
-        player,
-        track,
-        settings.difficulty,
-      );
-
-      // In ARCADE (easy) mode, only close Aero X on genuine tight corners and reopen cleanly on exits.
-      if (settings.difficulty === "easy" && upcoming) {
-        if (warning?.closeAero) {
-          autoClosedAero = true;
-          input.setAeroMode?.("Z");
-        } else if (
-          autoClosedAero &&
-          !warning &&
-          !controls.brake &&
-          Math.abs(controls.steering) < 0.3 &&
-          player.aeroMode === "Z"
-        ) {
-          let maxCurv = 0;
-          for (const s of upcoming) {
-            if (s.distance <= 74) maxCurv = Math.max(maxCurv, Math.abs(s.curvature || 0));
-          }
-          if (maxCurv < 0.0056) {
-            autoClosedAero = false;
-            input.setAeroMode?.("X");
-            nextControls.aeroMode = "X";
-          }
-        }
-      } else {
-        autoClosedAero = false;
-      }
-
-      session.stepFixed(nextControls, dt);
+    onFixedUpdate(dt) {
+      if (!tutorial) return driving.step(dt);
+      if (session.getPhase() !== "racing") return;
+      const controls = tutorial(input.read(), session.getRace(), dt);
+      if (controls) session.stepFixed(controls, dt);
     },
     onRender: ({ rawDt, fps, alpha }) => {
       const race = session.getRace();
@@ -801,14 +745,20 @@ export function mountPrototypeApp(canvas) {
       handleSelectTrack(paramTrack);
     }
     if (challengeId && remoteRankingClient.isConfigured()) {
-      handleChallengeGhost(challengeId);
+      if (audioGateEl && !audioGateEl.classList.contains("hidden")) {
+        pendingChallenge = challengeId;
+        audioGateStatusEl.textContent =
+          "DESAFIO · Entre para disputar uma volta contra o fantasma de outro piloto.";
+      } else handleChallengeGhost(challengeId);
     }
   } catch {
     // ignore malformed URL params
   }
 
   return function destroy() {
+    startRevision++;
     loop.stop();
+    tutorialView.destroy();
     if (audioGateHideTimer !== null) globalThis.clearTimeout(audioGateHideTimer);
     audioGateActivateEl?.removeEventListener("click", handleAudioGateActivate);
     audioGateSilentEl?.removeEventListener("click", handleAudioGateSilent);

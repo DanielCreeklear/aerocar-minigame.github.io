@@ -1,5 +1,5 @@
 import { clamp, wrapDelta } from "../../utils/math.js";
-import { sampleTrackAtS, trackCoordsToWorld } from "../tracks/geometry.js";
+import { sampleCurvatureAtS, trackCoordsToWorld } from "../tracks/geometry.js";
 
 function computeSafeCornerSpeed(curvature, brakingSkill, aeroMode = "Z") {
   const absCurv = Math.abs(curvature);
@@ -10,30 +10,31 @@ function computeSafeCornerSpeed(curvature, brakingSkill, aeroMode = "Z") {
   return Math.sqrt(cornerGrip / absCurv);
 }
 
+const scanDistances = [12, 24, 42, 66, 96, 130];
+
 function findLookaheadTarget(car, track) {
-  const scanDistances = [12, 24, 42, 66, 96, 130];
   let minTargetSpeed = 110;
   let maxAbsCurv = 0;
   let upcomingCurv = 0;
   let nearAbsCurv = 0;
-  const currCurv = Math.abs(sampleTrackAtS(track, car.s).curvature);
+  const currCurv = Math.abs(sampleCurvatureAtS(track, car.s));
   const paceFactor = (car.aiPaceFactor ?? 1.0) * (car.aiBasePace ?? 1.0);
 
+  const brakingSkill = (car.personality?.brakingSkill ?? 0.98) * clamp(paceFactor, 0.94, 1.15);
+  const effectiveDecel = 22.5 * clamp(paceFactor, 0.94, 1.12);
   for (const dist of scanDistances) {
-    const sample = sampleTrackAtS(track, car.s + dist);
-    const absC = Math.abs(sample.curvature);
+    const curvature = sampleCurvatureAtS(track, car.s + dist);
+    const absC = Math.abs(curvature);
     const estMode = absC < 0.007 ? "X" : "Z";
-    const brakingSkill = (car.personality?.brakingSkill ?? 0.98) * clamp(paceFactor, 0.94, 1.15);
-    const safeSpeed = computeSafeCornerSpeed(sample.curvature, brakingSkill, estMode);
+    const safeSpeed = computeSafeCornerSpeed(curvature, brakingSkill, estMode);
     // Kinematic braking envelope: v_allowed = sqrt(v_safe^2 + 2 * a_eff * dist)
     // (real maxBrakeDecel is 33 m/s^2; using ~22.5 m/s^2 gives confident, late F1-style braking)
-    const effectiveDecel = 22.5 * clamp(paceFactor, 0.94, 1.12);
     const adjustedForDist = Math.sqrt(safeSpeed * safeSpeed + 2 * effectiveDecel * dist);
     if (adjustedForDist < minTargetSpeed) minTargetSpeed = adjustedForDist;
     if (dist <= 42 && absC > nearAbsCurv) nearAbsCurv = absC;
     if (absC > maxAbsCurv) {
       maxAbsCurv = absC;
-      upcomingCurv = sample.curvature;
+      upcomingCurv = curvature;
     }
   }
 
@@ -210,9 +211,9 @@ export function computeRivalInput(car, allCars, track, rng, raceContext = null) 
     car,
     track,
   );
-  const nearSample = sampleTrackAtS(track, car.s + 16);
-  const farSample = sampleTrackAtS(track, car.s + 36);
-  const blendedCurv = nearSample.curvature * 0.65 + farSample.curvature * 0.35;
+  const nearCurvature = sampleCurvatureAtS(track, car.s + 16);
+  const farCurvature = sampleCurvatureAtS(track, car.s + 36);
+  const blendedCurv = nearCurvature * 0.65 + farCurvature * 0.35;
   const straightWeight = clamp(1 - Math.abs(blendedCurv) / 0.0052, 0, 1);
   const preferredStraightD = (car.laneBias ?? 0) * straightWeight;
   const apexPrecision = 0.94 + (car.personality?.precision ?? 0.9) * 0.06;
@@ -277,7 +278,6 @@ export function computeRivalInput(car, allCars, track, rng, raceContext = null) 
   const aeroMode = brake === 0 && (nearAbsCurv < 0.0072 || apexExitWindow) ? "X" : "Z";
   const isStraight = nearAbsCurv < 0.0066;
   const strategy = car.personality?.ersStrategy ?? "balanced";
-  const paceFactor = (car.aiPaceFactor ?? 1.0) * (car.aiBasePace ?? 1.0);
   const isFinalLap = Boolean(raceContext && car.lap >= raceContext.totalLaps);
   const catchUpFactor = car.aiPaceFactor ?? 1.0;
   let ersThreshold =
@@ -291,10 +291,10 @@ export function computeRivalInput(car, allCars, track, rng, raceContext = null) 
   const chasingFar = catchUpFactor > 1.035 && nearAbsCurv < 0.008;
   const launchBoost = Boolean(
     raceContext &&
-      raceContext.elapsedTime > 0.9 &&
-      raceContext.elapsedTime < 3.2 &&
-      (car.launchBurst ?? 0) > 0.45 &&
-      car.positionRank > 2,
+    raceContext.elapsedTime > 0.9 &&
+    raceContext.elapsedTime < 3.2 &&
+    (car.launchBurst ?? 0) > 0.45 &&
+    car.positionRank > 2,
   );
   const exitBoost =
     car.cornerMemoryTimer > 0 &&

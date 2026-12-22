@@ -1049,48 +1049,6 @@ a,
   animation: aeroHintPulseZ 0.6s ease-in-out infinite;
 }
 
-/* One-time 4s onboarding micro-tip on first race start */
-.aero-onboard-tip {
-  position: fixed;
-  left: 50%;
-  bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px));
-  transform: translate(-50%, 8px);
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 14px;
-  background: rgba(14, 16, 22, 0.9);
-  border: 1.5px solid var(--rrt4-gold);
-  color: var(--rrt4-ivory);
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  opacity: 0;
-  pointer-events: none;
-  z-index: 12;
-  transition:
-    opacity 0.25s ease,
-    transform 0.25s ease;
-  white-space: nowrap;
-}
-
-.aero-onboard-tip.visible {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-.aero-tip-x {
-  color: var(--rrt4-gold);
-}
-
-.aero-tip-z {
-  color: #4dd0b8;
-}
-
-.aero-tip-sep {
-  opacity: 0.45;
-}
-
 .speed-panel {
   background: transparent;
   padding: 0 0 2px;
@@ -4893,4 +4851,64 @@ body[data-broadcast="true"] .proximity-ring {
   #story-dialog h2 {
     font-size: 21px;
   }
+}
+
+/* Driving school keeps the road and the touch controls clear. */
+#tutorial:not([hidden]) {
+  position: fixed;
+  z-index: 15;
+  display: flex;
+  align-items: flex-start;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(480px, 96vw);
+  padding: 10px 12px;
+  color: var(--rrt4-ivory);
+  background: var(--rrt4-ink);
+  border-left: 6px solid var(--rrt4-gold);
+  box-shadow: 3px 3px 0 #0006;
+  pointer-events: none;
+}
+.lesson-copy {
+  display: grid;
+  gap: 3px;
+  line-height: 1.1;
+  flex: 1;
+  font-size: clamp(14px, 2vw, 17px);
+}
+#tutorial-label {
+  color: var(--rrt4-gold);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+#tutorial-prompt {
+  font-size: clamp(19px, 3vw, 25px);
+  font-style: italic;
+}
+#tutorial.success #tutorial-prompt {
+  color: #75efb0;
+}
+#tutorial-skip {
+  pointer-events: auto;
+  color: var(--rrt4-ink);
+  background: var(--rrt4-gold);
+  border: 0;
+  padding: 10px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  min-height: 44px;
+}
+body[data-lesson]
+  :is(.hud-top, .f1-radio-feed, .sector-pill, #hud-sector-split, #hud-curve-warning) {
+  display: none !important;
+}
+body[data-lesson="0"] :is(#touch-analog-pad, #btn-steer-left, #btn-steer-right),
+body[data-lesson="1"] :is(#btn-touch-ers, #touch-rail-ers),
+body[data-lesson="2"] :is(#btn-touch-brake, #touch-rail-brake),
+body:is([data-lesson="3"], [data-lesson="4"]) #btn-aero {
+  outline: 3px solid var(--rrt4-gold);
+  outline-offset: 3px;
 }
