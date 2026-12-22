@@ -568,18 +568,21 @@
     </div>
 
     <dialog id="story-dialog" aria-labelledby="story-title">
-      <img alt="Prévia do resultado em formato vertical" />
+      <div class="story-preview-wrap">
+        <img alt="Prévia do resultado em formato vertical" />
+      </div>
       <section>
+        <span class="story-kicker">FORMATO VERTICAL · 9:16</span>
         <h2 id="story-title">Instagram Stories</h2>
-        <p>
-          Escolha o Instagram ao compartilhar ou salve a imagem e abra nos Stories. Use a figurinha
-          de link para convidar amigos.
-        </p>
-        <button type="button" data-send>COMPARTILHAR</button>
-        <button type="button" data-save>SALVAR IMAGEM</button>
-        <button type="button" data-link>COPIAR LINK</button>
+        <ol class="story-steps">
+          <li>Envie a imagem para o Story (ou salve o PNG)</li>
+          <li>Copie o link abaixo e cole na figurinha de link</li>
+        </ol>
+        <button type="button" data-send>1 · COMPARTILHAR NOS STORIES</button>
+        <button type="button" data-link class="story-link-btn">2 · COPIAR LINK DO DESAFIO</button>
+        <button type="button" data-save class="story-save-btn">SALVAR IMAGEM (PNG)</button>
         <output aria-live="polite"></output>
-        <form method="dialog"><button>VOLTAR</button></form>
+        <form method="dialog"><button class="story-back-btn">FECHAR</button></form>
       </section>
     </dialog>
     <script type="module" src="../src/v2/main.js"></script>

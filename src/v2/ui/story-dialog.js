@@ -27,7 +27,9 @@ export function bindStoryDialog(getOptions) {
     const id = generation;
     const options = getOptions();
     url = options.challengeUrl;
-    link.textContent = options.hasChallenge ? "COPIAR LINK DO DESAFIO" : "COPIAR LINK DO JOGO";
+    link.textContent = options.hasChallenge
+      ? "2 · COPIAR LINK DO DESAFIO"
+      : "2 · COPIAR LINK DO JOGO";
     save.disabled = send.disabled = true;
     status.textContent = "Preparando imagem…";
     dialog.showModal();

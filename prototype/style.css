@@ -4693,58 +4693,103 @@ body[data-broadcast="true"] .proximity-ring {
   margin: auto;
   max-width: 96vw;
   max-height: 94dvh;
-  padding: 16px;
-  background: #26231f;
+  padding: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  background: linear-gradient(160deg, rgba(20, 22, 28, 0.98), rgba(14, 15, 20, 0.98));
   color: var(--rrt4-ivory);
-  border: 2px solid var(--rrt4-ink);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.7);
   font:
-    500 18px/1.15 "Barlow Condensed",
+    500 16px/1.25 "Barlow Condensed",
     sans-serif;
   overflow: auto;
   touch-action: pan-y;
 }
 #story-dialog[open] {
   display: flex;
-  gap: 20px;
+  gap: 22px;
   align-items: center;
 }
 #story-dialog::backdrop {
-  background: #171411e6;
+  background: rgba(10, 11, 16, 0.86);
+  backdrop-filter: blur(8px);
+}
+.story-preview-wrap {
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  flex-shrink: 0;
 }
 #story-dialog img {
-  width: min(36vw, 45dvh, 360px);
+  display: block;
+  width: min(34vw, 44dvh, 300px);
   aspect-ratio: 9/16;
   background: var(--rrt4-gold);
 }
 #story-dialog section {
-  width: min(42vw, 280px);
+  width: min(44vw, 310px);
   display: grid;
-  gap: 8px;
+  gap: 9px;
+}
+.story-kicker {
+  font: 700 11px/1 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.12em;
+  color: var(--rrt4-gold);
+  opacity: 0.9;
 }
 #story-dialog h2 {
   font-style: italic;
-  color: var(--rrt4-gold);
+  font-size: 28px;
+  line-height: 1;
+  color: var(--rrt4-ivory);
+  margin: 0;
+}
+.story-steps {
+  margin: 2px 0 4px;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.38;
+  color: rgba(243, 238, 220, 0.82);
+  display: grid;
+  gap: 4px;
 }
 #story-dialog button {
   width: 100%;
   min-height: 44px;
   font: inherit;
   font-weight: 700;
-  background: var(--rrt4-ivory);
-  color: var(--rrt4-ink);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+  border: 0;
+  border-radius: 6px;
   cursor: pointer;
-  border: none;
+  transition: transform 0.12s ease, opacity 0.15s ease;
+}
+#story-dialog button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 #story-dialog [data-send] {
   background: var(--rrt4-gold);
+  color: #141210;
+}
+#story-dialog .story-link-btn {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--rrt4-ivory);
+  border: 1px solid rgba(255, 184, 8, 0.45);
+}
+#story-dialog .story-save-btn {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--rrt4-ivory);
 }
 #story-dialog button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
 }
-#story-dialog form button {
+#story-dialog .story-back-btn {
   background: transparent;
-  color: inherit;
-  border: 1px solid;
+  color: rgba(243, 238, 220, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  min-height: 38px;
 }
 #story-dialog output {
   overflow-wrap: anywhere;
@@ -4819,66 +4864,70 @@ body[data-broadcast="true"] .proximity-ring {
 #tutorial:not([hidden]) {
   position: fixed;
   z-index: 15;
-  inset: max(14px, env(safe-area-inset-top)) 0 auto;
+  inset: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) auto max(10px, env(safe-area-inset-left));
   pointer-events: none;
   display: flex;
   justify-content: center;
+  align-items: flex-start;
+  gap: 8px;
 }
 #tutorial.enter .lesson-copy {
-  animation: tutorial-slide-in 0.28s cubic-bezier(0.2, 0.85, 0.25, 1);
+  animation: tutorial-slide-in 0.24s cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 .lesson-copy {
-  background: linear-gradient(135deg, rgba(16, 18, 26, 0.94), rgba(26, 28, 38, 0.88));
-  backdrop-filter: blur(8px);
+  background: rgba(14, 16, 22, 0.9);
+  backdrop-filter: blur(10px);
   display: grid;
   grid-template-columns: auto 1fr;
-  grid-template-rows: 1fr 5px;
+  grid-template-rows: 1fr 4px;
   color: var(--rrt4-ivory);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-  transform: skewX(-6deg);
-  font-style: italic;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  font-style: normal;
   font-weight: 700;
-  line-height: 1.05;
-  min-width: min(440px, 86vw);
+  line-height: 1.15;
+  width: min(460px, calc(100vw - 88px));
+  max-width: 460px;
 }
 .lesson-body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 9px 16px 8px;
+  padding: 8px 12px 7px;
   gap: 2px;
-  transform: skewX(6deg);
+  min-width: 0;
 }
 #tutorial-kicker {
-  font-size: 11px;
-  letter-spacing: 0.12em;
+  font: 700 10px/1 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--rrt4-gold);
-  opacity: 0.92;
+  opacity: 0.95;
 }
 #tutorial-label {
   display: grid;
   place-items: center;
-  padding: 0 14px;
-  min-width: 72px;
+  padding: 0 12px;
+  min-width: 62px;
   background: var(--rrt4-gold);
-  color: var(--rrt4-ink);
-  font-size: clamp(16px, 2.4vw, 21px);
+  color: #141210;
+  font: italic 700 clamp(14px, 3vw, 18px)/1 "Barlow Condensed", sans-serif;
   letter-spacing: 0.04em;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
+  text-transform: uppercase;
 }
 #tutorial-prompt {
-  font-size: clamp(16px, 2.6vw, 21px);
+  font-size: clamp(13px, 3.2vw, 16px);
+  font-weight: 600;
   padding: 0;
+  color: #f6f3ea;
 }
 .lesson-progress {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   grid-column: 1 / -1;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgba(255, 255, 255, 0.08);
 }
 .lesson-progress i {
   flex: 1;
@@ -4890,14 +4939,14 @@ body[data-broadcast="true"] .proximity-ring {
 }
 .lesson-progress .complete,
 #tutorial.success #tutorial-label {
-  background: #62eba2;
+  background: #5ce69d;
 }
 #tutorial.success #tutorial-kicker {
-  color: #62eba2;
+  color: #5ce69d;
 }
 #tutorial.waiting .lesson-copy {
   border-color: var(--rrt4-gold);
-  box-shadow: 0 0 28px rgba(255, 207, 51, 0.45), 0 10px 30px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 0 20px rgba(255, 207, 51, 0.42), 0 8px 24px rgba(0, 0, 0, 0.5);
   animation: tutorial-pulse 0.72s ease-in-out infinite alternate;
 }
 #tutorial.waiting #tutorial-label {
@@ -4905,14 +4954,29 @@ body[data-broadcast="true"] .proximity-ring {
   color: #141210;
   animation: tutorial-keycap 0.72s ease-in-out infinite alternate;
 }
+#tutorial-skip {
+  position: static;
+  pointer-events: auto;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 10px;
+  font: 700 12px/1 "IBM Plex Mono", ui-monospace, monospace;
+  text-transform: uppercase;
+  color: rgba(246, 243, 234, 0.88);
+  background: rgba(14, 16, 22, 0.84);
+  backdrop-filter: blur(8px);
+  padding: 0 12px;
+  min-height: 44px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
 @keyframes tutorial-slide-in {
   from {
     opacity: 0;
-    transform: skewX(-6deg) translateY(-14px) scale(0.96);
+    transform: translateY(-10px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: skewX(-6deg) translateY(0) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 @keyframes tutorial-keycap {
@@ -4920,28 +4984,16 @@ body[data-broadcast="true"] .proximity-ring {
     filter: brightness(1);
   }
   to {
-    filter: brightness(1.18);
+    filter: brightness(1.16);
   }
 }
 @keyframes tutorial-pulse {
   from {
-    transform: skewX(-6deg) scale(1);
+    transform: scale(1);
   }
   to {
-    transform: skewX(-6deg) scale(1.03);
+    transform: scale(1.02);
   }
-}
-#tutorial-skip {
-  position: absolute;
-  right: max(8px, env(safe-area-inset-right));
-  pointer-events: auto;
-  border: 0;
-  font: inherit;
-  color: white;
-  background: #1e1b19dc;
-  padding: 0 12px;
-  min-height: 44px;
-  cursor: pointer;
 }
 @media (max-width: 540px) {
   #tutorial:not([hidden]) {

@@ -42,6 +42,7 @@ export const TRACK_THEMES = {
     seawall: 0x555b69,
     glitterOpacity: 1.0,
     exposure: 1.06,
+    props: { mountains: true, harbor: true, knolls: true, trees: true, bay: true, mesas: false, pylons: false },
   },
   "port-meridian": {
     skyTop: 0x142636,
@@ -65,6 +66,7 @@ export const TRACK_THEMES = {
     seawall: 0x444b54,
     glitterOpacity: 0.72,
     exposure: 1.04,
+    props: { mountains: false, harbor: true, knolls: false, trees: false, bay: true, mesas: false, pylons: false },
   },
   "hyperion-flats": {
     skyTop: 0x1e60a8,
@@ -88,6 +90,7 @@ export const TRACK_THEMES = {
     seawall: 0x8d724c,
     glitterOpacity: 1.15,
     exposure: 1.08,
+    props: { mountains: false, harbor: false, knolls: true, trees: false, bay: false, mesas: true, pylons: false },
   },
   "serra-apice": {
     skyTop: 0x1c3a57,
@@ -111,6 +114,7 @@ export const TRACK_THEMES = {
     seawall: 0x4b5852,
     glitterOpacity: 0.65,
     exposure: 1.05,
+    props: { mountains: true, harbor: false, knolls: true, trees: true, bay: false, mesas: false, pylons: false },
   },
   "helios-arena": {
     skyTop: 0x090b24,
@@ -134,6 +138,7 @@ export const TRACK_THEMES = {
     seawall: 0x353852,
     glitterOpacity: 0.5,
     exposure: 1.12,
+    props: { mountains: false, harbor: false, knolls: false, trees: false, bay: false, mesas: false, pylons: true },
   },
 };
 
@@ -743,7 +748,61 @@ export function createEnvironment(scene) {
   });
   const seawall = new THREE.Mesh(cliffGeo, seawallMat);
 
+function createDesertMesas() {
+  const group = new THREE.Group();
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0xb98552, roughness: 0.92, metalness: 0.02 });
+  const capMat = new THREE.MeshStandardMaterial({ color: 0xd4a673, roughness: 0.88, metalness: 0.02 });
+  const specs = [
+    [-580, -680, 95, 110],
+    [620, -640, 120, 140],
+    [760, 40, 105, 92],
+    [610, 620, 130, 128],
+    [-460, 560, 88, 96],
+    [-720, -120, 110, 134],
+    [40, -820, 140, 102],
+    [-120, 740, 125, 86],
+  ];
+  for (const [x, z, r, h] of specs) {
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.62, r, h, 7), rockMat);
+    base.position.set(x, h * 0.5 - 4, z);
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.56, r * 0.64, h * 0.16, 7), capMat);
+    cap.position.set(x, h - 4, z);
+    group.add(base, cap);
+  }
+  return group;
+}
+
+function createStadiumPylons() {
+  const group = new THREE.Group();
+  const steelMat = new THREE.MeshStandardMaterial({ color: 0x22263e, roughness: 0.48, metalness: 0.72 });
+  const cyanMat = new THREE.MeshBasicMaterial({ color: 0x46e6ff, toneMapped: false });
+  const magentaMat = new THREE.MeshBasicMaterial({ color: 0xff5ac4, toneMapped: false });
+  const count = 14;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2;
+    const dist = 560 + (i % 2) * 80;
+    const x = Math.cos(a) * dist + 140;
+    const z = Math.sin(a) * dist;
+    const h = 86 + (i % 3) * 28;
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), steelMat);
+    pylon.position.set(x, h * 0.5 - 2, z);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(36, 5, 6), i % 2 === 0 ? cyanMat : magentaMat);
+    bar.position.set(x, h - 4, z);
+    bar.lookAt(140, h - 4, 0);
+    group.add(pylon, bar);
+  }
+  return group;
+}
+
   const isClearOfAllTracks = buildTrackClearanceTester();
+  const mountainGroup = createCoastalMountainRange();
+  const harborGroup = createHarborSilhouette(isClearOfAllTracks);
+  const knollsGroup = createInfieldTerrainKnolls(isClearOfAllTracks);
+  const treesGroup = createCoastalTrees(isClearOfAllTracks);
+  const bayGroup = createBayLandmarks(isClearOfAllTracks);
+  const mesasGroup = createDesertMesas();
+  const pylonsGroup = createStadiumPylons();
+
   const staticEnv = new THREE.Group();
   staticEnv.add(
     sea,
@@ -751,11 +810,13 @@ export function createEnvironment(scene) {
     ground,
     seawallCap,
     seawall,
-    createCoastalMountainRange(),
-    createHarborSilhouette(isClearOfAllTracks),
-    createInfieldTerrainKnolls(isClearOfAllTracks),
-    createCoastalTrees(isClearOfAllTracks),
-    createBayLandmarks(isClearOfAllTracks),
+    mountainGroup,
+    harborGroup,
+    knollsGroup,
+    treesGroup,
+    bayGroup,
+    mesasGroup,
+    pylonsGroup,
   );
   freezeStaticTransforms(staticEnv);
   scene.add(staticEnv);
@@ -783,6 +844,14 @@ export function createEnvironment(scene) {
     seawallCapMat.color.setHex(t.seawallCap);
     seawallMat.color.setHex(t.seawall);
     sunGlitterMat.opacity = t.glitterOpacity;
+    const p = t.props;
+    mountainGroup.visible = Boolean(p.mountains);
+    harborGroup.visible = Boolean(p.harbor);
+    knollsGroup.visible = Boolean(p.knolls);
+    treesGroup.visible = Boolean(p.trees);
+    bayGroup.visible = Boolean(p.bay);
+    mesasGroup.visible = Boolean(p.mesas);
+    pylonsGroup.visible = Boolean(p.pylons);
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
