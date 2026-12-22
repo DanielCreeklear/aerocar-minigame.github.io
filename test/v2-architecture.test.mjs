@@ -15,7 +15,7 @@ import { HybridRankingRepository } from "../src/ranking/HybridRankingRepository.
 import { RankingService } from "../src/ranking/RankingService.js";
 import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS } from "../src/ranking/validation.js";
 import { createInputController } from "../src/v2/input/input.js";
-import { createPsytranceMusic, getPsytranceSection } from "../src/v2/audio/psytrance-music.js";
+import { createPsytranceMusic, getPsytranceSection, MUSIC_TRACKS } from "../src/v2/audio/psytrance-music.js";
 import { createEngineAudio } from "../src/v2/audio/engine-audio.js";
 import {
   DeviceSteering,
@@ -766,6 +766,25 @@ test("psytrance section map covers intro, groove, breakdown, build and peak clea
   assert.equal(music.isEnabled(), true);
   assert.equal(music.setEnabled(false), false);
   assert.equal(music.isEnabled(), false);
+  music.destroy();
+});
+
+test("music playlist includes four distinct complete tracks with independent BPM and keys", () => {
+  assert.equal(MUSIC_TRACKS.length, 4);
+  const bpms = new Set(MUSIC_TRACKS.map((t) => t.bpm));
+  const keys = new Set(MUSIC_TRACKS.map((t) => t.key));
+  const names = new Set(MUSIC_TRACKS.map((t) => t.name));
+  assert.equal(bpms.size, 4);
+  assert.equal(keys.size, 4);
+  assert.equal(names.size, 4);
+  const music = createPsytranceMusic({
+    getContext: () => null,
+    getNoiseBuffer: () => null,
+  });
+  const first = music.getTrackInfo();
+  const second = music.nextTrack();
+  assert.notEqual(first.id, second.id);
+  assert.notEqual(first.bpm, second.bpm);
   music.destroy();
 });
 

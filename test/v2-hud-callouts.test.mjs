@@ -90,8 +90,8 @@ test("the same corner only auto-brakes for excess speed inside the braking windo
     );
   assert.equal(approach(41).brake, 0);
   assert.equal(approach(71, 160).brake, 0);
-  assert.ok(approach(53).brake > 0);
-  assert.ok(approach(71).brake > approach(53).brake);
+  assert.ok(approach(64).brake > 0);
+  assert.ok(approach(71).brake > approach(64).brake);
   assert.equal(approach(41, 0).brake, 0, "release the pedal as soon as the speed is safe");
 });
 

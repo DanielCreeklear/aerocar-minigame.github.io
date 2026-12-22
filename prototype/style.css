@@ -4864,6 +4864,23 @@ body[data-broadcast="true"] .proximity-ring {
 #tutorial.success #tutorial-label {
   background: #70e9a7;
 }
+#tutorial.waiting .lesson-copy {
+  outline: 2px solid var(--rrt4-gold);
+  box-shadow: 0 0 24px #ffcf3399, 4px 4px #0007;
+  animation: tutorial-pulse 0.85s ease-in-out infinite alternate;
+}
+#tutorial.waiting #tutorial-label {
+  background: #ffdf5c;
+  color: #141210;
+}
+@keyframes tutorial-pulse {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.03);
+  }
+}
 #tutorial-skip {
   position: absolute;
   right: max(8px, env(safe-area-inset-right));

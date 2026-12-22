@@ -714,3 +714,30 @@ test("lightweight curvature matches 3D sampling across the lap seam", () => {
     assert.equal(sampleCurvatureAtS(track, distance), sampleTrackAtS(track, distance).curvature);
   }
 });
+
+test("tutorial pauses right on cue before each mechanic and resumes on the right input", () => {
+  const session = createRaceSession({ track, initialMode: "practice" });
+  const race = session.startCountdown({ tutorial: true });
+  const waitingSteps = [];
+  const advance = createTutorial(
+    (step, success, waiting) => {
+      if (waiting && !success) waitingSteps.push(step);
+    },
+    () => {},
+  );
+  const idle = { steering: 0, brake: 0, boost: false, aeroMode: "Z" };
+  let pausedFrame = null;
+  for (let i = 0; i < 60 * 3; i++) {
+    const out = advance(idle, race, 1 / 60);
+    if (out === null && race.lessonWaiting) {
+      pausedFrame = i;
+      break;
+    }
+    session.stepFixed(out, 1 / 60);
+  }
+  assert.ok(pausedFrame !== null, "tutorial must pause waiting for player input");
+  assert.deepEqual(waitingSteps, [0]);
+  const resumed = advance({ ...idle, steering: 1 }, race, 1 / 60);
+  assert.ok(resumed !== null, "tutorial must resume immediately on the matching control");
+  assert.equal(race.lessonWaiting, false);
+});

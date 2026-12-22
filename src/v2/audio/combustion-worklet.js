@@ -68,14 +68,15 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
     const periodSamples = Math.max(48, sampleRate / Math.max(20, hz));
 
     p.active = true;
-    p.amp = cylVariance * load * (1 + this.nextRand() * 0.04);
-    p.intakeAmp = (0.045 + throttle * 0.14 + boosting * 0.04) * cylVariance;
+    p.amp = cylVariance * load * (1 + this.nextRand() * 0.025);
+    p.intakeAmp = (0.018 + throttle * 0.055 + boosting * 0.022) * cylVariance;
     // Compute envelope coefficients once per ignition, outside the sample loop.
+    // Slightly gentler attack/decay removes harsh digital buzzing while keeping V6 warmth.
     p.rise = 1;
     p.level = 1;
-    p.riseFactor = Math.exp(-1 / Math.max(3, periodSamples * (0.14 - throttle * 0.095)));
-    p.decayFactor = Math.exp(-1 / (periodSamples * (0.4 + bank * 0.085)));
-    p.intakeFactor = Math.exp(-1 / (periodSamples * 0.32));
+    p.riseFactor = Math.exp(-1 / Math.max(8, periodSamples * (0.22 - throttle * 0.08)));
+    p.decayFactor = Math.exp(-1 / (periodSamples * (0.52 + bank * 0.07)));
+    p.intakeFactor = Math.exp(-1 / (periodSamples * 0.28));
   }
 
   process(_inputs, outputs, parameters) {
@@ -96,7 +97,7 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
     const tapHeader = Math.min(this.pipeSize - 2, Math.round(sr * 0.0024));
     const tapTail = Math.min(this.pipeSize - 2, Math.round(sr * 0.0049));
     const tapSide = Math.min(this.pipeSize - 2, Math.round(sr * 0.0033));
-    const lpCoeff = braking > 0.5 ? 0.24 : 0.42 + throttle * 0.28;
+    const lpCoeff = braking > 0.5 ? 0.11 : 0.15 + throttle * 0.13;
 
     for (let i = 0; i < chL.length; i++) {
       this.smoothHz += (targetHz - this.smoothHz) * 0.012;
@@ -121,7 +122,7 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
         if (p.level < 0.0025) p.active = false;
       }
 
-      const raw = cylSum + intakeSum * 0.52;
+      const raw = cylSum + intakeSum * 0.24;
 
       const dcOut = raw - this.dcPrevX + 0.995 * this.dcPrevY;
       this.dcPrevX = raw;
@@ -130,20 +131,20 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
       const rHeader = this.pipeBuf[(this.pipeWrite - tapHeader) & pipeMask];
       const rTail = this.pipeBuf[(this.pipeWrite - tapTail) & pipeMask];
       const rSide = this.pipeBuf[(this.pipeWrite - tapSide) & pipeMask];
-      const pipeSample = dcOut + rHeader * 0.24 - rTail * 0.16;
+      const pipeSample = dcOut + rHeader * 0.16 - rTail * 0.1;
 
-      this.pipeBuf[this.pipeWrite] = Math.tanh(pipeSample * 0.9);
+      this.pipeBuf[this.pipeWrite] = Math.tanh(pipeSample * 0.78);
       this.pipeWrite = (this.pipeWrite + 1) & pipeMask;
 
-      const drive = 1.25 + throttle * 0.75 + boosting * 0.25;
-      const satL = Math.tanh((pipeSample + rSide * 0.12) * drive);
-      const satR = Math.tanh((pipeSample - rSide * 0.12) * drive);
+      const drive = 0.92 + throttle * 0.34 + boosting * 0.14;
+      const satL = Math.tanh((pipeSample + rSide * 0.08) * drive);
+      const satR = Math.tanh((pipeSample - rSide * 0.08) * drive);
 
       this.warmLpL += lpCoeff * (satL - this.warmLpL);
       this.warmLpR += lpCoeff * (satR - this.warmLpR);
 
-      chL[i] = this.warmLpL * 0.92;
-      if (chR !== chL) chR[i] = this.warmLpR * 0.92;
+      chL[i] = this.warmLpL * 0.85;
+      if (chR !== chL) chR[i] = this.warmLpR * 0.85;
     }
 
     return true;

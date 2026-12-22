@@ -22,36 +22,239 @@ function mtof(midi) {
 
 // Base root F#1 = 30 (46.25 Hz); shifts per circuit (Aurora = F#, Port Meridian = G)
 const BASE_ROOT_FS1 = 30;
-const PLAYLIST_ROOTS = [0, 2, -2, 5];
-const ALTERNATE_HOOKS = [
-  null,
-  [
-    [0, 2, 7, 5],
-    [3, 7, 10, 7],
-    [5, 3, 2, 0],
-    [7, 5, 2, -2],
-  ],
-  [
-    [0, 7, 12, 7],
-    [-2, 5, 10, 5],
-    [3, 10, 15, 10],
-    [1, 8, 13, 8],
-  ],
-  [
-    [0, 3, 7, 10],
-    [5, 7, 12, 10],
-    [3, 2, 0, -2],
-    [1, 5, 7, 0],
-  ],
+
+// Four distinct complete compositions with independent BPM, key, drums, bass, lead, acid & chords.
+export const MUSIC_TRACKS = [
+  {
+    id: "aurora-protocol",
+    name: "Aurora Protocol",
+    bpm: 152,
+    key: "F# Phrygian",
+    rootOffset: 0,
+    kickSteps: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    clapSteps: [4, 12],
+    cowbellSteps: [0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 0],
+    bassBarOffsets: [0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, -2, -2, 1, 0],
+    bassStepVel: [0, 0.78, 1.06, 0.91],
+    bassOctaveSteps: [15],
+    useSignatureRiff: true,
+    hookBars: null,
+    hookRhythm: null,
+    acidA: null,
+    acidB: null,
+    stabOffsets: null,
+  },
+  {
+    id: "midnight-velocity",
+    name: "Midnight Velocity",
+    bpm: 138,
+    key: "D Minor",
+    rootOffset: -4,
+    kickSteps: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    clapSteps: [4, 12],
+    cowbellSteps: [0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 1, 0],
+    bassBarOffsets: [0, 0, 0, 0, 3, 3, 2, 2, 0, 0, 0, 0, 5, 5, 7, 3],
+    bassStepVel: [0, 0.92, 0.65, 1.04],
+    bassOctaveSteps: [7, 11, 15],
+    useSignatureRiff: false,
+    hookBars: [
+      [0, 3, 7, 10],
+      [7, 5, 3, 2],
+      [0, 7, 12, 10],
+      [8, 7, 3, 0],
+    ],
+    hookRhythm: [0, 3, 6, 12],
+    acidA: [
+      { o: 0, a: 1, s: 0 },
+      null,
+      { o: 12, a: 0, s: 0 },
+      { o: 7, a: 1, s: 1 },
+      null,
+      { o: 3, a: 0, s: 0 },
+      { o: 5, a: 0, s: 0 },
+      null,
+      { o: 0, a: 1, s: 0 },
+      { o: 7, a: 0, s: 1 },
+      null,
+      { o: 10, a: 1, s: 0 },
+      { o: 7, a: 0, s: 0 },
+      null,
+      { o: 3, a: 1, s: 1 },
+      null,
+    ],
+    acidB: [
+      { o: 3, a: 1, s: 0 },
+      null,
+      { o: 7, a: 0, s: 0 },
+      { o: 10, a: 1, s: 1 },
+      null,
+      { o: 12, a: 0, s: 0 },
+      { o: 10, a: 1, s: 0 },
+      null,
+      { o: 7, a: 0, s: 0 },
+      { o: 5, a: 1, s: 1 },
+      null,
+      { o: 3, a: 0, s: 0 },
+      { o: 2, a: 1, s: 0 },
+      null,
+      { o: 0, a: 1, s: 1 },
+      null,
+    ],
+    stabOffsets: [
+      [0, 3, 7, 10],
+      [3, 7, 10, 14],
+      [5, 8, 12, 15],
+      [7, 10, 14, 17],
+    ],
+  },
+  {
+    id: "carbon-drift",
+    name: "Carbon Drift",
+    bpm: 144,
+    key: "E Dorian",
+    rootOffset: -2,
+    kickSteps: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0, 0],
+    clapSteps: [4, 12, 15],
+    cowbellSteps: [1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 1],
+    bassBarOffsets: [0, 0, 2, 2, 5, 5, 3, 3, 0, 0, 7, 7, 5, 3, 2, 0],
+    bassStepVel: [0.85, 0.72, 1.08, 0.8],
+    bassOctaveSteps: [2, 6, 10, 14],
+    useSignatureRiff: false,
+    hookBars: [
+      [0, 7, 12, 9],
+      [10, 12, 14, 7],
+      [5, 9, 12, 16],
+      [14, 12, 9, 7],
+    ],
+    hookRhythm: [0, 4, 8, 11],
+    acidA: [
+      { o: 0, a: 1, s: 0 },
+      { o: 7, a: 0, s: 1 },
+      null,
+      { o: 12, a: 1, s: 0 },
+      null,
+      { o: 9, a: 1, s: 1 },
+      { o: 7, a: 0, s: 0 },
+      null,
+      { o: 2, a: 1, s: 0 },
+      null,
+      { o: 12, a: 0, s: 1 },
+      { o: 14, a: 1, s: 0 },
+      null,
+      { o: 9, a: 0, s: 0 },
+      { o: 7, a: 1, s: 1 },
+      null,
+    ],
+    acidB: [
+      { o: 5, a: 1, s: 0 },
+      null,
+      { o: 9, a: 0, s: 1 },
+      { o: 12, a: 1, s: 0 },
+      { o: 14, a: 0, s: 0 },
+      null,
+      { o: 12, a: 1, s: 1 },
+      null,
+      { o: 3, a: 1, s: 0 },
+      { o: 7, a: 0, s: 0 },
+      null,
+      { o: 10, a: 1, s: 1 },
+      { o: 7, a: 0, s: 0 },
+      null,
+      { o: 2, a: 1, s: 0 },
+      null,
+    ],
+    stabOffsets: [
+      [0, 3, 7, 9],
+      [2, 5, 9, 12],
+      [5, 9, 12, 14],
+      [7, 10, 14, 16],
+    ],
+  },
+  {
+    id: "solar-overdrive",
+    name: "Solar Overdrive",
+    bpm: 128,
+    key: "A Minor",
+    rootOffset: 3,
+    kickSteps: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
+    clapSteps: [4, 12],
+    cowbellSteps: [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 1],
+    bassBarOffsets: [0, 0, 0, 0, -4, -4, -4, -4, -2, -2, -2, -2, -5, -5, -5, -5],
+    bassStepVel: [0, 0.85, 1.12, 0.78],
+    bassOctaveSteps: [2, 6, 10, 14],
+    useSignatureRiff: false,
+    hookBars: [
+      [12, 11, 7, 12],
+      [14, 12, 9, 7],
+      [12, 15, 14, 12],
+      [9, 7, 5, 7],
+    ],
+    hookRhythm: [0, 2, 6, 10],
+    acidA: [
+      { o: 0, a: 1, s: 0 },
+      { o: 12, a: 1, s: 0 },
+      { o: 7, a: 0, s: 0 },
+      { o: 12, a: 0, s: 0 },
+      { o: 3, a: 1, s: 1 },
+      { o: 12, a: 0, s: 0 },
+      { o: 7, a: 0, s: 0 },
+      { o: 10, a: 1, s: 0 },
+      { o: 0, a: 1, s: 0 },
+      { o: 12, a: 0, s: 0 },
+      { o: 7, a: 1, s: 1 },
+      { o: 12, a: 0, s: 0 },
+      { o: 5, a: 1, s: 0 },
+      { o: 12, a: 0, s: 0 },
+      { o: 3, a: 1, s: 0 },
+      { o: 12, a: 0, s: 0 },
+    ],
+    acidB: [
+      { o: 8, a: 1, s: 0 },
+      { o: 15, a: 0, s: 0 },
+      { o: 12, a: 1, s: 0 },
+      { o: 15, a: 0, s: 0 },
+      { o: 10, a: 1, s: 1 },
+      { o: 15, a: 0, s: 0 },
+      { o: 12, a: 0, s: 0 },
+      { o: 14, a: 1, s: 0 },
+      { o: 7, a: 1, s: 0 },
+      { o: 14, a: 0, s: 0 },
+      { o: 10, a: 1, s: 1 },
+      { o: 14, a: 0, s: 0 },
+      { o: 5, a: 1, s: 0 },
+      { o: 12, a: 0, s: 0 },
+      { o: 7, a: 1, s: 0 },
+      { o: 12, a: 0, s: 0 },
+    ],
+    stabOffsets: [
+      [0, 4, 7, 12],
+      [-4, 0, 3, 7],
+      [-2, 2, 5, 10],
+      [-5, -1, 2, 7],
+    ],
+  },
 ];
+
+const PLAYLIST_ROOTS = MUSIC_TRACKS.map((t) => t.rootOffset);
+
+function activeTrack(index) {
+  return MUSIC_TRACKS[((index % MUSIC_TRACKS.length) + MUSIC_TRACKS.length) % MUSIC_TRACKS.length];
+}
+
 function playlistHook(index, bar, step) {
-  const pattern = ALTERNATE_HOOKS[index];
-  if (!pattern) return SIGNATURE_RIFF[bar % SIGNATURE_RIFF.length][step];
-  const rhythm = index === 1 ? [0, 3, 8, 12] : index === 2 ? [0, 4, 8, 12] : [0, 5, 8, 14];
+  const track = activeTrack(index);
+  if (track.useSignatureRiff || !track.hookBars) {
+    return SIGNATURE_RIFF[bar % SIGNATURE_RIFF.length][step];
+  }
+  const rhythm = track.hookRhythm || [0, 4, 8, 12];
   const note = rhythm.indexOf(step);
-  return note < 0
-    ? null
-    : { o: pattern[bar % 4][note], len: index === 2 ? 3 : 2, a: note === 0, throw: note === 3 };
+  if (note < 0) return null;
+  return {
+    o: track.hookBars[bar % track.hookBars.length][note],
+    len: index === 2 ? 3 : 2,
+    a: note === 0 || note === 2,
+    throw: note === 3,
+  };
 }
 const BASS_BAR_OFFSETS = [
   0,
@@ -407,7 +610,7 @@ export function createPsytranceMusic({
 
   // Dynamic beat-synced interactive state
   let keyTranspose = 0; // Aurora = 0 (F#), Port Meridian = +1 (G)
-  let playlistIndex = -1;
+  let playlistIndex = 0;
   let teamBiteOffset = 0;
   let teamDetuneBoost = 0;
   let teamHookInterval = 12; // subtle team personality on accent octave/fifth
@@ -1508,19 +1711,24 @@ export function createPsytranceMusic({
    * Hooks the listener from SECOND 0.0 with the full signature riff & polished rave groove!
    */
   function scheduleMenuStep(stepIndex, t) {
+    const track = activeTrack(Math.max(0, playlistIndex));
+    const stepSec = 60 / track.bpm / STEPS_PER_BEAT;
     const barIndex = Math.floor(stepIndex / STEPS_PER_BAR) % 8;
     const stepInBar = stepIndex % STEPS_PER_BAR;
     const stepInBeat = stepInBar % STEPS_PER_BEAT;
-    const rootMidi = currentRoot() + BASS_BAR_OFFSETS[barIndex];
+    const bassBars = track.bassBarOffsets || BASS_BAR_OFFSETS;
+    const bassVel = track.bassStepVel || BASS_STEP_VEL;
+    const rootMidi = currentRoot() + bassBars[barIndex % bassBars.length];
 
-    if (stepInBeat === 0) triggerKick(t, 0.96 + menuPulse * 0.1);
+    if (track.kickSteps[stepInBar]) triggerKick(t, 0.96 + menuPulse * 0.1);
 
-    if (stepInBeat !== 0) {
+    if (bassVel[stepInBeat] > 0) {
+      const oct = track.bassOctaveSteps?.includes(stepInBar) ? 12 : 0;
       triggerBass(
         t + BASS_STEP_NUDGE[stepInBeat],
-        rootMidi,
-        BASS_STEP_VEL[stepInBeat] * 0.98,
-        SIXTEENTH_SEC * 0.8,
+        rootMidi + oct,
+        bassVel[stepInBeat] * 0.98,
+        stepSec * 0.8,
       );
     }
 
@@ -1528,7 +1736,7 @@ export function createPsytranceMusic({
     else if (stepInBar % 2 === 1 || menuPulse > 0.35) {
       triggerHat(t, "closed", 0.62 + menuPulse * 0.26, stepInBar % 4 === 1 ? -0.4 : 0.4);
     }
-    if (COWBELL_STEPS[stepInBar]) {
+    if ((track.cowbellSteps || COWBELL_STEPS)[stepInBar]) {
       triggerCowbell(t, 0.6 + menuPulse * 0.32, stepInBar % 2 === 0 ? -0.35 : 0.35);
     }
     // Extra rave energy while hovering over CORRER or TIME TRIAL!
@@ -1537,7 +1745,7 @@ export function createPsytranceMusic({
     } else if (menuHoverMode === "timetrial" && stepInBar % 4 === 2) {
       triggerCowbell(t, 0.8, 0.45);
     }
-    if (stepInBar === 4 || stepInBar === 12) {
+    if ((track.clapSteps || [4, 12]).includes(stepInBar)) {
       triggerClap(t, 0.72 + menuPulse * 0.25);
     }
 
@@ -1557,7 +1765,9 @@ export function createPsytranceMusic({
       );
     }
 
-    const acidStep = (barIndex % 4 < 2 ? ACID_RIFF_A : ACID_RIFF_B)[stepInBar];
+    const acidPoolA = track.acidA || ACID_RIFF_A;
+    const acidPoolB = track.acidB || ACID_RIFF_B;
+    const acidStep = (barIndex % 4 < 2 ? acidPoolA : acidPoolB)[stepInBar];
     if (acidStep) {
       const oct = menuPulse > 0.72 && acidStep.a ? 12 : 0;
       triggerAcid(
@@ -1570,10 +1780,9 @@ export function createPsytranceMusic({
       );
     }
 
+    const stabs = track.stabOffsets || DARK_STAB_OFFSETS;
     if (stepInBar === 0 && barIndex % 4 === 0) {
-      const chord = DARK_STAB_OFFSETS[barIndex % DARK_STAB_OFFSETS.length].map(
-        (o) => currentRoot() + 12 + o,
-      );
+      const chord = stabs[barIndex % stabs.length].map((o) => currentRoot() + 12 + o);
       triggerDarkStab(t, chord, 0.66, 1.05 + menuPulse * 0.25, true);
     }
   }
@@ -1615,13 +1824,21 @@ export function createPsytranceMusic({
       return;
     }
 
+    const track = activeTrack(Math.max(0, playlistIndex));
+    const stepSec = 60 / track.bpm / STEPS_PER_BEAT;
+    const tripletSec = 60 / track.bpm / 3;
+    const bassBars = track.bassBarOffsets || BASS_BAR_OFFSETS;
+    const bassVel = track.bassStepVel || BASS_STEP_VEL;
+    const cowbells = track.cowbellSteps || COWBELL_STEPS;
+    const claps = track.clapSteps || [4, 12];
+
     const sec = getPsytranceSection(barIndex);
     const energy = clamp(
       sec.intensity + (finalLapMode ? 0.25 : 0) + hypeBoost * 0.18 + lastEnergy * 0.14,
       0.6,
       1.45,
     );
-    const rootMidi = baseRoot + BASS_BAR_OFFSETS[sec.localBar % BASS_BAR_OFFSETS.length];
+    const rootMidi = baseRoot + bassBars[sec.localBar % bassBars.length];
     const inMiniFillCut =
       sec.name !== "build" && sec.localBar % 8 === 7 && stepInBar >= 12 && !lastBraking;
 
@@ -1629,7 +1846,7 @@ export function createPsytranceMusic({
       triggerDropCrash(t);
     }
 
-    if (sec.kick && stepInBeat === 0 && !inMiniFillCut) {
+    if (sec.kick && track.kickSteps[stepInBar] && !inMiniFillCut) {
       triggerKick(t, 1.0);
     }
 
@@ -1639,19 +1856,23 @@ export function createPsytranceMusic({
     }
 
     if (sec.bass && !inMiniFillCut) {
-      if (sec.tripletBass) {
+      if (sec.tripletBass && track.id === "aurora-protocol") {
         if (stepInBeat === 0) {
           const oct = (sec.localBar % 4 === 3 || finalLapMode) && stepInBar === 12 ? 12 : 0;
-          triggerBass(t + TRIPLET_SEC, rootMidi, 0.94, TRIPLET_SEC * 0.82);
-          triggerBass(t + TRIPLET_SEC * 2, rootMidi + oct, 1.02, TRIPLET_SEC * 0.82);
+          triggerBass(t + tripletSec, rootMidi, 0.94, tripletSec * 0.82);
+          triggerBass(t + tripletSec * 2, rootMidi + oct, 1.02, tripletSec * 0.82);
         }
-      } else if (stepInBeat !== 0) {
-        const oct = (sec.name === "peak" || finalLapMode) && stepInBar === 15 ? 12 : 0;
+      } else if (bassVel[stepInBeat] > 0) {
+        const oct =
+          track.bassOctaveSteps?.includes(stepInBar) ||
+          ((sec.name === "peak" || finalLapMode) && stepInBar === 15)
+            ? 12
+            : 0;
         triggerBass(
           t + BASS_STEP_NUDGE[stepInBeat],
           rootMidi + oct,
-          BASS_STEP_VEL[stepInBeat],
-          SIXTEENTH_SEC * 0.8,
+          bassVel[stepInBeat],
+          stepSec * 0.8,
         );
       }
     }
@@ -1676,7 +1897,7 @@ export function createPsytranceMusic({
       triggerCowbell(t, 0.82, 0.52);
     } else if (lastKerb > 0.25 && stepInBar % 2 === 0) {
       triggerTom(t, 138, 0.55 + lastKerb * 0.35, stepInBar % 4 === 0 ? -0.5 : 0.5);
-    } else if ((sec.cowbell || finalLapMode) && COWBELL_STEPS[stepInBar]) {
+    } else if ((sec.cowbell || finalLapMode) && cowbells[stepInBar]) {
       triggerCowbell(t, finalLapMode ? 0.95 : 0.75, stepInBar % 2 === 0 ? -0.38 : 0.38);
     }
     if (sec.tom && !inMiniFillCut) {
@@ -1690,7 +1911,7 @@ export function createPsytranceMusic({
         const buildProg = ((sec.localBar - 11) * 16 + stepInBar) / 80;
         triggerClap(t, 0.52 + buildProg * 0.72);
       }
-    } else if (sec.clap && (stepInBar === 4 || stepInBar === 12) && !inMiniFillCut) {
+    } else if (sec.clap && claps.includes(stepInBar) && !inMiniFillCut) {
       triggerClap(t, 1.0);
     }
 
@@ -1712,7 +1933,9 @@ export function createPsytranceMusic({
 
     // Screaming low-register TB-303 acid line (goes wild during drifts, Aero X, ERS & Final Lap!)
     if (sec.acid && !inMiniFillCut) {
-      const riff = barIndex % 8 < 4 ? ACID_RIFF_A : ACID_RIFF_B;
+      const poolA = track.acidA || ACID_RIFF_A;
+      const poolB = track.acidB || ACID_RIFF_B;
+      const riff = barIndex % 8 < 4 ? poolA : poolB;
       const step = riff[stepInBar];
       if (step) {
         const oct =
@@ -1758,7 +1981,8 @@ export function createPsytranceMusic({
     }
     while (nextNoteTime < now + SCHEDULE_AHEAD_SEC) {
       scheduleStep(currentStep, nextNoteTime);
-      nextNoteTime += SIXTEENTH_SEC;
+      const track = activeTrack(Math.max(0, playlistIndex));
+      nextNoteTime += 60 / track.bpm / STEPS_PER_BEAT;
       currentStep = (currentStep + 1) % (TOTAL_BARS * STEPS_PER_BAR);
     }
   }
@@ -1959,12 +2183,26 @@ export function createPsytranceMusic({
     noiseBuf = null;
   }
 
+  function nextTrack() {
+    playlistIndex = (playlistIndex + 1) % MUSIC_TRACKS.length;
+    currentStep = mode === "racing" ? 48 * STEPS_PER_BAR : 0;
+    if (ctx) nextNoteTime = ctx.currentTime + 0.02;
+    return getTrackInfo();
+  }
+
+  function getTrackInfo() {
+    const t = activeTrack(Math.max(0, playlistIndex));
+    return { index: Math.max(0, playlistIndex), id: t.id, name: t.name, bpm: t.bpm, key: t.key };
+  }
+
   return {
     unlock: ensureStarted,
     update,
     triggerEvent,
     setEnabled,
     setMuted,
+    nextTrack,
+    getTrackInfo,
     isEnabled: () => enabled,
     getMode: () => mode,
     destroy,

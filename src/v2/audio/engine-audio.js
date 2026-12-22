@@ -105,20 +105,20 @@ function buildFallbackEngine(ctx, noiseSrc, engineGain) {
 
   const formantHeader = ctx.createBiquadFilter();
   formantHeader.type = "peaking";
-  formantHeader.frequency.value = 260;
-  formantHeader.Q.value = 2.4;
-  formantHeader.gain.value = 5.5;
+  formantHeader.frequency.value = 190;
+  formantHeader.Q.value = 1.2;
+  formantHeader.gain.value = 4.0;
 
   const formantTailpipe = ctx.createBiquadFilter();
   formantTailpipe.type = "peaking";
-  formantTailpipe.frequency.value = 1080;
-  formantTailpipe.Q.value = 2.8;
-  formantTailpipe.gain.value = 6.5;
+  formantTailpipe.frequency.value = 780;
+  formantTailpipe.Q.value = 1.4;
+  formantTailpipe.gain.value = 2.0;
 
   const throttleCutoff = ctx.createBiquadFilter();
   throttleCutoff.type = "lowpass";
-  throttleCutoff.frequency.value = 1200;
-  throttleCutoff.Q.value = 1.1;
+  throttleCutoff.frequency.value = 950;
+  throttleCutoff.Q.value = 0.7;
 
   const fallbackGain = ctx.createGain();
   fallbackGain.gain.value = 1.0;
@@ -389,13 +389,13 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
 
         const warmthShelf = ctx.createBiquadFilter();
         warmthShelf.type = "lowshelf";
-        warmthShelf.frequency.value = 150;
-        warmthShelf.gain.value = 4.5;
+        warmthShelf.frequency.value = 140;
+        warmthShelf.gain.value = 5.2;
 
         const silkRolloff = ctx.createBiquadFilter();
         silkRolloff.type = "lowpass";
-        silkRolloff.frequency.value = 5400;
-        silkRolloff.Q.value = 0.7;
+        silkRolloff.frequency.value = 2100;
+        silkRolloff.Q.value = 0.65;
 
         const workletGain = ctx.createGain();
         workletGain.gain.value = 0;
@@ -657,51 +657,51 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       fallback.oscOffLoad.frequency.setTargetAtTime(firingHz, now, 0.022);
       fallback.onLoadGain.gain.setTargetAtTime(0.22 + throttle * 0.56, now, 0.04);
       fallback.offLoadGain.gain.setTargetAtTime(0.68 - throttle * 0.56, now, 0.04);
-      fallback.jitterGain.gain.setTargetAtTime(isIdle ? 5.8 : 3.2 + rpm * 3.8, now, 0.05);
-      fallback.formantHeader.frequency.setTargetAtTime(250 + rpm * 75, now, 0.05);
+      fallback.jitterGain.gain.setTargetAtTime(isIdle ? 2.6 : 1.5 + rpm * 1.8, now, 0.05);
+      fallback.formantHeader.frequency.setTargetAtTime(175 + rpm * 60, now, 0.05);
       fallback.formantTailpipe.frequency.setTargetAtTime(
-        1020 + rpm * 360 + (car.isBoosting ? 140 : 0),
+        680 + rpm * 240 + (car.isBoosting ? 90 : 0),
         now,
         0.05,
       );
       const cutoff = clamp(
-        620 + rpm * 2900 + (car.isBoosting ? 550 : 0) - (car.isBraking ? 1100 : 0),
-        460,
-        4400,
+        420 + rpm * 1150 + (car.isBoosting ? 240 : 0) - (car.isBraking ? 380 : 0),
+        360,
+        1850,
       );
-      fallback.throttleCutoff.frequency.setTargetAtTime(cutoff, now, 0.035);
+      fallback.throttleCutoff.frequency.setTargetAtTime(cutoff, now, 0.04);
     }
 
-    const baseLevel = isIdle ? 0.17 : car.isBraking ? 0.2 : 0.3;
-    engineGain.gain.setTargetAtTime(baseLevel * shiftGainFactor, now, 0.022);
+    const baseLevel = isIdle ? 0.12 : car.isBraking ? 0.14 : 0.21;
+    engineGain.gain.setTargetAtTime(baseLevel * shiftGainFactor, now, 0.025);
     return shiftGainFactor;
   }
 
   function updateAuxAndSurfaces(car, rpm, speed, shiftGainFactor, now) {
-    tunnelSend.gain.setTargetAtTime(car.trackSurface === "tunnel" ? 0.48 : 0, now, 0.06);
+    tunnelSend.gain.setTargetAtTime(car.trackSurface === "tunnel" ? 0.42 : 0, now, 0.06);
 
-    const gearWhineHz = clamp(390 + speed * 21.5, 390, 2450);
+    const gearWhineHz = clamp(320 + speed * 14.5, 320, 1650);
     const gearWhineVol =
-      speed > 10 ? clamp((speed - 10) / 70, 0, 1) * (car.isBraking ? 0.018 : 0.026) : 0;
+      speed > 12 ? clamp((speed - 12) / 70, 0, 1) * (car.isBraking ? 0.006 : 0.009) : 0;
     aux.oscGearWhine.frequency.setTargetAtTime(gearWhineHz, now, 0.03);
     aux.gearFilter.frequency.setTargetAtTime(gearWhineHz * 1.05, now, 0.03);
     aux.gearWhineGain.gain.setTargetAtTime(gearWhineVol * shiftGainFactor, now, 0.04);
 
     const turboLevel =
-      rpm > 0.56 && !car.isBraking ? ((rpm - 0.56) / 0.44) * 0.022 * shiftGainFactor : 0;
-    aux.turboFilter.frequency.setTargetAtTime(2400 + rpm * 2100, now, 0.04);
+      rpm > 0.62 && !car.isBraking ? ((rpm - 0.62) / 0.38) * 0.009 * shiftGainFactor : 0;
+    aux.turboFilter.frequency.setTargetAtTime(1900 + rpm * 1200, now, 0.04);
     aux.turboGain.gain.setTargetAtTime(turboLevel, now, 0.04);
 
     const mgukActive = Math.abs(car.mgukLoad || 0);
     const mgukFreq =
-      car.mgukLoad < 0 ? 780 - rpm * 240 : 480 + rpm * 460 + (car.overtakeReady ? 90 : 0);
+      car.mgukLoad < 0 ? 620 - rpm * 180 : 380 + rpm * 300 + (car.overtakeReady ? 65 : 0);
     aux.oscMgukA.frequency.setTargetAtTime(mgukFreq, now, 0.04);
     aux.oscMgukB.frequency.setTargetAtTime(mgukFreq * 1.5, now, 0.04);
     aux.mgukFilter.frequency.setTargetAtTime(mgukFreq * 1.15, now, 0.04);
-    aux.mgukGain.gain.setTargetAtTime(speed > 8 ? mgukActive * 0.013 : 0, now, 0.04);
+    aux.mgukGain.gain.setTargetAtTime(speed > 10 ? mgukActive * 0.0045 : 0, now, 0.04);
 
-    const slipMag = clamp((Math.abs(car.slipAngle || 0) - 0.075) * 4.2, 0, 1);
-    const tireVol = speed > 8 && car.surfaceType !== "runoff" ? slipMag * 0.14 : 0;
+    const slipMag = clamp((Math.abs(car.slipAngle || 0) - 0.085) * 3.8, 0, 1);
+    const tireVol = speed > 8 && car.surfaceType !== "runoff" ? slipMag * 0.075 : 0;
     aux.tireFilterA.frequency.setTargetAtTime(920 + slipMag * 190, now, 0.03);
     aux.tireFilterB.frequency.setTargetAtTime(1680 + slipMag * 280, now, 0.03);
     aux.tireGain.gain.setTargetAtTime(tireVol, now, 0.03);
@@ -845,6 +845,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     toggleMute,
     toggleMusic,
     setMusicEnabled,
+    nextTrack: () => music.nextTrack(),
+    getTrackInfo: () => music.getTrackInfo(),
     isMusicEnabled: () => music.isEnabled(),
     destroy,
     isMuted: () => muted,
