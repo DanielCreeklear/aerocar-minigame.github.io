@@ -599,6 +599,7 @@ export function mountPrototypeApp(canvas) {
     renderer.syncCars(session.getRace().cars);
     hud.setTrack(nextTrack);
     startMenu.setTrack(nextTrack);
+    if (globalThis.document?.body) globalThis.document.body.dataset.track = nextTrack.id;
     audio.triggerMusicEvent?.("track_switch", nextTrack.id);
   }
 
@@ -733,6 +734,22 @@ export function mountPrototypeApp(canvas) {
       const countdown = session.getCountdownView();
       const showcaseRect = startMenu.getShowcaseRect();
       renderer.render(race, rawDt, countdown, showcaseRect, alpha);
+      if (globalThis.document?.body) {
+        const body = globalThis.document.body;
+        if (body.dataset.track !== track.id) body.dataset.track = track.id;
+        const player = race.player;
+        const speedFx =
+          countdown.phase === "racing" && player
+            ? player.isBoosting && player.aeroMode === "X"
+              ? "both"
+              : player.isBoosting
+                ? "ers"
+                : player.aeroMode === "X" && player.speed > 55
+                  ? "x"
+                  : ""
+            : "";
+        if (body.dataset.speedFx !== speedFx) body.dataset.speedFx = speedFx;
+      }
       driverTag.update(race, countdown.phase);
       startMenu.drawMinimap(race.cars);
       audio.update(race.player, countdown);

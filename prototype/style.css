@@ -5024,6 +5024,23 @@ body[data-lesson="4"] #btn-aero {
 /* Signature RRT4 arcade-broadcast identity filter (zero JS overhead) */
 #proto-canvas {
   filter: contrast(1.06) saturate(1.13);
+  transition: filter 0.35s ease;
+}
+body[data-track="port-meridian"] #proto-canvas {
+  filter: contrast(1.08) saturate(0.96) hue-rotate(-4deg);
+}
+body[data-track="hyperion-flats"] #proto-canvas {
+  filter: contrast(1.09) saturate(1.22) sepia(0.12);
+}
+body[data-track="serra-apice"] #proto-canvas {
+  filter: contrast(1.07) saturate(1.06) hue-rotate(4deg);
+}
+body[data-track="helios-arena"] #proto-canvas {
+  filter: contrast(1.14) saturate(1.32) brightness(1.04);
+}
+body[data-speed-fx="ers"] #proto-canvas,
+body[data-speed-fx="both"] #proto-canvas {
+  filter: contrast(1.11) saturate(1.26) brightness(1.03);
 }
 .identity-filter {
   position: fixed;
@@ -5040,6 +5057,89 @@ body[data-lesson="4"] #btn-aero {
       transparent 3px
     );
   mix-blend-mode: soft-light;
+}
+body[data-track="hyperion-flats"] .identity-filter {
+  background:
+    radial-gradient(ellipse at center, rgba(255, 210, 125, 0.06) 0%, transparent 56%, rgba(82, 46, 12, 0.3) 100%),
+    repeating-linear-gradient(0deg, rgba(255, 240, 200, 0.02) 0px, rgba(255, 240, 200, 0.02) 1px, transparent 1px, transparent 3px);
+}
+body[data-track="serra-apice"] .identity-filter {
+  background:
+    radial-gradient(ellipse at center, rgba(160, 225, 220, 0.05) 0%, transparent 58%, rgba(14, 34, 38, 0.34) 100%),
+    repeating-linear-gradient(0deg, rgba(210, 240, 255, 0.018) 0px, rgba(210, 240, 255, 0.018) 1px, transparent 1px, transparent 3px);
+}
+body[data-track="helios-arena"] .identity-filter {
+  background:
+    radial-gradient(ellipse at center, transparent 52%, rgba(44, 10, 56, 0.42) 86%, rgba(10, 32, 54, 0.56) 100%),
+    repeating-linear-gradient(0deg, rgba(120, 220, 255, 0.022) 0px, rgba(120, 220, 255, 0.022) 1px, transparent 1px, transparent 3px);
+}
+
+/* Speed-reactive edge lines for Aero X and ERS boost */
+.speed-lines {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  background:
+    repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      transparent 0deg 4deg,
+      rgba(255, 232, 160, 0.14) 4.2deg 4.6deg,
+      transparent 4.8deg 9deg
+    );
+  -webkit-mask-image: radial-gradient(ellipse at center, transparent 48%, #000 94%);
+  mask-image: radial-gradient(ellipse at center, transparent 48%, #000 94%);
+}
+body[data-speed-fx="x"] .speed-lines {
+  opacity: 0.38;
+}
+body[data-speed-fx="ers"] .speed-lines {
+  opacity: 0.62;
+  filter: hue-rotate(-14deg);
+}
+body[data-speed-fx="both"] .speed-lines {
+  opacity: 0.9;
+  animation: speed-lines-jitter 0.12s steps(2) infinite;
+}
+@keyframes speed-lines-jitter {
+  0% {
+    transform: scale(1) rotate(0deg);
+  }
+  100% {
+    transform: scale(1.02) rotate(1.2deg);
+  }
+}
+
+/* Subtle broadcast transmission watermark */
+.broadcast-watermark {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(10px, env(safe-area-inset-bottom));
+  z-index: 2;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 700 10px/1 "IBM Plex Mono", ui-monospace, monospace;
+  letter-spacing: 0.14em;
+  color: rgba(244, 241, 234, 0.42);
+  text-transform: uppercase;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+.broadcast-watermark .bw-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ff4444;
+  box-shadow: 0 0 8px #ff4444aa;
+  opacity: 0.78;
+}
+@media (pointer: coarse) {
+  .broadcast-watermark {
+    display: none;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   body[data-lesson="0"] #touch-analog-pad:not(.active) #touch-analog-knob {
