@@ -104,9 +104,9 @@
           <div class="hud-top-right-main">
             <canvas id="hud-minimap" class="minimap-canvas" width="92" height="92"></canvas>
             <div class="hud-block right">
-              <div id="hud-lap" class="lap-label">LAP 1/3</div>
+              <div id="hud-lap" class="lap-label">VOLTA 1/3</div>
               <div id="hud-time" class="time-main">00:00.000</div>
-              <div id="hud-best" class="time-best is-empty">BEST --:--.---</div>
+              <div id="hud-best" class="time-best is-empty">MELHOR --:--.---</div>
               <div id="hud-sector-blocks" class="f1-sector-blocks">
                 <span id="hud-sec-1" class="f1-sec-pip">S1</span>
                 <span id="hud-sec-2" class="f1-sec-pip">S2</span>
@@ -259,7 +259,9 @@
           </button>
         </div>
         <div id="touch-pedal-pad" class="touch-pedal-pad" aria-label="Freio e ERS">
-          <button id="btn-touch-brake" class="touch-pad-btn brake" type="button">BRK</button>
+          <button id="btn-touch-brake" class="touch-pad-btn brake" type="button" aria-label="Freio">
+            BRK
+          </button>
           <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
         </div>
       </div>
@@ -270,6 +272,7 @@
             <span class="aero-title">AERO</span>
             <span id="hud-aero" class="aero-badge">Z · CURVA</span>
           </div>
+          <span id="hud-aero-assist" class="aero-assist" aria-live="polite" hidden></span>
           <button
             id="btn-aero"
             class="touch-btn aero"
@@ -410,7 +413,8 @@
 
         <footer class="rrt4-footer">
           <span class="rrt4-hint-desktop">
-            ← → / A D Direção · ↓ / S Freio · ↑ / Espaço Impulso (ERS) · X Reta · Z Curva
+            Aceleração automática · ← → / A D Direção · ↓ / S Freio · ↑ / Espaço ERS · X Reta · Z
+            Curva
           </span>
           <span class="rrt4-hint-mobile">
             Aceleração automática · ERS dá impulso · X reta / Z curva
@@ -457,6 +461,9 @@
           <span id="tutorial-kicker"></span>
           <strong id="tutorial-prompt"></strong>
         </div>
+        <span id="tutorial-driving-hint" class="lesson-driving-hint" hidden>
+          O carro acelera sozinho. ERS é impulso, não acelerador.
+        </span>
         <div class="lesson-progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
       <button id="tutorial-skip" type="button">Pular</button>
@@ -470,15 +477,23 @@
         </div>
         <div class="pause-body">
           <div class="modal-controls pause-keys">
-            <div class="pause-key-row"><kbd>A / D</kbd><span>Esterçar</span></div>
+            <div class="pause-key-row"><kbd>A / D · ← / →</kbd><span>Direção</span></div>
             <div class="pause-key-row"><kbd>S / ↓</kbd><span>Frear e recarregar ERS</span></div>
-            <div class="pause-key-row"><kbd>ESPAÇO</kbd><span>Impulso (ERS)</span></div>
-            <div class="pause-key-row">
-              <kbd>E / SHIFT</kbd><span>Alternar reta (X) e curva (Z)</span>
-            </div>
+            <div class="pause-key-row"><kbd>ESPAÇO / ↑</kbd><span>Impulso (ERS)</span></div>
+            <div class="pause-key-row"><kbd>X / Z</kbd><span>Reta / curva</span></div>
+            <div class="pause-key-row"><kbd>E / SHIFT</kbd><span>Alternar Aero</span></div>
             <div class="pause-key-row"><kbd>C</kbd><span>Câmera</span></div>
             <div class="pause-key-row"><kbd>R</kbd><span>Reiniciar</span></div>
           </div>
+          <p class="pause-assist-note pause-touch-note pause-touch-tilt">
+            Incline para dirigir; segure à esquerda para frear e à direita para usar ERS. Toque em
+            AERO para alternar.
+          </p>
+          <p class="pause-assist-note pause-touch-note pause-touch-pad">
+            Dirija à esquerda; use BRK para frear, ERS para impulso e AERO para alternar.
+          </p>
+          <p class="pause-assist-note">O carro acelera sozinho; ao frear, o Aero muda para Z.</p>
+          <p id="pause-assist-detail" class="pause-assist-note" aria-live="polite"></p>
           <div class="modal-stack pause-stack">
             <button id="btn-resume" class="rk-launch pause-resume" type="button">
               <span class="rk-launch-label">CONTINUAR</span>

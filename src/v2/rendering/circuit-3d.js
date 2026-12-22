@@ -4,6 +4,7 @@ import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 import { addTrackSurfaceRibbons } from "./track-ribbons.js";
+import { addTrackLandmark } from "./track-landmark.js";
 
 function createCanvasLabelTexture(
   label,
@@ -923,20 +924,25 @@ function addTracksideFurniture(group, track) {
 
   const boardGeo = new THREE.BoxGeometry(2.0, 1.0, 0.15);
   const boardPostGeo = new THREE.BoxGeometry(0.12, 1.8, 0.12);
-  const boardMats = {
-    150: new THREE.MeshBasicMaterial({ map: createCanvasLabelTexture("150") }),
-    100: new THREE.MeshBasicMaterial({ map: createCanvasLabelTexture("100") }),
-    50: new THREE.MeshBasicMaterial({ map: createCanvasLabelTexture("50") }),
-  };
+  const boardMats = {};
+  for (const dist of [150, 100, 50]) {
+    for (const direction of ["left", "right"]) {
+      const arrow = direction === "right" ? ">" : "<";
+      boardMats[`${dist}-${direction}`] = new THREE.MeshBasicMaterial({
+        map: createCanvasLabelTexture(`${dist} ${arrow}`, "#f3eedc", "#ffb900", 30),
+      });
+    }
+  }
 
   const skidTransforms = [];
   const brakeGateTransforms = [];
   const apexBollardTransforms = [];
   for (const apexS of findBrakingApexes(track.samples)) {
-    const entrySide = sampleTrackAtS(track, apexS).curvature >= 0 ? -1 : 1;
+    const turnRight = sampleTrackAtS(track, apexS).curvature >= 0;
+    const entrySide = turnRight ? -1 : 1;
     for (const dist of [150, 100, 50]) {
       const s = sampleTrackAtS(track, apexS - dist);
-      const board = new THREE.Mesh(boardGeo, boardMats[dist]);
+      const board = new THREE.Mesh(boardGeo, boardMats[`${dist}-${turnRight ? "right" : "left"}`]);
       const sideRunoff = entrySide < 0 ? s.runoffLeft : s.runoffRight;
       const sideOffset = entrySide * (s.width * 0.5 + 1.4 + sideRunoff + 0.85);
       const bx = s.position.x + s.right.x * sideOffset;
@@ -1082,6 +1088,7 @@ export function createCircuitMesh(track) {
   const startLights = addStartGantryAndGrandstand(group, track);
   addBridgeAndTunnelStructures(group, track);
   addSectorLandmarks(group, track);
+  addTrackLandmark(group, track);
   addSectorPortals(group, track);
   addTracksideFurniture(group, track);
   addTrackAds(group, track);

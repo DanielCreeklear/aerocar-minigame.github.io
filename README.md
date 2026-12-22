@@ -22,6 +22,9 @@ A browser-based **3D & classic pseudo-3D** arcade racer inspired by the **2026 F
 
 ## Features
 
+The following list describes the **classic 2D edition**. For the primary 3D edition, see
+[Editions](#editions) and [3D controls and assists](#3d-controls-and-assists).
+
 - **2D road projection renderer** — scanline horizon projection with depth scaling, curbs, and racing-line markings
 - **Procedural circuit generation** — seeded LCG produces a fixed layout of straights, curves, chicanes, and hairpins
 - **Dual aerodynamic modes (X / Z)** — switchable mid-race with distinct physics profiles for each mode
@@ -42,7 +45,8 @@ A browser-based **3D & classic pseudo-3D** arcade racer inspired by the **2026 F
 
 ## Aero Modes
 
-The core strategic mechanic, mirroring the 2026 F1 regulations:
+The following values describe the **classic 2D edition**; the 3D edition has its own vehicle model.
+Both editions use a strategic mechanic inspired by the 2026 F1 regulations:
 
 |                  | **Mode X** — Low Drag              | **Mode Z** — High Downforce   |
 | ---------------- | ---------------------------------- | ----------------------------- |
@@ -59,6 +63,19 @@ Entering a hairpin in Mode X will cause the car to lose grip and spin out. Switc
 
 ## Controls
 
+### 3D controls and assists
+
+The car accelerates automatically. Use **Left/Right** or **A/D** to steer, **Down/S** to brake,
+and **Up/Space/W** for ERS boost. **X** selects low-drag mode, **Z** selects high-grip mode,
+and **E/Shift** toggles between them. Braking also selects Z.
+
+In races and practice, **ARCADE** can assist with braking and aero in corners, recovery and
+impacts; **GUIDED** provides gentler recovery and impact assistance and can select Z in corners;
+**PRO** disables those driving assists. Time Trial bypasses them regardless of the selected
+setting. Automatic acceleration and the switch to Z when braking still apply.
+
+### Classic 2D controls
+
 ### Keyboard
 
 | Key                            | Action                             |
@@ -68,7 +85,7 @@ Entering a hairpin in Mode X will cause the car to lose grip and spin out. Switc
 | `←` / `→`                      | Steer left / right                 |
 | `A` / `D`                      | Steer left / right (alternative)   |
 | `S`                            | Brake (alternative)                |
-| `X` / `Z`                      | Toggle Aero Mode (X ↔ Z)          |
+| `X` / `Z`                      | Toggle Aero Mode (X ↔ Z)           |
 
 ### Touch (Mobile)
 
@@ -92,6 +109,8 @@ Tilt left/right to steer. A ±3° dead zone prevents drift; full steering author
 ---
 
 ## HUD Elements
+
+The following table describes the **classic 2D edition**.
 
 | Element             | Location      | Description                                                                 |
 | ------------------- | ------------- | --------------------------------------------------------------------------- |

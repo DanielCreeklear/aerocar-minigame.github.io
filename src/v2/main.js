@@ -258,7 +258,11 @@ export function mountPrototypeApp(canvas) {
     const previousLabel = ttShareBtnEl?.textContent || "COMPARTILHAR DESAFIO";
     const options = getCardOptions();
     const challengeMsg = `Topa bater meu ${formatTime(options.bestLapMs ?? options.timeMs)} em ${track.name}? Corre contra meu fantasma no SECTOR 26!`;
-    const result = await shareChallengeLink(shareUrl.toString(), globalThis.navigator, challengeMsg);
+    const result = await shareChallengeLink(
+      shareUrl.toString(),
+      globalThis.navigator,
+      challengeMsg,
+    );
     if (ttShareBtnEl) {
       ttShareBtnEl.textContent =
         result.method === "shared"
@@ -396,6 +400,13 @@ export function mountPrototypeApp(canvas) {
   const hud = createHud({
     track,
     initialDifficulty: settings.difficulty,
+    getControlMode: () => ({
+      touch:
+        settings.touchControls === "on" ||
+        (settings.touchControls !== "off" &&
+          Boolean(globalThis.matchMedia?.("(pointer: coarse)")?.matches)),
+      tilt: settings.steeringMode === "tilt",
+    }),
     onRematch: restartCurrentMode,
     onEventSound: (kind) => audio.playChime(kind),
   });
@@ -678,7 +689,13 @@ export function mountPrototypeApp(canvas) {
   input.attachTouchControls(overlays.getTouchElements());
 
   // Centralize UI/renderer reactions to lifecycle phase and team changes.
-  const driving = createDrivingController({ input, session, settings, replayRecorder });
+  const driving = createDrivingController({
+    input,
+    session,
+    settings,
+    replayRecorder,
+    onAssistedAero: hud.notifyAssistedAero,
+  });
   const unsubscribeSession = session.subscribe((event) => {
     if (event.type === "team_selected") {
       renderer.syncCars(session.getRace().cars);

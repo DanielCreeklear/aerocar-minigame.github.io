@@ -699,6 +699,7 @@ export function createStartMenu({
       ["A / D · ← / →", t("settings.ctrl.steer")],
       ["S / ↓", t("settings.ctrl.brake")],
       ["ESPAÇO / ↑", t("settings.ctrl.ers")],
+      ["X / Z", "Aero: reta / curva"],
       ["E / SHIFT", t("settings.ctrl.aero")],
       ["C", t("settings.ctrl.camera")],
       ["M", t("settings.ctrl.mute")],

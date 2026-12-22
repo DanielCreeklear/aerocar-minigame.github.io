@@ -7,12 +7,51 @@ import { createAuroraPrototypeTrack } from "../src/v2/tracks/aurora-prototype.js
 import { createPortMeridianTrack } from "../src/v2/tracks/port-meridian.js";
 import { projectOntoTrack, sampleTrackAtS, trackCoordsToWorld } from "../src/v2/tracks/geometry.js";
 import { createRace, stepRace, updateRubberBanding } from "../src/v2/simulation/race.js";
-import { createVehicleState, stepVehicle } from "../src/v2/simulation/vehicle.js";
+import {
+  createVehicleState,
+  resolveBarrierBoundary,
+  stepVehicle,
+} from "../src/v2/simulation/vehicle.js";
+import { createTrack, listTrackDefinitions } from "../src/v2/tracks/index.js";
+import { findLandmarkPlacement } from "../src/v2/rendering/track-landmark.js";
+import { formatErsTag, speedCue } from "../src/v2/ui/hud.js";
 import { resolveCarCollisions } from "../src/v2/simulation/collisions.js";
 import { createGhostTracker } from "../src/v2/simulation/ghost.js";
 import { applyDrivingAssist } from "../src/v2/simulation/driving-assist.js";
 
 const track = createAuroraPrototypeTrack();
+
+test("track landmarks stay outside all road and runoff boundaries", () => {
+  for (const { id } of listTrackDefinitions()) {
+    const course = createTrack(id);
+    const pos = findLandmarkPlacement(course);
+    assert.ok(pos, `${id} should have a safe landmark position`);
+    for (const sample of course.samples) {
+      const distance = Math.hypot(pos.x - sample.position.x, pos.z - sample.position.z);
+      assert.ok(distance > sample.width / 2 + Math.max(sample.runoffLeft, sample.runoffRight) + 9);
+    }
+  }
+});
+
+test("ERS keeps the charge visible and runoff is distinct from collision feedback", () => {
+  assert.equal(formatErsTag({ ersEnergy: 0.53, isBoosting: true }), "ERS 53% · IMPULSO");
+  assert.equal(formatErsTag({ ersEnergy: 0.53, isHarvesting: true }), "ERS 53% · RECARGA");
+  assert.equal(speedCue({ surfaceType: "runoff" }), "offtrack");
+  assert.equal(speedCue({ surfaceType: "runoff", wallHitTimer: 0.3 }), "impact");
+});
+
+test("wall collision feedback distinguishes light and hard impacts", () => {
+  const sample = sampleTrackAtS(track, 20);
+  function impact(outwardSpeed) {
+    const car = createVehicleState({ id: "probe", teamId: "apex", track, startS: 20 });
+    car.vx = sample.right.x * outwardSpeed + sample.tangent.x * 25;
+    car.vz = sample.right.z * outwardSpeed + sample.tangent.z * 25;
+    const projection = { sample, d: 20, wallHalfLeft: 15, wallHalfRight: 15 };
+    resolveBarrierBoundary(car, projection);
+    return car.hitBurstSeverity;
+  }
+  assert.ok(impact(4) < impact(16));
+});
 
 function driverPolicy(car, mode) {
   const ahead = sampleTrackAtS(track, car.s + 22);

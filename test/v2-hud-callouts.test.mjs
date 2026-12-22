@@ -1,13 +1,89 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCalloutScheduler } from "../src/v2/ui/callout-scheduler.js";
+import { createDrivingController } from "../src/v2/game/driving-controller.js";
+import { createTrack } from "../src/v2/tracks/index.js";
 import {
   applyCornerBrakeAssist,
   getAssistCornerWarning,
   getBrakeWarning,
+  getUpcomingCurveSamples,
 } from "../src/v2/simulation/curve-warning.js";
 
 const DT = 1 / 60;
+
+test("aero assist announces actual automatic changes, not manual braking or Time Trial", () => {
+  const track = createTrack("aurora-prototype");
+  const speed = 75;
+  let corner = null;
+  for (let s = 0; s < track.length; s += 4) {
+    const warning = getAssistCornerWarning(getUpcomingCurveSamples(track, s), speed, "X", "easy");
+    if (warning?.closeAero) {
+      corner = s;
+      break;
+    }
+  }
+  assert.notEqual(corner, null, "the test needs a real corner that activates aero assistance");
+
+  const player = { s: corner, speed, aeroMode: "X", surfaceType: "asphalt" };
+  const race = { player, track };
+  let mode = "race";
+  let controls = { steering: 0, brake: 0, throttle: 1, boost: false, aeroMode: "X" };
+  const notices = [];
+  const input = {
+    read: () => ({ ...controls }),
+    setAeroMode: (aeroMode) => {
+      controls.aeroMode = aeroMode;
+    },
+    resetAero() {},
+  };
+  const session = {
+    getPhase: () => "racing",
+    getMode: () => mode,
+    getRace: () => race,
+    stepFixed: (next) => {
+      player.aeroMode = next.aeroMode;
+    },
+  };
+  const controller = createDrivingController({
+    input,
+    session,
+    settings: { difficulty: "easy" },
+    replayRecorder: { record() {} },
+    onAssistedAero: (aeroMode) => notices.push(aeroMode),
+  });
+  controller.step(DT);
+  controller.step(DT);
+  assert.deepEqual(notices, ["Z"], "automatic closure is announced only once");
+
+  let straight = null;
+  for (let s = 0; s < track.length; s += 4) {
+    const samples = getUpcomingCurveSamples(track, s);
+    if (
+      !getAssistCornerWarning(samples, speed, "Z", "easy") &&
+      samples.every((sample) => sample.distance > 74 || Math.abs(sample.curvature || 0) < 0.0056)
+    ) {
+      straight = s;
+      break;
+    }
+  }
+  assert.notEqual(straight, null, "the test needs a straight for automatic reopening");
+  player.s = straight;
+  controller.step(DT);
+  assert.deepEqual(notices, ["Z", "X"], "automatic reopening is announced");
+
+  player.s = corner;
+  controls = { ...controls, brake: 1, aeroMode: "Z" };
+  player.aeroMode = "X";
+  controller.step(DT);
+  assert.deepEqual(notices, ["Z", "X"], "braking is not attributed to aero assistance");
+
+  mode = "time_trial";
+  controls = { ...controls, brake: 0, aeroMode: "X" };
+  player.aeroMode = "X";
+  controller.step(DT);
+  assert.deepEqual(notices, ["Z", "X"], "Time Trial must not announce an assist");
+});
 
 function run(scheduler, seconds, perFrame = () => {}) {
   const frames = Math.round(seconds / DT);

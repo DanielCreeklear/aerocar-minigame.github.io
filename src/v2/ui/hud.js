@@ -5,12 +5,18 @@ import { getAssistCornerWarning, getUpcomingCurveSamples } from "../simulation/c
 import { createCalloutScheduler } from "./callout-scheduler.js";
 import { createTrackMinimap } from "./minimap.js";
 
-function speedCue(car) {
-  if (car.wallHitTimer > 0.1 || car.carHitTimer > 0.1 || car.surfaceType === "runoff")
-    return "impact";
+export function speedCue(car) {
+  if (car.wallHitTimer > 0.1 || car.carHitTimer > 0.1) return "impact";
+  if (car.surfaceType === "runoff") return "offtrack";
   if (car.isBoosting || car.apexXFlashTimer > 0.35 || car.nearMissTimer > 0.2) return "boost";
   if (car.slipstreamActive || car.isDrifting) return "draft";
   return "";
+}
+
+export function formatErsTag(car) {
+  const pct = Math.round(Math.max(0, Math.min(1, car.ersEnergy)) * 100);
+  const state = car.isHarvesting ? " · RECARGA" : car.isBoosting ? " · IMPULSO" : "";
+  return `ERS ${pct}%${state}`;
 }
 
 const ERS_SEGMENTS = 10;
@@ -72,6 +78,7 @@ function formatSectorDelta(seconds, delta) {
 export function createHud({
   track: initialTrack,
   initialDifficulty = "easy",
+  getControlMode,
   onRematch,
   onEventSound,
 }) {
@@ -92,6 +99,7 @@ export function createHud({
   const ersTagEl = document.getElementById("hud-ers-tag");
   const aeroPanelEl = document.querySelector(".aero-panel");
   const aeroEl = document.getElementById("hud-aero");
+  const aeroAssistEl = document.getElementById("hud-aero-assist");
   const aeroBtnEl = document.getElementById("btn-aero");
   const aeroBtnModeEl = document.getElementById("btn-aero-mode");
   const aeroBtnSubEl = document.getElementById("btn-aero-sub");
@@ -215,12 +223,14 @@ export function createHud({
   let splitBannerTimer = 0;
   let lastShownSectorKey = "";
   let sectorBannerTimer = 0;
+  let aeroAssistTimer = 0;
+  let assistedAeroMode = null;
   const proxState = {
     left: { on: 0, hold: 0 },
     right: { on: 0, hold: 0 },
     rear: { on: 0, hold: 0 },
   };
-  const radio = createRaceRadio(tvTabEl, tvTagEl, tvMsgEl, onEventSound);
+  const radio = createRaceRadio(tvTabEl, tvTagEl, tvMsgEl, onEventSound, getControlMode);
   const callouts = createCalloutScheduler();
 
   function onRematchClick() {
@@ -326,7 +336,7 @@ export function createHud({
       }
     }
 
-    const nextTag = car.isHarvesting ? "ERS REGEN" : car.isBoosting ? "ERS BOOST" : `ERS ${pct}%`;
+    const nextTag = formatErsTag(car);
     setText(ersTagEl, "ersTag", nextTag);
   }
 
@@ -424,7 +434,7 @@ export function createHud({
       setText(gapEl, "gap", nextGap);
     }
 
-    setText(lapEl, "lap", `LAP ${displayLap}/${race.totalLaps}`);
+    setText(lapEl, "lap", `VOLTA ${displayLap}/${race.totalLaps}`);
     const currentLapMs = Math.max(0, (race.elapsedTime - p.lapStartTime) * 1000);
     setText(timeEl, "time", formatTime(currentLapMs));
     if (cache.challenge !== race.challenge) {
@@ -444,8 +454,8 @@ export function createHud({
       race.challenge
         ? cache.challengeTarget
         : hasBest
-          ? `BEST ${formatTime(p.bestLapTime * 1000)}`
-          : "BEST --:--.---",
+          ? `MELHOR ${formatTime(p.bestLapTime * 1000)}`
+          : "MELHOR --:--.---",
     );
 
     const kmh = Math.round(p.speed * 3.6);
@@ -462,17 +472,17 @@ export function createHud({
     }
   }
 
-  function updateCurveIndicator(samples, p, dt) {
+  function updateCurveIndicator(samples, p, dt, activeDifficulty = difficulty) {
     if (!curveWarnEl) return;
-    if (difficulty === "pro") {
+    if (activeDifficulty === "pro") {
       curveHoldTimer = 0;
       curveShownFor = 0;
       curveWarnEl.classList.remove("visible", "medium", "hard");
       return;
     }
-    const warning = getAssistCornerWarning(samples, p.speed, p.aeroMode, difficulty);
+    const warning = getAssistCornerWarning(samples, p.speed, p.aeroMode, activeDifficulty);
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
-    const detected = warning !== null && (difficulty === "guided" || warning.autoBrake > 0);
+    const detected = warning !== null && (activeDifficulty === "guided" || warning.autoBrake > 0);
     const visible = curveShownFor > 0;
     if (detected) {
       const isRight = warning.curvature > 0;
@@ -500,9 +510,9 @@ export function createHud({
     } else {
       curveShownFor = 0;
     }
-    const warnKey = `${lastCurveLabel}:${difficulty}`;
+    const warnKey = `${lastCurveLabel}:${activeDifficulty}`;
     if (lastCurveLabel && curveWarnEl.dataset.direction !== warnKey) {
-      renderBrakeWarning(curveWarnEl, lastCurveLabel, difficulty === "guided");
+      renderBrakeWarning(curveWarnEl, lastCurveLabel, activeDifficulty === "guided");
       curveWarnEl.dataset.direction = warnKey;
     }
     curveWarnEl.classList.toggle("visible", showCurve);
@@ -512,7 +522,7 @@ export function createHud({
 
   function updateAero(p) {
     const isModeX = p.aeroMode === "X";
-    const nextAero = isModeX ? "X · RETA (+VEL)" : "Z · CURVA (+GRIP)";
+    const nextAero = isModeX ? "X · RETA (+VEL)" : "Z · CURVA (+ADERÊNCIA)";
     if (cache.aero !== nextAero) {
       cache.aero = nextAero;
       aeroEl.textContent = nextAero;
@@ -534,6 +544,10 @@ export function createHud({
 
   function updateBannersAndWarnings(race, p, perfInfo, dt, countdown = null) {
     const isModeX = updateAero(p);
+    if (aeroAssistTimer > 0) {
+      aeroAssistTimer = p.aeroMode === assistedAeroMode ? Math.max(0, aeroAssistTimer - dt) : 0;
+      if (aeroAssistTimer === 0 && aeroAssistEl) aeroAssistEl.hidden = true;
+    }
     // Contextual aero hint so new players immediately grasp X (straight) vs Z (corner)
     const upcoming =
       difficulty !== "pro" || p.speed > 32 ? getUpcomingCurveSamples(race.track, p.s) : [];
@@ -577,7 +591,7 @@ export function createHud({
       cache.sectorVisible = showSector;
       sectorEl?.classList.toggle("visible", showSector);
     }
-    updateCurveIndicator(upcoming, p, dt);
+    updateCurveIndicator(upcoming, p, dt, race.mode === "time_trial" ? "pro" : difficulty);
     if (debugEl) {
       if (cache.debugVisible !== debugVisible) {
         cache.debugVisible = debugVisible;
@@ -864,6 +878,9 @@ export function createHud({
     splitBannerTimer = 0;
     lastShownSectorKey = "";
     sectorBannerTimer = 0;
+    aeroAssistTimer = 0;
+    assistedAeroMode = null;
+    if (aeroAssistEl) aeroAssistEl.hidden = true;
     cache.splitVisible = false;
     cache.sectorVisible = false;
     positionChange = null;
@@ -917,6 +934,14 @@ export function createHud({
     difficulty = next === "pro" || next === "guided" ? next : "easy";
   }
 
+  function notifyAssistedAero(mode) {
+    if (!aeroAssistEl || (mode !== "X" && mode !== "Z")) return;
+    assistedAeroMode = mode;
+    aeroAssistTimer = 1.8;
+    aeroAssistEl.textContent = `ASSIST. · ${mode}`;
+    aeroAssistEl.hidden = false;
+  }
+
   function toggleDebug() {
     debugVisible = !debugVisible;
     return debugVisible;
@@ -926,5 +951,13 @@ export function createHud({
     rematchBtn?.removeEventListener("click", onRematchClick);
   }
 
-  return { update, resetTrackers, setTrack, setDifficulty, toggleDebug, destroy };
+  return {
+    update,
+    resetTrackers,
+    setTrack,
+    setDifficulty,
+    notifyAssistedAero,
+    toggleDebug,
+    destroy,
+  };
 }

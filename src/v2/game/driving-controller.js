@@ -7,7 +7,13 @@ import { applyDrivingAssist } from "../simulation/driving-assist.js";
 import { packInput, unpackInput } from "../simulation/replay.js";
 
 // Keep competitive inputs on the same quantized path as the replay verifier.
-export function createDrivingController({ input, session, settings, replayRecorder }) {
+export function createDrivingController({
+  input,
+  session,
+  settings,
+  replayRecorder,
+  onAssistedAero,
+}) {
   let autoClosedAero = false;
   let assistedBrake = 0;
 
@@ -81,6 +87,15 @@ export function createDrivingController({ input, session, settings, replayRecord
       autoClosedAero = false;
     }
 
+    if (
+      !race.tutorial &&
+      phase === "racing" &&
+      !controls.brake &&
+      nextControls.aeroMode !== controls.aeroMode &&
+      nextControls.aeroMode !== player.aeroMode
+    ) {
+      onAssistedAero?.(nextControls.aeroMode);
+    }
     session.stepFixed(nextControls, dt);
   }
   function reset() {

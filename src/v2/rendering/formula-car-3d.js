@@ -26,11 +26,14 @@ function createRadialTexture(innerRgba, outerRgba, w = 64, h = 64) {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  const grad = ctx.createRadialGradient(w / 2, h / 2, 2, w / 2, h / 2, Math.min(w, h) * 0.48);
+  // Draw in square coordinates, then stretch with the canvas so the contact shadow
+  // follows the car's full wheelbase instead of ending halfway along the chassis.
+  ctx.scale(w / 64, h / 64);
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30.72);
   grad.addColorStop(0, innerRgba);
   grad.addColorStop(1, outerRgba);
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, w, h);
+  ctx.fillRect(0, 0, 64, 64);
   return new THREE.CanvasTexture(canvas);
 }
 

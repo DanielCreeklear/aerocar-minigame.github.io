@@ -1,4 +1,5 @@
 import { createDriverTag } from "../src/v2/ui/driver-tag.js";
+import { createRaceRadio } from "../src/v2/ui/race-radio.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameLoop } from "../src/v2/game/game-loop.js";
@@ -15,7 +16,11 @@ import { HybridRankingRepository } from "../src/ranking/HybridRankingRepository.
 import { RankingService } from "../src/ranking/RankingService.js";
 import { V2_3D_RANKING_KEY, V2_MIN_LAP_TIME_MS } from "../src/ranking/validation.js";
 import { createInputController } from "../src/v2/input/input.js";
-import { createPsytranceMusic, getPsytranceSection, MUSIC_TRACKS } from "../src/v2/audio/psytrance-music.js";
+import {
+  createPsytranceMusic,
+  getPsytranceSection,
+  MUSIC_TRACKS,
+} from "../src/v2/audio/psytrance-music.js";
 import { createEngineAudio } from "../src/v2/audio/engine-audio.js";
 import {
   DeviceSteering,
@@ -24,6 +29,30 @@ import {
   normalizeTilt,
   wrapDegrees,
 } from "../src/systems/device-steering.js";
+
+test("practice radio follows selected controls for each new race", () => {
+  let mode = { touch: true, tilt: false };
+  const card = {
+    style: { setProperty() {} },
+    classList: { remove() {} },
+    animate() {},
+  };
+  const tag = {};
+  const body = {};
+  const radio = createRaceRadio(card, tag, body, null, () => mode);
+  function reachErsLesson() {
+    const race = { mode: "practice", elapsedTime: 2, player: { teamId: "apex" } };
+    radio.update(race, null, null, 4);
+    race.elapsedTime = 10;
+    radio.update(race, null, null, 0.1);
+    return body.textContent;
+  }
+  assert.match(reachErsLesson(), /Segure ERS/);
+  mode = { touch: true, tilt: true };
+  assert.match(reachErsLesson(), /à direita/);
+  mode = { touch: false, tilt: false };
+  assert.match(reachErsLesson(), /↑/);
+});
 
 function createMemoryStorage(shouldThrowWrite = false) {
   const map = new Map();

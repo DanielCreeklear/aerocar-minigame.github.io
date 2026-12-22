@@ -5,6 +5,7 @@ export function createTutorialView(settings, skip, playSound) {
   const prompt = document.getElementById("tutorial-prompt");
   const ticks = panel.querySelectorAll(".lesson-progress i");
   const button = document.getElementById("tutorial-skip");
+  const drivingHint = document.getElementById("tutorial-driving-hint");
   button.addEventListener("click", skip);
 
   function show(step, success, waiting = false, phase = null) {
@@ -30,6 +31,7 @@ export function createTutorialView(settings, skip, playSound) {
     panel.classList.add("enter");
     panel.classList.toggle("success", success);
     panel.classList.toggle("waiting", Boolean(waiting) && !success);
+    if (drivingHint) drivingHint.hidden = step !== 0 || success;
     ticks.forEach((tick, index) => {
       tick.classList.toggle("complete", index < step || (index === step && success));
       tick.classList.toggle("current", index === step && !success);

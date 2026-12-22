@@ -22,6 +22,7 @@ export function createRaceOverlays({
   const resumeBtn = document.getElementById("btn-resume");
   const camBtn = document.getElementById("btn-cam");
   const diffBtn = document.getElementById("btn-difficulty");
+  const assistDetail = document.getElementById("pause-assist-detail");
   const calibrateBtn = document.getElementById("btn-calibrate-gyro");
   const resetBtn = document.getElementById("btn-reset");
   const muteBtn = document.getElementById("btn-mute");
@@ -47,6 +48,16 @@ export function createRaceOverlays({
           ? "ASSIST.: GUIADO"
           : "ASSIST.: ARCADE";
     diffBtn.textContent = label;
+    if (assistDetail) {
+      assistDetail.textContent =
+        mode === "pro"
+          ? "PRO: sem recuperação de pista ou assistência de frenagem."
+          : mode === "guided"
+            ? "GUIADO: recuperação de pista e impactos suavizados; Aero pode mudar em curvas."
+            : "ARCADE: recuperação de pista, impactos suaves e auxílio de freio e Aero em curvas.";
+      assistDetail.textContent +=
+        " No Time Trial, essas assistências de pilotagem ficam desligadas.";
+    }
   }
 
   function setCalibrateFeedback(label) {

@@ -5,13 +5,15 @@ function message(tag, text, tone = "team") {
   return { tag, text, tone };
 }
 
-function createLessons(touch) {
+function createLessons(touch, tilt) {
   return [
     message("PILOTAGEM", "O carro acelera sozinho. Foque na direção."),
     message(
       "ERS · IMPULSO",
       touch
-        ? "Segure ERS na reta. Freie para recarregar."
+        ? tilt
+          ? "Segure à direita para usar ERS; freie à esquerda."
+          : "Segure ERS na reta. Freie para recarregar."
         : "Segure ↑ na reta. Freie para recarregar.",
     ),
     message(
@@ -29,8 +31,8 @@ function createLessons(touch) {
   ];
 }
 
-export function createRaceRadio(card, tag, body, playSound) {
-  const lessons = createLessons(globalThis.matchMedia?.("(pointer: coarse)")?.matches);
+export function createRaceRadio(card, tag, body, playSound, getControlMode = () => ({})) {
+  let lessons = [];
   const personalGhost = message(
     "FANTASMA · SUA MELHOR VOLTA",
     "Tente superar o seu próprio tempo.",
@@ -48,6 +50,8 @@ export function createRaceRadio(card, tag, body, playSound) {
   let ghostAnnounced;
 
   function begin(race) {
+    const { touch = false, tilt = false } = getControlMode();
+    lessons = createLessons(touch, tilt);
     raceRef = race;
     lastSignal = -Infinity;
     const team = TEAMS.find((entry) => entry.id === race.player.teamId);

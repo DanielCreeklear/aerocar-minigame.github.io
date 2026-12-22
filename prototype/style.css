@@ -262,6 +262,9 @@ a,
 #hud-speed[data-cue="impact"] {
   color: #ff8364;
 }
+#hud-speed[data-cue="offtrack"] {
+  color: #f5cb70;
+}
 #hud-speed[data-cue="boost"] {
   color: var(--rrt4-gold);
 }
@@ -909,8 +912,24 @@ a,
 }
 
 .aero-slot {
+  position: relative;
   display: flex;
   align-items: flex-end;
+}
+
+.aero-assist:not([hidden]) {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  padding: 3px 6px;
+  background: rgba(16, 18, 22, 0.88);
+  color: #f4f1ea;
+  font:
+    700 10px/1.2 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
+  white-space: nowrap;
+  pointer-events: none;
 }
 
 .aero-panel {
@@ -972,12 +991,12 @@ a,
 
 .aero-panel.hint-to-x,
 .touch-btn.hint-to-x {
-  animation: aeroHintPulseX 0.75s ease-in-out infinite;
+  animation: aeroHintPulseX 0.75s ease-in-out 3;
 }
 
 .aero-panel.hint-to-z,
 .touch-btn.hint-to-z {
-  animation: aeroHintPulseZ 0.6s ease-in-out infinite;
+  animation: aeroHintPulseZ 0.6s ease-in-out 3;
 }
 
 .speed-panel {
@@ -3444,9 +3463,34 @@ body[data-gyro-active="false"] .gyro-only-btn {
 }
 
 .pause-key-row span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.pause-assist-note {
+  margin: 0 0 9px;
+  color: rgba(243, 238, 220, 0.85);
+  font: 11px/1.4 var(--font-mono);
+}
+
+.pause-touch-note {
+  display: none;
+}
+
+body[data-touch-controls="on"][data-steering-mode="tilt"] .pause-touch-tilt,
+body[data-touch-controls="on"]:is([data-steering-mode="analog"], [data-steering-mode="touch"])
+  .pause-touch-pad {
+  display: block;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  body:not([data-touch-controls="off"])[data-steering-mode="tilt"] .pause-touch-tilt,
+  body:not([data-touch-controls="off"]):is(
+      [data-steering-mode="analog"],
+      [data-steering-mode="touch"]
+    )
+    .pause-touch-pad {
+    display: block;
+  }
 }
 
 .modal-stack {
@@ -4914,7 +4958,7 @@ body[data-broadcast="true"] .proximity-ring {
   backdrop-filter: blur(12px);
   display: grid;
   grid-template-columns: auto 1fr;
-  grid-template-rows: 1fr 2px;
+  grid-template-rows: auto auto 2px;
   color: #f4f1ea;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 6px;
@@ -4925,6 +4969,15 @@ body[data-broadcast="true"] .proximity-ring {
   line-height: 1;
   width: auto;
   max-width: min(300px, calc(100vw - 88px));
+}
+.lesson-driving-hint:not([hidden]) {
+  grid-column: 1 / -1;
+  padding: 8px 10px;
+  color: #f4f1ea;
+  font:
+    500 11px/1.35 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
 }
 .lesson-body {
   display: flex;
@@ -4972,6 +5025,7 @@ body[data-broadcast="true"] .proximity-ring {
 }
 .lesson-progress {
   display: flex;
+  height: 2px;
   gap: 2px;
   grid-column: 1 / -1;
   background: rgba(255, 255, 255, 0.06);
@@ -5215,6 +5269,9 @@ body[data-speed-fx="both"] .speed-lines {
   background: #ff4444;
   box-shadow: 0 0 8px #ff4444aa;
   opacity: 0.78;
+}
+body:not([data-broadcast="true"]) .broadcast-watermark {
+  display: none;
 }
 @media (pointer: coarse) {
   .broadcast-watermark {
