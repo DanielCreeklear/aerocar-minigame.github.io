@@ -33,6 +33,7 @@ export function createVehicleState({
     vx: 0,
     vz: 0,
     speed: 0,
+    throttleInput: 0,
     steerInput: 0,
     steerAngle: 0,
     slipAngle: 0,
@@ -450,6 +451,7 @@ export function stepVehicle(car, input, track, dt, raceTime) {
       : clamp(car.brakeRamp + dt * 6.5, 0.45, 1.0)
     : 0;
 
+  car.throttleInput = throttleInput;
   const wantsBoost = Boolean(input.boost) && !car.isBraking && throttleInput > 0.3;
   const powertrain = stepPowertrain(car, forwardSpeed, brakeInput, wantsBoost, dt);
   const dynamics = stepChassisDynamics(

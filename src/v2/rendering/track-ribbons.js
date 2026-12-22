@@ -35,23 +35,6 @@ function createAsphaltMaps() {
   ctx.fillStyle = laneGrad;
   ctx.fillRect(0, 0, size, size);
 
-  // Graduated rubbered-in racing groove (darker matte-sheen path, no discrete highway stripes)
-  for (const cx of [168, 344]) {
-    const groove = ctx.createLinearGradient(cx - 72, 0, cx + 72, 0);
-    groove.addColorStop(0, "rgba(10, 12, 17, 0)");
-    groove.addColorStop(0.5, "rgba(10, 12, 17, 0.3)");
-    groove.addColorStop(1, "rgba(10, 12, 17, 0)");
-    ctx.fillStyle = groove;
-    ctx.fillRect(cx - 72, 0, 144, size);
-
-    const rGroove = rCtx.createLinearGradient(cx - 72, 0, cx + 72, 0);
-    rGroove.addColorStop(0, "rgba(155, 155, 155, 0)");
-    rGroove.addColorStop(0.5, "rgba(155, 155, 155, 0.72)");
-    rGroove.addColorStop(1, "rgba(155, 155, 155, 0)");
-    rCtx.fillStyle = rGroove;
-    rCtx.fillRect(cx - 72, 0, 144, size);
-  }
-
   // Ultra-fine 1px low-contrast mineral aggregate (1-2% luminance delta so bilinear filtering stays silky)
   let seed = 4099;
   const rand = () => {
@@ -368,8 +351,8 @@ function buildRibbonGeometry(
 
   for (let i = 0; i <= n; i++) {
     const sample = samples[i % n];
-    const leftD = getLeftOffset(sample);
-    const rightD = getRightOffset(sample);
+    const leftD = getLeftOffset(sample, i % n);
+    const rightD = getRightOffset(sample, i % n);
     const vCoord = i * (samples[1].s - samples[0].s) * uvScaleV;
 
     const lx = sample.position.x + sample.right.x * leftD + sample.normal.x * yLift;
@@ -403,6 +386,49 @@ function buildRibbonGeometry(
   geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   return geo;
+}
+
+// A single transparent strip for both tire paths. Bend toward the apex,
+// blending curvature over the entry and exit so short kinks don't zigzag.
+function createRubberLine(samples) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 1;
+  const ctx = canvas.getContext("2d");
+  for (const center of [34, 94]) {
+    const gradient = ctx.createLinearGradient(center - 32, 0, center + 32, 0);
+    gradient.addColorStop(0, "transparent");
+    gradient.addColorStop(0.5, "rgba(5, 7, 10, 0.24)");
+    gradient.addColorStop(1, "transparent");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(center - 32, 0, 64, 1);
+  }
+  const stride = Math.max(1, Math.round(8 / (samples[1].s - samples[0].s)));
+  const offsets = samples.map((sample, i) => {
+    let bend = 0;
+    for (let j = -3; j <= 3; j++) {
+      const index = THREE.MathUtils.euclideanModulo(i + j * stride, samples.length);
+      bend += samples[index].curvature * (4 - Math.abs(j));
+    }
+    return Math.tanh((bend / 16) * 95) * (sample.width / 2 - 2.35);
+  });
+  const geometry = buildRibbonGeometry(
+    samples,
+    (_, i) => offsets[i] - 1.85,
+    (_, i) => offsets[i] + 1.85,
+    0.018,
+  );
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(canvas),
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    }),
+  );
 }
 
 function buildWallGeometry(samples, sideSign, height = 1.2) {
@@ -498,7 +524,7 @@ export function addTrackSurfaceRibbons(group, track) {
     asphaltMat,
   );
   asphalt.receiveShadow = true;
-  group.add(asphalt);
+  group.add(asphalt, createRubberLine(track.samples));
 
   const kerbMat = new THREE.MeshStandardMaterial({
     map: createKerbTexture(),

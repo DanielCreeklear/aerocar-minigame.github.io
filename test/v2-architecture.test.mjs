@@ -1,3 +1,4 @@
+import { createDriverTag } from "../src/v2/ui/driver-tag.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createGameLoop } from "../src/v2/game/game-loop.js";
@@ -558,6 +559,17 @@ test("arcade touch pad supports slide-thumb steering and independent brake/ERS b
   assert.equal(steerLeftBtn.classList.has("active"), true);
   assert.equal(steerRightBtn.classList.has("active"), false);
 
+  let prevented = false;
+  steerPad.dispatch("touchstart", {
+    preventDefault() {
+      prevented = true;
+    },
+  });
+  assert.equal(prevented, true);
+  steerPad.dispatch("lostpointercapture", { ...mkEv(1, 30), target: steerLeftBtn });
+  steerPad.dispatch("pointermove", mkEv(1, 82));
+  assert.equal(input.read().steering, -1);
+
   steerPad.dispatch("pointermove", mkEv(1, 130));
   assert.equal(input.read().steering, 1);
   assert.equal(steerLeftBtn.classList.has("active"), false);
@@ -832,4 +844,37 @@ test("engine audio unlock returns running state, uses iOS playback mode, and res
     restoreGlobalProperty("document", previousDocument);
     restoreGlobalProperty("window", previousWindow);
   }
+});
+
+test("driver tag prioritizes a visible ghost, expires and resets for a new race", () => {
+  const label = {
+    ownerDocument: { defaultView: { innerWidth: 844, innerHeight: 390 } },
+    style: {},
+    classList: { toggle() {} },
+  };
+  const tag = createDriverTag(
+    label,
+    (car) => car.point,
+    () => "Dani",
+  );
+  const point = { x: 0, y: 0 };
+  const race = {
+    elapsedTime: 4,
+    track: { length: 1000 },
+    player: { s: 990 },
+    cars: [{ id: "rival", name: "Kairo", number: 12, s: 5, point }],
+  };
+  tag.update(race, "racing");
+  assert.equal(label.textContent, "#12  Kairo");
+  race.ghostSample = { point };
+  tag.update(race, "racing");
+  assert.equal(label.textContent, "Dani · MELHOR VOLTA");
+  race.elapsedTime += 3.1;
+  tag.update(race, "racing");
+  assert.equal(label.hidden, true);
+  const challenge = { ...race, challenge: { name: "Ana" } };
+  tag.update(challenge, "racing");
+  assert.equal(label.textContent, "VS  Ana");
+  tag.update(challenge, "paused");
+  assert.equal(label.hidden, true);
 });

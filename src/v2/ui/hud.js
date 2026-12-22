@@ -5,6 +5,14 @@ import { getAssistCornerWarning, getUpcomingCurveSamples } from "../simulation/c
 import { createCalloutScheduler } from "./callout-scheduler.js";
 import { createTrackMinimap } from "./minimap.js";
 
+function speedCue(car) {
+  if (car.wallHitTimer > 0.1 || car.carHitTimer > 0.1 || car.surfaceType === "runoff")
+    return "impact";
+  if (car.isBoosting || car.apexXFlashTimer > 0.35 || car.nearMissTimer > 0.2) return "boost";
+  if (car.slipstreamActive || car.isDrifting) return "draft";
+  return "";
+}
+
 const ERS_SEGMENTS = 10;
 const SHIFT_LEDS = 12;
 const SECTOR_NAMES = {
@@ -80,7 +88,6 @@ export function createHud({
   const speedEl = document.getElementById("hud-speed");
   const gearEl = document.getElementById("hud-gear");
   const shiftLedsEl = document.getElementById("hud-shift-leds");
-  const ersPanelEl = document.querySelector(".ers-panel");
   const ersSegmentsEl = document.getElementById("hud-ers-segments");
   const ersTagEl = document.getElementById("hud-ers-tag");
   const aeroPanelEl = document.querySelector(".aero-panel");
@@ -105,8 +112,6 @@ export function createHud({
     document.getElementById("hud-sec-3"),
   ];
   const splitEl = document.getElementById("hud-sector-split");
-  const gripVignetteEl = document.getElementById("grip-vignette");
-  const speedLinesEl = document.getElementById("speed-lines");
   const beatCutFlashEl = document.getElementById("beat-cut-flash");
   const broadcastFrameEl = document.getElementById("broadcast-frame");
   const broadcastCamEl = document.getElementById("broadcast-cam");
@@ -163,10 +168,6 @@ export function createHud({
     proxMask: -1,
     overtakeKey: "",
     splitVisible: null,
-    vignette: null,
-    vignetteMode: "",
-    ersPulse: false,
-    speedLinesMode: "",
     sectorVisible: null,
     railBrake: null,
     railErs: null,
@@ -195,8 +196,7 @@ export function createHud({
   let lastSectorLap = 0;
   let gearPopTimer = 0;
   let posDrumTimer = 0;
-  let deltaBannerTag = "";
-  let deltaBannerLost = false;
+  let positionChange = null;
   let apexSoundPlayed = false;
   let launchResultHandled = null;
   let debugVisible = false;
@@ -206,8 +206,6 @@ export function createHud({
   let lastCurveLabel = "";
   let pendingRank = null;
   let pendingRankTimer = 0;
-  let prevApexTimer = 0;
-  let prevNearMissTimer = 0;
   let lastSplitRef = null;
   let splitBannerTimer = 0;
   let lastShownSectorKey = "";
@@ -217,7 +215,7 @@ export function createHud({
     right: { on: 0, hold: 0 },
     rear: { on: 0, hold: 0 },
   };
-  const radio = createRaceRadio(tvTabEl, tvTagEl, tvMsgEl);
+  const radio = createRaceRadio(tvTabEl, tvTagEl, tvMsgEl, onEventSound);
   const callouts = createCalloutScheduler();
 
   function onRematchClick() {
@@ -355,13 +353,11 @@ export function createHud({
       }
       pendingRankTimer += dt;
       if (pendingRankTimer >= 0.45) {
-        deltaBannerLost = rank > lastRank;
-        deltaBannerTag = `P${pad2(rank)}`;
+        const lost = rank > lastRank;
+        const neighbor = race.standings[lost ? rank - 2 : rank];
+        positionChange = { tag: "P" + pad2(rank), lost, rival: neighbor?.name };
         callouts.trigger("delta");
-        if (!deltaBannerLost) {
-          posDrumTimer = 0.22;
-          onEventSound?.("overtake");
-        }
+        if (!lost) posDrumTimer = 0.22;
         lastRank = rank;
         pendingRank = null;
       }
@@ -449,7 +445,11 @@ export function createHud({
 
     updateShiftLeds(p.rpmRatio, nowMs);
     updateErsSegments(p, nowMs);
-    return kmh;
+    const cue = speedCue(p);
+    if (cache.speedCue !== cue) {
+      cache.speedCue = cue;
+      speedEl.dataset.cue = cue;
+    }
   }
 
   function updateCurveIndicator(samples, p, dt) {
@@ -522,7 +522,7 @@ export function createHud({
     return isModeX;
   }
 
-  function updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown = null) {
+  function updateBannersAndWarnings(race, p, perfInfo, dt, countdown = null) {
     const isModeX = updateAero(p);
     // Contextual aero hint so new players immediately grasp X (straight) vs Z (corner)
     const upcoming =
@@ -665,62 +665,8 @@ export function createHud({
       splitEl?.classList.toggle("visible", showSplit);
     }
 
-    // Edge-triggered visual events + F1 Team Radio (only high-signal moments use text!)
-    if (p.apexXFlashTimer > 0 && prevApexTimer <= 0) callouts.trigger("apex");
-    prevApexTimer = p.apexXFlashTimer;
-    const nearMiss = p.nearMissTimer || 0;
-    if (nearMiss > prevNearMissTimer + 0.05) callouts.trigger("nearMiss");
-    prevNearMissTimer = nearMiss;
-
-    const offTrack = p.surfaceType === "runoff";
-    callouts.setState("offTrack", offTrack);
-    callouts.setState("drift", Boolean(p.isDrifting));
-    callouts.setState("slipstream", p.slipstreamActive);
-
-    const activeKind = callouts.step(dt);
     if (countdown?.phase === "racing") {
-      radio.update(race, activeKind, deltaBannerTag, deltaBannerLost, dt);
-    }
-
-    const hitActive = p.wallHitTimer > 0.1 || p.carHitTimer > 0.1;
-    const goldFlash = (p.apexXFlashTimer || 0) > 0.35 || (p.nearMissTimer || 0) > 0.2;
-    const driftGlow = Boolean(p.isDrifting) && !offTrack && !hitActive && !goldFlash;
-    const nextVignetteMode =
-      offTrack || hitActive
-        ? offTrack
-          ? "offtrack"
-          : "red"
-        : goldFlash
-          ? "gold"
-          : driftGlow
-            ? "cyan"
-            : "";
-    if (cache.vignetteMode !== nextVignetteMode) {
-      cache.vignetteMode = nextVignetteMode;
-      gripVignetteEl?.classList.toggle(
-        "active",
-        nextVignetteMode === "red" || nextVignetteMode === "offtrack",
-      );
-      gripVignetteEl?.classList.toggle("offtrack", nextVignetteMode === "offtrack");
-      gripVignetteEl?.classList.toggle("flash-gold", nextVignetteMode === "gold");
-      gripVignetteEl?.classList.toggle("flash-cyan", nextVignetteMode === "cyan");
-    }
-
-    const showErsPulse = (p.apexXFlashTimer || 0) > 0.25;
-    if (cache.ersPulse !== showErsPulse) {
-      cache.ersPulse = showErsPulse;
-      ersPanelEl?.classList.toggle("pulse-gold", showErsPulse);
-    }
-
-    const nextSpeedLinesMode = p.slipstreamActive
-      ? "draft"
-      : p.isBoosting || kmh > 265
-        ? "boost"
-        : "";
-    if (cache.speedLinesMode !== nextSpeedLinesMode) {
-      cache.speedLinesMode = nextSpeedLinesMode;
-      speedLinesEl?.classList.toggle("active", nextSpeedLinesMode === "boost");
-      speedLinesEl?.classList.toggle("draft", nextSpeedLinesMode === "draft");
+      radio.update(race, callouts.step(dt), positionChange, dt);
     }
   }
 
@@ -829,8 +775,6 @@ export function createHud({
       cache.inMenu = inMenu;
       hudRoot?.classList.toggle("hidden", inMenu);
       if (inMenu) {
-        cache.speedLinesMode = "";
-        speedLinesEl?.classList.remove("active", "draft");
         cache.startLightsKey = "";
         cache.broadcastActive = false;
         cache.broadcastBeat = -1;
@@ -849,18 +793,6 @@ export function createHud({
     const isFinished = Boolean(p.finished) || countdown?.phase === "finished";
 
     if (isFinished) {
-      if (cache.speedLinesMode !== "") {
-        cache.speedLinesMode = "";
-        speedLinesEl?.classList.remove("active", "draft");
-      }
-      if (cache.vignetteMode !== "") {
-        cache.vignetteMode = "";
-        gripVignetteEl?.classList.remove("active", "offtrack", "flash-gold", "flash-cyan");
-      }
-      if (cache.ersPulse) {
-        cache.ersPulse = false;
-        ersPanelEl?.classList.remove("pulse-gold");
-      }
       if (!showingResults) {
         showingResults = true;
         renderResults(race, saveResult, {
@@ -881,8 +813,8 @@ export function createHud({
       return;
     }
     updateRankAndEvents(race, p, rank, dt);
-    const kmh = updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
-    updateBannersAndWarnings(race, p, kmh, perfInfo, dt, countdown);
+    updateTimingAndSpeed(race, p, rank, totalCars, nowMs);
+    updateBannersAndWarnings(race, p, perfInfo, dt, countdown);
     updateProximity(race, dt, countdown);
 
     cache.minimapTimer += dt;
@@ -911,17 +843,14 @@ export function createHud({
     lastCurveSeverity = "mild";
     pendingRank = null;
     pendingRankTimer = 0;
-    prevApexTimer = 0;
-    prevNearMissTimer = 0;
     lastSplitRef = null;
     splitBannerTimer = 0;
     lastShownSectorKey = "";
     sectorBannerTimer = 0;
     cache.splitVisible = false;
     cache.sectorVisible = false;
+    positionChange = null;
     radio.reset();
-    cache.ersPulse = false;
-    cache.speedLinesMode = "";
     cache.overtakeKey = "";
     cache.bestEmpty = null;
     cache.railBrake = null;
@@ -934,7 +863,6 @@ export function createHud({
     beatCutFlashEl?.classList.remove("cut-pop", "go-pop");
     startLightsHudEl?.classList.add("hidden");
     startLightsHudEl?.classList.remove("is-go", "is-hold", "is-perfect", "is-bogged");
-    cache.vignetteMode = "";
     cache.proxMask = -1;
     cache.broadcastActive = false;
     cache.broadcastBeat = -1;
@@ -955,9 +883,6 @@ export function createHud({
     bestEl?.classList.add("is-empty");
     touchRailBrakeEl?.classList.remove("active");
     touchRailErsEl?.classList.remove("active");
-    gripVignetteEl?.classList.remove("active", "offtrack", "flash-gold", "flash-cyan");
-    ersPanelEl?.classList.remove("pulse-gold");
-    speedLinesEl?.classList.remove("active", "draft");
     sectorEl?.classList.remove("visible");
     for (const pip of secPipEls) pip?.classList.remove("purple", "green", "yellow");
     callouts.reset();

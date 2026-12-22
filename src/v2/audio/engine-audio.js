@@ -633,16 +633,19 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
 
   function updateEngineVoice(car, rpm, speed, now) {
     const isIdle = speed < 4.5 && !car.isBraking;
-    const blipOffset = now < downshiftBlipUntil ? 42 : 0;
+    const blip = clamp((downshiftBlipUntil - now) / 0.09, 0, 1);
+    const throttle = isIdle
+      ? 0.15
+      : Math.max(blip, car.isBraking ? 0.05 : (car.throttleInput ?? 1));
     const onLimiter = rpm > 0.965 && !car.isBraking && speed > 65;
     const limiterBounce = onLimiter ? Math.sin(now * 145) * 6 : 0;
-    const firingHz = 58 + rpm * 182 + blipOffset + (car.isBoosting ? 14 : 0) + limiterBounce;
+    const firingHz = 24 + rpm * 385 + blip * 48 + limiterBounce;
     const shiftGainFactor = now < shiftCutUntil ? 0.18 : 1.0;
 
     if (workletReady && workletNode) {
       const p = workletNode.parameters;
       p.get("firingHz")?.setTargetAtTime(firingHz, now, 0.018);
-      p.get("throttle")?.setTargetAtTime(isIdle ? 0.15 : car.isBraking ? 0.05 : 0.95, now, 0.03);
+      p.get("throttle")?.setTargetAtTime(throttle, now, 0.03);
       p.get("braking")?.setTargetAtTime(car.isBraking ? 1 : 0, now, 0.025);
       p.get("boosting")?.setTargetAtTime(car.isBoosting ? 1 : 0, now, 0.025);
       p.get("limiter")?.setTargetAtTime(onLimiter ? 1 : 0, now, 0.015);
@@ -652,8 +655,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       fallback.oscOnLoad.frequency.setTargetAtTime(firingHz, now, 0.022);
       fallback.oscOnHarmonic.frequency.setTargetAtTime(firingHz * 1.498, now, 0.022);
       fallback.oscOffLoad.frequency.setTargetAtTime(firingHz, now, 0.022);
-      fallback.onLoadGain.gain.setTargetAtTime(car.isBraking ? 0.22 : 0.78, now, 0.04);
-      fallback.offLoadGain.gain.setTargetAtTime(car.isBraking ? 0.68 : 0.12, now, 0.04);
+      fallback.onLoadGain.gain.setTargetAtTime(0.22 + throttle * 0.56, now, 0.04);
+      fallback.offLoadGain.gain.setTargetAtTime(0.68 - throttle * 0.56, now, 0.04);
       fallback.jitterGain.gain.setTargetAtTime(isIdle ? 5.8 : 3.2 + rpm * 3.8, now, 0.05);
       fallback.formantHeader.frequency.setTargetAtTime(250 + rpm * 75, now, 0.05);
       fallback.formantTailpipe.frequency.setTargetAtTime(
@@ -695,7 +698,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     aux.oscMgukA.frequency.setTargetAtTime(mgukFreq, now, 0.04);
     aux.oscMgukB.frequency.setTargetAtTime(mgukFreq * 1.5, now, 0.04);
     aux.mgukFilter.frequency.setTargetAtTime(mgukFreq * 1.15, now, 0.04);
-    aux.mgukGain.gain.setTargetAtTime(speed > 8 ? mgukActive * 0.025 : 0, now, 0.04);
+    aux.mgukGain.gain.setTargetAtTime(speed > 8 ? mgukActive * 0.013 : 0, now, 0.04);
 
     const slipMag = clamp((Math.abs(car.slipAngle || 0) - 0.075) * 4.2, 0, 1);
     const tireVol = speed > 8 && car.surfaceType !== "runoff" ? slipMag * 0.14 : 0;
@@ -802,6 +805,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       resumeContext();
     }
     sfx.playChime(kind);
+    if (kind === "radio" || kind === "lesson") return;
     music.triggerEvent(kind === "menu_modes" ? "menu_confirm" : kind);
   }
 

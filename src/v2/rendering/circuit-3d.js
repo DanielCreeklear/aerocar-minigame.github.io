@@ -58,13 +58,21 @@ function createCrowdTexture() {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  for (let row = 8; row < 120; row += 10) {
-    ctx.fillStyle = "#1a1c24";
-    ctx.fillRect(0, row + 6, 256, 3);
-    for (let col = 6; col < 252; col += 7) {
-      if (col % 64 < 6) continue; // concrete stair aisle
-      ctx.fillStyle = colors[Math.floor(rand() * colors.length)];
-      ctx.fillRect(col, row, 4, 5);
+  const faces = ["#bc7d58", "#714b40", "#e9b383"];
+  for (let row = 8; row < 124; row += 10) {
+    ctx.fillStyle = "#454552";
+    ctx.fillRect(0, row + 5, 256, 3);
+    for (let col = 4; col < 252; col += 6) {
+      if (col % 64 < 9 || rand() < 0.08) continue;
+      const block = Math.floor(col / 64);
+      const y = row - Math.floor(rand() * 3);
+      ctx.fillStyle = colors[rand() < 0.5 ? block : Math.floor(rand() * colors.length)];
+      ctx.fillRect(col, y, 5, 6);
+      if (rand() < 0.22) ctx.fillRect(col - 1, y - 3, 1, 6);
+      ctx.fillStyle = faces[Math.floor(rand() * faces.length)];
+      ctx.fillRect(col + 1, y - 3, 3, 3);
+      ctx.fillStyle = "#171824";
+      ctx.fillRect(col + 1, y - 4, 3, 1);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);

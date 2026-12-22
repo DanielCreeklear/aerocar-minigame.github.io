@@ -1,3 +1,4 @@
+import { createDriverTag } from "./ui/driver-tag.js";
 import { createTutorial } from "./game/tutorial.js";
 import { needsTutorial, rememberTutorial } from "./storage/tutorial.js";
 import { createTutorialView } from "./ui/tutorial.js";
@@ -396,7 +397,7 @@ export function mountPrototypeApp(canvas) {
 
   let startRevision = 0;
   let tutorial = null;
-  const tutorialView = createTutorialView(settings, finishTutorial);
+  const tutorialView = createTutorialView(settings, finishTutorial, audio.playChime);
 
   function finishTutorial() {
     if (!tutorial) return;
@@ -710,6 +711,11 @@ export function mountPrototypeApp(canvas) {
     }
   });
 
+  const driverTag = createDriverTag(
+    document.getElementById("driver-tag"),
+    renderer.projectDriver,
+    () => ttNameInputEl?.value,
+  );
   const loop = createGameLoop({
     onFixedUpdate(dt) {
       if (!tutorial) return driving.step(dt);
@@ -722,6 +728,7 @@ export function mountPrototypeApp(canvas) {
       const countdown = session.getCountdownView();
       const showcaseRect = startMenu.getShowcaseRect();
       renderer.render(race, rawDt, countdown, showcaseRect, alpha);
+      driverTag.update(race, countdown.phase);
       startMenu.drawMinimap(race.cars);
       audio.update(race.player, countdown);
       hud.update(

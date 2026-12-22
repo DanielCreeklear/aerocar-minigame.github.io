@@ -18,7 +18,7 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.phase = 0;
-    this.subPhase = 0;
+    this.interval = 1;
     this.cylIdx = 0;
     this.rng = 0x1234567;
     this.cylGains = [1.0, 0.93, 1.05, 0.95, 1.02, 0.91];
@@ -26,10 +26,11 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
       active: false,
       amp: 0,
       intakeAmp: 0,
-      age: 0,
-      attack: 12,
-      decay: 90,
-      intakeDecay: 65,
+      rise: 1,
+      level: 1,
+      riseFactor: 0,
+      decayFactor: 0,
+      intakeFactor: 0,
     }));
     this.pulseCursor = 0;
 
@@ -50,25 +51,31 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
   }
 
   triggerCylinder(hz, throttle, braking, boosting, limiter, shiftCut) {
+    const cylinder = this.cylIdx;
+    this.cylIdx = (cylinder + 1) % 6;
+    // Alternating header lengths and small cycle variations at light load.
+    const bank = cylinder % 2 ? 1 : -1;
+    this.interval = 1 + bank * 0.055 + this.nextRand() * (0.04 - throttle * 0.033);
     if (shiftCut > 0.5) return;
     if (limiter > 0.5 && this.nextRand() > -0.15) return;
 
     const p = this.pulses[this.pulseCursor];
     this.pulseCursor = (this.pulseCursor + 1) % this.pulses.length;
 
-    const cylVariance = this.cylGains[this.cylIdx];
-    this.cylIdx = (this.cylIdx + 1) % 6;
+    const cylVariance = this.cylGains[cylinder];
 
     const load = clampVal(0.28 + throttle * 0.72 + boosting * 0.18 - braking * 0.28, 0.16, 1.15);
     const periodSamples = Math.max(48, sampleRate / Math.max(20, hz));
 
     p.active = true;
     p.amp = cylVariance * load * (1 + this.nextRand() * 0.04);
-    p.intakeAmp = (0.14 + throttle * 0.24 + boosting * 0.12) * cylVariance;
-    p.age = 0;
-    p.attack = Math.max(4, periodSamples * (braking > 0.5 ? 0.18 : 0.085));
-    p.decay = Math.max(28, periodSamples * (braking > 0.5 ? 0.52 : 0.44));
-    p.intakeDecay = Math.max(18, periodSamples * 0.34);
+    p.intakeAmp = (0.045 + throttle * 0.14 + boosting * 0.04) * cylVariance;
+    // Compute envelope coefficients once per ignition, outside the sample loop.
+    p.rise = 1;
+    p.level = 1;
+    p.riseFactor = Math.exp(-1 / Math.max(3, periodSamples * (0.14 - throttle * 0.095)));
+    p.decayFactor = Math.exp(-1 / (periodSamples * (0.4 + bank * 0.085)));
+    p.intakeFactor = Math.exp(-1 / (periodSamples * 0.32));
   }
 
   process(_inputs, outputs, parameters) {
@@ -93,13 +100,9 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
 
     for (let i = 0; i < chL.length; i++) {
       this.smoothHz += (targetHz - this.smoothHz) * 0.012;
-      const jitter = 1 + this.nextRand() * 0.016;
-      this.phase += (this.smoothHz * jitter) / sr;
-      this.subPhase += (this.smoothHz * 0.5) / sr;
-      if (this.subPhase >= 1) this.subPhase -= 1;
-
-      if (this.phase >= 1) {
-        this.phase -= 1;
+      this.phase += this.smoothHz / sr;
+      if (this.phase >= this.interval) {
+        this.phase -= this.interval;
         this.triggerCylinder(this.smoothHz, throttle, braking, boosting, limiter, shiftCut);
       }
 
@@ -110,15 +113,15 @@ class CombustionEngineProcessor extends AudioWorkletProcessor {
       for (let k = 0; k < this.pulses.length; k++) {
         const p = this.pulses[k];
         if (!p.active) continue;
-        p.age += 1;
-        const env = (1 - Math.exp(-p.age / p.attack)) * Math.exp(-p.age / p.decay);
-        cylSum += p.amp * env;
-        intakeSum += p.intakeAmp * Math.exp(-p.age / p.intakeDecay) * noise;
-        if (p.age > p.decay * 6) p.active = false;
+        p.rise *= p.riseFactor;
+        p.level *= p.decayFactor;
+        p.intakeAmp *= p.intakeFactor;
+        cylSum += p.amp * (1 - p.rise) * p.level;
+        intakeSum += p.intakeAmp * noise;
+        if (p.level < 0.0025) p.active = false;
       }
 
-      const subWave = Math.sin(this.subPhase * Math.PI * 2) * (0.16 + throttle * 0.14);
-      const raw = cylSum * 0.72 + intakeSum * 0.55 + subWave;
+      const raw = cylSum + intakeSum * 0.52;
 
       const dcOut = raw - this.dcPrevX + 0.995 * this.dcPrevY;
       this.dcPrevX = raw;

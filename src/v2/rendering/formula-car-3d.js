@@ -605,26 +605,18 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   const haloPillar = createStrutMesh([0, 0.49, -0.52], [0, 0.725, -0.37], 0.024, mats.carbon);
   body.add(new THREE.Mesh(haloGeo, mats.carbon), haloPillar);
 
-  // Multi-strake sculpted rear Venturi diffuser + central twin exhaust surround + glow cone
-  const diffuserHouseGeo = createExtrudedProfile(
-    [
-      [-0.52, -0.05],
-      [0.52, -0.05],
-      [0.44, 0.08],
-      [-0.44, 0.08],
-    ],
-    0.34,
-    0.015,
-  );
-  diffuserHouseGeo.rotateX(Math.PI / 2);
-  const diffuserHouse = new THREE.Mesh(diffuserHouseGeo, mats.carbon);
-  diffuserHouse.position.set(0, 0.15, 1.98);
-  body.add(diffuserHouse);
+  // The floor rises toward the tail, leaving open channels between the strakes.
+  const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.026, 0.52), mats.carbon);
+  ramp.rotation.x = -0.24;
+  ramp.position.set(0, 0.134, 1.89);
+  body.add(ramp);
 
-  for (const sx of [-0.42, -0.18, 0.18, 0.42]) {
-    const strake = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.14, 0.34), mats.carbon);
-    strake.position.set(sx, 0.17, 1.99);
-    body.add(strake);
+  for (const x of [-0.49, -0.32, -0.14, 0.14, 0.32, 0.49]) {
+    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.115, 0.29), mats.carbon);
+    fin.position.set(x, 0.105, 2.01);
+    fin.rotation.x = -0.12;
+    fin.rotation.y = x * 0.16;
+    body.add(fin);
   }
 
   const diffuserLip = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.024, 0.045), mats.accent);
@@ -647,9 +639,12 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const exhaustGlow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.82, 10), exhaustMat);
+  const exhaustGlow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.068, 0.52, 10).translate(0, 0.26, 0),
+    exhaustMat,
+  );
   exhaustGlow.rotation.x = Math.PI / 2;
-  exhaustGlow.position.set(0, 0.32, 2.42);
+  exhaustGlow.position.set(0, 0.32, 2.06);
   const exhaustCoreMat = new THREE.MeshBasicMaterial({
     color: 0xfff0c4,
     transparent: true,
@@ -657,24 +652,34 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
-  const exhaustCore = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.44, 8), exhaustCoreMat);
+  const exhaustCore = new THREE.Mesh(
+    new THREE.ConeGeometry(0.04, 0.24, 8).translate(0, 0.12, 0),
+    exhaustCoreMat,
+  );
   exhaustCore.rotation.x = Math.PI / 2;
-  exhaustCore.position.set(0, 0.32, 2.25);
+  exhaustCore.position.set(0, 0.32, 2.06);
   body.add(exhaustGlow, exhaustCore);
 
   const driver = new THREE.Group();
+  driver.position.set(0, 0.53, -0.02);
   const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 20, 16), mats.helmet);
   helmet.scale.set(0.96, 1.0, 1.1);
-  helmet.position.set(0, 0.61, -0.02);
+  helmet.position.set(0, 0.08, 0);
   // Closed flush glossy visor hugging helmet curvature (zero open cylinder edges)
   const visor = new THREE.Mesh(
     new THREE.SphereGeometry(0.148, 18, 12, Math.PI * 0.16, Math.PI * 0.68, 1.08, 0.42),
     mats.visor,
   );
   visor.scale.set(0.96, 1.0, 1.11);
-  visor.position.set(0, 0.61, -0.02);
+  visor.position.set(0, 0.08, 0);
   visor.rotation.y = Math.PI;
-  driver.add(helmet, visor);
+  const brow = new THREE.Mesh(
+    new THREE.SphereGeometry(0.147, 20, 3, 0, Math.PI * 2, 0.93, 0.14),
+    mats.secondary,
+  );
+  brow.scale.copy(helmet.scale);
+  brow.position.copy(helmet.position);
+  driver.add(helmet, visor, brow);
   body.add(driver);
 
   return {
@@ -1236,9 +1241,11 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
   }
 
   // Driver head counter-rolls slightly to hold level sightline and nods subtly with G-forces
-  rig.driver.rotation.y = -steer * 0.62;
+  const headResponse = 1 - Math.exp(-10 * sDt);
+  rig.driver.rotation.y += (-steer * 0.5 - rig.driver.rotation.y) * headResponse;
   rig.driver.rotation.z = -chassisRoll * 0.65;
-  rig.driver.rotation.x = chassisPitch * 0.55;
+  const nod = chassisPitch * 0.55 + (carState.isBraking ? 0.095 : 0);
+  rig.driver.rotation.x += (nod - rig.driver.rotation.x) * headResponse;
 
   // Ackermann front steering geometry: inside wheel turns sharper than outside wheel
   const flSteer = steer > 0 ? steer * 1.12 : steer * 0.9;
@@ -1263,8 +1270,9 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
 
   const targetRearFlap = carState.aeroMode === "X" ? 0.56 : 0;
   const targetFrontFlap = carState.aeroMode === "X" ? -0.06 : -0.24;
-  rig.rwFlap.rotation.x += (targetRearFlap - rig.rwFlap.rotation.x) * 0.24;
-  rig.fwFlap.rotation.x += (targetFrontFlap - rig.fwFlap.rotation.x) * 0.24;
+  const flapResponse = 1 - Math.exp(-16 * sDt);
+  rig.rwFlap.rotation.x += (targetRearFlap - rig.rwFlap.rotation.x) * flapResponse;
+  rig.fwFlap.rotation.x += (targetFrontFlap - rig.fwFlap.rotation.x) * flapResponse;
 }
 
 function updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse) {
@@ -1278,6 +1286,9 @@ function updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse) {
   const flamePower = Math.max(boostFlame, popFlame, revPulse);
   rig.exhaustMat.opacity = flamePower;
   rig.exhaustCoreMat.opacity = Math.max(boostFlame * 0.95, revPulse * 0.72);
+  // Skip transparent passes when the engine isn't firing a visible plume.
+  rig.exhaustMat.visible = flamePower > 0;
+  rig.exhaustCoreMat.visible = rig.exhaustCoreMat.opacity > 0;
   const flameStretch = isCountdown
     ? 0.34 + beatPulse * 0.56
     : popFlame > boostFlame
@@ -1311,4 +1322,5 @@ function updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse) {
     rig.rearLightMat.emissiveIntensity = 0.25;
     rig.lightHaloMat.opacity = 0;
   }
+  rig.lightHaloMat.visible = rig.lightHaloMat.opacity > 0;
 }

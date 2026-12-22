@@ -1,6 +1,10 @@
 import { clamp } from "../../utils/math.js";
 
 const CHIME_PATTERNS = {
+  lesson: [
+    [784, 784, 0.055, 0.03, 0],
+    [1175, 1175, 0.08, 0.03, 0.05],
+  ],
   menu_move: [[1046, 988, 0.024, 0.024, 0, "square"]],
   menu_tab: [
     [1318, 1318, 0.022, 0.022, 0, "triangle"],
@@ -140,6 +144,12 @@ export function createSfxPlayer({ getContext, getMasterGain, getNoiseBuffer, isM
   function playChime(kind) {
     const ctx = getContext();
     if (!ctx || ctx.state !== "running" || isMuted()) return;
+    if (kind === "radio") {
+      playNoiseBurst(1850, 1.4, 0.095, 0.042, "bandpass", 0.1);
+      playTone(940, 940, 0.046, 0.029, "sine", 0.125);
+      playTone(1260, 1260, 0.055, 0.024, "sine", 0.185);
+      return;
+    }
     if (kind === "menu_move") {
       playNoiseBurst(2600, 3.0, 0.018, 0.018, "bandpass", 0);
     } else if (kind === "menu_confirm" || kind === "menu_start" || kind === "menu_modes") {

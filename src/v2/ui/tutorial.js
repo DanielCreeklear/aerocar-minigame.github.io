@@ -1,8 +1,8 @@
-export function createTutorialView(settings, skip) {
+export function createTutorialView(settings, skip, playSound) {
   const panel = document.getElementById("tutorial");
   const label = document.getElementById("tutorial-label");
   const prompt = document.getElementById("tutorial-prompt");
-  const hint = document.getElementById("tutorial-hint");
+  const ticks = panel.querySelectorAll(".lesson-progress i");
   const button = document.getElementById("tutorial-skip");
   button.addEventListener("click", skip);
 
@@ -11,58 +11,27 @@ export function createTutorialView(settings, skip) {
       settings.touchControls !== "off" &&
       (settings.touchControls === "on" || window.matchMedia("(pointer: coarse)").matches);
     const tilt = settings.steeringMode === "tilt";
-    const steer = tilt
-      ? "Incline ou arraste no centro"
-      : settings.steeringMode === "analog"
-        ? "Arraste o analógico para virar"
-        : "Toque em uma das setas";
+    const steer = tilt ? "Incline →" : settings.steeringMode === "analog" ? "Arraste →" : "→";
     const lessons = [
-      [
-        "Direção",
-        touch ? steer : "Aperte ← ou → para virar",
-        "O carro acelera sozinho. Eu ajudo nas curvas.",
-        "Você já sabe virar!",
-      ],
-      [
-        "Impulso",
-        touch
-          ? tilt
-            ? "Segure o lado direito da tela"
-            : "Segure ERS para acelerar"
-          : "Pressione ↑ ou Espaço",
-        "O ERS usa energia para ganhar velocidade.",
-        "Impulso ativado!",
-      ],
-      [
-        "Freio",
-        touch
-          ? tilt
-            ? "Toque na esquerda da tela"
-            : "Toque em BRK para frear"
-          : "Pressione ↓ ou S",
-        "Frear reduz a velocidade e recarrega o ERS.",
-        "Boa! Solte o freio.",
-      ],
-      [
-        "Reta",
-        touch ? "Toque em AERO para usar X" : "Pressione X",
-        "Com menos arrasto, você ganha velocidade na reta.",
-        "Modo X ativado!",
-      ],
-      [
-        "Curva",
-        touch ? "Toque em AERO para voltar a Z" : "Pressione Z",
-        "O modo Z dá mais aderência nas curvas.",
-        "Tudo pronto para correr!",
-      ],
+      [touch ? steer : "→", "Entre na faixa"],
+      [touch ? (tilt ? "Direita" : "ERS") : "↑", "Segure até 60 km/h"],
+      [touch ? (tilt ? "Esquerda" : "BRK") : "↓", "Freie até 35 km/h"],
+      [touch ? "AERO" : "X", "X · Velocidade na reta"],
+      [touch ? "AERO" : "Z", "Z · Aderência na curva"],
     ];
-    const [name, action, why, feedback] = lessons[step];
+    const [control, goal] = lessons[step];
     document.body.dataset.lesson = String(step);
     panel.hidden = false;
     panel.classList.toggle("success", success);
-    label.textContent = "PILOTAGEM  " + (step + 1) + " / " + lessons.length + "   ·   " + name;
-    prompt.textContent = success ? feedback : action;
-    hint.textContent = why;
+    ticks.forEach((tick, index) => {
+      tick.classList.toggle("complete", index < step || (index === step && success));
+      tick.classList.toggle("current", index === step && !success);
+    });
+    label.textContent = success ? "✓" : control;
+    prompt.textContent = success
+      ? ["Na faixa!", "60 km/h", "Boa freada!", "X · Reta", "Pronto para correr!"][step]
+      : goal;
+    if (success) playSound(step === lessons.length - 1 ? "menu_confirm" : "lesson");
   }
   function hide() {
     delete document.body.dataset.lesson;

@@ -74,7 +74,9 @@ export function createInputController({
     aeroMode = aeroMode === "X" ? "Z" : "X";
   }
 
+  let clearControlStyles;
   function releaseAllInputs() {
+    clearControlStyles?.();
     keys.clear();
     screenPointers.clear();
     steerPadPointers.clear();
@@ -233,19 +235,38 @@ export function createInputController({
     if (event?.cancelable !== false) event?.preventDefault?.();
   }
 
-  let lastRaceTouchEnd = 0;
-  function preventRapidTouchZoom(event) {
-    const now = Date.now();
-    if (now - lastRaceTouchEnd <= 350 && event?.cancelable !== false) {
-      event?.preventDefault?.();
+  // Cancel Safari's long-press selection at touch start, before it can take
+  // ownership of a held pointer. Never intercept menus or text fields.
+  function protectControl(el) {
+    if (!el?.addEventListener) return;
+    let lastEnd = -Infinity;
+    const onTouchEnd = (event) => {
+      const now = Date.now();
+      if (now - lastEnd <= 350) preventZoomEvent(event);
+      lastEnd = now;
+    };
+    el.addEventListener("touchend", onTouchEnd, { passive: false });
+    cleanupFns.push(() => el.removeEventListener("touchend", onTouchEnd));
+    for (const type of ["touchstart", "contextmenu", "selectstart", "dragstart"]) {
+      el.addEventListener(type, preventZoomEvent, { passive: false });
+      cleanupFns.push(() => el.removeEventListener(type, preventZoomEvent));
     }
-    lastRaceTouchEnd = now;
   }
 
-  function bindRaceZoomGuard(el) {
-    if (!el?.addEventListener) return;
-    el.addEventListener("touchend", preventRapidTouchZoom, { passive: false });
-    cleanupFns.push(() => el.removeEventListener?.("touchend", preventRapidTouchZoom));
+  // A child button can lose implicit capture when its parent takes over.
+  // That bubbling event is not a release of the parent's control.
+  function bindHoldEnd(el, end) {
+    const lost = (event) => {
+      if (event.target === el) end(event);
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
+    el.addEventListener("lostpointercapture", lost);
+    cleanupFns.push(() => {
+      el.removeEventListener("pointerup", end);
+      el.removeEventListener("pointercancel", end);
+      el.removeEventListener("lostpointercapture", lost);
+    });
   }
 
   globalThis.window?.addEventListener("keydown", onKeyDown, { passive: false });
@@ -280,14 +301,20 @@ export function createInputController({
     boostBtn,
   } = {}) {
     analogKnobEl = analogKnob || null;
+    const controls = [analogPad, steerLeftBtn, steerRightBtn, brakeBtn, boostBtn];
+    clearControlStyles = () => {
+      for (const control of controls) control?.classList.toggle("active", false);
+    };
     bindScreenTouchControls();
-    bindRaceZoomGuard(canvas);
-    bindRaceZoomGuard(aeroBtn);
-    bindRaceZoomGuard(analogPad);
-    bindRaceZoomGuard(steerPad);
-    bindRaceZoomGuard(pedalPad);
-    bindRaceZoomGuard(brakeBtn);
-    bindRaceZoomGuard(boostBtn);
+    protectControl(canvas);
+    protectControl(aeroBtn);
+    protectControl(analogPad);
+    protectControl(steerPad);
+    protectControl(pedalPad);
+    if (!pedalPad) {
+      protectControl(brakeBtn);
+      protectControl(boostBtn);
+    }
     if (aeroBtn) {
       const onAero = (ev) => {
         ev.preventDefault();
@@ -365,15 +392,11 @@ export function createInputController({
       };
       analogPad.addEventListener("pointerdown", onAnalogDown, { passive: false });
       analogPad.addEventListener("pointermove", onAnalogMove, { passive: false });
-      analogPad.addEventListener("pointerup", onAnalogEnd, { passive: false });
-      analogPad.addEventListener("pointercancel", onAnalogEnd);
-      analogPad.addEventListener("lostpointercapture", onAnalogEnd);
+      bindHoldEnd(analogPad, onAnalogEnd);
+
       cleanupFns.push(
         () => analogPad.removeEventListener("pointerdown", onAnalogDown),
         () => analogPad.removeEventListener("pointermove", onAnalogMove),
-        () => analogPad.removeEventListener("pointerup", onAnalogEnd),
-        () => analogPad.removeEventListener("pointercancel", onAnalogEnd),
-        () => analogPad.removeEventListener("lostpointercapture", onAnalogEnd),
       );
     }
 
@@ -385,10 +408,11 @@ export function createInputController({
         steerLeftBtn?.classList.toggle("active", dir < 0);
         steerRightBtn?.classList.toggle("active", dir > 0);
       };
-      const resolveDir = (clientX) => {
+      const resolveDir = (clientX, held) => {
         const rect = steerPad.getBoundingClientRect();
         if (rect.width <= 0) return 0;
         const rel = (clientX - rect.left) / rect.width;
+        if (held && Math.abs(rel - 0.5) < 0.065) return held;
         return rel < 0.5 ? -1 : 1;
       };
       const onPadDown = (ev) => {
@@ -408,7 +432,7 @@ export function createInputController({
       const onPadMove = (ev) => {
         if (!steerPadPointers.has(ev.pointerId)) return;
         ev.preventDefault();
-        const nextDir = resolveDir(ev.clientX);
+        const nextDir = resolveDir(ev.clientX, steerPadPointers.get(ev.pointerId));
         if (steerPadPointers.get(ev.pointerId) !== nextDir) {
           steerPadPointers.set(ev.pointerId, nextDir);
           pulseHaptic(5);
@@ -422,15 +446,11 @@ export function createInputController({
       };
       steerPad.addEventListener("pointerdown", onPadDown, { passive: false });
       steerPad.addEventListener("pointermove", onPadMove, { passive: false });
-      steerPad.addEventListener("pointerup", onPadEnd, { passive: false });
-      steerPad.addEventListener("pointercancel", onPadEnd);
-      steerPad.addEventListener("lostpointercapture", onPadEnd);
+      bindHoldEnd(steerPad, onPadEnd);
+
       cleanupFns.push(
         () => steerPad.removeEventListener("pointerdown", onPadDown),
         () => steerPad.removeEventListener("pointermove", onPadMove),
-        () => steerPad.removeEventListener("pointerup", onPadEnd),
-        () => steerPad.removeEventListener("pointercancel", onPadEnd),
-        () => steerPad.removeEventListener("lostpointercapture", onPadEnd),
       );
     }
 
@@ -460,15 +480,9 @@ export function createInputController({
         sync();
       };
       btn.addEventListener("pointerdown", onDown, { passive: false });
-      btn.addEventListener("pointerup", onEnd, { passive: false });
-      btn.addEventListener("pointercancel", onEnd);
-      btn.addEventListener("lostpointercapture", onEnd);
-      cleanupFns.push(
-        () => btn.removeEventListener("pointerdown", onDown),
-        () => btn.removeEventListener("pointerup", onEnd),
-        () => btn.removeEventListener("pointercancel", onEnd),
-        () => btn.removeEventListener("lostpointercapture", onEnd),
-      );
+      bindHoldEnd(btn, onEnd);
+
+      cleanupFns.push(() => btn.removeEventListener("pointerdown", onDown));
     };
 
     if (pedalPad) {
@@ -480,11 +494,12 @@ export function createInputController({
         brakeBtn?.classList.toggle("active", padBrake);
         boostBtn?.classList.toggle("active", padBoost);
       };
-      const resolvePedal = (clientX) => {
+      const resolvePedal = (clientX, held) => {
         const rect = pedalPad.getBoundingClientRect();
         if (rect.width <= 0) return "boost";
         const rel = (clientX - rect.left) / rect.width;
         // Slightly favor ERS on the right side (matches wider ERS button visual width).
+        if (held && Math.abs(rel - 0.45) < 0.065) return held;
         return rel < 0.45 ? "brake" : "boost";
       };
       const onPedalDown = (ev) => {
@@ -504,7 +519,7 @@ export function createInputController({
       const onPedalMove = (ev) => {
         if (!pedalPadPointers.has(ev.pointerId)) return;
         ev.preventDefault();
-        const nextMode = resolvePedal(ev.clientX);
+        const nextMode = resolvePedal(ev.clientX, pedalPadPointers.get(ev.pointerId));
         if (pedalPadPointers.get(ev.pointerId) !== nextMode) {
           pedalPadPointers.set(ev.pointerId, nextMode);
           pulseHaptic(6);
@@ -518,15 +533,11 @@ export function createInputController({
       };
       pedalPad.addEventListener("pointerdown", onPedalDown, { passive: false });
       pedalPad.addEventListener("pointermove", onPedalMove, { passive: false });
-      pedalPad.addEventListener("pointerup", onPedalEnd, { passive: false });
-      pedalPad.addEventListener("pointercancel", onPedalEnd);
-      pedalPad.addEventListener("lostpointercapture", onPedalEnd);
+      bindHoldEnd(pedalPad, onPedalEnd);
+
       cleanupFns.push(
         () => pedalPad.removeEventListener("pointerdown", onPedalDown),
         () => pedalPad.removeEventListener("pointermove", onPedalMove),
-        () => pedalPad.removeEventListener("pointerup", onPedalEnd),
-        () => pedalPad.removeEventListener("pointercancel", onPedalEnd),
-        () => pedalPad.removeEventListener("lostpointercapture", onPedalEnd),
       );
     } else {
       bindHoldBtn(brakeBtn, brakeBtnPointers, (v) => {

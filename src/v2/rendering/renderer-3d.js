@@ -1,3 +1,4 @@
+import { createTutorialLine } from "./tutorial-line.js";
 import * as THREE from "three";
 import { createCarFleet } from "./car-fleet.js";
 import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera-3d.js";
@@ -75,6 +76,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
   const effects = createEffects3D(scene);
 
+  const tutorialLine = createTutorialLine(scene);
   const fleet = createCarFleet(scene, { compactRivals: mobile });
   const { syncCars } = fleet;
   let lastPlayerSurface = "asphalt";
@@ -158,6 +160,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     const blend = isMenu || isCountdown || isPaused || isFinished ? 1 : alpha;
     const simTime = isMenu || isCountdown ? performance.now() * 0.001 : race.elapsedTime;
 
+    tutorialLine.update(race);
     const interpolatedPlayer = fleet.update(race, countdownState, blend, simTime);
     if (keySun && interpolatedPlayer) {
       keySun.target.position.set(interpolatedPlayer.x, interpolatedPlayer.y, interpolatedPlayer.z);
@@ -208,8 +211,16 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     renderer.render(scene, camRig.camera);
   }
 
+  const screenPoint = new THREE.Vector3();
+  function projectDriver(car) {
+    screenPoint.set(car.x, car.y + 1.65, car.z).project(camRig.camera);
+    if (screenPoint.z < -1 || screenPoint.z > 1) return null;
+    return screenPoint;
+  }
+
   function dispose() {
     window.removeEventListener("resize", resize);
+    tutorialLine.dispose();
     fleet.dispose();
     envRT.dispose();
     renderer.dispose();
@@ -217,6 +228,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
   return {
     render,
+    projectDriver,
     resize,
     syncCars,
     setTrack,

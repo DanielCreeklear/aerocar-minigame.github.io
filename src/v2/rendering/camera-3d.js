@@ -22,6 +22,8 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     currentPitchDip: 0,
     initialized: false,
     menuAngle: 0.55,
+    studioTime: 0,
+    reducedMotion: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
     lastPhase: "menu",
     launchKickTimer: 0,
     shiftKickTimer: 0,
@@ -55,12 +57,65 @@ export function toggleCameraMode(camRig) {
   return camRig.mode;
 }
 
+// Duration, lens and crane travel for each broadcast cut, relative to the grid.
+const SHOWROOM = [
+  {
+    seconds: 7,
+    fov: 41,
+    angle: 0.48,
+    pan: 1.65,
+    height: 0.3,
+    lift: -0.14,
+    zoom: 1.04,
+    push: -0.06,
+  },
+  {
+    seconds: 4,
+    fov: 32,
+    angle: 3.77,
+    pan: -0.48,
+    height: 0.105,
+    lift: 0.045,
+    zoom: 0.84,
+    push: -0.08,
+  },
+  {
+    seconds: 5,
+    fov: 40,
+    angle: 4.38,
+    pan: 0.72,
+    height: 0.86,
+    lift: -0.38,
+    zoom: 0.94,
+    push: 0.12,
+  },
+  {
+    seconds: 4,
+    fov: 30,
+    angle: -0.52,
+    pan: 0.36,
+    height: 0.12,
+    lift: -0.025,
+    zoom: 0.82,
+    push: -0.1,
+  },
+];
+const REEL_LENGTH = SHOWROOM.reduce((sum, shot) => sum + shot.seconds, 0);
+
 function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   const { camera } = camRig;
-  camRig.menuAngle = (camRig.menuAngle + dt * 0.28) % (Math.PI * 2);
-
-  // Live pit-lane studio turntable: gentle zoom breathe & sweeping jib elevation
-  const baseFov = 41.5 + Math.sin(camRig.menuAngle * 1.5) * 2.5;
+  if (!camRig.reducedMotion) camRig.studioTime = (camRig.studioTime + dt) % REEL_LENGTH;
+  let time = camRig.studioTime;
+  let shot = SHOWROOM[0];
+  for (const candidate of SHOWROOM) {
+    if (time < candidate.seconds) {
+      shot = candidate;
+      break;
+    }
+    time -= candidate.seconds;
+  }
+  const t = time / shot.seconds;
+  const baseFov = shot.fov;
   const tanHalfV = Math.tan(THREE.MathUtils.degToRad(baseFov * 0.5));
   let radius = 7.4;
   if (showcaseRect && showcaseRect.vh > 0) {
@@ -72,21 +127,15 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
       2.5 / Math.max(0.18, vertSpanPerMeter),
     );
   }
-  const height = radius * (0.27 + Math.sin(camRig.menuAngle * 2.0) * 0.055);
-  const orbitYaw = playerCar.yaw + camRig.menuAngle + Math.sin(camRig.menuAngle * 3) * 0.06;
-  const rightX = Math.cos(orbitYaw);
-  const rightZ = Math.sin(orbitYaw);
-  const lookLead = Math.sin(camRig.menuAngle * 2) * 0.22;
+  radius *= shot.zoom + t * shot.push;
+  const height = radius * (shot.height + t * shot.lift);
+  const orbitYaw = playerCar.yaw + shot.angle + t * shot.pan;
   camera.position.set(
     playerCar.x + Math.sin(orbitYaw) * radius,
     playerCar.y + height,
     playerCar.z - Math.cos(orbitYaw) * radius,
   );
-  camera.lookAt(
-    playerCar.x + rightX * lookLead,
-    playerCar.y + 0.45 + Math.cos(camRig.menuAngle * 2) * 0.05,
-    playerCar.z + rightZ * lookLead,
-  );
+  camera.lookAt(playerCar.x, playerCar.y + 0.46, playerCar.z);
 
   if (Math.abs(camera.fov - baseFov) > 0.05) {
     camera.fov = baseFov;
@@ -473,7 +522,8 @@ export function updateChaseCamera(
     const revBuzz = (beatIndex === 5 ? 0.019 : 0.008) + beatPulse * 0.016;
     const fwdOff = (shot.fwd + shot.driftFwd * easedPhase) * (1 + portraitShotScale);
     const rightOff = (shot.right + shot.driftRight * easedPhase) * (1 + portraitShotScale * 0.55);
-    const heightOff = shot.y + shot.driftY * easedPhase + Math.sin(easedPhase * Math.PI) * shot.arcY;
+    const heightOff =
+      shot.y + shot.driftY * easedPhase + Math.sin(easedPhase * Math.PI) * shot.arcY;
 
     // Hard cut immediately when beat changes + brief optical switcher shutter flash
     if (camRig.lastCutBeat !== beatIndex) {
@@ -643,21 +693,23 @@ export function updateChaseCamera(
   const impactAge = 1 - impactNorm;
   // Sharp initial spring punch + rapid damped settle (feels weighty, never sluggish).
   const impactEnvelope =
-    impactNorm > 0 ? Math.exp(-6.2 * impactAge) * Math.sin(Math.min(1, impactAge * 6.5) * Math.PI * 0.5) * camRig.impactSeverity : 0;
+    impactNorm > 0
+      ? Math.exp(-6.2 * impactAge) *
+        Math.sin(Math.min(1, impactAge * 6.5) * Math.PI * 0.5) *
+        camRig.impactSeverity
+      : 0;
   const impactWave = impactNorm > 0 ? Math.cos(impactAge * 38) * Math.exp(-7.5 * impactAge) : 0;
-  const scrapeInt = playerCar.isWallScraping ? clamp(playerCar.wallScrapeIntensity || 0.4, 0.2, 1) : 0;
+  const scrapeInt = playerCar.isWallScraping
+    ? clamp(playerCar.wallScrapeIntensity || 0.4, 0.2, 1)
+    : 0;
   const scrapeBuzzX = scrapeInt > 0 ? Math.sin(elapsedTime * 74) * 0.042 * scrapeInt : 0;
   const scrapeBuzzY = scrapeInt > 0 ? Math.cos(elapsedTime * 89) * 0.028 * scrapeInt : 0;
 
   const hitWorldPush = impactEnvelope * (camRig.impactKind === "wall" ? 0.36 : 0.26);
   const hitSideKick =
-    (playerCar.hitRollImpulse || 0) * 5.2 +
-    impactWave * camRig.impactSeverity * 0.14 +
-    scrapeBuzzX;
-  const hitBackKick =
-    Math.abs(playerCar.hitPitchImpulse || 0) * 8.5 + impactEnvelope * 0.34;
-  const hitBounceY =
-    impactWave * camRig.impactSeverity * 0.1 + scrapeBuzzY;
+    (playerCar.hitRollImpulse || 0) * 5.2 + impactWave * camRig.impactSeverity * 0.14 + scrapeBuzzX;
+  const hitBackKick = Math.abs(playerCar.hitPitchImpulse || 0) * 8.5 + impactEnvelope * 0.34;
+  const hitBounceY = impactWave * camRig.impactSeverity * 0.1 + scrapeBuzzY;
 
   const totalSide = hitSideKick + kerbShakeX + boostShakeX + nmShake;
   camera.position.copy(camRig.currentPos);

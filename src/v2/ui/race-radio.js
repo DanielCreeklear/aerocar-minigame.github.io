@@ -29,13 +29,16 @@ function createLessons(touch) {
   ];
 }
 
-export function createRaceRadio(card, tag, body) {
+export function createRaceRadio(card, tag, body, playSound) {
   const lessons = createLessons(globalThis.matchMedia?.("(pointer: coarse)")?.matches);
   const personalGhost = message(
     "FANTASMA · SUA MELHOR VOLTA",
     "Tente superar o seu próprio tempo.",
     "cyan",
   );
+  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+  let entrance;
+  let lastSignal;
   let raceRef;
   let shown;
   let events;
@@ -46,6 +49,7 @@ export function createRaceRadio(card, tag, body) {
 
   function begin(race) {
     raceRef = race;
+    lastSignal = -Infinity;
     const team = TEAMS.find((entry) => entry.id === race.player.teamId);
     const label = team?.name.toUpperCase() ?? "EQUIPE";
     card.style.setProperty("--team-color", team ? hexToCss(team.primary) : "#ffb808");
@@ -78,29 +82,43 @@ export function createRaceRadio(card, tag, body) {
     return lesson;
   }
 
-  function update(race, kind, position, lost, dt) {
+  function update(race, kind, change, dt) {
     if (!card || !tag || !body) return;
     if (raceRef !== race) begin(race);
-    if (kind === "delta" && (events.delta?.tag !== position || events.delta?.lost !== lost)) {
-      events.delta = {
-        ...message(
-          position,
-          lost ? "Perdemos a posição." : "Boa ultrapassagem!",
-          lost ? "red" : "team",
-        ),
-        lost,
-      };
+    if (kind === "delta" && change && events.delta?.change !== change) {
+      const { lost, rival } = change;
+      const text = lost
+        ? rival
+          ? rival + " à frente. Dá pra buscar!"
+          : "Perdemos a posição."
+        : rival
+          ? "Boa! " + rival + " ficou atrás."
+          : "Boa ultrapassagem!";
+      events.delta = { ...message(change.tag, text, lost ? "red" : "team"), change };
     }
     const current = events[kind] ?? guidance(race, dt);
     if (shown === current) return;
     shown = current;
     if (!current) return card.classList.remove("visible");
+    const isEvent = Boolean(events[kind]);
+    if (isEvent && race.elapsedTime - lastSignal >= 4) {
+      playSound?.("radio");
+      lastSignal = race.elapsedTime;
+    }
+    entrance?.cancel();
+    if (!reducedMotion?.matches) {
+      entrance = card.animate?.(
+        [{ clipPath: "inset(0 0 0 96%)" }, { clipPath: "inset(0 0 0 0)" }],
+        { duration: 220, easing: "cubic-bezier(.2,.8,.25,1)" },
+      );
+    }
     tag.textContent = current.tag;
     body.textContent = current.text;
     card.className = "f1-radio-card visible tone-" + current.tone;
   }
 
   function reset() {
+    entrance?.cancel();
     raceRef = null;
     shown = null;
     card?.classList.remove("visible");
