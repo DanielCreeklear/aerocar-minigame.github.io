@@ -6,7 +6,7 @@ const SLOTS = [
   { progress: 0.14, side: 1 },
   { progress: 0.34, side: -1 },
   { progress: 0.57, side: 1 },
-  { progress: 0.79, side: -1 },
+  { progress: 0.86, side: -1 },
 ];
 
 function createAdTexture(ad) {
@@ -14,15 +14,59 @@ function createAdTexture(ad) {
   canvas.width = 512;
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#1b1c20";
+  ctx.fillStyle = ad?.background || "#1b1c20";
   ctx.fillRect(0, 0, 512, 128);
-  ctx.fillStyle = "#ffb808";
+  ctx.fillStyle = ad?.accent || "#ffb808";
   ctx.fillRect(0, 0, 512, 9);
-  ctx.textAlign = "center";
+  // Geometric marks remain legible at racing speed.
+  ctx.save();
+  ctx.translate(66, 68);
+  ctx.fillStyle = ad?.accent || "#ffb808";
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineWidth = 9;
+  if (ad?.symbol === "chevron") {
+    ctx.beginPath();
+    ctx.moveTo(-29, -22);
+    ctx.lineTo(0, 24);
+    ctx.lineTo(29, -22);
+    ctx.lineTo(15, -22);
+    ctx.lineTo(0, 2);
+    ctx.lineTo(-15, -22);
+    ctx.closePath();
+    ctx.fill();
+  } else if (ad?.symbol === "sun") {
+    ctx.beginPath();
+    ctx.arc(0, 0, 23, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = ad.background;
+    ctx.fillRect(-30, 2, 60, 5);
+    ctx.fillRect(-30, 13, 60, 5);
+  } else if (ad?.symbol === "wave") {
+    for (const y of [-14, 2, 18]) {
+      ctx.beginPath();
+      ctx.moveTo(-28, y);
+      ctx.bezierCurveTo(-13, y - 13, 0, y + 13, 15, y);
+      ctx.lineTo(28, y);
+      ctx.stroke();
+    }
+  } else if (ad?.symbol === "drop") {
+    ctx.beginPath();
+    ctx.moveTo(0, -31);
+    ctx.bezierCurveTo(38, 8, 27, 30, 0, 30);
+    ctx.bezierCurveTo(-27, 30, -38, 8, 0, -31);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.font = "italic 700 56px Barlow Condensed, sans-serif";
-  ctx.fillStyle = "#f3eedc";
-  ctx.fillText(ad?.label || "SECTOR 26", 256, 70, 475);
+  ctx.font = "italic 700 62px Barlow Condensed, sans-serif";
+  ctx.fillStyle = ad?.foreground || "#f3eedc";
+  ctx.fillText(ad?.label || "SECTOR 26", 118, ad?.subtitle ? 57 : 70, 377);
+  if (ad?.subtitle) {
+    ctx.font = "700 16px sans-serif";
+    ctx.fillText(ad.subtitle, 120, 105, 375);
+  }
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   if (ad?.image) {
@@ -43,10 +87,13 @@ function createAdTexture(ad) {
 
 export function addTrackAds(group, track) {
   SLOTS.forEach(({ progress, side }, slot) => {
-    const ad = TRACK_ADS.find((entry) => entry.trackId === track.id && entry.slot === slot);
+    const ad =
+      TRACK_ADS.find((entry) => entry.trackId === track.id && entry.slot === slot) ??
+      TRACK_ADS.find((entry) => entry.trackId === "*" && entry.slot === slot);
     const sample = sampleTrackAtS(track, track.length * progress);
     const runoff = side < 0 ? sample.runoffLeft : sample.runoffRight;
-    const distance = side * (sample.width / 2 + 1.4 + runoff + 2.8);
+    // Place the face just behind the barrier and in front of the lamp posts.
+    const distance = side * (sample.width / 2 + 1.4 + runoff + 0.35);
     const board = new THREE.Mesh(
       new THREE.PlaneGeometry(9, 2.25),
       new THREE.MeshBasicMaterial({ map: createAdTexture(ad), side: THREE.DoubleSide }),
@@ -56,7 +103,8 @@ export function addTrackAds(group, track) {
       sample.position.y + 2.3,
       sample.position.z + sample.right.z * distance,
     );
-    board.rotation.y = Math.atan2(sample.right.x, sample.right.z);
+    // Keep the printed face toward the racing surface on both sides.
+    board.rotation.y = Math.atan2(sample.right.x, sample.right.z) + (side > 0 ? Math.PI : 0);
     group.add(board);
   });
 }
