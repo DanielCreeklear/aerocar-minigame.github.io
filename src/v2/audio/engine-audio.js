@@ -672,7 +672,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       fallback.throttleCutoff.frequency.setTargetAtTime(cutoff, now, 0.04);
     }
 
-    const baseLevel = isIdle ? 0.12 : car.isBraking ? 0.14 : 0.21;
+    const baseLevel = isIdle ? 0.22 : car.isBraking ? 0.26 : 0.34;
     engineGain.gain.setTargetAtTime(baseLevel * shiftGainFactor, now, 0.025);
     return shiftGainFactor;
   }
@@ -682,13 +682,13 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
 
     const gearWhineHz = clamp(320 + speed * 14.5, 320, 1650);
     const gearWhineVol =
-      speed > 12 ? clamp((speed - 12) / 70, 0, 1) * (car.isBraking ? 0.006 : 0.009) : 0;
+      speed > 12 ? clamp((speed - 12) / 70, 0, 1) * (car.isBraking ? 0.009 : 0.014) : 0;
     aux.oscGearWhine.frequency.setTargetAtTime(gearWhineHz, now, 0.03);
     aux.gearFilter.frequency.setTargetAtTime(gearWhineHz * 1.05, now, 0.03);
     aux.gearWhineGain.gain.setTargetAtTime(gearWhineVol * shiftGainFactor, now, 0.04);
 
     const turboLevel =
-      rpm > 0.62 && !car.isBraking ? ((rpm - 0.62) / 0.38) * 0.009 * shiftGainFactor : 0;
+      rpm > 0.62 && !car.isBraking ? ((rpm - 0.62) / 0.38) * 0.014 * shiftGainFactor : 0;
     aux.turboFilter.frequency.setTargetAtTime(1900 + rpm * 1200, now, 0.04);
     aux.turboGain.gain.setTargetAtTime(turboLevel, now, 0.04);
 
