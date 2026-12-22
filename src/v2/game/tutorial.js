@@ -18,24 +18,24 @@ const goals = [
   (input, car) => input.steering > 0.2 && car.d > TARGET_LANE / 2,
   (input, car, startEnergy) => input.boost && car.ersEnergy < startEnergy - 0.05,
   (input, car, startEnergy) =>
-    input.brake > 0 && car.speed * 3.6 <= 35 && (car.ersEnergy > startEnergy || startEnergy >= 0.99),
+    input.brake > 0 && car.speed * 3.6 <= 75 && (car.ersEnergy > startEnergy || startEnergy >= 0.99),
   (input) => input.aeroMode === "X",
   (input) => input.aeroMode === "Z",
 ];
 
-// Keep the car on the road while the player learns one control at a time.
+// Keep the car on the road at an exciting, safe speed while learning one control at a time.
 function guidedControls(input, car, track, step) {
   const offset = clamp(input.steering * 4, -TARGET_LANE, TARGET_LANE);
-  const target = trackCoordsToWorld(track, car.s + 12, offset);
+  const target = trackCoordsToWorld(track, car.s + 18, offset);
   const heading = Math.atan2(target.x - car.x, car.z - target.z);
-  const steering = clamp(wrapAngle(heading - car.yaw) * 1.1, -1, 1);
-  const boost = step === 1 && input.boost && !input.brake && car.speed < 20;
-  const cruiseSpeed = step >= 3 ? 18 : 15;
+  const steering = clamp(wrapAngle(heading - car.yaw) * 1.45, -1, 1);
+  const boost = step === 1 && input.boost && !input.brake && car.speed < 48;
+  const cruiseSpeed = step >= 3 ? 38 : step === 2 ? 32 : 28;
   return {
     steering,
-    throttle: boost ? 0.4 : clamp((cruiseSpeed - car.speed) / 6, 0, 0.46),
+    throttle: boost ? 0.85 : clamp((cruiseSpeed - car.speed) / 8, 0, 0.78),
     boost,
-    brake: input.brake * (step === 2 ? 1 : 0.55),
+    brake: input.brake * (step === 2 ? 1 : 0.65),
     aeroMode: input.aeroMode,
   };
 }

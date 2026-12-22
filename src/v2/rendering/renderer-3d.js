@@ -6,10 +6,10 @@ import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createEnvironment, createSunsetSkyDome } from "./environment-3d.js";
 
-function bakeSunsetEnvironment(renderer) {
+function bakeSunsetEnvironment(renderer, trackId) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.add(createSunsetSkyDome());
+  envScene.add(createSunsetSkyDome(trackId));
   const envRT = pmrem.fromScene(envScene, 0.04);
   pmrem.dispose();
   return envRT;
@@ -42,11 +42,12 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   renderer.toneMappingExposure = 1.06;
 
   const scene = new THREE.Scene();
-  const envRT = bakeSunsetEnvironment(renderer);
+  let envRT = bakeSunsetEnvironment(renderer, track?.id);
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.65;
 
-  const { keySun } = createEnvironment(scene);
+  const { keySun, applyTheme } = createEnvironment(scene);
+  applyTheme(track?.id, renderer);
   if (!renderer.shadowMap.enabled && keySun) {
     keySun.castShadow = false;
   }
@@ -55,6 +56,13 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
   function setTrack(nextTrack) {
     if (!nextTrack) return;
+    applyTheme(nextTrack.id, renderer);
+    if (!softwareRenderer) {
+      const nextEnv = bakeSunsetEnvironment(renderer, nextTrack.id);
+      scene.environment = nextEnv.texture;
+      envRT?.dispose?.();
+      envRT = nextEnv;
+    }
     if (circuitGroup) {
       scene.remove(circuitGroup);
       circuitGroup.traverse((node) => {

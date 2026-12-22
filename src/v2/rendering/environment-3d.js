@@ -19,16 +19,139 @@ function buildTrackClearanceTester() {
   };
 }
 
-export function createSunsetSkyDome() {
+export const TRACK_THEMES = {
+  "aurora-prototype": {
+    skyTop: 0x102854,
+    skyMid: 0x2c5c9e,
+    skyHorizon: 0xe3a857,
+    sunDir: [0.62, 0.11, -0.78],
+    fogColor: 0x4b6a94,
+    fogDensity: 0.00038,
+    hemiSky: 0xcde2ff,
+    hemiGround: 0x243456,
+    hemiIntensity: 1.28,
+    sunColor: 0xfff1d6,
+    sunIntensity: 2.85,
+    sunPos: [-220, 145, 190],
+    rimColor: 0x88b4ed,
+    rimIntensity: 0.85,
+    seaColor: 0x143b6b,
+    seaRoughness: 0.24,
+    groundTint: 0xffffff,
+    seawallCap: 0x767a88,
+    seawall: 0x555b69,
+    glitterOpacity: 1.0,
+    exposure: 1.06,
+  },
+  "port-meridian": {
+    skyTop: 0x142636,
+    skyMid: 0x35586b,
+    skyHorizon: 0xc98c6b,
+    sunDir: [-0.55, 0.14, -0.82],
+    fogColor: 0x465f6b,
+    fogDensity: 0.00052,
+    hemiSky: 0xb7d4e0,
+    hemiGround: 0x213038,
+    hemiIntensity: 1.2,
+    sunColor: 0xffdfc2,
+    sunIntensity: 2.5,
+    sunPos: [-240, 120, -140],
+    rimColor: 0x6ea6b8,
+    rimIntensity: 0.9,
+    seaColor: 0x12323d,
+    seaRoughness: 0.3,
+    groundTint: 0xc4ccd0,
+    seawallCap: 0x697078,
+    seawall: 0x444b54,
+    glitterOpacity: 0.72,
+    exposure: 1.04,
+  },
+  "hyperion-flats": {
+    skyTop: 0x1e60a8,
+    skyMid: 0x6ca9df,
+    skyHorizon: 0xf7e3b5,
+    sunDir: [0.35, 0.34, -0.87],
+    fogColor: 0xdccaa1,
+    fogDensity: 0.00032,
+    hemiSky: 0xf5f0df,
+    hemiGround: 0x8b7048,
+    hemiIntensity: 1.48,
+    sunColor: 0xfff8e2,
+    sunIntensity: 3.15,
+    sunPos: [160, 220, -210],
+    rimColor: 0xf7d090,
+    rimIntensity: 0.75,
+    seaColor: 0x1f6b7a,
+    seaRoughness: 0.2,
+    groundTint: 0xf4dca8,
+    seawallCap: 0xb99d73,
+    seawall: 0x8d724c,
+    glitterOpacity: 1.15,
+    exposure: 1.08,
+  },
+  "serra-apice": {
+    skyTop: 0x1c3a57,
+    skyMid: 0x4f7f9e,
+    skyHorizon: 0xf0b59e,
+    sunDir: [-0.72, 0.17, 0.67],
+    fogColor: 0x6c8791,
+    fogDensity: 0.00048,
+    hemiSky: 0xd7ecff,
+    hemiGround: 0x263f32,
+    hemiIntensity: 1.32,
+    sunColor: 0xffe4d1,
+    sunIntensity: 2.75,
+    sunPos: [-260, 155, 220],
+    rimColor: 0x99d6c2,
+    rimIntensity: 0.85,
+    seaColor: 0x1a4752,
+    seaRoughness: 0.28,
+    groundTint: 0x9ec4a6,
+    seawallCap: 0x707c76,
+    seawall: 0x4b5852,
+    glitterOpacity: 0.65,
+    exposure: 1.05,
+  },
+  "helios-arena": {
+    skyTop: 0x090b24,
+    skyMid: 0x1f1e4f,
+    skyHorizon: 0xb0488e,
+    sunDir: [0.42, 0.08, -0.9],
+    fogColor: 0x201c42,
+    fogDensity: 0.00045,
+    hemiSky: 0x8fb4ff,
+    hemiGround: 0x1b1236,
+    hemiIntensity: 1.35,
+    sunColor: 0xd8f0ff,
+    sunIntensity: 2.6,
+    sunPos: [-180, 195, 160],
+    rimColor: 0xff6ec4,
+    rimIntensity: 1.15,
+    seaColor: 0x0e1836,
+    seaRoughness: 0.16,
+    groundTint: 0x5c6082,
+    seawallCap: 0x575d7d,
+    seawall: 0x353852,
+    glitterOpacity: 0.5,
+    exposure: 1.12,
+  },
+};
+
+export function getTrackTheme(trackId) {
+  return TRACK_THEMES[trackId] || TRACK_THEMES["aurora-prototype"];
+}
+
+export function createSunsetSkyDome(trackId = "aurora-prototype") {
+  const theme = getTrackTheme(trackId);
   const skyGeo = new THREE.SphereGeometry(2200, 32, 20);
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color(0x102854) },
-      midColor: { value: new THREE.Color(0x2c5c9e) },
-      horizonColor: { value: new THREE.Color(0xe3a857) },
-      sunDir: { value: new THREE.Vector3(0.62, 0.11, -0.78).normalize() },
+      topColor: { value: new THREE.Color(theme.skyTop) },
+      midColor: { value: new THREE.Color(theme.skyMid) },
+      horizonColor: { value: new THREE.Color(theme.skyHorizon) },
+      sunDir: { value: new THREE.Vector3(...theme.sunDir).normalize() },
     },
     vertexShader: `
       varying vec3 vWorldDir;
@@ -567,14 +690,12 @@ export function createEnvironment(scene) {
   sunsetRim.position.set(220, 80, -340);
   scene.add(sunsetRim);
 
-  const sea = new THREE.Mesh(
-    new THREE.PlaneGeometry(4500, 4500),
-    new THREE.MeshStandardMaterial({
-      color: 0x143b6b,
-      roughness: 0.24,
-      metalness: 0.48,
-    }),
-  );
+  const seaMat = new THREE.MeshStandardMaterial({
+    color: 0x143b6b,
+    roughness: 0.24,
+    metalness: 0.48,
+  });
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(4500, 4500), seaMat);
   sea.rotation.x = -Math.PI / 2;
   sea.position.y = -2.2;
 
@@ -587,47 +708,40 @@ export function createEnvironment(scene) {
   gGrad.addColorStop(1, "rgba(255, 158, 86, 0)");
   gCtx.fillStyle = gGrad;
   gCtx.fillRect(0, 0, 64, 256);
-  const sunGlitter = new THREE.Mesh(
-    new THREE.PlaneGeometry(210, 1450),
-    new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(glitterCanvas),
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    }),
-  );
+  const sunGlitterMat = new THREE.MeshBasicMaterial({
+    map: new THREE.CanvasTexture(glitterCanvas),
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const sunGlitter = new THREE.Mesh(new THREE.PlaneGeometry(210, 1450), sunGlitterMat);
   sunGlitter.rotation.order = "YXZ";
   sunGlitter.rotation.y = -0.58;
   sunGlitter.rotation.x = -Math.PI / 2;
   sunGlitter.position.set(360, -2.14, -460);
 
   const { groundGeo, rimGeo, cliffGeo } = buildOrganicIslandGeometry(150, -35, 72);
-  const ground = new THREE.Mesh(
-    groundGeo,
-    new THREE.MeshStandardMaterial({
-      map: createTerrainTexture(),
-      roughness: 0.94,
-    }),
-  );
+  const groundMat = new THREE.MeshStandardMaterial({
+    map: createTerrainTexture(),
+    color: 0xffffff,
+    roughness: 0.94,
+  });
+  const ground = new THREE.Mesh(groundGeo, groundMat);
   ground.receiveShadow = true;
 
-  const seawallCap = new THREE.Mesh(
-    rimGeo,
-    new THREE.MeshStandardMaterial({
-      color: 0x767a88,
-      roughness: 0.8,
-      side: THREE.DoubleSide,
-    }),
-  );
+  const seawallCapMat = new THREE.MeshStandardMaterial({
+    color: 0x767a88,
+    roughness: 0.8,
+    side: THREE.DoubleSide,
+  });
+  const seawallCap = new THREE.Mesh(rimGeo, seawallCapMat);
 
-  const seawall = new THREE.Mesh(
-    cliffGeo,
-    new THREE.MeshStandardMaterial({
-      color: 0x555b69,
-      roughness: 0.86,
-      side: THREE.DoubleSide,
-    }),
-  );
+  const seawallMat = new THREE.MeshStandardMaterial({
+    color: 0x555b69,
+    roughness: 0.86,
+    side: THREE.DoubleSide,
+  });
+  const seawall = new THREE.Mesh(cliffGeo, seawallMat);
 
   const isClearOfAllTracks = buildTrackClearanceTester();
   const staticEnv = new THREE.Group();
@@ -646,5 +760,31 @@ export function createEnvironment(scene) {
   freezeStaticTransforms(staticEnv);
   scene.add(staticEnv);
 
-  return { keySun };
+  function applyTheme(trackId, rendererInstance = null) {
+    const t = getTrackTheme(trackId);
+    const u = sky.material.uniforms;
+    u.topColor.value.setHex(t.skyTop);
+    u.midColor.value.setHex(t.skyMid);
+    u.horizonColor.value.setHex(t.skyHorizon);
+    u.sunDir.value.set(...t.sunDir).normalize();
+    scene.fog.color.setHex(t.fogColor);
+    scene.fog.density = t.fogDensity;
+    hemi.color.setHex(t.hemiSky);
+    hemi.groundColor.setHex(t.hemiGround);
+    hemi.intensity = t.hemiIntensity;
+    keySun.color.setHex(t.sunColor);
+    keySun.intensity = t.sunIntensity;
+    keySun.position.set(...t.sunPos);
+    sunsetRim.color.setHex(t.rimColor);
+    sunsetRim.intensity = t.rimIntensity;
+    seaMat.color.setHex(t.seaColor);
+    seaMat.roughness = t.seaRoughness;
+    groundMat.color.setHex(t.groundTint);
+    seawallCapMat.color.setHex(t.seawallCap);
+    seawallMat.color.setHex(t.seawall);
+    sunGlitterMat.opacity = t.glitterOpacity;
+    if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
+  }
+
+  return { keySun, applyTheme };
 }

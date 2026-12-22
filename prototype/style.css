@@ -4819,66 +4819,116 @@ body[data-broadcast="true"] .proximity-ring {
 #tutorial:not([hidden]) {
   position: fixed;
   z-index: 15;
-  inset: max(12px, env(safe-area-inset-top)) 0 auto;
+  inset: max(14px, env(safe-area-inset-top)) 0 auto;
   pointer-events: none;
   display: flex;
   justify-content: center;
 }
+#tutorial.enter .lesson-copy {
+  animation: tutorial-slide-in 0.28s cubic-bezier(0.2, 0.85, 0.25, 1);
+}
 .lesson-copy {
-  background: var(--rrt4-ink);
+  background: linear-gradient(135deg, rgba(16, 18, 26, 0.94), rgba(26, 28, 38, 0.88));
+  backdrop-filter: blur(8px);
   display: grid;
   grid-template-columns: auto 1fr;
   grid-template-rows: 1fr 5px;
   color: var(--rrt4-ivory);
-  box-shadow: 3px 3px #0005;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  transform: skewX(-6deg);
   font-style: italic;
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.05;
+  min-width: min(440px, 86vw);
+}
+.lesson-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 9px 16px 8px;
+  gap: 2px;
+  transform: skewX(6deg);
+}
+#tutorial-kicker {
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--rrt4-gold);
+  opacity: 0.92;
 }
 #tutorial-label {
   display: grid;
   place-items: center;
-  padding: 0 9px;
-  min-width: 44px;
+  padding: 0 14px;
+  min-width: 72px;
   background: var(--rrt4-gold);
   color: var(--rrt4-ink);
-  font-size: clamp(18px, 3vw, 24px);
+  font-size: clamp(16px, 2.4vw, 21px);
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 #tutorial-prompt {
-  font-size: clamp(17px, 3vw, 23px);
-  padding: 11px 14px;
+  font-size: clamp(16px, 2.6vw, 21px);
+  padding: 0;
 }
 .lesson-progress {
   display: flex;
-  gap: 3px;
+  gap: 4px;
   grid-column: 1 / -1;
+  background: rgba(0, 0, 0, 0.35);
 }
 .lesson-progress i {
   flex: 1;
-  background: #6f6b61;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.25s ease;
 }
 .lesson-progress .current {
   background: var(--rrt4-gold);
 }
 .lesson-progress .complete,
 #tutorial.success #tutorial-label {
-  background: #70e9a7;
+  background: #62eba2;
+}
+#tutorial.success #tutorial-kicker {
+  color: #62eba2;
 }
 #tutorial.waiting .lesson-copy {
-  outline: 2px solid var(--rrt4-gold);
-  box-shadow: 0 0 24px #ffcf3399, 4px 4px #0007;
-  animation: tutorial-pulse 0.85s ease-in-out infinite alternate;
+  border-color: var(--rrt4-gold);
+  box-shadow: 0 0 28px rgba(255, 207, 51, 0.45), 0 10px 30px rgba(0, 0, 0, 0.55);
+  animation: tutorial-pulse 0.72s ease-in-out infinite alternate;
 }
 #tutorial.waiting #tutorial-label {
-  background: #ffdf5c;
+  background: #ffe05c;
   color: #141210;
+  animation: tutorial-keycap 0.72s ease-in-out infinite alternate;
+}
+@keyframes tutorial-slide-in {
+  from {
+    opacity: 0;
+    transform: skewX(-6deg) translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: skewX(-6deg) translateY(0) scale(1);
+  }
+}
+@keyframes tutorial-keycap {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.18);
+  }
 }
 @keyframes tutorial-pulse {
   from {
-    transform: scale(1);
+    transform: skewX(-6deg) scale(1);
   }
   to {
-    transform: scale(1.03);
+    transform: skewX(-6deg) scale(1.03);
   }
 }
 #tutorial-skip {
@@ -4943,21 +4993,24 @@ body:is([data-lesson="3"], [data-lesson="4"]) #btn-aero {
 
 #driver-tag {
   position: fixed;
-  top: -7px;
+  top: -10px;
   left: 0;
   z-index: 2;
   pointer-events: none;
   font:
-    italic 700 clamp(13px, 1.4vw, 17px)/1 "Barlow Condensed",
+    italic 700 clamp(12px, 1.3vw, 15px)/1 "Barlow Condensed",
     sans-serif;
   text-transform: uppercase;
-  letter-spacing: 0.045em;
-  background: var(--rrt4-ink);
+  letter-spacing: 0.055em;
+  background: rgba(16, 18, 24, 0.82);
+  backdrop-filter: blur(4px);
   color: var(--rrt4-ivory);
-  border-left: 5px solid var(--rrt4-gold);
-  padding: 4px 9px 5px 7px;
-  box-shadow: 2px 2px #0005;
+  border-left: 3px solid var(--rrt4-gold);
+  border-radius: 2px;
+  padding: 3px 8px 4px 6px;
+  box-shadow: 0 2px 10px #0006;
   white-space: nowrap;
+  transition: opacity 0.16s ease-out;
 }
 #driver-tag.ghost {
   background: var(--rrt4-gold);

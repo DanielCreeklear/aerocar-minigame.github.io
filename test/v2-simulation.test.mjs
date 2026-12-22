@@ -694,7 +694,7 @@ test("driving school waits on both tracks without finishing, hitting walls or wr
         const controls = advance({ ...idle, ...input }, race, 1 / 60);
         if (controls) session.stepFixed(controls, 1 / 60);
         assert.equal(race.player.wallHitTimer, 0);
-        assert.ok(race.player.speed < 23);
+        assert.ok(race.player.speed < 52);
       }
     }
     drive({}, 60 * 220);

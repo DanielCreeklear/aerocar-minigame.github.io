@@ -38,6 +38,20 @@ export const MUSIC_TRACKS = [
     bassStepVel: [0, 0.78, 1.06, 0.91],
     bassOctaveSteps: [15],
     useSignatureRiff: true,
+    sound: {
+      kickStartHz: 242,
+      kickMidHz: 104,
+      kickDecay: 0.112,
+      kickSnap: 0.42,
+      bassWave: "sawtooth",
+      bassQ: 3.2,
+      bassCutoffBase: 2650,
+      bassDrive: 0.35,
+      leadWave: "sawtooth",
+      leadDetune: 16,
+      leadQ: 4.0,
+      leadCutoffBase: 2900,
+    },
     hookBars: null,
     hookRhythm: null,
     acidA: null,
@@ -57,6 +71,20 @@ export const MUSIC_TRACKS = [
     bassStepVel: [0, 0.92, 0.65, 1.04],
     bassOctaveSteps: [7, 11, 15],
     useSignatureRiff: false,
+    sound: {
+      kickStartHz: 165,
+      kickMidHz: 68,
+      kickDecay: 0.21,
+      kickSnap: 0.18,
+      bassWave: "triangle",
+      bassQ: 1.6,
+      bassCutoffBase: 1150,
+      bassDrive: 0.16,
+      leadWave: "square",
+      leadDetune: 6,
+      leadQ: 2.2,
+      leadCutoffBase: 1550,
+    },
     hookBars: [
       [0, 3, 7, 10],
       [7, 5, 3, 2],
@@ -120,6 +148,20 @@ export const MUSIC_TRACKS = [
     bassStepVel: [0.85, 0.72, 1.08, 0.8],
     bassOctaveSteps: [2, 6, 10, 14],
     useSignatureRiff: false,
+    sound: {
+      kickStartHz: 290,
+      kickMidHz: 118,
+      kickDecay: 0.088,
+      kickSnap: 0.62,
+      bassWave: "square",
+      bassQ: 4.5,
+      bassCutoffBase: 2100,
+      bassDrive: 0.48,
+      leadWave: "triangle",
+      leadDetune: 24,
+      leadQ: 5.0,
+      leadCutoffBase: 3600,
+    },
     hookBars: [
       [0, 7, 12, 9],
       [10, 12, 14, 7],
@@ -183,6 +225,20 @@ export const MUSIC_TRACKS = [
     bassStepVel: [0, 0.85, 1.12, 0.78],
     bassOctaveSteps: [2, 6, 10, 14],
     useSignatureRiff: false,
+    sound: {
+      kickStartHz: 195,
+      kickMidHz: 82,
+      kickDecay: 0.165,
+      kickSnap: 0.28,
+      bassWave: "sawtooth",
+      bassQ: 1.9,
+      bassCutoffBase: 1800,
+      bassDrive: 0.12,
+      leadWave: "sawtooth",
+      leadDetune: 28,
+      leadQ: 1.8,
+      leadCutoffBase: 4100,
+    },
     hookBars: [
       [12, 11, 7, 12],
       [14, 12, 9, 7],
@@ -797,17 +853,18 @@ export function createPsytranceMusic({
   }
 
   function triggerKick(t, gainScale = 1.0) {
+    const snd = activeTrack(Math.max(0, playlistIndex)).sound;
     const osc = ctx.createOscillator();
     osc.type = "sine";
-    osc.frequency.setValueAtTime(242, t);
-    osc.frequency.exponentialRampToValueAtTime(104, t + 0.011);
+    osc.frequency.setValueAtTime(snd.kickStartHz, t);
+    osc.frequency.exponentialRampToValueAtTime(snd.kickMidHz, t + 0.011);
     osc.frequency.exponentialRampToValueAtTime(mtof(currentRoot()), t + 0.075);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.0001, t);
     g.gain.linearRampToValueAtTime(1.0 * gainScale, t + 0.002);
-    g.gain.setValueAtTime(0.94 * gainScale, t + 0.044);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.112);
+    g.gain.setValueAtTime(0.94 * gainScale, t + Math.min(0.044, snd.kickDecay * 0.42));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + snd.kickDecay);
 
     osc.connect(g);
     g.connect(kickBus);
@@ -816,14 +873,14 @@ export function createPsytranceMusic({
       g.disconnect();
     };
     osc.start(t);
-    osc.stop(t + 0.12);
+    osc.stop(t + snd.kickDecay + 0.015);
 
     const snap = ctx.createOscillator();
     snap.type = "triangle";
     snap.frequency.setValueAtTime(1060, t);
     snap.frequency.exponentialRampToValueAtTime(175, t + 0.01);
     const sg = ctx.createGain();
-    sg.gain.setValueAtTime(0.42 * gainScale, t);
+    sg.gain.setValueAtTime(snd.kickSnap * gainScale, t);
     sg.gain.exponentialRampToValueAtTime(0.0001, t + 0.012);
     snap.connect(sg);
     sg.connect(kickBus);
@@ -857,24 +914,25 @@ export function createPsytranceMusic({
   }
 
   function triggerBass(t, midiNote, velocity = 0.94, durSec = SIXTEENTH_SEC * 0.8) {
+    const snd = activeTrack(Math.max(0, playlistIndex)).sound;
     const freq = mtof(midiNote);
     const osc = ctx.createOscillator();
-    osc.type = "sawtooth";
+    osc.type = snd.bassWave;
     osc.frequency.setValueAtTime(freq, t);
 
     const peakCutoff = clamp(
-      2650 +
+      snd.bassCutoffBase +
         velocity * 2050 +
         lastBoost * 1300 +
         hypeBoost * 1200 +
         lastSlip * 1400 +
         teamBiteOffset,
-      1200,
+      700,
       7800,
     );
     const lp1 = ctx.createBiquadFilter();
     lp1.type = "lowpass";
-    lp1.Q.value = 3.2;
+    lp1.Q.value = snd.bassQ;
     lp1.frequency.setValueAtTime(peakCutoff, t);
     lp1.frequency.exponentialRampToValueAtTime(145, t + Math.min(0.042, durSec * 0.56));
 
@@ -900,7 +958,7 @@ export function createPsytranceMusic({
     const midDrive = ctx.createWaveShaper();
     midDrive.curve = hardClipCurve;
     const midG = ctx.createGain();
-    midG.gain.value = 0.35;
+    midG.gain.value = snd.bassDrive;
     g.connect(midHp);
     midHp.connect(midDrive);
     midDrive.connect(midG);
@@ -931,16 +989,22 @@ export function createPsytranceMusic({
     energy = 1.0,
     isThrow = false,
   ) {
+    const snd = activeTrack(Math.max(0, playlistIndex)).sound;
     const freq = mtof(midiNote);
     const dur = SIXTEENTH_SEC * steps * (isThrow ? 0.96 : 0.88);
-    const detuneSpread = 16 + teamDetuneBoost + lastBoost * 8;
+    const detuneSpread = snd.leadDetune + teamDetuneBoost + lastBoost * 8;
 
     const lp = ctx.createBiquadFilter();
     lp.type = "lowpass";
-    lp.Q.value = accent ? 4.0 : 2.5;
+    lp.Q.value = accent ? snd.leadQ : Math.max(1.2, snd.leadQ * 0.65);
     const fPeak = clamp(
-      2900 + energy * 2600 + lastBoost * 2400 + hypeBoost * 2000 + lastSlip * 1800 + teamBiteOffset,
-      1400,
+      snd.leadCutoffBase +
+        energy * 2400 +
+        lastBoost * 2200 +
+        hypeBoost * 1800 +
+        lastSlip * 1600 +
+        teamBiteOffset,
+      900,
       11500,
     );
     lp.frequency.setValueAtTime(fPeak, t);
@@ -970,7 +1034,7 @@ export function createPsytranceMusic({
       [-detuneSpread * 0.45, 2, -0.35],
     ]) {
       const osc = ctx.createOscillator();
-      osc.type = "sawtooth";
+      osc.type = snd.leadWave;
       osc.frequency.setValueAtTime(freq * mul * (accent ? 1.028 : 1.0), t);
       if (accent) {
         osc.frequency.exponentialRampToValueAtTime(freq * mul, t + 0.022);
