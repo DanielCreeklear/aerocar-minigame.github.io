@@ -221,6 +221,7 @@ export function createHud({
 
   function onRematchClick() {
     showingResults = false;
+    hudRoot?.classList.remove("hidden");
     resetTrackers();
     resultsOverlay.classList.add("hidden");
     onRematch?.();
@@ -800,6 +801,7 @@ export function createHud({
     if (isFinished) {
       if (!showingResults) {
         showingResults = true;
+        hudRoot?.classList.add("hidden");
         renderResults(race, saveResult, {
           resultsOverlay,
           resultsTitle,
@@ -830,6 +832,7 @@ export function createHud({
 
     if (showingResults) {
       showingResults = false;
+      hudRoot?.classList.remove("hidden");
       resultsOverlay.classList.add("hidden");
     }
   }

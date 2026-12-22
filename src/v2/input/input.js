@@ -20,6 +20,7 @@ export function createInputController({
   const screenPointers = new Map();
   const cleanupFns = [];
   let aeroMode = "Z";
+  let aeroActionCount = 0;
   let steeringMode = initialSteeringMode;
   let gyroPermissionGranted = false;
   let touchControlsEnabled = true;
@@ -71,6 +72,7 @@ export function createInputController({
   syncSteeringMode();
 
   function toggleAero() {
+    aeroActionCount++;
     aeroMode = aeroMode === "X" ? "Z" : "X";
   }
 
@@ -212,9 +214,13 @@ export function createInputController({
       if (code === "Enter" || code === "Space") onStartMenuConfirm?.(code);
       if (code === "Escape" || code === "KeyP") onTogglePause?.();
       else if (code === "F3") onToggleDebug?.();
-      else if (code === "KeyX") aeroMode = "X";
-      else if (code === "KeyZ") aeroMode = "Z";
-      else if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") toggleAero();
+      else if (code === "KeyX") {
+        aeroMode = "X";
+        aeroActionCount++;
+      } else if (code === "KeyZ") {
+        aeroMode = "Z";
+        aeroActionCount++;
+      } else if (code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight") toggleAero();
       else if (code === "KeyR") onReset?.();
       else if (code === "KeyC") onToggleCamera?.();
       else if (code === "KeyM") onToggleMute?.();
@@ -611,6 +617,7 @@ export function createInputController({
       brake,
       boost,
       aeroMode,
+      aeroActionCount,
     };
   }
 

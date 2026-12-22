@@ -217,7 +217,14 @@ export function updateChaseCamera(
         playerCar.y + 2.35,
         playerCar.z - Math.cos(orbitYaw) * dist,
       );
-      const targetLook = new THREE.Vector3(playerCar.x, playerCar.y + 0.6, playerCar.z);
+      // On wide screens the result panel occupies the left side, so frame the
+      // car on the open right side while keeping the mobile view centered.
+      const lateral = window.innerWidth > 720 ? 2.7 : 0;
+      const targetLook = new THREE.Vector3(
+        playerCar.x + Math.cos(orbitYaw) * lateral,
+        playerCar.y + 0.6,
+        playerCar.z + Math.sin(orbitYaw) * lateral,
+      );
       const blend = 1 - Math.exp(-3.2 * Math.min(dt, 0.05));
       camRig.currentPos.lerp(targetPos, blend);
       camRig.currentLookAt.lerp(targetLook, blend);

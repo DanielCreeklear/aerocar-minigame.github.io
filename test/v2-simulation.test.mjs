@@ -701,9 +701,18 @@ test("driving school waits on both tracks without finishing, hitting walls or wr
     assert.equal(session.getPhase(), "racing");
     assert.equal(race.cars.length, 1);
     assert.deepEqual(steps, []);
-    for (const input of [{ steering: 1 }, { aeroMode: "X" }, { boost: true }, { brake: 1 }, {}]) {
+    for (const input of [
+      { steering: 1, aeroActionCount: 0 },
+      { aeroMode: "X", aeroActionCount: 1 },
+      { boost: true, aeroActionCount: 1 },
+      { brake: 1, aeroActionCount: 1 },
+    ]) {
       drive(input, 110);
     }
+    drive({ aeroActionCount: 1 }, 200);
+    assert.deepEqual(steps, [0, 1, 2, 3], "automatic Z must not complete the lesson");
+    drive({ aeroMode: "X", aeroActionCount: 2 }, 5);
+    drive({ aeroMode: "Z", aeroActionCount: 3 }, 110);
     assert.deepEqual(steps, [0, 1, 2, 3, 4]);
     assert.equal(done, true);
   }
@@ -747,7 +756,10 @@ test("new mechanic-focused tracks close cleanly with upright normals and distinc
   const defs = listTrackDefinitions();
   const ids = ["hyperion-flats", "serra-apice", "helios-arena"];
   for (const id of ids) {
-    assert.ok(defs.some((d) => d.id === id), `catalog must expose ${id}`);
+    assert.ok(
+      defs.some((d) => d.id === id),
+      `catalog must expose ${id}`,
+    );
     const circuit = createTrack(id);
     assert.equal(circuit.id, id);
     assert.ok(circuit.length > 1400, `${id} should be a full racing circuit`);

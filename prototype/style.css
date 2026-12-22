@@ -4733,7 +4733,10 @@ body[data-broadcast="true"] .proximity-ring {
   gap: 9px;
 }
 .story-kicker {
-  font: 700 11px/1 "IBM Plex Mono", ui-monospace, monospace;
+  font:
+    700 11px/1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
   letter-spacing: 0.12em;
   color: var(--rrt4-gold);
   opacity: 0.9;
@@ -4764,7 +4767,9 @@ body[data-broadcast="true"] .proximity-ring {
   border: 0;
   border-radius: 6px;
   cursor: pointer;
-  transition: transform 0.12s ease, opacity 0.15s ease;
+  transition:
+    transform 0.12s ease,
+    opacity 0.15s ease;
 }
 #story-dialog button:active:not(:disabled) {
   transform: scale(0.98);
@@ -4864,7 +4869,8 @@ body[data-broadcast="true"] .proximity-ring {
 #tutorial:not([hidden]) {
   position: fixed;
   z-index: 15;
-  inset: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) auto max(10px, env(safe-area-inset-left));
+  inset: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) auto
+    max(10px, env(safe-area-inset-left));
   pointer-events: none;
   display: flex;
   justify-content: center;
@@ -4901,7 +4907,10 @@ body[data-broadcast="true"] .proximity-ring {
   min-width: 0;
 }
 #tutorial-kicker {
-  font: 600 10px/1 "IBM Plex Mono", ui-monospace, monospace;
+  font:
+    600 10px/1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
   letter-spacing: 0.08em;
   color: rgba(244, 241, 234, 0.5);
   order: 2;
@@ -4915,12 +4924,16 @@ body[data-broadcast="true"] .proximity-ring {
   min-height: 38px;
   background: #f5b91a;
   color: #111216;
-  font: italic 700 clamp(13px, 2.8vw, 16px)/1 "Barlow Condensed", sans-serif;
+  font:
+    italic 700 clamp(13px, 2.8vw, 16px)/1 "Barlow Condensed",
+    sans-serif;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 #tutorial-prompt {
-  font: italic 700 clamp(15px, 3.4vw, 18px)/1 "Barlow Condensed", sans-serif;
+  font:
+    italic 700 clamp(15px, 3.4vw, 18px)/1 "Barlow Condensed",
+    sans-serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 0;
@@ -4962,7 +4975,10 @@ body[data-broadcast="true"] .proximity-ring {
   pointer-events: auto;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 6px;
-  font: 600 11px/1 "IBM Plex Mono", ui-monospace, monospace;
+  font:
+    600 11px/1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: rgba(244, 241, 234, 0.68);
@@ -5060,18 +5076,51 @@ body[data-speed-fx="both"] #proto-canvas {
 }
 body[data-track="hyperion-flats"] .identity-filter {
   background:
-    radial-gradient(ellipse at center, rgba(255, 210, 125, 0.06) 0%, transparent 56%, rgba(82, 46, 12, 0.3) 100%),
-    repeating-linear-gradient(0deg, rgba(255, 240, 200, 0.02) 0px, rgba(255, 240, 200, 0.02) 1px, transparent 1px, transparent 3px);
+    radial-gradient(
+      ellipse at center,
+      rgba(255, 210, 125, 0.06) 0%,
+      transparent 56%,
+      rgba(82, 46, 12, 0.3) 100%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 240, 200, 0.02) 0px,
+      rgba(255, 240, 200, 0.02) 1px,
+      transparent 1px,
+      transparent 3px
+    );
 }
 body[data-track="serra-apice"] .identity-filter {
   background:
-    radial-gradient(ellipse at center, rgba(160, 225, 220, 0.05) 0%, transparent 58%, rgba(14, 34, 38, 0.34) 100%),
-    repeating-linear-gradient(0deg, rgba(210, 240, 255, 0.018) 0px, rgba(210, 240, 255, 0.018) 1px, transparent 1px, transparent 3px);
+    radial-gradient(
+      ellipse at center,
+      rgba(160, 225, 220, 0.05) 0%,
+      transparent 58%,
+      rgba(14, 34, 38, 0.34) 100%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(210, 240, 255, 0.018) 0px,
+      rgba(210, 240, 255, 0.018) 1px,
+      transparent 1px,
+      transparent 3px
+    );
 }
 body[data-track="helios-arena"] .identity-filter {
   background:
-    radial-gradient(ellipse at center, transparent 52%, rgba(44, 10, 56, 0.42) 86%, rgba(10, 32, 54, 0.56) 100%),
-    repeating-linear-gradient(0deg, rgba(120, 220, 255, 0.022) 0px, rgba(120, 220, 255, 0.022) 1px, transparent 1px, transparent 3px);
+    radial-gradient(
+      ellipse at center,
+      transparent 52%,
+      rgba(44, 10, 56, 0.42) 86%,
+      rgba(10, 32, 54, 0.56) 100%
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(120, 220, 255, 0.022) 0px,
+      rgba(120, 220, 255, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    );
 }
 
 /* Speed-reactive edge lines for Aero X and ERS boost */
@@ -5082,13 +5131,12 @@ body[data-track="helios-arena"] .identity-filter {
   z-index: 1;
   opacity: 0;
   transition: opacity 0.22s ease;
-  background:
-    repeating-conic-gradient(
-      from 0deg at 50% 50%,
-      transparent 0deg 4deg,
-      rgba(255, 232, 160, 0.14) 4.2deg 4.6deg,
-      transparent 4.8deg 9deg
-    );
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    transparent 0deg 4deg,
+    rgba(255, 232, 160, 0.14) 4.2deg 4.6deg,
+    transparent 4.8deg 9deg
+  );
   -webkit-mask-image: radial-gradient(ellipse at center, transparent 48%, #000 94%);
   mask-image: radial-gradient(ellipse at center, transparent 48%, #000 94%);
 }
@@ -5122,7 +5170,10 @@ body[data-speed-fx="both"] .speed-lines {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font: 700 10px/1 "IBM Plex Mono", ui-monospace, monospace;
+  font:
+    700 10px/1 "IBM Plex Mono",
+    ui-monospace,
+    monospace;
   letter-spacing: 0.14em;
   color: rgba(244, 241, 234, 0.42);
   text-transform: uppercase;
@@ -5205,4 +5256,118 @@ body[data-speed-fx="both"] .speed-lines {
 }
 #driver-tag.ghost::after {
   border-top-color: var(--rrt4-gold);
+}
+
+/* Results keep the car visible as the broadcast settles on the finish. */
+#results-overlay:not(.hidden) {
+  align-items: center;
+  justify-content: flex-start;
+  padding: 3vh 0 3vh clamp(12px, 4vw, 60px);
+  background: linear-gradient(
+    90deg,
+    rgba(9, 10, 13, 0.94) 0%,
+    rgba(9, 10, 13, 0.7) 36%,
+    rgba(9, 10, 13, 0.12) 72%
+  );
+}
+.res-shell {
+  width: min(44vw, 510px);
+  display: block;
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.res-left {
+  background: rgba(29, 28, 27, 0.94);
+  border: 0;
+  box-shadow: 5px 5px 0 rgba(0, 0, 0, 0.45);
+}
+.res-banner {
+  padding: 12px 18px;
+  border: 0;
+}
+.res-body {
+  padding: 12px 18px 14px;
+}
+.res-shell .results-table td {
+  padding: 5px 6px;
+}
+.res-poster-details {
+  margin-top: 10px;
+  background: rgba(22, 22, 23, 0.94);
+  color: var(--rrt4-ivory);
+}
+.res-poster-details > summary {
+  cursor: pointer;
+  padding: 11px 15px;
+  font: 700 17px/1 var(--font-display);
+  letter-spacing: 0.05em;
+  border-left: 4px solid var(--rrt4-gold);
+}
+.res-poster-details[open] .res-poster-col {
+  padding: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 120px) minmax(0, 1fr);
+  align-items: center;
+}
+@media (max-width: 720px) {
+  #results-overlay:not(.hidden) {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 10px;
+    background: linear-gradient(0deg, rgba(9, 10, 13, 0.88), rgba(9, 10, 13, 0.12));
+  }
+  .res-shell {
+    width: min(100%, 500px);
+    max-height: 68dvh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #results-overlay:not(.hidden) .res-left {
+    animation: results-arrive 0.38s ease-out both;
+  }
+  @keyframes results-arrive {
+    from {
+      transform: translateX(-24px);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+}
+
+@media (max-height: 480px) and (orientation: landscape) {
+  #results-overlay:not(.hidden) {
+    padding: 8px 0 8px 12px;
+  }
+  .res-shell {
+    width: min(46vw, 430px);
+    max-height: calc(100dvh - 16px);
+  }
+  .res-banner {
+    padding: 7px 12px;
+  }
+  .res-title {
+    font-size: 29px;
+  }
+  .res-body {
+    padding: 6px 12px 8px;
+  }
+  .res-shell .results-table {
+    margin-bottom: 5px;
+  }
+  .res-shell .results-table td {
+    padding: 3px 5px;
+  }
+  .res-launch,
+  .res-sec-btn {
+    height: 38px;
+  }
+  .res-poster-details {
+    margin-top: 5px;
+  }
+  .res-poster-details > summary {
+    padding: 8px 12px;
+  }
 }

@@ -7,7 +7,7 @@ export function createTutorialView(settings, skip, playSound) {
   const button = document.getElementById("tutorial-skip");
   button.addEventListener("click", skip);
 
-  function show(step, success, waiting = false) {
+  function show(step, success, waiting = false, phase = null) {
     const touch =
       settings.touchControls !== "off" &&
       (settings.touchControls === "on" || window.matchMedia("(pointer: coarse)").matches);
@@ -20,7 +20,9 @@ export function createTutorialView(settings, skip, playSound) {
       [touch ? (tilt ? "ESQ" : "FREIO") : "S / ↓", "CURVA · FREIE", "RECARREGOU!"],
       [touch ? "AERO" : "Z", "CURVA · ATIVE Z", "+ADERÊNCIA!"],
     ];
-    const [control, cue, win] = lessons[step];
+    const [defaultControl, defaultCue, win] = lessons[step];
+    const control = phase === "prepare-x" ? (touch ? "AERO" : "X") : defaultControl;
+    const cue = phase === "prepare-x" ? "ATIVE X PARA COMPARAR" : defaultCue;
     document.body.dataset.lesson = String(step);
     panel.hidden = false;
     panel.classList.remove("enter");

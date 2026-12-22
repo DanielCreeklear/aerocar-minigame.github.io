@@ -100,6 +100,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   let dprCap = softwareRenderer ? 0.65 : 1.25;
   let emaFrameMs = 16.6;
   let perfCheckTimer = 0;
+  let stableFrameTime = 0;
 
   function applySize() {
     const width = window.innerWidth;
@@ -182,6 +183,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     // Automatically step down pixel ratio if device struggles to hold 45+ FPS
     if (!softwareRenderer && dt > 0 && dt < 0.25) {
       emaFrameMs += (dt * 1000 - emaFrameMs) * 0.08;
+      stableFrameTime = emaFrameMs < 18 ? stableFrameTime + dt : 0;
       perfCheckTimer += dt;
       if (perfCheckTimer >= 1.5) {
         perfCheckTimer = 0;
@@ -189,6 +191,11 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
           emaFrameMs > 42 ? 0.65 : emaFrameMs > 34 ? 0.78 : emaFrameMs > 23 ? 1.0 : dprCap;
         if (nextCap < dprCap) {
           dprCap = nextCap;
+          stableFrameTime = 0;
+          applySize();
+        } else if (stableFrameTime >= 15 && dprCap < 1.25) {
+          dprCap = dprCap < 0.78 ? 0.78 : dprCap < 1 ? 1 : 1.25;
+          stableFrameTime = 0;
           applySize();
         }
       }
@@ -212,7 +219,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
       race.track,
       dt,
       race.elapsedTime,
-      countdownState.phase,
+      race.player.finished ? "finished" : countdownState.phase,
       showcaseRect,
       countdownState,
     );

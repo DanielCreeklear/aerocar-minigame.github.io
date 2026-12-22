@@ -19,7 +19,9 @@ const goals = [
   (input) => input.aeroMode === "X",
   (input, car, startEnergy) => input.boost && car.ersEnergy < startEnergy - 0.05,
   (input, car, startEnergy) =>
-    input.brake > 0 && car.speed * 3.6 <= 125 && (car.ersEnergy > startEnergy || startEnergy >= 0.99),
+    input.brake > 0 &&
+    car.speed * 3.6 <= 125 &&
+    (car.ersEnergy > startEnergy || startEnergy >= 0.99),
   (input) => input.aeroMode === "Z",
 ];
 
@@ -66,6 +68,8 @@ export function createTutorial(onStep, onFinish) {
   let waitingForInput = false;
   let promptArmed = false;
   let startEnergy = null;
+  let lastAeroAction = null;
+  let zPrepared = false;
   onStep(step, false, false);
   return function advance(input, race, dt) {
     if (startEnergy === null) startEnergy = race.player.ersEnergy;
@@ -87,7 +91,32 @@ export function createTutorial(onStep, onFinish) {
       waitingForInput = false;
       promptArmed = false;
       startEnergy = race.player.ersEnergy;
-      onStep(step, false, false);
+      lastAeroAction = input.aeroActionCount ?? null;
+      onStep(step, false, step === 4, step === 4 ? "prepare-x" : null);
+    }
+
+    // Braking selects Z automatically. Briefly select X first so the player can
+    // see the wing and HUD change when they select Z themselves.
+    if (step === 4 && !zPrepared) {
+      race.lesson = step;
+      race.lessonPassed = false;
+      race.lessonWaiting = true;
+      if (
+        input.aeroMode !== "X" ||
+        (input.aeroActionCount != null && input.aeroActionCount <= lastAeroAction)
+      ) {
+        return null;
+      }
+      zPrepared = true;
+      lastAeroAction = input.aeroActionCount ?? null;
+      promptArmed = true;
+      waitingForInput = true;
+      onStep(step, false, true);
+      return {
+        ...guidedControls(input, race.player, race.track, step, upcoming, curvePlan),
+        brake: 0,
+        aeroMode: "X",
+      };
     }
 
     // Arm the contextual cue once the car reaches the right kind of track section (straight vs curve),
@@ -99,16 +128,18 @@ export function createTutorial(onStep, onFinish) {
           ? stepTime >= 0.5 && isStraightContext(upcoming)
           : stepTime >= 0.5 && (isCurveContext(upcoming, curvePlan) || stepTime >= 3.2);
 
+    const explicitZ =
+      step !== 4 || input.aeroActionCount == null || input.aeroActionCount > lastAeroAction;
     if (!success && !waitingForInput && !promptArmed && rightContext) {
       promptArmed = true;
-      if (!triggers[step](input)) {
+      if (!triggers[step](input) || !explicitZ) {
         waitingForInput = true;
         onStep(step, false, true);
       }
     }
 
     if (waitingForInput) {
-      if (triggers[step](input)) {
+      if (triggers[step](input) && explicitZ) {
         waitingForInput = false;
         elapsed = 0;
         onStep(step, false, false);
@@ -120,7 +151,7 @@ export function createTutorial(onStep, onFinish) {
       }
     }
 
-    if (!success && goals[step](input, race.player, startEnergy)) {
+    if (!success && explicitZ && goals[step](input, race.player, startEnergy)) {
       success = true;
       elapsed = 0;
       waitingForInput = false;
@@ -133,4 +164,3 @@ export function createTutorial(onStep, onFinish) {
     return guidedControls(input, race.player, race.track, step, upcoming, curvePlan);
   };
 }
-

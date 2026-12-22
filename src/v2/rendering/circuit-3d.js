@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { addTrackAds } from "./track-ads.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
@@ -1082,6 +1083,7 @@ export function createCircuitMesh(track) {
   addSectorLandmarks(group, track);
   addSectorPortals(group, track);
   addTracksideFurniture(group, track);
+  addTrackAds(group, track);
 
   mergeStaticMeshesByMaterial(group);
   freezeStaticTransforms(group);

@@ -550,25 +550,28 @@
             </div>
           </div>
         </div>
-        <aside class="res-poster-col">
-          <canvas
-            id="results-card-preview"
-            class="res-poster-canvas"
-            width="540"
-            height="675"
-            aria-label="Prévia do pôster para compartilhar"
-          ></canvas>
-          <div class="res-exports">
-            <button id="btn-share-card" class="rk-launch res-share-btn" type="button">
-              <span class="rk-launch-label">COMPARTILHAR PÔSTER</span>
-              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
-            </button>
-            <button id="btn-story" class="rk-launch" type="button" aria-haspopup="dialog">
-              <span class="rk-launch-label">INSTAGRAM STORIES</span>
-              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
-            </button>
-          </div>
-        </aside>
+        <details class="res-poster-details">
+          <summary>COMPARTILHAR RESULTADO</summary>
+          <aside class="res-poster-col">
+            <canvas
+              id="results-card-preview"
+              class="res-poster-canvas"
+              width="540"
+              height="675"
+              aria-label="Prévia do pôster para compartilhar"
+            ></canvas>
+            <div class="res-exports">
+              <button id="btn-share-card" class="rk-launch res-share-btn" type="button">
+                <span class="rk-launch-label">COMPARTILHAR PÔSTER</span>
+                <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+              </button>
+              <button id="btn-story" class="rk-launch" type="button" aria-haspopup="dialog">
+                <span class="rk-launch-label">INSTAGRAM STORIES</span>
+                <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+              </button>
+            </div>
+          </aside>
+        </details>
       </div>
     </div>
 
