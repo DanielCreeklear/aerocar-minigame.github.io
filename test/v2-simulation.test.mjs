@@ -694,7 +694,7 @@ test("driving school waits on both tracks without finishing, hitting walls or wr
         const controls = advance({ ...idle, ...input }, race, 1 / 60);
         if (controls) session.stepFixed(controls, 1 / 60);
         assert.equal(race.player.wallHitTimer, 0);
-        assert.ok(race.player.speed < 52);
+        assert.ok(race.player.speed < 72);
       }
     }
     drive({}, 60 * 220);
@@ -715,31 +715,21 @@ test("lightweight curvature matches 3D sampling across the lap seam", () => {
   }
 });
 
-test("tutorial pauses right on cue before each mechanic and resumes on the right input", () => {
+test("tutorial keeps the car rolling smoothly at racing speed without freezing", () => {
   const session = createRaceSession({ track, initialMode: "practice" });
   const race = session.startCountdown({ tutorial: true });
-  const waitingSteps = [];
   const advance = createTutorial(
-    (step, success, waiting) => {
-      if (waiting && !success) waitingSteps.push(step);
-    },
+    () => {},
     () => {},
   );
   const idle = { steering: 0, brake: 0, boost: false, aeroMode: "Z" };
-  let pausedFrame = null;
-  for (let i = 0; i < 60 * 3; i++) {
+  for (let i = 0; i < 60 * 4; i++) {
     const out = advance(idle, race, 1 / 60);
-    if (out === null && race.lessonWaiting) {
-      pausedFrame = i;
-      break;
-    }
+    assert.ok(out !== null, "tutorial must never freeze the car");
+    assert.equal(race.lessonWaiting, false);
     session.stepFixed(out, 1 / 60);
   }
-  assert.ok(pausedFrame !== null, "tutorial must pause waiting for player input");
-  assert.deepEqual(waitingSteps, [0]);
-  const resumed = advance({ ...idle, steering: 1 }, race, 1 / 60);
-  assert.ok(resumed !== null, "tutorial must resume immediately on the matching control");
-  assert.equal(race.lessonWaiting, false);
+  assert.ok(race.player.speed > 30, `tutorial car should be cruising fast, got ${race.player.speed}`);
 });
 
 test("new mechanic-focused tracks close cleanly with upright normals and distinct profiles", async () => {

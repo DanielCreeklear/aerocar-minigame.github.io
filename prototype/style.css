@@ -4875,103 +4875,101 @@ body[data-broadcast="true"] .proximity-ring {
   animation: tutorial-slide-in 0.24s cubic-bezier(0.2, 0.85, 0.25, 1);
 }
 .lesson-copy {
-  background: rgba(14, 16, 22, 0.88);
-  backdrop-filter: blur(10px);
+  background: rgba(12, 14, 18, 0.8);
+  backdrop-filter: blur(12px);
   display: grid;
   grid-template-columns: auto 1fr;
-  grid-template-rows: 1fr 3px;
-  color: var(--rrt4-ivory);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 999px;
+  grid-template-rows: 1fr 2px;
+  color: #f4f1ea;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
   overflow: hidden;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
   font-style: normal;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1;
   width: auto;
-  max-width: min(320px, calc(100vw - 92px));
+  max-width: min(300px, calc(100vw - 88px));
 }
 .lesson-body {
   display: flex;
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px 0 10px;
-  gap: 10px;
+  padding: 0 14px 0 12px;
+  gap: 12px;
   min-width: 0;
 }
 #tutorial-kicker {
-  font: 700 10px/1 "IBM Plex Mono", ui-monospace, monospace;
+  font: 600 10px/1 "IBM Plex Mono", ui-monospace, monospace;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: rgba(246, 243, 234, 0.58);
+  color: rgba(244, 241, 234, 0.5);
   order: 2;
   white-space: nowrap;
 }
 #tutorial-label {
   display: grid;
   place-items: center;
-  padding: 0 14px;
-  min-width: 58px;
-  min-height: 44px;
-  background: var(--rrt4-gold);
-  color: #141210;
-  font: italic 700 clamp(14px, 3vw, 17px)/1 "Barlow Condensed", sans-serif;
-  letter-spacing: 0.04em;
+  padding: 0 12px;
+  min-width: 52px;
+  min-height: 38px;
+  background: #f5b91a;
+  color: #111216;
+  font: italic 700 clamp(13px, 2.8vw, 16px)/1 "Barlow Condensed", sans-serif;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 #tutorial-prompt {
-  font: italic 700 clamp(16px, 3.8vw, 20px)/1 "Barlow Condensed", sans-serif;
+  font: italic 700 clamp(15px, 3.4vw, 18px)/1 "Barlow Condensed", sans-serif;
   letter-spacing: 0.04em;
   text-transform: uppercase;
   padding: 0;
-  color: #f6f3ea;
+  color: #f4f1ea;
   order: 1;
   white-space: nowrap;
 }
 .lesson-progress {
   display: flex;
-  gap: 3px;
+  gap: 2px;
   grid-column: 1 / -1;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.06);
 }
 .lesson-progress i {
   flex: 1;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.14);
   transition: background 0.25s ease;
 }
 .lesson-progress .current {
-  background: var(--rrt4-gold);
+  background: #f5b91a;
 }
 .lesson-progress .complete,
 #tutorial.success #tutorial-label {
-  background: #5ce69d;
+  background: #48d68d;
 }
 #tutorial.success #tutorial-kicker {
-  color: #5ce69d;
+  color: rgba(72, 214, 141, 0.85);
 }
 #tutorial.waiting .lesson-copy {
-  border-color: var(--rrt4-gold);
-  box-shadow: 0 0 20px rgba(255, 207, 51, 0.42), 0 8px 24px rgba(0, 0, 0, 0.5);
-  animation: tutorial-pulse 0.72s ease-in-out infinite alternate;
+  border-color: rgba(245, 185, 26, 0.55);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.28);
+  animation: none;
 }
 #tutorial.waiting #tutorial-label {
-  background: #ffe05c;
-  color: #141210;
-  animation: tutorial-keycap 0.72s ease-in-out infinite alternate;
+  animation: none;
 }
 #tutorial-skip {
   position: static;
   pointer-events: auto;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 10px;
-  font: 700 12px/1 "IBM Plex Mono", ui-monospace, monospace;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px;
+  font: 600 11px/1 "IBM Plex Mono", ui-monospace, monospace;
   text-transform: uppercase;
-  color: rgba(246, 243, 234, 0.88);
-  background: rgba(14, 16, 22, 0.84);
+  letter-spacing: 0.06em;
+  color: rgba(244, 241, 234, 0.68);
+  background: rgba(12, 14, 18, 0.62);
   backdrop-filter: blur(8px);
   padding: 0 12px;
-  min-height: 44px;
+  min-height: 40px;
   cursor: pointer;
   flex-shrink: 0;
 }
