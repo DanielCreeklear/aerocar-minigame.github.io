@@ -111,7 +111,12 @@ export function drawLapPoster(ctx, data, art) {
     text(splits.join("    "), gutter, timingY + 447, 26, paper, contentWidth, { mono: true });
   }
 
-  const invitation = trial ? "Supere este tempo" : "Sua vez de correr";
+  const invitation =
+    trial && data.hasChallenge
+      ? "Bata esse tempo · Link de desafio"
+      : trial
+        ? "Supere este tempo"
+        : "Sua vez de correr";
   if (story) {
     ctx.fillStyle = gold;
     ctx.fillRect(gutter, footerY, 22, 67);

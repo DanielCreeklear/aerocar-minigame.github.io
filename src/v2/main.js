@@ -1,3 +1,4 @@
+import { formatTime } from "../utils/math.js";
 import { createDriverTag } from "./ui/driver-tag.js";
 import { createTutorial } from "./game/tutorial.js";
 import { needsTutorial, rememberTutorial } from "./storage/tutorial.js";
@@ -255,7 +256,9 @@ export function mountPrototypeApp(canvas) {
     shareUrl.searchParams.set("challenge", lastVerifiedRunId);
     shareUrl.searchParams.set("track", track.id);
     const previousLabel = ttShareBtnEl?.textContent || "COMPARTILHAR DESAFIO";
-    const result = await shareChallengeLink(shareUrl.toString());
+    const options = getCardOptions();
+    const challengeMsg = `Topa bater meu ${formatTime(options.bestLapMs ?? options.timeMs)} em ${track.name}? Corre contra meu fantasma no SECTOR 26!`;
+    const result = await shareChallengeLink(shareUrl.toString(), globalThis.navigator, challengeMsg);
     if (ttShareBtnEl) {
       ttShareBtnEl.textContent =
         result.method === "shared"
@@ -285,7 +288,9 @@ export function mountPrototypeApp(canvas) {
           ? "COMPARTILHADO"
           : res.method === "cancelled"
             ? prevLabel
-            : "PNG SALVO";
+            : res.linkCopied
+              ? "PNG + LINK COPIADO"
+              : "PNG SALVO";
     } catch {
       label.textContent = "ERRO AO GERAR";
     } finally {

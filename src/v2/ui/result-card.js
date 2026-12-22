@@ -27,6 +27,7 @@ export function buildResultCardData({
   s2Ms = null,
   s3Ms = null,
   verified = false,
+  hasChallenge = false,
   weeklyRank = null,
   weekKey = "",
 } = {}) {
@@ -84,6 +85,7 @@ export function buildResultCardData({
       ["S3", s3Ms],
     ].filter(([, val]) => Number.isFinite(val) && val > 0),
     verified: Boolean(verified),
+    hasChallenge: Boolean(hasChallenge),
     weekKey: String(weekKey || ""),
     hostLabel: COMMUNITY_LINKS.displayHost,
     shortHostLabel: getShortHost(COMMUNITY_LINKS.displayHost),
@@ -214,7 +216,7 @@ function drawArcadeBarcode(ctx, x, y, width, height, seedInt) {
  * warm charcoal sleeve, Swiss editorial grid, halftone dots, zero gradients/pills).
  */
 export function drawResultCard(ctx, data, track, art) {
-  if (data.mode === "time_trial" || data.story) return drawLapPoster(ctx, data, art);
+  if (data.story) return drawLapPoster(ctx, data, art);
   const INK = "#1a1714";
   const GOLD = "#ffb808";
   const CHARCOAL = "#23201c";
@@ -377,7 +379,12 @@ export function drawResultCard(ctx, data, track, art) {
   ctx.textAlign = "left";
   ctx.fillStyle = GOLD;
   ctx.font = 'italic 700 46px "Barlow Condensed", "Arial Narrow", sans-serif';
-  ctx.fillText("JOGUE GRÁTIS NO NAVEGADOR", 316, 1226);
+  ctx.fillText(
+    data.hasChallenge ? "ACESSE O LINK E BATA ESSE TEMPO" : "JOGUE GRÁTIS NO NAVEGADOR",
+    316,
+    1226,
+    618,
+  );
 
   ctx.fillStyle = IVORY;
   ctx.font = '700 28px "IBM Plex Mono", ui-monospace, monospace';
@@ -402,10 +409,10 @@ export function renderResultCardToCanvas(canvasEl, options, art) {
 }
 
 export async function prepareResultCard(options) {
-  const { teamId, mode, story } = buildResultCardData(options);
+  const { teamId, story } = buildResultCardData(options);
   const [, art] = await Promise.all([
     document.fonts?.load('italic 700 80px "Barlow Condensed"').catch(() => {}),
-    mode === "time_trial" || story ? loadLapPosterArt(teamId) : null,
+    story ? loadLapPosterArt(teamId) : null,
   ]);
   return art;
 }
@@ -420,12 +427,16 @@ export async function generateResultCardBlob(options) {
   return { blob, filename: formatResultCardFilename(data), data };
 }
 
-export async function shareChallengeLink(url, navigatorRef = globalThis.navigator) {
+export async function shareChallengeLink(
+  url,
+  navigatorRef = globalThis.navigator,
+  customText = "Topa bater meu tempo? Corre no SECTOR 26.",
+) {
   if (typeof navigatorRef?.share === "function") {
     try {
       await navigatorRef.share({
         title: "SECTOR 26",
-        text: "Topa bater meu tempo? Corre no SECTOR 26.",
+        text: customText,
         url,
       });
       return { method: "shared" };
@@ -450,8 +461,10 @@ export async function shareOrDownloadResultCard(options) {
 }
 
 export async function sharePreparedCard({ blob, filename, data }, challengeUrl) {
-  const shareText = `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})`;
   const shareUrl = challengeUrl || COMMUNITY_LINKS.gameUrl;
+  const shareText = data.hasChallenge
+    ? `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})\nDesafie meu fantasma: ${shareUrl}`
+    : `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})`;
 
   if (typeof File !== "undefined" && typeof navigator !== "undefined" && navigator.canShare) {
     try {
@@ -476,7 +489,17 @@ export async function sharePreparedCard({ blob, filename, data }, challengeUrl) 
     }
   }
 
-  return downloadCard({ blob, filename });
+  let linkCopied = false;
+  if (!data.story && challengeUrl && typeof navigator?.clipboard?.writeText === "function") {
+    try {
+      await navigator.clipboard.writeText(challengeUrl);
+      linkCopied = true;
+    } catch {
+      linkCopied = false;
+    }
+  }
+
+  return { ...downloadCard({ blob, filename }), linkCopied };
 }
 
 export function downloadCard({ blob, filename }) {

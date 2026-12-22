@@ -491,9 +491,9 @@ test("Result card builder sanitizes pilot names, formats filenames, and renders 
   assert.ok(texts.includes("SECTOR 26"));
   assert.ok(texts.includes("REPLAY VERIFICADO"));
   assert.ok(texts.includes("00:39.412"));
-  assert.ok(texts.some((line) => line.startsWith("DAN  /")));
-  assert.ok(texts.includes("P1 NA SEMANA"));
-  assert.ok(texts.includes("Supere este tempo"));
+  assert.ok(texts.includes("DAN"));
+  assert.ok(texts.includes("P1 NA SEMANA · BATE ESSE?"));
+  assert.ok(texts.includes("SETOR 1"));
 });
 
 test("challenge sharing uses the native share sheet when available", async () => {
