@@ -4157,6 +4157,35 @@ body[data-touch-controls="on"] .modal-controls {
   padding: 16px 20px 18px;
 }
 
+.res-progress:not([hidden]) {
+  margin-bottom: 12px;
+  padding: 9px 11px;
+  border-left: 3px solid var(--rrt4-gold);
+  background: rgba(0, 0, 0, 0.26);
+  color: var(--rrt4-ivory);
+  font: 700 11px/1.4 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.res-progress-label {
+  color: var(--rrt4-gold);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+}
+.res-progress-comparison {
+  margin-top: 3px;
+}
+.res-progress-sectors {
+  margin-top: 3px;
+  opacity: 0.8;
+}
+.res-progress-sectors:empty {
+  display: none;
+}
+.res-progress-goal {
+  margin-top: 5px;
+  color: var(--rrt4-gold);
+}
+
 .res-shell .results-table {
   width: 100%;
   border-collapse: collapse;

@@ -2,10 +2,53 @@ import { formatTime } from "../../utils/math.js";
 function pad2(value) {
   return String(value).padStart(2, "0");
 }
+
+export function getResultProgress(race, saveResult) {
+  const lap = race.player.bestLapTime;
+  if (!Number.isFinite(lap) || lap <= 0) return null;
+  const previous = saveResult?.previousContextBest;
+  const hasPrevious = Number.isFinite(previous) && previous > 0;
+  const lapMs = Math.round(lap * 1000);
+  const previousMs = hasPrevious ? Math.round(previous * 1000) : null;
+  const deltaMs = hasPrevious ? lapMs - previousMs : null;
+  const bestMs = hasPrevious ? Math.min(lapMs, previousMs) : lapMs;
+  const comparison = !saveResult?.contextPersisted
+    ? "MELHOR VOLTA DESTA SESSÃO · " + formatTime(lapMs)
+    : !hasPrevious
+      ? "PRIMEIRA MARCA NESTA PISTA · " + formatTime(lapMs)
+      : deltaMs < 0
+        ? `${(Math.abs(deltaMs) / 1000).toFixed(3).replace(".", ",")} s MAIS RÁPIDO QUE SEU RECORDE`
+        : deltaMs > 0
+          ? `${(deltaMs / 1000).toFixed(3).replace(".", ",")} s ACIMA DO SEU RECORDE`
+          : "VOCÊ IGUALOU SEU RECORDE";
+  const sectors = (race.personalBestSectors || [])
+    .slice(0, 3)
+    .map((time, index) =>
+      Number.isFinite(time) && time > 0
+        ? `S${index + 1} ${time.toFixed(3).replace(".", ",")}s`
+        : null,
+    )
+    .filter(Boolean);
+  return {
+    comparison,
+    sectors: sectors.length ? `MELHORES SETORES DA SESSÃO · ${sectors.join("  /  ")}` : "",
+    goal: `PRÓXIMA META · BAIXAR SUA VOLTA DE ${formatTime(bestMs)}`,
+  };
+}
+
 export function renderResults(
   race,
   saveResult,
-  { resultsOverlay, resultsTitle, resultsBest, resultsTable },
+  {
+    resultsOverlay,
+    resultsTitle,
+    resultsBest,
+    resultsTable,
+    resultsProgress,
+    resultsComparison,
+    resultsSectors,
+    resultsGoal,
+  },
 ) {
   const p = race.player;
   const isSolo = race.cars.length === 1;
@@ -20,7 +63,12 @@ export function renderResults(
           ? "Mesmo tempo de " + race.challenge.name
           : margin + " s " + (delta < 0 ? "à frente de " : "atrás de ") + race.challenge.name;
     } else {
-      resultsTitle.textContent = saveResult?.isNewPersonalBest ? "NOVO RECORDE" : "VOLTA COMPLETA";
+      resultsTitle.textContent =
+        saveResult?.contextPersisted &&
+        Number.isFinite(saveResult.previousContextBest) &&
+        p.bestLapTime < saveResult.previousContextBest
+          ? "NOVO RECORDE"
+          : "VOLTA COMPLETA";
       resultsBest.textContent =
         race.mode === "practice"
           ? "TREINO · " + race.track.name
@@ -32,11 +80,22 @@ export function renderResults(
       p.bestLapTime !== null
         ? `MELHOR VOLTA ${formatTime(p.bestLapTime * 1000)}`
         : "VOLTA COMPLETA";
-    const pbSuffix = saveResult?.isNewPersonalBest ? " / NOVO RECORDE" : "";
+    const pbSuffix =
+      saveResult?.contextPersisted &&
+      Number.isFinite(saveResult.previousContextBest) &&
+      p.bestLapTime < saveResult.previousContextBest
+        ? " / NOVO RECORDE"
+        : "";
     const storageWarn =
       saveResult && saveResult.persisted === false ? " (SEM ARMAZENAMENTO LOCAL)" : "";
     resultsBest.textContent = `${bestLabel}${pbSuffix}${storageWarn}`;
   }
+
+  const progress = getResultProgress(race, saveResult);
+  if (resultsProgress) resultsProgress.hidden = !progress;
+  if (resultsComparison) resultsComparison.textContent = progress?.comparison || "";
+  if (resultsSectors) resultsSectors.textContent = progress?.sectors || "";
+  if (resultsGoal) resultsGoal.textContent = progress?.goal || "";
 
   const rows = race.standings.map((car) => {
     const tr = document.createElement("tr");

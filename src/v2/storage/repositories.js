@@ -3,6 +3,7 @@ import { TRACK_CATALOG } from "../tracks/index.js";
 
 const SETTINGS_KEY = "apex_v2_settings";
 const RECORDS_KEY = "apex_v2_records";
+const CONTEXT_RECORDS_KEY = "sector26.best_laps.v1";
 const VALID_TEAM_IDS = new Set(TEAMS.map((t) => t.id));
 const VALID_TRACK_IDS = new Set(TRACK_CATALOG.map((t) => t.id));
 
@@ -132,7 +133,7 @@ export function createRecordsRepository(customStorage) {
     };
   }
 
-  function recordFinish({ bestLapSeconds = null, won = false } = {}) {
+  function recordFinish({ bestLapSeconds = null, won = false, trackId, mode, difficulty } = {}) {
     const current = load().data;
     const validLap =
       typeof bestLapSeconds === "number" && Number.isFinite(bestLapSeconds) && bestLapSeconds > 0
@@ -149,7 +150,32 @@ export function createRecordsRepository(customStorage) {
     });
 
     const write = writeJson(storage, RECORDS_KEY, next);
-    return { ...write, data: next, isNewPersonalBest: improvedBest };
+    let previousContextBest = null;
+    let contextPersisted = false;
+    if (
+      validLap !== null &&
+      VALID_TRACK_IDS.has(trackId) &&
+      (mode === "race" || mode === "time_trial")
+    ) {
+      const key = JSON.stringify([trackId, mode, mode === "time_trial" ? "pro" : difficulty]);
+      const stored = readJson(storage, CONTEXT_RECORDS_KEY);
+      const records =
+        stored.data && typeof stored.data === "object" && !Array.isArray(stored.data)
+          ? stored.data
+          : {};
+      const oldBest = records[key];
+      if (Number.isFinite(oldBest) && oldBest > 0 && oldBest < 3600) previousContextBest = oldBest;
+      records[key] =
+        previousContextBest === null ? validLap : Math.min(previousContextBest, validLap);
+      contextPersisted = writeJson(storage, CONTEXT_RECORDS_KEY, records).persisted;
+    }
+    return {
+      ...write,
+      data: next,
+      isNewPersonalBest: improvedBest,
+      previousContextBest,
+      contextPersisted,
+    };
   }
 
   return { load, recordFinish };

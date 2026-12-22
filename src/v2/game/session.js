@@ -258,6 +258,9 @@ export function createRaceSession({
         lastSaveResult = recordsRepo.recordFinish({
           bestLapSeconds: race.player.bestLapTime,
           won: mode !== "time_trial" && race.player.positionRank === 1,
+          trackId: track.id,
+          mode,
+          difficulty,
         });
       }
       emit({

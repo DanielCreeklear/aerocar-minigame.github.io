@@ -137,6 +137,10 @@ export function createHud({
   const resultsTable = document.getElementById("results-table");
   const resultsTitle = document.getElementById("results-title");
   const resultsBest = document.getElementById("results-best");
+  const resultsProgress = document.getElementById("results-progress");
+  const resultsComparison = document.getElementById("results-comparison");
+  const resultsSectors = document.getElementById("results-sectors");
+  const resultsGoal = document.getElementById("results-goal");
   const rematchBtn = document.getElementById("btn-rematch");
   const minimap = createTrackMinimap(document.getElementById("hud-minimap"), track);
 
@@ -807,6 +811,10 @@ export function createHud({
           resultsTitle,
           resultsBest,
           resultsTable,
+          resultsProgress,
+          resultsComparison,
+          resultsSectors,
+          resultsGoal,
         });
       }
       return;
