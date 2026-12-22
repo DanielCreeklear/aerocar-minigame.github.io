@@ -9,6 +9,19 @@ const SLOTS = [
   { progress: 0.86, side: -1 },
 ];
 
+const LIGHT_CLEARANCE = 26;
+const APPROACH_ANGLE = 0.32;
+
+export function isNearTrackAd(track, distance, side) {
+  return SLOTS.some((slot) => {
+    if (slot.side !== side) return false;
+    const adDistance = track.length * slot.progress;
+    const directDistance = Math.abs(distance - adDistance);
+    const wrappedDistance = Math.min(directDistance, track.length - directDistance);
+    return wrappedDistance < LIGHT_CLEARANCE;
+  });
+}
+
 function createAdTexture(ad) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -103,8 +116,13 @@ export function addTrackAds(group, track) {
       sample.position.y + 2.3,
       sample.position.z + sample.right.z * distance,
     );
-    // Keep the printed face toward the racing surface on both sides.
-    board.rotation.y = Math.atan2(sample.right.x, sample.right.z) + (side > 0 ? Math.PI : 0);
+    // Face into the track and slightly toward cars approaching the board.
+    const inward = side > 0 ? -1 : 1;
+    const facingX = inward * sample.right.x * Math.cos(APPROACH_ANGLE) -
+      sample.tangent.x * Math.sin(APPROACH_ANGLE);
+    const facingZ = inward * sample.right.z * Math.cos(APPROACH_ANGLE) -
+      sample.tangent.z * Math.sin(APPROACH_ANGLE);
+    board.rotation.y = Math.atan2(facingX, facingZ);
     group.add(board);
   });
 }

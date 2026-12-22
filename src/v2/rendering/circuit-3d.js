@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { addTrackAds } from "./track-ads.js";
+import { addTrackAds, isNearTrackAd } from "./track-ads.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
@@ -859,6 +859,7 @@ function addTracksideFurniture(group, track) {
     const yaw = Math.atan2(s.tangent.x, -s.tangent.z);
     if (i % 9 === 0 && s.surface !== "tunnel") {
       for (const side of [-1, 1]) {
+        if (isNearTrackAd(track, s.s, side)) continue;
         const offset =
           side < 0
             ? -(s.width * 0.5 + 1.4 + s.runoffLeft + 0.75)
