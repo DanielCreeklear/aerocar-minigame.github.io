@@ -253,7 +253,13 @@ test("Replay RLE codec round-trips inputs and rejects corrupted payloads", () =>
   assert.throws(() => decodeReplayFrames(encoded, 2));
 });
 
-for (const trackId of ["aurora-prototype", "port-meridian"]) {
+for (const trackId of [
+  "aurora-prototype",
+  "port-meridian",
+  "hyperion-flats",
+  "serra-apice",
+  "helios-arena",
+]) {
   test(`Time Trial replay matches client bit-for-bit on ${trackId}`, () => {
     const run = driveOneLapRecording(trackId, "apex", 42);
     assert.ok(

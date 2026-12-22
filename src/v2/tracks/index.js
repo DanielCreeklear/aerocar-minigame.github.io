@@ -1,5 +1,8 @@
 import { createAuroraPrototypeTrack } from "./aurora-prototype.js";
+import { createHeliosArenaTrack } from "./helios-arena.js";
+import { createHyperionFlatsTrack } from "./hyperion-flats.js";
 import { createPortMeridianTrack } from "./port-meridian.js";
+import { createSerraApiceTrack } from "./serra-apice.js";
 
 /**
  * Registry of playable v2 circuits. Adding a new track only requires
@@ -19,6 +22,27 @@ export const TRACK_CATALOG = [
     cup: "COPA AURORA",
     subtitle: "Docas técnicas · Chicane portuária · Viaduto costeiro",
     create: createPortMeridianTrack,
+  },
+  {
+    id: "hyperion-flats",
+    name: "Hyperion Flats",
+    cup: "COPA VELOCIDADE",
+    subtitle: "Retas longas · Aero X e vácuo · Freadas para ERS",
+    create: createHyperionFlatsTrack,
+  },
+  {
+    id: "serra-apice",
+    name: "Serra do Ápice",
+    cup: "COPA TÉCNICA",
+    subtitle: "Subida de serra · Drift controlado · Saídas Apex X",
+    create: createSerraApiceTrack,
+  },
+  {
+    id: "helios-arena",
+    name: "Helios Arena",
+    cup: "COPA VELOCIDADE",
+    subtitle: "Carrossel inclinado · Trocas rápidas X ↔ Z · Alta carga",
+    create: createHeliosArenaTrack,
   },
 ];
 

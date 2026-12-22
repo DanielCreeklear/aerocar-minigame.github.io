@@ -741,3 +741,27 @@ test("tutorial pauses right on cue before each mechanic and resumes on the right
   assert.ok(resumed !== null, "tutorial must resume immediately on the matching control");
   assert.equal(race.lessonWaiting, false);
 });
+
+test("new mechanic-focused tracks close cleanly with upright normals and distinct profiles", async () => {
+  const { createTrack, listTrackDefinitions } = await import("../src/v2/tracks/index.js");
+  const defs = listTrackDefinitions();
+  const ids = ["hyperion-flats", "serra-apice", "helios-arena"];
+  for (const id of ids) {
+    assert.ok(defs.some((d) => d.id === id), `catalog must expose ${id}`);
+    const circuit = createTrack(id);
+    assert.equal(circuit.id, id);
+    assert.ok(circuit.length > 1400, `${id} should be a full racing circuit`);
+    let maxErr = 0;
+    for (let i = 0; i < circuit.samples.length; i += 8) {
+      const sp = circuit.samples[i];
+      assert.ok(sp.normal.y > 0.99, `${id} normal must stay upright`);
+      const world = trackCoordsToWorld(circuit, sp.s, 1.5, 0);
+      const proj = projectOntoTrack(circuit, world.x, world.z, sp.index);
+      maxErr = Math.max(maxErr, Math.abs(proj.d - 1.5));
+    }
+    assert.ok(maxErr < 0.05, `${id} projection error too large: ${maxErr}`);
+  }
+  const hyperion = createTrack("hyperion-flats");
+  const serra = createTrack("serra-apice");
+  assert.ok(hyperion.length > serra.length, "Hyperion Flats should be longer than Serra do Ápice");
+});
