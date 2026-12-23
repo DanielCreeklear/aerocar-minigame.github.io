@@ -3,7 +3,7 @@ import { createDriverTag } from "./ui/driver-tag.js";
 import { createTutorial } from "./game/tutorial.js";
 import { createTutorialView } from "./ui/tutorial.js";
 import "@fontsource/barlow-condensed/latin-700-italic.css";
-import { bindStoryDialog } from "./ui/story-dialog.js";
+import { bindShareDialog } from "./ui/share-dialog.js";
 import { LocalStorageRankingRepository } from "../ranking/LocalStorageRankingRepository.js";
 import { RankingService } from "../ranking/RankingService.js";
 import {
@@ -12,7 +12,7 @@ import {
   sanitizeRankingName,
 } from "../ranking/validation.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
-import { COMMUNITY_LINKS } from "./config/community.js";
+import { buildGameLink } from "./config/community.js";
 import { CURRENT_RULES_VERSION, LEGACY_SURFACE_RULES, RACE_DEFAULTS } from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
@@ -25,12 +25,6 @@ import { createRecordsRepository, createSettingsRepository } from "./storage/rep
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
-import {
-  prepareResultCard,
-  renderResultCardToCanvas,
-  shareChallengeLink,
-  shareOrDownloadResultCard,
-} from "./ui/result-card.js";
 import { createStartMenu } from "./ui/start-menu.js";
 
 /**
@@ -53,7 +47,7 @@ export function mountPrototypeApp(canvas) {
   let lastVerifiedRunId = null;
   let lastFinishedLapMs = null;
   let lastVerifiedMeta = null;
-  let previewRevision = 0;
+  const shareDialog = bindShareDialog();
 
   const ttPanelEl = globalThis.document?.getElementById("tt-submit-panel");
   const ttStatusEl = globalThis.document?.getElementById("tt-submit-status");
@@ -61,11 +55,8 @@ export function mountPrototypeApp(canvas) {
   const ttSubmitBtnEl = globalThis.document?.getElementById("btn-tt-submit");
   const ttSubmitRowEl = globalThis.document?.getElementById("tt-submit-row");
   const rememberRankingEl = globalThis.document?.getElementById("tt-remember-ranking");
-  const resultShareBtnEl = globalThis.document?.getElementById("btn-share-result");
-  const resultShareLabel = resultShareBtnEl?.querySelector(".rk-launch-label");
-  let shareFeedbackTimer;
-  const shareCardBtnEl = globalThis.document?.getElementById("btn-share-card");
-  const cardPreviewCanvasEl = globalThis.document?.getElementById("results-card-preview");
+  const resultShareLabel = document.querySelector("#btn-share-result .rk-launch-label");
+  const resultDetailsBtn = document.getElementById("btn-results-details");
   const tiltGaugeBtnEl = globalThis.document?.getElementById("tilt-gauge");
   const tiltGaugeLabelEl = globalThis.document?.getElementById("tilt-gauge-label");
 
@@ -108,12 +99,14 @@ export function mountPrototypeApp(canvas) {
   if (ttNameInputEl && savedName) ttNameInputEl.value = savedName;
 
   function resetTimeTrialUi() {
-    previewRevision++;
+    shareDialog.reset();
     submitRevision++;
     lastVerifiedRunId = null;
     lastVerifiedMeta = null;
     lastFinishedLapMs = null;
     ttPanelEl?.classList.add("hidden");
+    ttStatusEl.hidden = true;
+    resultDetailsBtn.textContent = "Detalhes";
     if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
     resetResultShare();
   }
@@ -124,18 +117,14 @@ export function mountPrototypeApp(canvas) {
     ttSubmitRowEl.hidden = !activeRunToken;
     rememberRankingEl.checked = Boolean(autoPublishName);
     ttSubmitBtnEl.disabled = false;
-    ttStatusEl.textContent = activeRunToken ? "Ranking online" : "";
+    ttStatusEl.hidden = true;
+    resultDetailsBtn.textContent = activeRunToken ? "Detalhes e ranking" : "Detalhes";
     resetResultShare();
   }
 
   function getCardOptions() {
     const race = session.getRace();
     const player = race.player;
-    const shareUrl = new URL(COMMUNITY_LINKS.gameUrl);
-    shareUrl.searchParams.set("track", track.id);
-    if (lastVerifiedRunId) {
-      shareUrl.searchParams.set("challenge", lastVerifiedRunId);
-    }
     return {
       mode: session.getMode(),
       track,
@@ -153,17 +142,9 @@ export function mountPrototypeApp(canvas) {
       verified: Boolean(lastVerifiedMeta?.verified),
       weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
       weekKey: lastVerifiedMeta?.weekKey ?? "",
-      challengeUrl: shareUrl.toString(),
+      challengeUrl: buildGameLink({ challengeId: lastVerifiedRunId, trackId: track.id }),
       hasChallenge: Boolean(lastVerifiedRunId),
     };
-  }
-
-  async function refreshCardPreview() {
-    if (!cardPreviewCanvasEl) return;
-    const revision = ++previewRevision;
-    const options = getCardOptions();
-    const art = await prepareResultCard(options);
-    if (revision === previewRevision) renderResultCardToCanvas(cardPreviewCanvasEl, options, art);
   }
 
   async function submitTimeTrial(name, remember = false) {
@@ -173,6 +154,7 @@ export function mountPrototypeApp(canvas) {
     const lapMs = lastFinishedLapMs;
     const teamId = session.getTeamId();
     ttSubmitBtnEl.disabled = true;
+    ttStatusEl.hidden = false;
     ttStatusEl.textContent = "Verificando a volta…";
 
     let response;
@@ -219,8 +201,8 @@ export function mountPrototypeApp(canvas) {
     } catch {
       // The ranking can still be used when browser storage is unavailable.
     }
-    refreshCardPreview();
     resetResultShare();
+    void shareDialog.prepare(getCardOptions());
   }
 
   function handleSubmitTimeTrial() {
@@ -230,82 +212,10 @@ export function mountPrototypeApp(canvas) {
   }
 
   function resetResultShare() {
-    clearTimeout(shareFeedbackTimer);
-    if (resultShareBtnEl) resultShareBtnEl.disabled = false;
-    if (resultShareLabel) {
-      resultShareLabel.textContent = lastVerifiedRunId
-        ? "Desafiar amigo"
-        : "Compartilhar resultado";
-    }
+    resultShareLabel.textContent = lastVerifiedRunId ? "Desafiar amigo" : "Compartilhar resultado";
   }
 
-  async function handleShareResult() {
-    if (!resultShareBtnEl || !resultShareLabel) return;
-    clearTimeout(shareFeedbackTimer);
-    const race = session.getRace();
-    const { challengeUrl, hasChallenge, timeMs, bestLapMs, positionRank, totalCars, track } =
-      getCardOptions();
-    const resultText =
-      totalCars > 1
-        ? `${positionRank}º de ${totalCars} · ${formatTime(timeMs)}`
-        : formatTime(bestLapMs ?? timeMs);
-    const invitation = hasChallenge ? "Topa correr contra meu fantasma?" : "Topa bater meu tempo?";
-    const text = `SECTOR 26 · ${track.name} · ${resultText}\n${invitation}`;
-    resultShareBtnEl.disabled = true;
-    const result = await shareChallengeLink(
-      challengeUrl,
-      globalThis.navigator,
-      text,
-      `${text}\n${challengeUrl}`,
-    );
-    if (session.getRace() !== race) return;
-    resultShareBtnEl.disabled = false;
-    if (result.method === "unavailable") {
-      // Browsers without a share sheet or clipboard can still offer the poster.
-      document.getElementById("btn-results-share")?.click();
-      return;
-    }
-    if (result.method === "cancelled") return;
-    resultShareLabel.textContent =
-      result.method === "copied" ? "Resultado copiado" : "Compartilhado";
-    shareFeedbackTimer = setTimeout(resetResultShare, 1800);
-  }
-
-  const destroyStory = bindStoryDialog(getCardOptions);
-  async function handleShareCard() {
-    if (!shareCardBtnEl) return;
-    shareCardBtnEl.disabled = true;
-    const label = shareCardBtnEl.querySelector(".rk-launch-label");
-    const prevLabel = label.textContent;
-    label.textContent = "GERANDO...";
-    try {
-      const res = await shareOrDownloadResultCard(getCardOptions());
-      label.textContent =
-        res.method === "shared"
-          ? "COMPARTILHADO"
-          : res.method === "cancelled"
-            ? prevLabel
-            : res.linkCopied
-              ? "PNG + LINK COPIADO"
-              : "PNG SALVO";
-    } catch {
-      label.textContent = "ERRO AO GERAR";
-    } finally {
-      setTimeout(() => {
-        shareCardBtnEl.disabled = false;
-        label.textContent = prevLabel;
-      }, 1800);
-    }
-  }
-
-  const onNameInputPreview = () => {
-    refreshCardPreview();
-  };
-
-  ttNameInputEl?.addEventListener("input", onNameInputPreview);
-  ttSubmitBtnEl?.addEventListener("click", handleSubmitTimeTrial);
-  resultShareBtnEl?.addEventListener("click", handleShareResult);
-  shareCardBtnEl?.addEventListener("click", handleShareCard);
+  ttSubmitBtnEl.addEventListener("click", handleSubmitTimeTrial);
 
   let track = createTrack(settings.trackId || RACE_DEFAULTS.trackId);
   const session = createRaceSession({
@@ -333,6 +243,12 @@ export function mountPrototypeApp(canvas) {
     }
   }
 
+  const challengeScreen = document.getElementById("challenge-screen");
+  const challengeTrack = document.getElementById("challenge-track");
+  const challengeStatus = document.getElementById("challenge-status");
+  const challengeTime = document.getElementById("challenge-time");
+  const challengeStart = document.getElementById("challenge-start");
+  const challengeMenu = document.getElementById("challenge-menu");
   let linkedChallenge = null;
   let startRevision = 0;
   let tutorial = null;
@@ -379,7 +295,7 @@ export function mountPrototypeApp(canvas) {
 
   async function startMode(mode, ghost = null) {
     const revision = ++startRevision;
-    if (!linkedChallenge) startMenu.showChallengeStatus("");
+    startMenu.showChallengeStatus("");
     unlockAudio();
     if (settings.steeringMode === "tilt") {
       inputController?.requestGyroPermission();
@@ -409,51 +325,78 @@ export function mountPrototypeApp(canvas) {
 
   function playChallenge(challenge) {
     if (challenge.trackId && challenge.trackId !== track.id) {
-      handleSelectTrack(challenge.trackId);
+      handleSelectTrack(challenge.trackId, { persist: false });
     }
     return startMode("time_trial", challenge);
   }
 
   async function handleChallengeGhost(runId, { invite = false } = {}) {
-    if (!runId || !remoteRankingClient.isConfigured()) {
-      startMenu.showChallengeStatus("Fantasma indisponível. Você pode correr nesta pista.");
-      return;
-    }
     const revision = ++startRevision;
-    startMenu.showChallengeStatus(
-      "Carregando fantasma…",
-      invite ? "Carregando desafio…" : "Correr",
-      invite,
-    );
+    const showStatus = invite
+      ? (message) => {
+          challengeStatus.textContent = message;
+        }
+      : startMenu.showChallengeStatus;
+
+    if (invite) {
+      startMenu.hide();
+      challengeTrack.textContent = track.name;
+      challengeScreen.showModal();
+    }
+    showStatus("Carregando fantasma…");
     const result = await remoteRankingClient.fetchGhost(runId);
     if (revision !== startRevision) return;
 
     const data = result.data;
-    if (!result.ok || !(data?.samples?.length >= 2) || !(data.lapMs > 0)) {
-      startMenu.showChallengeStatus("Fantasma indisponível. Você pode correr nesta pista.");
+    if (
+      !result.ok ||
+      !(data?.samples?.length >= 2) ||
+      !Number.isFinite(data.lapMs) ||
+      data.lapMs <= 0
+    ) {
+      showStatus("Fantasma indisponível.");
       return;
     }
 
     const challenge = {
       id: data.id,
-      name: data.name,
+      name: data.name || "outro piloto",
       trackId: data.trackId,
       lapSeconds: data.lapMs / 1000,
       samples: data.samples,
     };
-    if (!invite) {
-      linkedChallenge = null;
-      return playChallenge(challenge);
-    }
+    if (!invite) return playChallenge(challenge);
     linkedChallenge = challenge;
     if (challenge.trackId && challenge.trackId !== track.id) {
-      handleSelectTrack(challenge.trackId);
+      handleSelectTrack(challenge.trackId, { persist: false });
     }
-    startMenu.showChallengeStatus(
-      `Fantasma de ${challenge.name || "outro piloto"}`,
-      `Bater ${formatTime(data.lapMs)}`,
-    );
+    challengeTrack.textContent = track.name;
+    showStatus(`Fantasma de ${challenge.name}`);
+    challengeTime.textContent = formatTime(data.lapMs);
+    challengeTime.hidden = false;
+    challengeStart.hidden = false;
+    challengeStart.focus();
   }
+
+  function exitChallenge(event) {
+    event.preventDefault();
+    startRevision++;
+    linkedChallenge = null;
+    challengeScreen.close();
+    startMenu.show();
+    document.getElementById("btn-menu-race").focus();
+  }
+
+  function launchLinkedChallenge() {
+    if (!linkedChallenge || challengeStart.disabled) return;
+    challengeStart.disabled = true;
+    challengeStart.textContent = "Preparando largada…";
+    void playChallenge(linkedChallenge);
+  }
+
+  challengeMenu.addEventListener("click", exitChallenge);
+  challengeScreen.addEventListener("cancel", exitChallenge);
+  challengeStart.addEventListener("click", launchLinkedChallenge);
 
   function returnToMenu() {
     tutorial = null;
@@ -579,12 +522,14 @@ export function mountPrototypeApp(canvas) {
 
   applyTouchMode(touchMode);
 
-  function handleSelectTrack(nextTrackId) {
+  function handleSelectTrack(nextTrackId, { persist = true } = {}) {
     startRevision++;
     const nextTrack = createTrack(nextTrackId);
     track = nextTrack;
-    settings.trackId = nextTrack.id;
-    settingsRepo.save({ trackId: nextTrack.id });
+    if (persist) {
+      settings.trackId = nextTrack.id;
+      settingsRepo.save({ trackId: nextTrack.id });
+    }
     session.setTrack(nextTrack);
     renderer.setTrack(nextTrack);
     renderer.syncCars(session.getRace().cars);
@@ -606,7 +551,7 @@ export function mountPrototypeApp(canvas) {
     recordsRepo,
     rankingRepo,
     remoteRankingClient,
-    onStartRace: () => (linkedChallenge ? playChallenge(linkedChallenge) : startMode("race")),
+    onStartRace: () => startMode("race"),
     onStartTimeTrial: () => startMode("time_trial"),
     onStartTutorial: startTutorial,
     onStartPractice: () => startMode("practice"),
@@ -638,7 +583,6 @@ export function mountPrototypeApp(canvas) {
       audio.triggerMusicEvent?.("team_switch", teamId);
     },
     onSelectTrack: (trackId) => {
-      linkedChallenge = null;
       startMenu.showChallengeStatus("");
       handleSelectTrack(trackId);
     },
@@ -709,12 +653,14 @@ export function mountPrototypeApp(canvas) {
       } else {
         resetTimeTrialUi();
       }
-      refreshCardPreview();
+      void shareDialog.prepare(getCardOptions());
       return;
     }
     if (event.type !== "phase_changed") return;
 
     if (event.phase === "countdown") {
+      challengeScreen.close();
+      linkedChallenge = null;
       startMenu.hide();
       overlays.hideRaceModals();
       renderer.syncCars(session.getRace().cars);
@@ -776,13 +722,13 @@ export function mountPrototypeApp(canvas) {
 
   loop.start();
 
-  // Support `?challenge=<runId>&track=<trackId>` direct Ghost challenge links
+  // Keep previously shared challenge and track parameters working.
   try {
     const params = new URLSearchParams(globalThis.window?.location?.search ?? "");
     const paramTrack = params.get("track");
-    const challengeId = params.get("challenge");
+    const challengeId = params.get("c") || params.get("challenge");
     if (paramTrack && paramTrack !== track.id) {
-      handleSelectTrack(paramTrack);
+      handleSelectTrack(paramTrack, { persist: !challengeId });
     }
     if (challengeId) void handleChallengeGhost(challengeId, { invite: true });
   } catch {
@@ -794,12 +740,12 @@ export function mountPrototypeApp(canvas) {
     loop.stop();
     tutorialView.destroy();
     unsubscribeSession();
-    ttNameInputEl?.removeEventListener("input", onNameInputPreview);
-    ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);
-    resultShareBtnEl?.removeEventListener("click", handleShareResult);
-    clearTimeout(shareFeedbackTimer);
-    destroyStory();
-    shareCardBtnEl?.removeEventListener("click", handleShareCard);
+    ttSubmitBtnEl.removeEventListener("click", handleSubmitTimeTrial);
+    shareDialog.destroy();
+    challengeMenu.removeEventListener("click", exitChallenge);
+    challengeScreen.removeEventListener("cancel", exitChallenge);
+    challengeStart.removeEventListener("click", launchLinkedChallenge);
+    challengeScreen.close();
     tiltGaugeBtnEl?.removeEventListener("pointerdown", handleQuickCalibrateTilt);
     overlays.destroy();
     input.destroy();

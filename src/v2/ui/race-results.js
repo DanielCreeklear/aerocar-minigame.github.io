@@ -1,4 +1,5 @@
 import { formatTime } from "../../utils/math.js";
+import { renderMedalProgress } from "./medals.js";
 function pad2(value) {
   return String(value).padStart(2, "0");
 }
@@ -63,8 +64,13 @@ export function renderResults(
   const time = isSolo ? p.bestLapTime : p.totalTime;
   resultsOverlay.querySelector("#results-time").textContent =
     Number.isFinite(time) && time > 0 ? formatTime(Math.round(time * 1000)) : "—";
-  resultsOverlay.querySelector("#btn-results-share").textContent =
-    race.mode === "time_trial" ? "Desafio" : "Pôster";
+  const previous = saveResult?.previousContextBest ?? Infinity;
+  const bestLap = Math.min(p.bestLapTime ?? Infinity, previous);
+  renderMedalProgress(
+    resultsOverlay.querySelector("#results-medals"),
+    race.mode === "time_trial" ? race.track.id : null,
+    bestLap,
+  );
   const personalBest =
     saveResult?.contextPersisted &&
     Number.isFinite(saveResult.previousContextBest) &&
@@ -107,8 +113,9 @@ export function renderResults(
     nameTd.textContent = `#${car.number} ${car.name.toUpperCase()}`;
     const timeTd = document.createElement("td");
     timeTd.style.textAlign = "right";
-    timeTd.textContent =
-      car.finished ? formatTime(Math.round(car.totalTime * 1000)) : `+${car.gapToLeader.toFixed(2)}s`;
+    timeTd.textContent = car.finished
+      ? formatTime(Math.round(car.totalTime * 1000))
+      : `+${car.gapToLeader.toFixed(2)}s`;
     tr.append(posTd, nameTd, timeTd);
     return tr;
   });

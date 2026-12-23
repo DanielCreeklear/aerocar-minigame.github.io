@@ -346,8 +346,8 @@ function createJumbotronTexture(trackName) {
 
   // Crisp mock leaderboard rows matching our 6 real teams
   const rows = [
-    ["01", "APEX", "#e52222", "LIVE"],
-    ["02", "STRADA", "#c9d2e3", "+0.18"],
+    ["07", "RUBRA", "#e52222", "LIVE"],
+    ["01", "LINHA PRATA", "#c9d2e3", "+0.18"],
     ["03", "VECTOR", "#2f6cff", "+0.42"],
     ["04", "SOLARE", "#ffb900", "+0.79"],
   ];

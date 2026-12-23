@@ -4,7 +4,7 @@
 
 # SECTOR 26 — F1 2026 Arcade Racer
 
-A browser-based **3D & classic pseudo-3D** arcade racer inspired by the **2026 Formula 1 technical regulations** and **Ridge Racer Type 4**'s unmistakable arcade broadcast identity. Start in a six-car pack at **Circuito Aurora**, race three laps, manage ERS & Overtake Mode, and switch between **Aero Mode X / Z** to claim victory.
+A browser-based **3D & classic pseudo-3D** arcade racer inspired by the **2026 Formula 1 technical regulations** and **Ridge Racer Type 4**'s unmistakable arcade broadcast identity. Start in a six-car pack at **Ponte do Poente**, race three laps, manage ERS & Overtake Mode, and switch between **Aero Mode X / Z** to claim victory.
 
 - **Play 3D Edition (Primary):** https://danielcreeklear.github.io/aerocar-minigame.github.io/race/
 - **Landing Page:** https://danielcreeklear.github.io/aerocar-minigame.github.io/
@@ -197,7 +197,7 @@ aerocar-minigame/
 └── src/
     ├── v2/                     SECTOR 26 3D Edition (modular simulation, Three.js, AudioWorklet, HUD)
     ├── main.js                 Bootstrap — creates classic 2D Game instance
-    ├── landing.js              Landing page JS & Aurora circuit map
+    ├── landing.js              Landing page JS & Ponte do Poente circuit map
     ├── constants/              All tuning values (physics, rendering, UI, track gen)
     ├── core/
     │   ├── game.js             Main Game class (state machine, update loop, I/O wiring)

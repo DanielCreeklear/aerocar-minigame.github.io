@@ -14,3 +14,10 @@ export function hasCommunityDiscord() {
     COMMUNITY_LINKS.discordUrl,
   );
 }
+
+export function buildGameLink({ challengeId, trackId } = {}) {
+  const url = new URL(challengeId ? "../" : "./", COMMUNITY_LINKS.gameUrl);
+  if (challengeId) url.searchParams.set("c", challengeId);
+  else if (trackId) url.searchParams.set("track", trackId);
+  return url.toString();
+}

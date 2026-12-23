@@ -63,10 +63,10 @@ export function createRaceOverlays({
     if (!diffBtn) return;
     const label =
       mode === "pro"
-        ? "ASSIST.: OFF (PRO)"
+        ? "Assistência: Desligada"
         : mode === "guided"
-          ? "ASSIST.: GUIADO"
-          : "ASSIST.: ARCADE";
+          ? "Assistência: Guiada"
+          : "Assistência: Arcade";
     diffBtn.textContent = label;
   }
 

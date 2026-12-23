@@ -3,6 +3,7 @@ import { TEAMS } from "../config/palette.js";
 import { t } from "../i18n/index.js";
 import { createTrack, listTrackDefinitions } from "../tracks/index.js";
 import { createTrackMinimap } from "./minimap.js";
+import { renderMedalProgress } from "./medals.js";
 
 export function createStartMenu({
   track: initialTrack,
@@ -34,16 +35,14 @@ export function createStartMenu({
   const trackList = listTrackDefinitions();
   const rootEl = document.getElementById("start-overlay");
   const showcaseEl = document.getElementById("menu-showcase");
-  const showcaseTagEl = document.getElementById("menu-showcase-tag");
-  const cupLabelEl = document.getElementById("menu-cup-label");
   const bgNumEl = document.getElementById("menu-bg-num");
   const teamLabelEl = document.getElementById("menu-team-label");
   const soundBtn = document.getElementById("menu-sound");
   const challengeStatus = document.getElementById("menu-challenge-status");
   const trackNameEl = document.getElementById("menu-track-name");
+  const medalEl = document.getElementById("menu-medals");
   const trackSubEl = document.getElementById("menu-track-sub");
   const btnCycleTrack = document.getElementById("btn-cycle-track");
-  const specTeamEl = document.getElementById("menu-spec-team");
   const subpanelEl = document.getElementById("menu-subpanel");
   const subTitleEl = document.getElementById("menu-sub-title");
   const subBodyEl = document.getElementById("menu-sub-body");
@@ -183,6 +182,16 @@ export function createStartMenu({
     trackNameEl.textContent = def.name;
     btnCycleTrack.setAttribute("aria-label", t("menu.track.change", { name: def.name }));
     syncRaceSummary();
+    syncMedals();
+  }
+
+  function syncMedals() {
+    renderMedalProgress(
+      medalEl,
+      activeTrackId,
+      recordsRepo.getContextBestLap(activeTrackId, "time_trial"),
+      "Contra o relógio · ",
+    );
   }
 
   function syncRaceSummary() {
@@ -266,8 +275,6 @@ export function createStartMenu({
     const team = TEAMS.find((item) => item.id === activeTeamId) ?? TEAMS[0];
     const numStr = String(team.number).padStart(2, "0");
     if (teamLabelEl) teamLabelEl.textContent = `#${team.number}`;
-    if (specTeamEl) specTeamEl.textContent = `#${team.number} ${team.name.toUpperCase()}`;
-    if (showcaseTagEl) showcaseTagEl.textContent = `${t("menu.showroomTag")} #${numStr}`;
     if (bgNumEl) bgNumEl.textContent = numStr;
   }
 
@@ -1061,7 +1068,6 @@ export function createStartMenu({
   rootEl?.addEventListener("focusin", onMainFocus);
   globalThis.window?.addEventListener("keydown", onMenuKeyDown);
 
-  if (cupLabelEl) cupLabelEl.textContent = t("cup.label");
   syncTeamBadge();
   syncTrackBadge();
   syncMainFocus();
@@ -1095,6 +1101,7 @@ export function createStartMenu({
       syncMainFocus();
     }
     visible = true;
+    syncMedals();
     rootEl?.classList.remove("hidden");
   }
 
@@ -1145,11 +1152,9 @@ export function createStartMenu({
     setTrack,
     drawMinimap,
     getShowcaseRect,
-    showChallengeStatus(text, actionLabel = "Correr", loading = false) {
-      btnCorrer.disabled = loading;
+    showChallengeStatus(text) {
       challengeStatus.hidden = !text;
       challengeStatus.textContent = text;
-      btnCorrer.querySelector(".rrt4-btn-label").textContent = actionLabel;
     },
     isSubpanelOpen: () => activeSubpanel !== null,
     refreshSettings() {

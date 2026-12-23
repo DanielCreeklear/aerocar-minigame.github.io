@@ -1,7 +1,7 @@
 import { buildTrackGeometry } from "./geometry.js";
 
 /**
- * Hyperion Flats (~2.35 km high-speed power circuit).
+ * Salinas (~2.35 km high-speed power circuit).
  * Built specifically to showcase Aero X top speed, slipstream drafting, and ERS deployment:
  * - Twin 450m+ full-throttle straights with generous width for overtaking
  * - Wide banked parabolica corners rewarding late X -> Z transitions
@@ -29,7 +29,7 @@ const HYPERION_FLATS_CONTROL_POINTS = [
 export function createHyperionFlatsTrack() {
   const track = buildTrackGeometry({
     id: "hyperion-flats",
-    name: "Hyperion Flats",
+    name: "Salinas",
     controlPoints: HYPERION_FLATS_CONTROL_POINTS,
     sampleSpacing: 2.0,
     subdivisionsPerSegment: 28,

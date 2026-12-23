@@ -1,7 +1,7 @@
 import { buildTrackGeometry } from "./geometry.js";
 
 /**
- * Serra do Ápice (~1.95 km technical mountain switchback circuit).
+ * Serra da Agulha (~1.95 km technical mountain switchback circuit).
  * Built to showcase regenerative braking (MGU-K), controlled drift, elevation & Apex X exits:
  * - Rising mountain climb into alternating rhythmic hairpins
  * - Crisp downhill switchbacks rewarding Z-mode grip and trail-braking drift
@@ -28,7 +28,7 @@ const SERRA_APICE_CONTROL_POINTS = [
 export function createSerraApiceTrack() {
   const track = buildTrackGeometry({
     id: "serra-apice",
-    name: "Serra do Ápice",
+    name: "Serra da Agulha",
     controlPoints: SERRA_APICE_CONTROL_POINTS,
     sampleSpacing: 2.0,
     subdivisionsPerSegment: 28,
