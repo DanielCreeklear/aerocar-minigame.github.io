@@ -1,0 +1,543 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' blob:; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.workers.dev https://challenges.cloudflare.com; base-uri 'self'; form-action 'self'; object-src 'none';"
+    />
+    <title>SECTOR 26 — Edição 3D</title>
+    <link rel="icon" href="../sector26-icon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;700&family=IBM+Plex+Mono:wght@500;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="proto-canvas"></canvas>
+    <div id="beat-cut-flash" class="beat-cut-flash" aria-hidden="true"></div>
+
+    <div id="broadcast-frame" class="broadcast-frame" aria-hidden="true">
+      <div class="broadcast-bar top"></div>
+      <div class="broadcast-bar bottom"></div>
+    </div>
+
+    <div id="driver-tag" hidden></div>
+    <div id="race-hud" class="hud hidden">
+      <div class="hud-top">
+        <div class="hud-top-left">
+          <div class="hud-block">
+            <div id="hud-position" class="pos-row">
+              <span id="hud-pos" class="pos-num">06</span>
+              <span id="hud-total" class="pos-total">/ 06</span>
+            </div>
+            <span id="hud-gap" class="gap-text">
+              <span id="hud-gap-rival" class="gap-rival">#01 STRADA · </span>
+              <span id="hud-gap-delta">+0.00s</span>
+            </span>
+          </div>
+
+          <div class="ers-panel">
+            <div id="hud-ers-segments" class="ers-segments"></div>
+            <div class="ers-meta-row">
+              <div id="hud-ers-tag" class="ers-tag">ERS 100%</div>
+              <div id="hud-overtake-box" class="f1-drs-box" aria-live="off">
+                <span class="f1-drs-dot"></span>
+                <span id="hud-overtake-label" class="f1-drs-label">OVERTAKE</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-top-right">
+          <div class="hud-top-right-main">
+            <canvas id="hud-minimap" class="minimap-canvas" width="92" height="92"></canvas>
+            <div class="hud-block right">
+              <div id="hud-lap" class="lap-label">VOLTA 1/3</div>
+              <div id="hud-time" class="time-main">00:00.000</div>
+              <div id="hud-best" class="time-best is-empty">MELHOR --:--.---</div>
+            </div>
+            <button id="btn-pause" class="pause-btn" type="button" aria-label="Pausar">
+              <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <rect x="2" y="1.5" width="3" height="9" fill="currentColor" />
+                <rect x="7" y="1.5" width="3" height="9" fill="currentColor" />
+              </svg>
+            </button>
+          </div>
+          <div id="hud-sector-split" class="f1-split-tab">S1 00.000</div>
+        </div>
+      </div>
+
+      <div class="hud-mid-top">
+        <div id="hud-curve-warn" class="curve-warn" aria-live="off"></div>
+        <div id="first-drive-hint" class="first-drive-hint" hidden></div>
+        <div id="hud-debug" class="debug-pill hidden">60 FPS · 0 DC</div>
+      </div>
+
+      <div id="start-lights-hud" class="start-lights-hud hidden" aria-live="assertive">
+        <div class="start-lights-gantry">
+          <span class="sl-pod"><span class="sl-lens"></span></span>
+          <span class="sl-pod"><span class="sl-lens"></span></span>
+          <span class="sl-pod"><span class="sl-lens"></span></span>
+          <span class="sl-pod"><span class="sl-lens"></span></span>
+          <span class="sl-pod"><span class="sl-lens"></span></span>
+        </div>
+        <div class="start-lights-track">
+          <div id="start-lights-progress" class="start-lights-progress"></div>
+        </div>
+        <div id="start-lights-label" class="start-lights-label">ERS = IMPULSO AO APAGAR</div>
+      </div>
+
+      <div class="proximity-ring">
+        <div id="prox-left" class="prox-indicator left" aria-label="Rival à esquerda">
+          <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M8 2L3 6l5 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="square"
+            />
+          </svg>
+        </div>
+        <div id="prox-rear" class="prox-indicator rear" aria-label="Rival atrás">
+          <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M2 4l4 5 4-5"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="square"
+            />
+          </svg>
+        </div>
+        <div id="prox-right" class="prox-indicator right" aria-label="Rival à direita">
+          <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+            <path
+              d="M4 2l5 4-5 4"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.4"
+              stroke-linecap="square"
+            />
+          </svg>
+        </div>
+      </div>
+
+      <div class="touch-zone-rails" aria-hidden="true">
+        <div id="touch-rail-brake" class="touch-rail left">
+          <span class="touch-rail-bar"></span>
+          <span class="touch-rail-label">FREIO</span>
+        </div>
+        <div id="touch-rail-ers" class="touch-rail right">
+          <span class="touch-rail-label">ERS</span>
+          <span class="touch-rail-bar"></span>
+        </div>
+      </div>
+
+      <button
+        id="tilt-gauge"
+        class="tilt-gauge"
+        type="button"
+        aria-label="Recalibrar centro do acelerômetro"
+      >
+        <span class="tilt-gauge-track">
+          <span class="tilt-gauge-center"></span>
+          <span id="tilt-gauge-fill" class="tilt-gauge-fill"></span>
+        </span>
+        <span id="tilt-gauge-label" class="tilt-gauge-label">INCLINAÇÃO · ZERO</span>
+      </button>
+
+      <div id="touch-arcade-pad" class="touch-arcade-pad">
+        <div id="touch-analog-pad" class="touch-analog-pad" aria-label="Analógico de direção">
+          <span class="analog-arrow left" aria-hidden="true">‹</span>
+          <span class="analog-center-tick" aria-hidden="true"></span>
+          <span id="touch-analog-knob" class="touch-analog-knob" aria-hidden="true"></span>
+          <span class="analog-arrow right" aria-hidden="true">›</span>
+        </div>
+        <div id="touch-steer-pad" class="touch-steer-pad" aria-label="Direção">
+          <button
+            id="btn-steer-left"
+            class="touch-pad-btn steer"
+            type="button"
+            aria-label="Virar à esquerda"
+          >
+            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M8 2L3 6l5 4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="square"
+              />
+            </svg>
+          </button>
+          <button
+            id="btn-steer-right"
+            class="touch-pad-btn steer"
+            type="button"
+            aria-label="Virar à direita"
+          >
+            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+              <path
+                d="M4 2l5 4-5 4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                stroke-linecap="square"
+              />
+            </svg>
+          </button>
+        </div>
+        <div id="touch-pedal-pad" class="touch-pedal-pad" aria-label="Freio e ERS">
+          <button id="btn-touch-brake" class="touch-pad-btn brake" type="button" aria-label="Freio">
+            FREIO
+          </button>
+          <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div class="aero-slot">
+          <div class="aero-panel">
+            <span class="aero-title">AERO</span>
+            <span id="hud-aero" class="aero-badge">Z · CURVA</span>
+          </div>
+          <span id="hud-aero-assist" class="aero-assist" aria-live="polite" hidden></span>
+          <button
+            id="btn-aero"
+            class="touch-btn aero"
+            type="button"
+            aria-label="Alternar modo aerodinâmico"
+          >
+            <span class="aero-btn-kicker">AERO</span>
+            <span id="btn-aero-mode" class="aero-btn-mode">Z</span>
+            <span id="btn-aero-sub" class="aero-btn-sub">CURVA</span>
+          </button>
+        </div>
+
+        <div class="speed-panel">
+          <div id="hud-shift-leds" class="shift-leds"></div>
+          <div class="speed-readout">
+            <span id="hud-gear" class="gear-num">1</span>
+            <span id="hud-speed" class="speed-num">000</span>
+            <span class="speed-unit">KM/H</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RRT4 Start Menu (matches original 2D start-screen.js layout) -->
+    <div id="start-overlay" class="rrt4-start">
+      <div class="rrt4-frame">
+        <div id="menu-bg-num" class="rrt4-bg-num" aria-hidden="true">07</div>
+        <header class="rrt4-header">
+          <div class="rrt4-brand">
+            <img
+              class="rrt4-brand-logo"
+              src="../sector26-badge.svg"
+              alt=""
+              width="124"
+              height="41"
+            />
+            <h1 class="rrt4-title">SECTOR 26</h1>
+          </div>
+          <button id="menu-sound" class="rrt4-btn menu-sound" type="button" aria-pressed="false">
+            Som
+          </button>
+          <div id="menu-cup-label" class="rrt4-cup">COPA AURORA &nbsp;/&nbsp; EDIÇÃO 3D</div>
+        </header>
+
+        <div class="rrt4-rule"></div>
+
+        <main class="rrt4-body">
+          <nav id="menu-main" class="rrt4-menu" aria-label="Menu principal">
+            <button id="btn-menu-race" class="rrt4-btn primary" type="button">
+              <span class="rrt4-btn-label">Correr</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+            <button id="btn-start-timetrial" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Contra o relógio</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+            <button id="btn-menu-team" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">
+                <span>Equipe</span>
+                <span id="menu-team-label" class="rrt4-btn-meta">#07</span>
+              </span>
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+            <button id="btn-menu-ranking" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Ranking</span>
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+            <button id="btn-menu-settings" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Ajustes</span>
+              <span class="rrt4-btn-cap"><span class="rrt4-btn-dot"></span></span>
+            </button>
+            <button
+              id="btn-menu-training"
+              class="rrt4-btn"
+              type="button"
+              aria-controls="menu-race-modes"
+              aria-expanded="false"
+            >
+              <span class="rrt4-btn-label">Treinar</span>
+            </button>
+          </nav>
+
+          <nav id="menu-race-modes" class="rrt4-menu hidden" aria-label="Treino">
+            <button id="btn-start-practice" class="rrt4-btn training" type="button">
+              <span class="rrt4-btn-label">Treino rápido</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+            <button id="btn-start-tutorial" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Escola de pilotagem</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+            <button id="btn-race-back" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Voltar</span>
+              <span class="rrt4-btn-cap" aria-hidden="true"
+                ><span class="rrt4-btn-dot"></span
+              ></span>
+            </button>
+          </nav>
+
+          <section class="rrt4-art-col">
+            <div id="menu-showcase" class="rrt4-showcase">
+              <div class="rrt4-halftone"></div>
+              <div id="menu-showcase-tag" class="rrt4-showcase-tag">SHOWROOM #07</div>
+            </div>
+
+            <div class="rrt4-info-box">
+              <div class="rrt4-info-meta">
+                <div class="rrt4-info-name">
+                  <button
+                    id="btn-cycle-track"
+                    class="rrt4-track-btn"
+                    type="button"
+                    aria-label="Trocar circuito"
+                  >
+                    <span class="rrt4-track-arrow" aria-hidden="true">‹</span>
+                    <span id="menu-track-name">Circuito Aurora</span>
+                    <span class="rrt4-track-arrow" aria-hidden="true">›</span>
+                  </button>
+                  <span class="rrt4-info-sep">/</span>
+                  <span id="menu-spec-team">#07 APEX</span>
+                </div>
+                <div id="menu-challenge-status" class="rrt4-info-sub" role="status" hidden></div>
+                <div id="menu-track-sub" class="rrt4-info-sub">6 pilotos · 3 voltas · 1.95 km</div>
+              </div>
+              <canvas id="menu-minimap" class="rrt4-info-map" width="120" height="84"></canvas>
+            </div>
+          </section>
+        </main>
+
+        <div class="rrt4-rule"></div>
+      </div>
+
+      <div id="menu-subpanel" class="rrt4-subpanel hidden">
+        <div class="rrt4-sub-inner">
+          <div class="rrt4-sub-headbar">
+            <div id="menu-sub-title" class="rrt4-sub-header">01 / EQUIPE</div>
+            <nav class="rrt4-sub-tabs" aria-label="Abas do menu">
+              <button class="rrt4-sub-tab" data-sub-tab="team" type="button">EQUIPE</button>
+              <button class="rrt4-sub-tab" data-sub-tab="ranking" type="button">RANKING</button>
+              <button class="rrt4-sub-tab" data-sub-tab="settings" type="button">AJUSTES</button>
+            </nav>
+          </div>
+          <div id="menu-sub-body" class="rrt4-sub-body"></div>
+        </div>
+        <div class="rrt4-sub-bottom">
+          <div class="rrt4-sub-bottom-inner">
+            <button id="btn-sub-back" class="rrt4-back-btn" type="button">
+              <svg class="ui-icon" viewBox="0 0 14 14" aria-hidden="true">
+                <path
+                  d="M9 2L4 7l5 5"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="square"
+                />
+              </svg>
+              <span>VOLTAR</span>
+            </button>
+            <span class="rrt4-sub-keyhint">ESC Voltar · ←/→ Abas · Enter OK</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="tutorial" hidden>
+      <div class="lesson-copy" aria-live="polite">
+        <small id="tutorial-label"></small>
+        <div class="lesson-body">
+          <strong id="tutorial-prompt"></strong>
+        </div>
+        <span id="tutorial-driving-hint" class="lesson-driving-hint" hidden>
+          O carro acelera sozinho.
+        </span>
+      </div>
+      <button id="tutorial-skip" type="button">Pular</button>
+    </section>
+
+    <div id="pause-overlay" class="modal-overlay hidden">
+      <div class="modal-card pause-sheet">
+        <div class="pause-head"><h2 class="modal-kicker">Pausa</h2></div>
+        <div class="pause-body">
+          <div class="modal-stack pause-stack">
+            <button id="btn-resume" class="rk-launch pause-resume" type="button">
+              <span class="rk-launch-label">CONTINUAR</span>
+              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+            </button>
+            <button id="btn-reset" class="action-btn secondary" type="button">Reiniciar</button>
+            <button id="btn-back-menu" class="action-btn secondary" type="button">
+              Menu principal
+            </button>
+          </div>
+          <details id="pause-settings">
+            <summary>Ajustes</summary>
+            <div class="modal-stack">
+              <button id="btn-cam" class="action-btn secondary" type="button">Câmera</button>
+              <button id="btn-difficulty" class="action-btn secondary" type="button">
+                ASSIST.: ARCADE
+              </button>
+              <button
+                id="btn-calibrate-gyro"
+                class="action-btn secondary gyro-only-btn"
+                type="button"
+              >
+                CALIBRAR INCLINAÇÃO
+              </button>
+              <button id="btn-mute" class="action-btn secondary" type="button">SOM: ON</button>
+              <button id="btn-music" class="action-btn secondary" type="button">MÚSICA: ON</button>
+            </div>
+          </details>
+        </div>
+      </div>
+    </div>
+
+    <div id="results-overlay" class="modal-overlay hidden">
+      <section class="res-shell" aria-labelledby="results-title">
+        <header class="res-banner">
+          <div id="results-context" class="res-context"></div>
+          <div class="res-banner-top">
+            <h2 id="results-title" class="res-title"></h2>
+            <strong id="results-time" class="res-time"></strong>
+          </div>
+          <div id="results-best" class="res-best"></div>
+        </header>
+        <div class="res-page" data-result-page="summary">
+          <div class="res-actions">
+            <button id="btn-rematch" class="rk-launch res-launch" type="button">
+              <span class="rk-launch-label">Revanche</span>
+              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+            </button>
+            <button id="btn-share-result" class="res-sec-btn" type="button">
+              <span class="rk-launch-label">Compartilhar resultado</span>
+            </button>
+            <button id="btn-results-menu" class="res-sec-btn" type="button">Menu</button>
+          </div>
+          <div class="res-secondary-links">
+            <button id="btn-results-share" type="button" data-show-result="share">Pôster</button>
+            <button type="button" data-show-result="details">Detalhes</button>
+          </div>
+          <div id="tt-submit-panel" class="tt-submit-panel hidden">
+            <div id="tt-submit-status" class="tt-submit-status" role="status"></div>
+            <div id="tt-submit-row" class="tt-submit-row">
+              <input
+                id="tt-name-input"
+                class="tt-name-input"
+                type="text"
+                maxlength="8"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Piloto"
+                aria-label="Seu nome no ranking"
+              />
+              <button id="btn-tt-submit" class="res-sec-btn" type="button">
+                Publicar no ranking
+              </button>
+              <label class="tt-remember-ranking"
+                ><input id="tt-remember-ranking" type="checkbox" /> Publicar automaticamente meus
+                próximos recordes</label
+              >
+            </div>
+          </div>
+        </div>
+        <div class="res-page" data-result-page="details" hidden>
+          <div class="res-details">
+            <table class="results-table" aria-label="Classificação da corrida" hidden>
+              <tbody id="results-table"></tbody>
+            </table>
+            <section id="results-progress" class="res-progress" aria-label="Seu progresso" hidden>
+              <div id="results-comparison"></div>
+              <div id="results-sectors"></div>
+              <div id="results-goal"></div>
+            </section>
+          </div>
+          <div class="res-sub-actions">
+            <button class="res-sec-btn" type="button" data-show-result="summary">Voltar</button>
+            <button id="btn-results-team" class="res-sec-btn" type="button">Equipe</button>
+          </div>
+        </div>
+        <div class="res-page" data-result-page="share" hidden>
+          <div class="res-share-layout">
+            <div class="res-poster-col">
+              <canvas
+                id="results-card-preview"
+                class="res-poster-canvas"
+                width="540"
+                height="675"
+                aria-label="Prévia do pôster para compartilhar"
+              ></canvas>
+              <div class="res-exports">
+                <button id="btn-share-card" class="res-sec-btn" type="button">
+                  <span class="rk-launch-label">Compartilhar pôster</span>
+                </button>
+                <button id="btn-story" class="res-sec-btn" type="button" aria-haspopup="dialog">
+                  Instagram Stories
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="res-sub-actions">
+            <button class="res-sec-btn" type="button" data-show-result="summary">Voltar</button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <dialog id="story-dialog" aria-labelledby="story-title">
+      <div class="story-preview-wrap">
+        <img alt="Prévia do resultado em formato vertical" />
+      </div>
+      <section>
+        <span class="story-kicker">FORMATO VERTICAL · 9:16</span>
+        <h2 id="story-title">Instagram Stories</h2>
+        <p class="story-steps">Adicione o link ao Story para convidar alguém.</p>
+        <button type="button" data-send>Compartilhar imagem</button>
+        <button type="button" data-link class="story-link-btn">Copiar link do desafio</button>
+        <button type="button" data-save class="story-save-btn">Salvar imagem</button>
+        <output aria-live="polite"></output>
+        <form method="dialog"><button class="story-back-btn">FECHAR</button></form>
+      </section>
+    </dialog>
+    <script type="module" src="../src/v2/main.js"></script>
+  </body>
+</html>

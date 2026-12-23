@@ -140,4 +140,4 @@ Traçado costeiro fechado (~1,85 km na versão protótipo 3D), estruturado em **
 ## 8. Versões no Repositório
 
 - **Era Clássica (2D):** Implementada em `src/` e acessível via `play/index.html` (renderizador de projeção em Canvas 2D, tutorial, sandbox de física, telemetria e ranking Firebase/localStorage).
-- **Evolução 3D (v2):** Implementada em `src/v2/` e acessível via `prototype/index.html` (Three.js + simulação física 3D determinística por comprimento de arco).
+- **Evolução 3D (v2):** Implementada em `src/v2/` e acessível via `race/index.html` (Three.js + simulação física 3D determinística por comprimento de arco).

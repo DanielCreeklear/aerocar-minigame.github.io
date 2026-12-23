@@ -53,7 +53,7 @@ export function buildResultCardData({
   return {
     story: format === "story",
     mode: isTimeTrial ? "time_trial" : "race",
-    modeLabel: isTimeTrial ? "TIME TRIAL" : "COPA AURORA",
+    modeLabel: isTimeTrial ? "CONTRA O RELÓGIO" : "CORRIDA",
     trackSpecLine: isTimeTrial
       ? `${lengthKm} KM · 1 VOLTA · PRO`
       : `${lengthKm} KM · 3 VOLTAS · ${totalCars} PILOTOS`,

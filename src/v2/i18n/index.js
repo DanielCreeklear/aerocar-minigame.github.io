@@ -6,7 +6,7 @@ const MESSAGES = {
   "pt-BR": {
     "cup.label": "COPA AURORA / EDIÇÃO 3D",
     "menu.track.change": "Trocar circuito · {name}",
-    "menu.timeTrial": "Time Trial",
+    "menu.timeTrial": "Contra o relógio",
     "menu.timeSummary": "1 volta cronometrada · {km} km",
     "menu.practiceSummary": "1 volta com dicas · {km} km",
     "menu.team": "Equipe",
@@ -58,7 +58,7 @@ const MESSAGES = {
     "rank.best": "MELHOR",
     "rank.gap": "DIF. P1",
     "rank.races": "CORRIDAS",
-    "rank.startTimeTrial": "TIME TRIAL",
+    "rank.startTimeTrial": "CONTRA O RELÓGIO",
 
     "settings.mobile": "CONTROLES DO CELULAR",
     "settings.audio": "SOM GERAL",

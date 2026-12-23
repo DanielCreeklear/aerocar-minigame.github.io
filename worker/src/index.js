@@ -188,7 +188,7 @@ async function notifyDiscordTop3(env, { playerName, trackId, teamId, lapMs, week
   const content =
     `**[SECTOR 26 · P${weeklyRank} DA SEMANA]** ` +
     `\`${playerName}\` marcou **${formatLapMs(lapMs)}** em **${trackName}** (${teamId.toUpperCase()})` +
-    ` · Desafiar: https://danielcreeklear.github.io/aerocar-minigame.github.io/prototype/?challenge=${runId}&track=${trackId}`;
+    ` · Desafiar: https://danielcreeklear.github.io/aerocar-minigame.github.io/race/?challenge=${runId}&track=${trackId}`;
   await fetch(env.DISCORD_WEBHOOK_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

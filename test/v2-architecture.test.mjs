@@ -274,6 +274,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
     {
       teamId: "apex",
       trackId: "aurora-prototype",
+      showFps: false,
       muted: false,
       musicEnabled: true,
       cameraMode: "chase",
@@ -292,6 +293,8 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
   assert.equal(sanitizeSettings({ tiltSensitivity: "invalid" }).tiltSensitivity, "medium");
   assert.equal(sanitizeSettings({ musicEnabled: false }).musicEnabled, false);
   assert.equal(sanitizeSettings({ musicEnabled: "bad" }).musicEnabled, true);
+  assert.equal(sanitizeSettings({ showFps: true }).showFps, true);
+  assert.equal(sanitizeSettings({ showFps: "yes" }).showFps, false);
 
   assert.deepEqual(sanitizeRecords({ bestLapSeconds: NaN, racesCompleted: -4, wins: "bad" }), {
     bestLapSeconds: null,

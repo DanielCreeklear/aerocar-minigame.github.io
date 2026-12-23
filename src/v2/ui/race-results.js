@@ -55,7 +55,7 @@ export function renderResults(
   const mode = race.challenge
     ? "Desafio"
     : race.mode === "time_trial"
-      ? "Time Trial"
+      ? "Contra o relógio"
       : race.mode === "practice"
         ? "Treino"
         : "Corrida";
