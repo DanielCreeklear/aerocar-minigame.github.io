@@ -1,7 +1,6 @@
 import { formatTime } from "../utils/math.js";
 import { createDriverTag } from "./ui/driver-tag.js";
 import { createTutorial } from "./game/tutorial.js";
-import { needsTutorial, rememberTutorial } from "./storage/tutorial.js";
 import { createTutorialView } from "./ui/tutorial.js";
 import "@fontsource/barlow-condensed/latin-700-italic.css";
 import { bindStoryDialog } from "./ui/story-dialog.js";
@@ -60,7 +59,8 @@ export function mountPrototypeApp(canvas) {
   const ttStatusEl = globalThis.document?.getElementById("tt-submit-status");
   const ttNameInputEl = globalThis.document?.getElementById("tt-name-input");
   const ttSubmitBtnEl = globalThis.document?.getElementById("btn-tt-submit");
-  const ttShareBtnEl = globalThis.document?.getElementById("btn-tt-share");
+  const ttSubmitRowEl = globalThis.document?.getElementById("tt-submit-row");
+  const rememberRankingEl = globalThis.document?.getElementById("tt-remember-ranking");
   const resultShareBtnEl = globalThis.document?.getElementById("btn-share-result");
   const resultShareLabel = resultShareBtnEl?.querySelector(".rk-launch-label");
   let shareFeedbackTimer;
@@ -82,42 +82,50 @@ export function mountPrototypeApp(canvas) {
       tiltGaugeLabelEl.textContent = ok ? "CALIBRADO!" : "SEM SENSOR";
       tiltGaugeBtnEl?.classList.add("calibrated");
       setTimeout(() => {
-        if (tiltGaugeLabelEl) tiltGaugeLabelEl.textContent = "TILT · ZERO";
+        if (tiltGaugeLabelEl) tiltGaugeLabelEl.textContent = "INCLINAÇÃO · ZERO";
         tiltGaugeBtnEl?.classList.remove("calibrated");
       }, 900);
     }
   }
   tiltGaugeBtnEl?.addEventListener("pointerdown", handleQuickCalibrateTilt);
 
+  const rankingConsentKey = "sector26.ranking.auto";
   const savedName = globalThis.localStorage?.getItem("apex_v2_player_name") || "";
+  let autoPublishName = globalThis.localStorage?.getItem(rankingConsentKey) || "";
+  let submitRevision = 0;
+  const firstDriveKey = "sector26.first-drive-hint";
+  let firstDriveHintSeen = globalThis.localStorage?.getItem(firstDriveKey) === "seen";
+
+  function disableAutoPublish() {
+    autoPublishName = "";
+    rememberRankingEl.checked = false;
+    try {
+      localStorage.removeItem(rankingConsentKey);
+    } catch {
+      // The preference still applies to this session.
+    }
+  }
   if (ttNameInputEl && savedName) ttNameInputEl.value = savedName;
 
   function resetTimeTrialUi() {
     previewRevision++;
+    submitRevision++;
     lastVerifiedRunId = null;
     lastVerifiedMeta = null;
     lastFinishedLapMs = null;
     ttPanelEl?.classList.add("hidden");
-    ttShareBtnEl?.classList.add("hidden");
     if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
     resetResultShare();
   }
 
   function showTimeTrialSubmitUi(lapMs) {
     lastFinishedLapMs = Math.round(lapMs);
-    lastVerifiedRunId = null;
-    lastVerifiedMeta = null;
-    ttPanelEl?.classList.remove("hidden");
-    ttShareBtnEl?.classList.add("hidden");
-    if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
+    ttPanelEl?.classList.toggle("hidden", !activeRunToken);
+    ttSubmitRowEl.hidden = !activeRunToken;
+    rememberRankingEl.checked = Boolean(autoPublishName);
+    ttSubmitBtnEl.disabled = false;
+    ttStatusEl.textContent = activeRunToken ? "Ranking online" : "";
     resetResultShare();
-    if (ttStatusEl) {
-      ttStatusEl.textContent = activeRunToken
-        ? "Salvar no ranking online"
-        : remoteRankingClient.isConfigured()
-          ? "Ranking online indisponível. Salvamento local."
-          : "Salvar no ranking local";
-    }
   }
 
   function getCardOptions() {
@@ -158,102 +166,67 @@ export function mountPrototypeApp(canvas) {
     if (revision === previewRevision) renderResultCardToCanvas(cardPreviewCanvasEl, options, art);
   }
 
-  async function handleSubmitTimeTrial() {
-    if (!lastFinishedLapMs || !ttSubmitBtnEl) return;
-    const name = sanitizeRankingName(ttNameInputEl?.value || "ACE");
-    if (ttNameInputEl) ttNameInputEl.value = name;
-    try {
-      globalThis.localStorage?.setItem("apex_v2_player_name", name);
-    } catch {
-      // ignore storage errors
-    }
-
+  async function submitTimeTrial(name, remember = false) {
+    const runToken = activeRunToken;
+    if (!lastFinishedLapMs || !runToken || ttSubmitBtnEl.disabled) return;
+    const revision = ++submitRevision;
+    const lapMs = lastFinishedLapMs;
+    const teamId = session.getTeamId();
     ttSubmitBtnEl.disabled = true;
-    if (ttStatusEl) ttStatusEl.textContent = "Verificando replay...";
+    ttStatusEl.textContent = "Verificando a volta…";
 
-    if (activeRunToken && remoteRankingClient.isConfigured()) {
-      let encodedInputs;
-      try {
-        encodedInputs = replayRecorder.encode();
-      } catch (err) {
-        if (ttStatusEl) ttStatusEl.textContent = `Erro no replay: ${err.message}`;
-        ttSubmitBtnEl.disabled = false;
-        return;
-      }
-
-      const runToken = activeRunToken;
-      const res = await remoteRankingClient.submitTimeTrial({
+    let response;
+    try {
+      response = await remoteRankingClient.submitTimeTrial({
         runToken,
         name,
-        teamId: session.getTeamId(),
-        inputs: encodedInputs,
-        claimedLapMs: lastFinishedLapMs,
+        teamId,
+        inputs: replayRecorder.encode(),
+        claimedLapMs: lapMs,
       });
-      if (activeRunToken !== runToken) return;
-      if (res.ok) {
-        activeRunToken = null;
-        lastVerifiedRunId = res.data?.runId ?? null;
-        lastVerifiedMeta = {
-          name: res.data?.name ?? name,
-          lapMs: res.data?.lapMs ?? lastFinishedLapMs,
-          s1Ms: res.data?.s1Ms ?? null,
-          s2Ms: res.data?.s2Ms ?? null,
-          s3Ms: res.data?.s3Ms ?? null,
-          weeklyRank: res.data?.weeklyRank ?? null,
-          weekKey: res.data?.weekKey ?? "",
-          verified: true,
-        };
-        const rank = res.data?.weeklyRank;
-        if (ttStatusEl) {
-          ttStatusEl.textContent = rank
-            ? `VERIFICADO / P${rank} DA SEMANA (${res.data.weekKey})`
-            : "TEMPO VERIFICADO E PUBLICADO";
-        }
-        refreshCardPreview();
-        if (lastVerifiedRunId) {
-          ttShareBtnEl?.classList.remove("hidden");
-          resetResultShare();
-        }
-        await localRankingService.save(name, res.data?.lapMs ?? lastFinishedLapMs).catch(() => {});
-        return;
-      }
-      if (ttStatusEl) ttStatusEl.textContent = `Falha na verificação (${res.error}). Salvo local.`;
+    } catch {
+      response = { ok: false };
+    }
+    if (revision !== submitRevision || activeRunToken !== runToken) return;
+    if (!response.ok) {
+      ttStatusEl.textContent = "Volta salva no aparelho. A publicação falhou.";
+      ttSubmitBtnEl.disabled = false;
+      ttSubmitRowEl.hidden = false;
+      return;
     }
 
+    activeRunToken = null;
+    lastVerifiedRunId = response.data?.runId ?? null;
+    lastVerifiedMeta = {
+      name: response.data?.name ?? name,
+      lapMs: response.data?.lapMs ?? lapMs,
+      s1Ms: response.data?.s1Ms ?? null,
+      s2Ms: response.data?.s2Ms ?? null,
+      s3Ms: response.data?.s3Ms ?? null,
+      weeklyRank: response.data?.weeklyRank ?? null,
+      weekKey: response.data?.weekKey ?? "",
+      verified: true,
+    };
+    ttSubmitRowEl.hidden = true;
+    ttStatusEl.textContent = lastVerifiedMeta.weeklyRank
+      ? `Publicado · P${lastVerifiedMeta.weeklyRank} da semana`
+      : "Tempo publicado";
+    if (remember) autoPublishName = name;
+    else if (autoPublishName) disableAutoPublish();
     try {
-      await localRankingService.save(name, lastFinishedLapMs);
-      if (ttStatusEl && !activeRunToken) {
-        ttStatusEl.textContent = `Salvo localmente como ${name}.`;
-      }
-    } catch (err) {
-      if (ttStatusEl) ttStatusEl.textContent = `Não salvo: ${err.message}`;
-      ttSubmitBtnEl.disabled = false;
+      localStorage.setItem("apex_v2_player_name", name);
+      if (remember) localStorage.setItem(rankingConsentKey, name);
+    } catch {
+      // The ranking can still be used when browser storage is unavailable.
     }
+    refreshCardPreview();
+    resetResultShare();
   }
 
-  async function handleShareChallenge() {
-    if (!lastVerifiedRunId) return;
-    const previousLabel = ttShareBtnEl?.textContent || "COMPARTILHAR DESAFIO";
-    const options = getCardOptions();
-    const challengeMsg = `Topa bater meu ${formatTime(options.bestLapMs ?? options.timeMs)} em ${track.name}? Corre contra meu fantasma no SECTOR 26!`;
-    const result = await shareChallengeLink(
-      options.challengeUrl,
-      globalThis.navigator,
-      challengeMsg,
-    );
-    if (ttShareBtnEl) {
-      ttShareBtnEl.textContent =
-        result.method === "shared"
-          ? "DESAFIO COMPARTILHADO!"
-          : result.method === "copied"
-            ? "LINK COPIADO!"
-            : result.method === "cancelled"
-              ? previousLabel
-              : "LINK INDISPONÍVEL";
-    }
-    setTimeout(() => {
-      if (ttShareBtnEl) ttShareBtnEl.textContent = previousLabel;
-    }, 1800);
+  function handleSubmitTimeTrial() {
+    const name = sanitizeRankingName(ttNameInputEl.value.trim() || "ACE");
+    ttNameInputEl.value = name;
+    void submitTimeTrial(name, rememberRankingEl.checked);
   }
 
   function resetResultShare() {
@@ -261,7 +234,7 @@ export function mountPrototypeApp(canvas) {
     if (resultShareBtnEl) resultShareBtnEl.disabled = false;
     if (resultShareLabel) {
       resultShareLabel.textContent = lastVerifiedRunId
-        ? "Compartilhar desafio"
+        ? "Desafiar amigo"
         : "Compartilhar resultado";
     }
   }
@@ -331,7 +304,6 @@ export function mountPrototypeApp(canvas) {
 
   ttNameInputEl?.addEventListener("input", onNameInputPreview);
   ttSubmitBtnEl?.addEventListener("click", handleSubmitTimeTrial);
-  ttShareBtnEl?.addEventListener("click", handleShareChallenge);
   resultShareBtnEl?.addEventListener("click", handleShareResult);
   shareCardBtnEl?.addEventListener("click", handleShareCard);
 
@@ -353,70 +325,17 @@ export function mountPrototypeApp(canvas) {
     initialMuted: settings.muted,
     initialMusicEnabled: settings.musicEnabled,
   });
-  const audioGateEl = globalThis.document?.getElementById("audio-gate");
-  const audioGateActivateEl = globalThis.document?.getElementById("audio-gate-activate");
-  const audioGateSilentEl = globalThis.document?.getElementById("audio-gate-silent");
-  const audioGateStatusEl = globalThis.document?.getElementById("audio-gate-status");
-  let pendingChallenge = null;
-  let audioGateHideTimer = null;
-
-  function hideAudioGate() {
-    if (audioGateEl?.classList.contains("hidden")) return;
-    audioGateEl?.classList.add("hidden");
-    if (pendingChallenge) {
-      const runId = pendingChallenge;
-      pendingChallenge = null;
-      handleChallengeGhost(runId);
-    } else if (needsTutorial() && !tutorial) startTutorial();
-  }
-
-  function handleAudioGateActivate() {
-    if (!audioGateActivateEl || audioGateActivateEl.disabled) return;
-    audioGateActivateEl.disabled = true;
-    audioGateStatusEl.textContent = "LIBERANDO ÁUDIO...";
-
-    let unlockResult;
+  function unlockAudio() {
     try {
-      unlockResult = audio.unlock();
-    } catch (error) {
-      console.error("[Audio] Failed to unlock audio:", error);
-      audioGateStatusEl.textContent = "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
-      audioGateActivateEl.disabled = false;
-      return;
+      void audio.unlock().catch(() => {});
+    } catch {
+      // Audio availability must not block the race.
     }
-
-    Promise.resolve(unlockResult)
-      .then((unlocked) => {
-        if (!unlocked) {
-          audioGateStatusEl.textContent = "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
-          return;
-        }
-        audioGateStatusEl.textContent =
-          audio.isMusicEnabled() && !audio.isMuted()
-            ? "MÚSICA ATIVA · TOQUE PARA ENTRAR"
-            : "ÁUDIO LIBERADO · MÚSICA DESLIGADA";
-        audioGateHideTimer = globalThis.setTimeout(hideAudioGate, 850);
-      })
-      .catch((error) => {
-        console.error("[Audio] Failed to unlock audio:", error);
-        audioGateStatusEl.textContent = "O ÁUDIO NÃO INICIOU. TENTE NOVAMENTE OU ENTRE SEM SOM.";
-      })
-      .finally(() => {
-        audioGateActivateEl.disabled = audioGateHideTimer !== null;
-      });
   }
 
-  function handleAudioGateSilent() {
-    if (!audio.isMuted()) {
-      settings.muted = audio.toggleMute();
-      settingsRepo.save({ muted: settings.muted });
-      overlays.setMuted(settings.muted);
-    }
-    hideAudioGate();
-  }
-
-  audioGateActivateEl?.addEventListener("click", handleAudioGateActivate);
-  audioGateSilentEl?.addEventListener("click", handleAudioGateSilent);
+  let linkedChallenge = null;
+  let startRevision = 0;
+  let tutorial = null;
 
   const hud = createHud({
     track,
@@ -428,17 +347,23 @@ export function mountPrototypeApp(canvas) {
           Boolean(globalThis.matchMedia?.("(pointer: coarse)")?.matches)),
       tilt: settings.steeringMode === "tilt",
     }),
+    initialDebugVisible: settings.showFps,
+    onFirstDriveHint: () => {
+      firstDriveHintSeen = true;
+      try {
+        localStorage.setItem(firstDriveKey, "seen");
+      } catch {
+        // Keep the hint dismissed for this session.
+      }
+    },
     onRematch: restartCurrentMode,
     onEventSound: (kind) => audio.playChime(kind),
   });
 
-  let startRevision = 0;
-  let tutorial = null;
   const tutorialView = createTutorialView(settings, finishTutorial, audio.playChime);
 
   function finishTutorial() {
     if (!tutorial) return;
-    rememberTutorial();
     returnToMenu();
   }
 
@@ -454,7 +379,8 @@ export function mountPrototypeApp(canvas) {
 
   async function startMode(mode, ghost = null) {
     const revision = ++startRevision;
-    audio.unlock();
+    if (!linkedChallenge) startMenu.showChallengeStatus("");
+    unlockAudio();
     if (settings.steeringMode === "tilt") {
       inputController?.requestGyroPermission();
       inputController?.prepareGyroForRace?.();
@@ -481,25 +407,52 @@ export function mountPrototypeApp(canvas) {
     session.startCountdown({ tutorial: Boolean(tutorial) });
   }
 
-  async function handleChallengeGhost(runId) {
-    if (!runId || !remoteRankingClient.isConfigured()) return;
-    const revision = ++startRevision;
-    startMenu.showChallengeStatus("Carregando fantasma…");
-    const res = await remoteRankingClient.fetchGhost(runId);
-    if (revision !== startRevision) return;
-    if (res.ok && res.data?.samples?.length >= 2) {
-      if (res.data.trackId && res.data.trackId !== track.id) {
-        handleSelectTrack(res.data.trackId);
-      }
-      await startMode("time_trial", {
-        id: res.data.id,
-        name: res.data.name,
-        lapSeconds: res.data.lapMs / 1000,
-        samples: res.data.samples,
-      });
-    } else {
-      startMenu.showChallengeStatus("Fantasma indisponível. Tente outro piloto no ranking.");
+  function playChallenge(challenge) {
+    if (challenge.trackId && challenge.trackId !== track.id) {
+      handleSelectTrack(challenge.trackId);
     }
+    return startMode("time_trial", challenge);
+  }
+
+  async function handleChallengeGhost(runId, { invite = false } = {}) {
+    if (!runId || !remoteRankingClient.isConfigured()) {
+      startMenu.showChallengeStatus("Fantasma indisponível. Você pode correr nesta pista.");
+      return;
+    }
+    const revision = ++startRevision;
+    startMenu.showChallengeStatus(
+      "Carregando fantasma…",
+      invite ? "Carregando desafio…" : "Correr",
+      invite,
+    );
+    const result = await remoteRankingClient.fetchGhost(runId);
+    if (revision !== startRevision) return;
+
+    const data = result.data;
+    if (!result.ok || !(data?.samples?.length >= 2) || !(data.lapMs > 0)) {
+      startMenu.showChallengeStatus("Fantasma indisponível. Você pode correr nesta pista.");
+      return;
+    }
+
+    const challenge = {
+      id: data.id,
+      name: data.name,
+      trackId: data.trackId,
+      lapSeconds: data.lapMs / 1000,
+      samples: data.samples,
+    };
+    if (!invite) {
+      linkedChallenge = null;
+      return playChallenge(challenge);
+    }
+    linkedChallenge = challenge;
+    if (challenge.trackId && challenge.trackId !== track.id) {
+      handleSelectTrack(challenge.trackId);
+    }
+    startMenu.showChallengeStatus(
+      `Fantasma de ${challenge.name || "outro piloto"}`,
+      `Bater ${formatTime(data.lapMs)}`,
+    );
   }
 
   function returnToMenu() {
@@ -529,7 +482,7 @@ export function mountPrototypeApp(canvas) {
   }
 
   function handleMuteToggle() {
-    audio.unlock();
+    unlockAudio();
     const muted = audio.toggleMute();
     settings.muted = muted;
     settingsRepo.save({ muted });
@@ -538,7 +491,7 @@ export function mountPrototypeApp(canvas) {
   }
 
   function handleMusicToggle() {
-    audio.unlock();
+    unlockAudio();
     const musicEnabled = audio.toggleMusic();
     settings.musicEnabled = musicEnabled;
     settingsRepo.save({ musicEnabled });
@@ -641,6 +594,11 @@ export function mountPrototypeApp(canvas) {
     audio.triggerMusicEvent?.("track_switch", nextTrack.id);
   }
 
+  function toggleDebug() {
+    settings.showFps = hud.toggleDebug();
+    settingsRepo.save({ showFps: settings.showFps });
+  }
+
   const startMenu = createStartMenu({
     track,
     initialTeamId: session.getTeamId(),
@@ -648,13 +606,13 @@ export function mountPrototypeApp(canvas) {
     recordsRepo,
     rankingRepo,
     remoteRankingClient,
-    onStartRace: () => startMode("race"),
+    onStartRace: () => (linkedChallenge ? playChallenge(linkedChallenge) : startMode("race")),
     onStartTimeTrial: () => startMode("time_trial"),
     onStartTutorial: startTutorial,
     onStartPractice: () => startMode("practice"),
     onChallengeGhost: handleChallengeGhost,
     onMenuSound: (kind) => {
-      audio.unlock();
+      unlockAudio();
       if (kind === "unlock") return;
       const valid = {
         move: "menu_move",
@@ -668,7 +626,6 @@ export function mountPrototypeApp(canvas) {
       audio.playChime(pattern);
     },
     onMenuHover: (meta) => {
-      audio.unlock();
       if (meta?.blur) {
         audio.triggerMusicEvent?.("menu_blur");
         return;
@@ -680,7 +637,11 @@ export function mountPrototypeApp(canvas) {
       session.selectTeam(teamId);
       audio.triggerMusicEvent?.("team_switch", teamId);
     },
-    onSelectTrack: handleSelectTrack,
+    onSelectTrack: (trackId) => {
+      linkedChallenge = null;
+      startMenu.showChallengeStatus("");
+      handleSelectTrack(trackId);
+    },
     onToggleMute: handleMuteToggle,
     onToggleMusic: handleMusicToggle,
     onToggleCamera: handleCameraToggle,
@@ -688,6 +649,9 @@ export function mountPrototypeApp(canvas) {
     onToggleSteeringMode: handleToggleSteeringMode,
     onCycleTiltSensitivity: handleCycleTiltSensitivity,
     onToggleDifficulty: handleToggleDifficulty,
+    onToggleDebug: toggleDebug,
+    canDisableAutoPublish: () => Boolean(autoPublishName),
+    onDisableAutoPublish: disableAutoPublish,
   });
 
   inputController = createInputController({
@@ -707,8 +671,8 @@ export function mountPrototypeApp(canvas) {
       startMenu.refreshSettings();
     },
     onTogglePause: handlePauseToggle,
-    onToggleDebug: () => hud.toggleDebug(),
-    onUserGesture: () => audio.unlock(),
+    onToggleDebug: toggleDebug,
+    onUserGesture: unlockAudio,
   });
   inputController.setTouchControlsEnabled(touchMode !== "off");
 
@@ -730,7 +694,18 @@ export function mountPrototypeApp(canvas) {
     }
     if (event.type === "race_finished") {
       if (event.mode === "time_trial" && Number.isFinite(event.bestLapTime)) {
-        showTimeTrialSubmitUi(event.bestLapTime * 1000);
+        const lapMs = Math.round(event.bestLapTime * 1000);
+        showTimeTrialSubmitUi(lapMs);
+        const previousBest = event.saveResult?.previousContextBest;
+        if (previousBest == null || event.bestLapTime < previousBest) {
+          void localRankingService
+            .save(autoPublishName || ttNameInputEl.value || "ACE", lapMs)
+            .catch(() => {});
+          if (autoPublishName && activeRunToken) {
+            ttSubmitRowEl.hidden = true;
+            void submitTimeTrial(autoPublishName, true);
+          }
+        }
       } else {
         resetTimeTrialUi();
       }
@@ -744,12 +719,16 @@ export function mountPrototypeApp(canvas) {
       overlays.hideRaceModals();
       renderer.syncCars(session.getRace().cars);
       driving.reset();
-      hud.resetTrackers();
+      hud.resetTrackers({
+        firstDriveHint: !firstDriveHintSeen && !tutorial && session.getMode() === "race",
+      });
     } else if (event.phase === "menu") {
       overlays.hideRaceModals();
       input.releaseAllInputs();
       renderer.syncCars(session.getRace().cars);
-      hud.resetTrackers();
+      hud.resetTrackers({
+        firstDriveHint: !firstDriveHintSeen && !tutorial && session.getMode() === "race",
+      });
       startMenu.show();
     } else if (event.phase === "paused") {
       if (tutorial) tutorialView.setPaused(true);
@@ -805,13 +784,7 @@ export function mountPrototypeApp(canvas) {
     if (paramTrack && paramTrack !== track.id) {
       handleSelectTrack(paramTrack);
     }
-    if (challengeId && remoteRankingClient.isConfigured()) {
-      if (audioGateEl && !audioGateEl.classList.contains("hidden")) {
-        pendingChallenge = challengeId;
-        audioGateStatusEl.textContent =
-          "DESAFIO · Entre para disputar uma volta contra o fantasma de outro piloto.";
-      } else handleChallengeGhost(challengeId);
-    }
+    if (challengeId) void handleChallengeGhost(challengeId, { invite: true });
   } catch {
     // ignore malformed URL params
   }
@@ -820,13 +793,9 @@ export function mountPrototypeApp(canvas) {
     startRevision++;
     loop.stop();
     tutorialView.destroy();
-    if (audioGateHideTimer !== null) globalThis.clearTimeout(audioGateHideTimer);
-    audioGateActivateEl?.removeEventListener("click", handleAudioGateActivate);
-    audioGateSilentEl?.removeEventListener("click", handleAudioGateSilent);
     unsubscribeSession();
     ttNameInputEl?.removeEventListener("input", onNameInputPreview);
     ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);
-    ttShareBtnEl?.removeEventListener("click", handleShareChallenge);
     resultShareBtnEl?.removeEventListener("click", handleShareResult);
     clearTimeout(shareFeedbackTimer);
     destroyStory();

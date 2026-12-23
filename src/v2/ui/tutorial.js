@@ -16,7 +16,7 @@ export function createTutorialView(settings, skip, playSound) {
       [touch ? steer : "D / →", "Entre na faixa", "Faixa alcançada"],
       [touch ? "AERO" : "X", "Abra a asa na reta", "Aero X ativo"],
       [touch ? (tilt ? "DIR" : "ERS") : "ESPAÇO", "Segure para dar impulso", "Impulso acionado"],
-      [touch ? (tilt ? "ESQ" : "BRK") : "S / ↓", "Segure para frear", "Energia recuperada"],
+      [touch ? (tilt ? "ESQ" : "FREIO") : "S / ↓", "Segure para frear", "Energia recuperada"],
       [touch ? "AERO" : "Z", "Feche a asa para a curva", "Aero Z ativo"],
     ];
     const [defaultControl, defaultCue, win] = lessons[step];

@@ -5,7 +5,7 @@
 export const COMMUNITY_LINKS = {
   discordUrl: "",
   itchUrl: "",
-  gameUrl: "https://danielcreeklear.github.io/aerocar-minigame.github.io/prototype/",
+  gameUrl: "https://danielcreeklear.github.io/aerocar-minigame.github.io/race/",
   displayHost: "danielcreeklear.github.io/aerocar-minigame.github.io",
 };
 

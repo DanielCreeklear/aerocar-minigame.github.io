@@ -49,6 +49,7 @@ export function sanitizeSettings(raw) {
   return {
     teamId: VALID_TEAM_IDS.has(obj.teamId) ? obj.teamId : "apex",
     trackId: VALID_TRACK_IDS.has(obj.trackId) ? obj.trackId : "aurora-prototype",
+    showFps: obj.showFps === true,
     muted: typeof obj.muted === "boolean" ? obj.muted : false,
     musicEnabled: typeof obj.musicEnabled === "boolean" ? obj.musicEnabled : true,
     cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",

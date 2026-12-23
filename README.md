@@ -6,7 +6,7 @@
 
 A browser-based **3D & classic pseudo-3D** arcade racer inspired by the **2026 Formula 1 technical regulations** and **Ridge Racer Type 4**'s unmistakable arcade broadcast identity. Start in a six-car pack at **Circuito Aurora**, race three laps, manage ERS & Overtake Mode, and switch between **Aero Mode X / Z** to claim victory.
 
-- **Play 3D Edition (Primary):** https://danielcreeklear.github.io/aerocar-minigame.github.io/prototype/
+- **Play 3D Edition (Primary):** https://danielcreeklear.github.io/aerocar-minigame.github.io/race/
 - **Landing Page:** https://danielcreeklear.github.io/aerocar-minigame.github.io/
 - **Classic 2D Edition:** https://danielcreeklear.github.io/aerocar-minigame.github.io/play/
 - **Technical & Design Docs:** [`docs/`](docs/README.md) · [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · [`docs/GDD.md`](docs/GDD.md)
@@ -174,7 +174,7 @@ The project is automatically deployed to **GitHub Pages** on every push to `main
 2. The `dist/` folder is published to GitHub Pages.
 3. **semantic-release** (`.releaserc.json`) bumps the version and creates a GitHub release based on [Conventional Commits](https://www.conventionalcommits.org/).
 
-The Vite config defines three entry points: `index.html` (landing page prioritizing 3D), `prototype/index.html` (Three.js 3D edition), and `play/index.html` (classic 2D game).
+The main Vite entries are `index.html` (landing page), `race/index.html` (Three.js 3D edition), and `play/index.html` (classic 2D game). The old `/prototype/` route forwards existing links to `/race/`.
 
 ---
 

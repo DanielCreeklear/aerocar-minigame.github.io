@@ -28,8 +28,8 @@ export function bindStoryDialog(getOptions) {
     const options = getOptions();
     url = options.challengeUrl;
     link.textContent = options.hasChallenge
-      ? "2 · COPIAR LINK DO DESAFIO"
-      : "2 · COPIAR LINK DO JOGO";
+      ? "Copiar link do desafio"
+      : "Copiar link do jogo";
     save.disabled = send.disabled = true;
     status.textContent = "Preparando imagem…";
     dialog.showModal();
@@ -41,7 +41,7 @@ export function bindStoryDialog(getOptions) {
       image.src = preview;
       save.disabled = send.disabled = false;
       status.textContent = options.hasChallenge
-        ? "Imagem pronta! Copie o link abaixo para colar no Story."
+        ? "Cole o link no Story para convidar alguém."
         : "";
     } catch {
       if (id === generation) status.textContent = "Erro ao gerar imagem. Feche e tente novamente.";

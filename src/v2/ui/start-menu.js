@@ -27,6 +27,9 @@ export function createStartMenu({
   onToggleSteeringMode,
   onCycleTiltSensitivity,
   onToggleDifficulty,
+  onToggleDebug,
+  canDisableAutoPublish,
+  onDisableAutoPublish,
 }) {
   const trackList = listTrackDefinitions();
   const rootEl = document.getElementById("start-overlay");
@@ -35,7 +38,8 @@ export function createStartMenu({
   const cupLabelEl = document.getElementById("menu-cup-label");
   const bgNumEl = document.getElementById("menu-bg-num");
   const teamLabelEl = document.getElementById("menu-team-label");
-  const audioGate = document.getElementById("audio-gate");
+  const soundBtn = document.getElementById("menu-sound");
+  const challengeStatus = document.getElementById("menu-challenge-status");
   const trackNameEl = document.getElementById("menu-track-name");
   const trackSubEl = document.getElementById("menu-track-sub");
   const btnCycleTrack = document.getElementById("btn-cycle-track");
@@ -51,21 +55,24 @@ export function createStartMenu({
   const mainNav = document.getElementById("menu-main");
   const raceNav = document.getElementById("menu-race-modes");
   const btnCorrer = document.getElementById("btn-menu-race");
+  const btnTraining = document.getElementById("btn-menu-training");
+  const btnTrial = document.getElementById("btn-start-timetrial");
   const btnRaceBack = document.getElementById("btn-race-back");
   const btnEquipe = document.getElementById("btn-menu-team");
   const btnRanking = document.getElementById("btn-menu-ranking");
   const btnAjustes = document.getElementById("btn-menu-settings");
-  const mainButtons = [btnCorrer, btnEquipe, btnRanking, btnAjustes, btnCycleTrack];
+  const mainButtons = [
+    btnCorrer,
+    btnTrial,
+    btnEquipe,
+    btnRanking,
+    btnAjustes,
+    btnTraining,
+    btnCycleTrack,
+    soundBtn,
+  ];
   const tutorialBtn = document.getElementById("btn-start-tutorial");
   const modes = new Map([
-    [
-      document.getElementById("btn-start-race"),
-      { summary: "menu.trackSummary", start: onStartRace },
-    ],
-    [
-      document.getElementById("btn-start-timetrial"),
-      { summary: "menu.timeSummary", start: onStartTimeTrial },
-    ],
     [
       document.getElementById("btn-start-practice"),
       { summary: "menu.practiceSummary", start: onStartPractice },
@@ -194,7 +201,7 @@ export function createStartMenu({
     menuButtons = open ? raceButtons : mainButtons;
     mainNav.classList.toggle("hidden", open);
     raceNav.classList.toggle("hidden", !open);
-    btnCorrer.setAttribute("aria-expanded", String(open));
+    btnTraining.setAttribute("aria-expanded", String(open));
     menuFocusIdx = 0;
     raceSummary = "menu.trackSummary";
     syncMainFocus();
@@ -625,6 +632,23 @@ export function createStartMenu({
       }),
     );
 
+    stack.append(
+      buildHardwareOptionRow({
+        id: "sub-toggle-debug",
+        label: "Mostrar FPS",
+        value: settings.showFps ? "Ligado" : "Desligado",
+      }),
+    );
+    if (canDisableAutoPublish?.()) {
+      stack.append(
+        buildHardwareOptionRow({
+          id: "sub-disable-auto-publish",
+          label: "Publicar recordes no ranking",
+          value: "Desativar",
+        }),
+      );
+    }
+
     const mobile = makeEl("button", "hw-row hw-mobile");
     mobile.id = "sub-mobile";
     mobile.type = "button";
@@ -746,7 +770,7 @@ export function createStartMenu({
   }
 
   function onMenuKeyDown(e) {
-    if (!visible || (audioGate && !audioGate.classList.contains("hidden"))) return;
+    if (!visible) return;
     if (menuExit) {
       e.preventDefault();
       if (e.code === "Escape") cancelMenuExit();
@@ -820,6 +844,8 @@ export function createStartMenu({
   }
 
   const settingsActions = new Map([
+    ["sub-toggle-debug", onToggleDebug],
+    ["sub-disable-auto-publish", onDisableAutoPublish],
     ["sub-toggle-mute", onToggleMute],
     ["sub-toggle-music", onToggleMusic],
     ["sub-toggle-cam", onToggleCamera],
@@ -922,7 +948,23 @@ export function createStartMenu({
     }
   }
 
-  const onCorrer = () => transitionRaceMenu(true);
+  const onCorrer = () => {
+    onMenuSound?.("start");
+    onStartRace();
+  };
+  const onTrial = () => {
+    onMenuSound?.("start");
+    onStartTimeTrial();
+  };
+  const onTraining = () => transitionRaceMenu(true);
+  function syncSoundButton() {
+    soundBtn.setAttribute("aria-pressed", String(!settings.muted));
+    soundBtn.textContent = settings.muted ? "Som desligado" : "Som ligado";
+  }
+  function onSoundClick() {
+    onToggleMute();
+    syncSoundButton();
+  }
   const onRaceBack = () => transitionRaceMenu(false);
   const onRaceModeClick = (e) => {
     if (e.target.closest("#btn-start-tutorial")) {
@@ -1002,7 +1044,11 @@ export function createStartMenu({
   rootEl?.addEventListener("pointerdown", onFirstPointerDown, { passive: true });
   rootEl?.addEventListener("pointermove", onPointerMoveMenu);
   rootEl?.addEventListener("pointerout", onPointerOutMenu);
-  btnCorrer?.addEventListener("click", onCorrer);
+  btnCorrer.addEventListener("click", onCorrer);
+  btnTrial.addEventListener("click", onTrial);
+  btnTraining.addEventListener("click", onTraining);
+  soundBtn.addEventListener("click", onSoundClick);
+  syncSoundButton();
   btnRaceBack.addEventListener("click", onRaceBack);
   raceNav.addEventListener("click", onRaceModeClick);
   btnEquipe?.addEventListener("click", onEquipe);
@@ -1066,7 +1112,10 @@ export function createStartMenu({
     rootEl?.removeEventListener("pointerdown", onFirstPointerDown);
     rootEl?.removeEventListener("pointermove", onPointerMoveMenu);
     rootEl?.removeEventListener("pointerout", onPointerOutMenu);
-    btnCorrer?.removeEventListener("click", onCorrer);
+    btnCorrer.removeEventListener("click", onCorrer);
+    btnTrial.removeEventListener("click", onTrial);
+    btnTraining.removeEventListener("click", onTraining);
+    soundBtn.removeEventListener("click", onSoundClick);
     btnRaceBack.removeEventListener("click", onRaceBack);
     raceNav.removeEventListener("click", onRaceModeClick);
     btnEquipe?.removeEventListener("click", onEquipe);
@@ -1096,11 +1145,15 @@ export function createStartMenu({
     setTrack,
     drawMinimap,
     getShowcaseRect,
-    showChallengeStatus(text) {
-      trackSubEl.textContent = text;
+    showChallengeStatus(text, actionLabel = "Correr", loading = false) {
+      btnCorrer.disabled = loading;
+      challengeStatus.hidden = !text;
+      challengeStatus.textContent = text;
+      btnCorrer.querySelector(".rrt4-btn-label").textContent = actionLabel;
     },
     isSubpanelOpen: () => activeSubpanel !== null,
     refreshSettings() {
+      syncSoundButton();
       if (activeSubpanel === "settings") renderSettingsSubpanel();
     },
     closeSubpanel,

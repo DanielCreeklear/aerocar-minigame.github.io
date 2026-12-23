@@ -10,7 +10,7 @@ O repositório convive com duas gerações do jogo: a **Era Clássica (2D)** e a
 | ----------------------------------------- | ------------------------------- | --------- |
 | `index.html` + `src/landing.js`           | Landing page do projeto         | HTML/CSS  |
 | `play/index.html` + `src/main.js`         | Jogo 2D completo (Era Clássica) | Canvas 2D |
-| `prototype/index.html` + `src/v2/main.js` | Evolução 3D (Circuito Aurora)   | Three.js  |
+| `race/index.html` + `src/v2/main.js` | Evolução 3D (Circuito Aurora)   | Three.js  |
 
 Configurados em `vite.config.js` com base `/aerocar-minigame.github.io/` para publicação no GitHub Pages.
 

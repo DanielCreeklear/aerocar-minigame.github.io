@@ -15,7 +15,7 @@
   - Tabela de ranking e tabela de resultados agora usam `document.createElement` + `textContent` em vez de `innerHTML`.
 - **Separação de armazenamento 2D × 3D (`src/v2/main.js`):**
   - 2D mantém `apexz_rankings`; 3D usa `apex_v2_rankings`.
-- **CSP e `referrer` (`index.html`, `play/index.html`, `prototype/index.html`):**
+- **CSP e `referrer` (`index.html`, `play/index.html`, `race/index.html`):**
   - Política de conteúdo mínima compatível com Google Fonts, Spotify (landing), Firebase (2D) e AudioWorklet `blob:` (3D).
 - **CI (`.github/workflows/ci.yml`):**
   - Agora executa `npm test` além de `npm run build`.
