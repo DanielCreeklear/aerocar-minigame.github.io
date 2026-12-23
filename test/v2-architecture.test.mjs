@@ -278,7 +278,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
       musicEnabled: true,
       cameraMode: "chase",
       touchControls: "auto",
-      steeringMode: "tilt",
+      steeringMode: "touch",
       tiltSensitivity: "medium",
       difficulty: "easy",
     },
@@ -287,7 +287,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
   assert.equal(sanitizeSettings({ trackId: "missing-track" }).trackId, "aurora-prototype");
   assert.equal(sanitizeSettings({ steeringMode: "analog" }).steeringMode, "analog");
   assert.equal(sanitizeSettings({ steeringMode: "touch" }).steeringMode, "touch");
-  assert.equal(sanitizeSettings({ steeringMode: "unsupported" }).steeringMode, "tilt");
+  assert.equal(sanitizeSettings({ steeringMode: "unsupported" }).steeringMode, "touch");
   assert.equal(sanitizeSettings({ tiltSensitivity: "high" }).tiltSensitivity, "high");
   assert.equal(sanitizeSettings({ tiltSensitivity: "invalid" }).tiltSensitivity, "medium");
   assert.equal(sanitizeSettings({ musicEnabled: false }).musicEnabled, false);
@@ -312,7 +312,7 @@ test("Settings and Records repositories validate corrupted/NaN inputs and expose
     });
 
     try {
-      assert.equal(sanitizeSettings({}).steeringMode, "analog");
+      assert.equal(sanitizeSettings({}).steeringMode, "touch");
       assert.equal(sanitizeSettings({ steeringMode: "tilt" }).steeringMode, "tilt");
     } finally {
       restoreGlobalProperty("navigator", previousNavigator);
@@ -400,7 +400,11 @@ test("InputController supports releaseAllInputs and clean destroy", () => {
 
 test("mobile touch zones use classic drag steering, left brake, and right ERS", () => {
   const canvas = createPointerCanvas(390, 844);
-  const input = createInputController({ canvas, isRaceActive: () => true });
+  const input = createInputController({
+    canvas,
+    isRaceActive: () => true,
+    initialSteeringMode: "tilt",
+  });
   input.attachTouchControls({});
 
   const pointer = (pointerId, clientX) => ({

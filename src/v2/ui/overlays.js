@@ -22,7 +22,7 @@ export function createRaceOverlays({
   const resumeBtn = document.getElementById("btn-resume");
   const camBtn = document.getElementById("btn-cam");
   const diffBtn = document.getElementById("btn-difficulty");
-  const assistDetail = document.getElementById("pause-assist-detail");
+  const pauseSettings = document.getElementById("pause-settings");
   const calibrateBtn = document.getElementById("btn-calibrate-gyro");
   const resetBtn = document.getElementById("btn-reset");
   const muteBtn = document.getElementById("btn-mute");
@@ -30,9 +30,29 @@ export function createRaceOverlays({
   const backMenuBtn = document.getElementById("btn-back-menu");
   const resultsTeamBtn = document.getElementById("btn-results-team");
   const resultsMenuBtn = document.getElementById("btn-results-menu");
+  const resultPages = resultsOverlay?.querySelectorAll("[data-result-page]") ?? [];
+  let resultPageSource = null;
+
+  function showResultPage(name) {
+    for (const page of resultPages) page.hidden = page.dataset.resultPage !== name;
+  }
+
+  function onResultNavigation(event) {
+    const button = event.target.closest("[data-show-result]");
+    if (!button) return;
+    const page = button.dataset.showResult;
+    showResultPage(page);
+    if (page === "summary") {
+      resultPageSource?.focus();
+      resultPageSource = null;
+    } else {
+      resultPageSource = button;
+      resultsOverlay.querySelector(`[data-result-page="${page}"] [data-show-result]`)?.focus();
+    }
+  }
 
   function setMuted(muted) {
-    if (muteBtn) muteBtn.textContent = muted ? "SOM: OFF [M]" : "SOM: ON [M]";
+    if (muteBtn) muteBtn.textContent = muted ? "SOM: OFF" : "SOM: ON";
   }
 
   function setMusicEnabled(enabled) {
@@ -48,16 +68,6 @@ export function createRaceOverlays({
           ? "ASSIST.: GUIADO"
           : "ASSIST.: ARCADE";
     diffBtn.textContent = label;
-    if (assistDetail) {
-      assistDetail.textContent =
-        mode === "pro"
-          ? "PRO: sem recuperação de pista ou assistência de frenagem."
-          : mode === "guided"
-            ? "GUIADO: recuperação de pista e impactos suavizados; Aero pode mudar em curvas."
-            : "ARCADE: recuperação de pista, impactos suaves e auxílio de freio e Aero em curvas.";
-      assistDetail.textContent +=
-        " No Time Trial, essas assistências de pilotagem ficam desligadas.";
-    }
   }
 
   function setCalibrateFeedback(label) {
@@ -70,11 +80,15 @@ export function createRaceOverlays({
 
   function setPaused(paused) {
     pauseOverlay?.classList.toggle("hidden", !paused);
+    if (pauseSettings) pauseSettings.open = false;
+    if (paused) resumeBtn?.focus({ preventScroll: true });
   }
 
   function hideRaceModals() {
     pauseOverlay?.classList.add("hidden");
     resultsOverlay?.classList.add("hidden");
+    showResultPage("summary");
+    resultPageSource = null;
   }
 
   function getTouchElements() {
@@ -96,6 +110,7 @@ export function createRaceOverlays({
   setDifficulty(initialDifficulty);
 
   const bindings = [
+    [resultsOverlay, onResultNavigation],
     [pauseBtn, onTogglePause],
     [resumeBtn, onTogglePause],
     [camBtn, onToggleCamera],

@@ -1,9 +1,7 @@
 export function createTutorialView(settings, skip, playSound) {
   const panel = document.getElementById("tutorial");
   const label = document.getElementById("tutorial-label");
-  const kicker = document.getElementById("tutorial-kicker");
   const prompt = document.getElementById("tutorial-prompt");
-  const ticks = panel.querySelectorAll(".lesson-progress i");
   const button = document.getElementById("tutorial-skip");
   const drivingHint = document.getElementById("tutorial-driving-hint");
   button.addEventListener("click", skip);
@@ -15,30 +13,20 @@ export function createTutorialView(settings, skip, playSound) {
     const tilt = settings.steeringMode === "tilt";
     const steer = tilt ? "INCLINE →" : settings.steeringMode === "analog" ? "ARRASTE →" : "→";
     const lessons = [
-      [touch ? steer : "D / →", "VIRE →", "ISSO!"],
-      [touch ? "AERO" : "X", "RETA · ATIVE X", "+VELOCIDADE!"],
-      [touch ? (tilt ? "DIR" : "ERS") : "ESPAÇO", "RETA · ERS", "IMPULSO!"],
-      [touch ? (tilt ? "ESQ" : "FREIO") : "S / ↓", "CURVA · FREIE", "RECARREGOU!"],
-      [touch ? "AERO" : "Z", "CURVA · ATIVE Z", "+ADERÊNCIA!"],
+      [touch ? steer : "D / →", "Entre na faixa", "Faixa alcançada"],
+      [touch ? "AERO" : "X", "Abra a asa na reta", "Aero X ativo"],
+      [touch ? (tilt ? "DIR" : "ERS") : "ESPAÇO", "Segure para dar impulso", "Impulso acionado"],
+      [touch ? (tilt ? "ESQ" : "BRK") : "S / ↓", "Segure para frear", "Energia recuperada"],
+      [touch ? "AERO" : "Z", "Feche a asa para a curva", "Aero Z ativo"],
     ];
     const [defaultControl, defaultCue, win] = lessons[step];
     const control = phase === "prepare-x" ? (touch ? "AERO" : "X") : defaultControl;
-    const cue = phase === "prepare-x" ? "ATIVE X PARA COMPARAR" : defaultCue;
+    const cue = phase === "prepare-x" ? "Abra a asa para comparar" : defaultCue;
     document.body.dataset.lesson = String(step);
     panel.hidden = false;
-    panel.classList.remove("enter");
-    void panel.offsetWidth;
-    panel.classList.add("enter");
     panel.classList.toggle("success", success);
     panel.classList.toggle("waiting", Boolean(waiting) && !success);
     if (drivingHint) drivingHint.hidden = step !== 0 || success;
-    ticks.forEach((tick, index) => {
-      tick.classList.toggle("complete", index < step || (index === step && success));
-      tick.classList.toggle("current", index === step && !success);
-    });
-    if (kicker) {
-      kicker.textContent = `${step + 1} / 5`;
-    }
     label.textContent = success ? "✓" : control;
     prompt.textContent = success ? win : cue;
     if (success) playSound(step === lessons.length - 1 ? "menu_confirm" : "lesson");

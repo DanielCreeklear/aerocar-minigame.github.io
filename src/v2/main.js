@@ -13,7 +13,7 @@ import {
   sanitizeRankingName,
 } from "../ranking/validation.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
-import { COMMUNITY_LINKS, hasCommunityDiscord } from "./config/community.js";
+import { COMMUNITY_LINKS } from "./config/community.js";
 import { RACE_DEFAULTS } from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
@@ -61,11 +61,13 @@ export function mountPrototypeApp(canvas) {
   const ttNameInputEl = globalThis.document?.getElementById("tt-name-input");
   const ttSubmitBtnEl = globalThis.document?.getElementById("btn-tt-submit");
   const ttShareBtnEl = globalThis.document?.getElementById("btn-tt-share");
+  const resultShareBtnEl = globalThis.document?.getElementById("btn-share-result");
+  const resultShareLabel = resultShareBtnEl?.querySelector(".rk-launch-label");
+  let shareFeedbackTimer;
   const shareCardBtnEl = globalThis.document?.getElementById("btn-share-card");
   const cardPreviewCanvasEl = globalThis.document?.getElementById("results-card-preview");
   const tiltGaugeBtnEl = globalThis.document?.getElementById("tilt-gauge");
   const tiltGaugeLabelEl = globalThis.document?.getElementById("tilt-gauge-label");
-  const resultsCommunityRowEl = globalThis.document?.getElementById("results-community-row");
 
   function handleQuickCalibrateTilt(ev) {
     ev?.preventDefault?.();
@@ -87,30 +89,6 @@ export function mountPrototypeApp(canvas) {
   }
   tiltGaugeBtnEl?.addEventListener("pointerdown", handleQuickCalibrateTilt);
 
-  if (resultsCommunityRowEl) {
-    const links = [];
-    if (hasCommunityDiscord()) {
-      const a = document.createElement("a");
-      a.href = COMMUNITY_LINKS.discordUrl;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.textContent = "COMUNIDADE NO DISCORD";
-      links.push(a);
-    }
-    if (/^https:\/\//i.test(COMMUNITY_LINKS.itchUrl)) {
-      const a = document.createElement("a");
-      a.href = COMMUNITY_LINKS.itchUrl;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      a.textContent = "ITCH.IO";
-      links.push(a);
-    }
-    if (links.length > 0) {
-      resultsCommunityRowEl.replaceChildren(...links);
-      resultsCommunityRowEl.classList.remove("hidden");
-    }
-  }
-
   const savedName = globalThis.localStorage?.getItem("apex_v2_player_name") || "";
   if (ttNameInputEl && savedName) ttNameInputEl.value = savedName;
 
@@ -122,6 +100,7 @@ export function mountPrototypeApp(canvas) {
     ttPanelEl?.classList.add("hidden");
     ttShareBtnEl?.classList.add("hidden");
     if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
+    resetResultShare();
   }
 
   function showTimeTrialSubmitUi(lapMs) {
@@ -131,24 +110,23 @@ export function mountPrototypeApp(canvas) {
     ttPanelEl?.classList.remove("hidden");
     ttShareBtnEl?.classList.add("hidden");
     if (ttSubmitBtnEl) ttSubmitBtnEl.disabled = false;
+    resetResultShare();
     if (ttStatusEl) {
       ttStatusEl.textContent = activeRunToken
-        ? "Time Trial Pro · Pronto para verificação online"
+        ? "Salvar no ranking online"
         : remoteRankingClient.isConfigured()
-          ? "Sem token online — será salvo localmente"
-          : "Time Trial Pro · Salvamento local";
+          ? "Ranking online indisponível. Salvamento local."
+          : "Salvar no ranking local";
     }
   }
 
   function getCardOptions() {
     const race = session.getRace();
     const player = race.player;
-    let challengeUrl = COMMUNITY_LINKS.gameUrl;
-    if (lastVerifiedRunId && globalThis.window) {
-      const shareUrl = new URL(globalThis.window.location.href);
+    const shareUrl = new URL(COMMUNITY_LINKS.gameUrl);
+    shareUrl.searchParams.set("track", track.id);
+    if (lastVerifiedRunId) {
       shareUrl.searchParams.set("challenge", lastVerifiedRunId);
-      shareUrl.searchParams.set("track", track.id);
-      challengeUrl = shareUrl.toString();
     }
     return {
       mode: session.getMode(),
@@ -167,7 +145,7 @@ export function mountPrototypeApp(canvas) {
       verified: Boolean(lastVerifiedMeta?.verified),
       weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
       weekKey: lastVerifiedMeta?.weekKey ?? "",
-      challengeUrl,
+      challengeUrl: shareUrl.toString(),
       hasChallenge: Boolean(lastVerifiedRunId),
     };
   }
@@ -232,7 +210,10 @@ export function mountPrototypeApp(canvas) {
             : "TEMPO VERIFICADO E PUBLICADO";
         }
         refreshCardPreview();
-        if (lastVerifiedRunId) ttShareBtnEl?.classList.remove("hidden");
+        if (lastVerifiedRunId) {
+          ttShareBtnEl?.classList.remove("hidden");
+          resetResultShare();
+        }
         await localRankingService.save(name, res.data?.lapMs ?? lastFinishedLapMs).catch(() => {});
         return;
       }
@@ -251,15 +232,12 @@ export function mountPrototypeApp(canvas) {
   }
 
   async function handleShareChallenge() {
-    if (!lastVerifiedRunId || !globalThis.window) return;
-    const shareUrl = new URL(globalThis.window.location.href);
-    shareUrl.searchParams.set("challenge", lastVerifiedRunId);
-    shareUrl.searchParams.set("track", track.id);
+    if (!lastVerifiedRunId) return;
     const previousLabel = ttShareBtnEl?.textContent || "COMPARTILHAR DESAFIO";
     const options = getCardOptions();
     const challengeMsg = `Topa bater meu ${formatTime(options.bestLapMs ?? options.timeMs)} em ${track.name}? Corre contra meu fantasma no SECTOR 26!`;
     const result = await shareChallengeLink(
-      shareUrl.toString(),
+      options.challengeUrl,
       globalThis.navigator,
       challengeMsg,
     );
@@ -271,11 +249,49 @@ export function mountPrototypeApp(canvas) {
             ? "LINK COPIADO!"
             : result.method === "cancelled"
               ? previousLabel
-              : shareUrl.toString();
+              : "LINK INDISPONÍVEL";
     }
     setTimeout(() => {
       if (ttShareBtnEl) ttShareBtnEl.textContent = previousLabel;
     }, 1800);
+  }
+
+  function resetResultShare() {
+    clearTimeout(shareFeedbackTimer);
+    if (resultShareBtnEl) resultShareBtnEl.disabled = false;
+    if (resultShareLabel) {
+      resultShareLabel.textContent = lastVerifiedRunId ? "Compartilhar desafio" : "Compartilhar resultado";
+    }
+  }
+
+  async function handleShareResult() {
+    if (!resultShareBtnEl || !resultShareLabel) return;
+    clearTimeout(shareFeedbackTimer);
+    const race = session.getRace();
+    const { challengeUrl, hasChallenge, timeMs, bestLapMs, positionRank, totalCars, track } =
+      getCardOptions();
+    const resultText = totalCars > 1
+      ? `${positionRank}º de ${totalCars} · ${formatTime(timeMs)}`
+      : formatTime(bestLapMs ?? timeMs);
+    const invitation = hasChallenge ? "Topa correr contra meu fantasma?" : "Topa bater meu tempo?";
+    const text = `SECTOR 26 · ${track.name} · ${resultText}\n${invitation}`;
+    resultShareBtnEl.disabled = true;
+    const result = await shareChallengeLink(
+      challengeUrl,
+      globalThis.navigator,
+      text,
+      `${text}\n${challengeUrl}`,
+    );
+    if (session.getRace() !== race) return;
+    resultShareBtnEl.disabled = false;
+    if (result.method === "unavailable") {
+      // Browsers without a share sheet or clipboard can still offer the poster.
+      document.getElementById("btn-results-share")?.click();
+      return;
+    }
+    if (result.method === "cancelled") return;
+    resultShareLabel.textContent = result.method === "copied" ? "Resultado copiado" : "Compartilhado";
+    shareFeedbackTimer = setTimeout(resetResultShare, 1800);
   }
 
   const destroyStory = bindStoryDialog(getCardOptions);
@@ -312,6 +328,7 @@ export function mountPrototypeApp(canvas) {
   ttNameInputEl?.addEventListener("input", onNameInputPreview);
   ttSubmitBtnEl?.addEventListener("click", handleSubmitTimeTrial);
   ttShareBtnEl?.addEventListener("click", handleShareChallenge);
+  resultShareBtnEl?.addEventListener("click", handleShareResult);
   shareCardBtnEl?.addEventListener("click", handleShareCard);
 
   let track = createTrack(settings.trackId || RACE_DEFAULTS.trackId);
@@ -754,18 +771,6 @@ export function mountPrototypeApp(canvas) {
       if (globalThis.document?.body) {
         const body = globalThis.document.body;
         if (body.dataset.track !== track.id) body.dataset.track = track.id;
-        const player = race.player;
-        const speedFx =
-          countdown.phase === "racing" && player
-            ? player.isBoosting && player.aeroMode === "X"
-              ? "both"
-              : player.isBoosting
-                ? "ers"
-                : player.aeroMode === "X" && player.speed > 55
-                  ? "x"
-                  : ""
-            : "";
-        if (body.dataset.speedFx !== speedFx) body.dataset.speedFx = speedFx;
       }
       driverTag.update(race, countdown.phase);
       startMenu.drawMinimap(race.cars);
@@ -812,6 +817,8 @@ export function mountPrototypeApp(canvas) {
     ttNameInputEl?.removeEventListener("input", onNameInputPreview);
     ttSubmitBtnEl?.removeEventListener("click", handleSubmitTimeTrial);
     ttShareBtnEl?.removeEventListener("click", handleShareChallenge);
+    resultShareBtnEl?.removeEventListener("click", handleShareResult);
+    clearTimeout(shareFeedbackTimer);
     destroyStory();
     shareCardBtnEl?.removeEventListener("click", handleShareCard);
     tiltGaugeBtnEl?.removeEventListener("pointerdown", handleQuickCalibrateTilt);

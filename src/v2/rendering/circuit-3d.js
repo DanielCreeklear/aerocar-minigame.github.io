@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { getCircuitArt } from "./circuit-art.js";
 import { addTrackAds, isNearTrackAd } from "./track-ads.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
@@ -92,19 +93,21 @@ function addStartGantryAndGrandstand(group, track) {
   gantry.rotation.y = -yaw;
 
   const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.6 });
-  const goldMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GOLD, roughness: 0.35 });
+  const gantryArt = getCircuitArt(track.id).gantry;
+  const frameMat = new THREE.MeshStandardMaterial({ color: gantryArt.frame, roughness: 0.76 });
+  const trimMat = new THREE.MeshStandardMaterial({ color: gantryArt.trim, roughness: 0.61 });
 
   const wallL = start.width * 0.5 + 1.4 + start.runoffLeft;
   const wallR = start.width * 0.5 + 1.4 + start.runoffRight;
   const spanHalf = Math.max(wallL, wallR) + 0.95;
   const fullSpan = spanHalf * 2;
-  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, 0.9), darkMat);
+  const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, gantryArt.depth), frameMat);
   pillarL.position.set(-spanHalf, 3.1, 0);
-  const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, 0.9), darkMat);
+  const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, gantryArt.depth), frameMat);
   pillarR.position.set(spanHalf, 3.1, 0);
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.0, 1.05, 1.05), darkMat);
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.0, 1.05, gantryArt.depth), frameMat);
   beam.position.set(0, 5.4, 0);
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.2, 0.28, 1.15), goldMat);
+  const trim = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.2, 0.16, gantryArt.depth + 0.1), trimMat);
   trim.position.set(0, 6.02, 0);
   const bannerText = `SECTOR 26 · ${(track.name || "AURORA").toUpperCase()}`;
   const banner = new THREE.Mesh(
@@ -113,8 +116,16 @@ function addStartGantryAndGrandstand(group, track) {
       map: createCanvasLabelTexture(bannerText, "#ffb808", "#e52222", 34, 512),
     }),
   );
-  banner.position.set(0, 5.55, 0.56);
+  banner.position.set(0, 5.55, gantryArt.depth * 0.5 + 0.06);
   gantry.add(pillarL, pillarR, beam, trim, banner);
+  if (gantryArt.braced) {
+    for (const side of [-1, 1]) {
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.19, 2.05, 0.3), trimMat);
+      brace.position.set(side * (spanHalf - 0.63), 4.37, 0);
+      brace.rotation.z = -side * 0.72;
+      gantry.add(brace);
+    }
+  }
 
   const startLights = [];
   const podHousing = new THREE.Mesh(
@@ -148,9 +159,9 @@ function addStartGantryAndGrandstand(group, track) {
   // Secondary lower twin truss strut & vertical gold edge beacons
   const trussBar = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 0.8, 0.22, 0.35), darkMat);
   trussBar.position.set(0, 6.28, -0.35);
-  const beaconL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.28), goldMat);
+  const beaconL = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.28), trimMat);
   beaconL.position.set(-spanHalf + 0.42, 3.1, 0.5);
-  const beaconR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.28), goldMat);
+  const beaconR = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.8, 0.28), trimMat);
   beaconR.position.set(spanHalf - 0.42, 3.1, 0.5);
   gantry.add(trussBar, beaconL, beaconR);
   group.add(gantry);
@@ -261,7 +272,7 @@ function addStartGantryAndGrandstand(group, track) {
   shaft.position.set(0, 6.75, 0);
   const pod = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 5.6), glassMat);
   pod.position.set(0, 12.2, 0);
-  const podCap = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.4, 6.0), goldMat);
+  const podCap = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.4, 6.0), trimMat);
   podCap.position.set(0, 13.6, 0);
   tower.add(shaft, pod, podCap);
   group.add(tower);
@@ -284,7 +295,7 @@ function addStartGantryAndGrandstand(group, track) {
   jbLegR.position.set(5.2, 4.1, 0);
   const jbFrame = new THREE.Mesh(new THREE.BoxGeometry(15.2, 6.6, 0.85), darkMat);
   jbFrame.position.set(0, 10.6, 0);
-  const jbTrim = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.45, 0.95), goldMat);
+  const jbTrim = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.45, 0.95), trimMat);
   jbTrim.position.set(0, 14.05, 0);
   const jbTex = createJumbotronTexture(track.name || "AURORA");
   const jbScreen = new THREE.Mesh(
@@ -849,6 +860,9 @@ function addSectorPortals(group, track) {
 }
 
 function addTracksideFurniture(group, track) {
+  const lightStyle = getCircuitArt(track.id).lamp;
+  const step = track.samples[1].s - track.samples[0].s;
+  const lightStride = Math.max(1, Math.round(lightStyle.interval / step));
   const mastTransforms = [];
   const armTransforms = [];
   const lampTransforms = [];
@@ -858,8 +872,9 @@ function addTracksideFurniture(group, track) {
   for (let i = 0; i < track.samples.length; i++) {
     const s = track.samples[i];
     const yaw = Math.atan2(s.tangent.x, -s.tangent.z);
-    if (i % 9 === 0 && s.surface !== "tunnel") {
+    if (i % lightStride === 0 && s.surface !== "tunnel") {
       for (const side of [-1, 1]) {
+        if (lightStyle.side && side !== lightStyle.side) continue;
         if (isNearTrackAd(track, s.s, side)) continue;
         const offset =
           side < 0
@@ -872,21 +887,20 @@ function addTracksideFurniture(group, track) {
 
         mastTransforms.push({
           x: baseX,
-          y: baseY + 2.4,
+          y: baseY + lightStyle.height / 2,
           z: baseZ,
           ry: -yaw,
         });
         armTransforms.push({
-          x: baseX + s.right.x * (inward * 0.85),
-          y: baseY + 4.85,
-          z: baseZ + s.right.z * (inward * 0.85),
+          x: baseX + s.right.x * (inward * lightStyle.arm / 2),
+          y: baseY + lightStyle.height,
+          z: baseZ + s.right.z * (inward * lightStyle.arm / 2),
           ry: -yaw,
-          rz: side * 0.16,
         });
         lampTransforms.push({
-          x: baseX + s.right.x * (inward * 1.55),
-          y: baseY + 4.92,
-          z: baseZ + s.right.z * (inward * 1.55),
+          x: baseX + s.right.x * (inward * lightStyle.arm),
+          y: baseY + lightStyle.height - 0.1,
+          z: baseZ + s.right.z * (inward * lightStyle.arm),
           ry: -yaw,
         });
       }
@@ -913,13 +927,18 @@ function addTracksideFurniture(group, track) {
     roughness: 0.45,
     metalness: 0.4,
   });
+  const mastMat = new THREE.MeshStandardMaterial({
+    color: lightStyle.color,
+    roughness: 0.7,
+  });
   const lampMat = new THREE.MeshStandardMaterial({
     color: RRT4_PALETTE.IVORY,
     emissive: 0xffc878,
     emissiveIntensity: 1.55,
   });
-  addInstancedCollection(group, new THREE.BoxGeometry(0.18, 4.8, 0.18), poleMat, mastTransforms);
-  addInstancedCollection(group, new THREE.BoxGeometry(1.85, 0.14, 0.14), poleMat, armTransforms);
+  const { width, height, arm } = lightStyle;
+  addInstancedCollection(group, new THREE.BoxGeometry(width, height, width), mastMat, mastTransforms);
+  addInstancedCollection(group, new THREE.BoxGeometry(arm + width, 0.14, width), mastMat, armTransforms);
   addInstancedCollection(group, new THREE.BoxGeometry(0.62, 0.1, 0.34), lampMat, lampTransforms);
 
   const boardGeo = new THREE.BoxGeometry(2.0, 1.0, 0.15);

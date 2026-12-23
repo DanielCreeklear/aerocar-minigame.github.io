@@ -1,6 +1,7 @@
 import { clamp, wrapAngle } from "../../utils/math.js";
+import { VEHICLE_SPEC } from "../config/rules.js";
 import { getBrakeWarning, getUpcomingCurveSamples } from "../simulation/curve-warning.js";
-import { trackCoordsToWorld } from "../tracks/geometry.js";
+import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
 
 export const TARGET_LANE = 2.4;
 
@@ -15,7 +16,7 @@ const triggers = [
 ];
 
 const goals = [
-  (input, car) => input.steering > 0.2 && car.d > TARGET_LANE / 2,
+  (_input, car) => car.d > TARGET_LANE / 2,
   (input) => input.aeroMode === "X",
   (input, car, startEnergy) => input.boost && car.ersEnergy < startEnergy - 0.05,
   (input, car, startEnergy) =>
@@ -34,29 +35,49 @@ function isCurveContext(upcoming, curvePlan) {
   return upcoming.slice(0, 5).some((s) => Math.abs(s.curvature || 0) >= 0.01);
 }
 
-/**
- * Gives the player real steering freedom across the track while gently keeping them off barriers.
- */
-function guidedControls(input, car, track, step, upcoming, curvePlan) {
-  const playerSteer = clamp(input.steering || 0, -1, 1);
-  // Let the player roam freely across a wide lane (~±3.4m) while keeping walls unreachable.
-  const targetOffset = clamp(car.d + playerSteer * 3.4, -3.4, 3.4);
-  const lookahead = clamp(car.speed * 0.42, 14, 24);
-  const guardTarget = trackCoordsToWorld(track, car.s + lookahead, targetOffset);
-  const guardYaw = Math.atan2(guardTarget.x - car.x, car.z - guardTarget.z);
-  const steering = clamp(wrapAngle(guardYaw - car.yaw) * 2.0, -1, 1);
+const LESSON_CRUISE_SPEEDS = [20, 42, 54, 46, 36];
 
-  const safeBrake = curvePlan ? clamp((car.speed - curvePlan.targetSpeed) / 14, 0.25, 0.85) : 0;
-  const targetCruise = step === 1 || step === 2 ? 54 : step === 3 ? 46 : 42;
+function protectTrackEdge(steering, car, track) {
+  const previewTime = 0.8;
+  const ahead = sampleTrackAtS(track, car.s + car.speed * previewTime);
+  const x = car.x + car.vx * previewTime - ahead.position.x;
+  const z = car.z + car.vz * previewTime - ahead.position.z;
+  // Include the turn the driver is requesting, before the car builds lateral speed.
+  const turnOffset = (steering + car.steerInput) * Math.min(car.speed * 0.1, 2);
+  const predictedOffset = x * ahead.right.x + z * ahead.right.z + turnOffset;
+  const side = Math.sign(predictedOffset);
+  const { wallHalfLeft, wallHalfRight } = classifyLateralSurface(ahead, predictedOffset);
+  const wall = side < 0 ? wallHalfLeft : wallHalfRight;
+  const safeOffset = wall - VEHICLE_SPEC.halfWidth - 2.4;
+  const risk = Math.abs(predictedOffset) - safeOffset;
+  if (risk <= 0) return { steering, brake: 0 };
+
+  // Aim along the track edge with a small inward angle, never at the center.
+  const trackYaw = Math.atan2(ahead.tangent.x, -ahead.tangent.z);
+  const recoveryYaw = trackYaw - side * 0.24;
+  const recovery = clamp(wrapAngle(recoveryYaw - car.yaw) * 3, -1, 1);
+  const blend = clamp(risk / 1.5, 0, 1);
+  return {
+    steering: side * steering <= side * recovery
+      ? steering
+      : steering + (recovery - steering) * blend,
+    brake: car.speed > 15 ? clamp((risk - 1) / 5, 0, 0.7) : 0,
+  };
+}
+
+function lessonControls(input, car, track, step, curvePlan) {
+  const edge = protectTrackEdge(clamp(input.steering || 0, -1, 1), car, track);
+  const safetyBrake = curvePlan ? clamp((car.speed - curvePlan.targetSpeed) / 14, 0, 0.85) : 0;
+  const targetCruise = LESSON_CRUISE_SPEEDS[step];
   const boost = step === 2 && input.boost && !input.brake && !curvePlan && car.speed < 66;
-  const brake = Math.max(input.brake * (step === 3 ? 1 : 0.7), safeBrake);
+  const brake = Math.max(input.brake, safetyBrake, edge.brake);
 
   return {
-    steering,
+    steering: edge.steering,
     throttle: brake > 0.05 ? 0 : boost ? 0.92 : clamp((targetCruise - car.speed) / 8, 0, 0.88),
     boost,
     brake,
-    aeroMode: curvePlan ? "Z" : input.aeroMode,
+    aeroMode: input.aeroMode,
   };
 }
 
@@ -113,7 +134,7 @@ export function createTutorial(onStep, onFinish) {
       waitingForInput = true;
       onStep(step, false, true);
       return {
-        ...guidedControls(input, race.player, race.track, step, upcoming, curvePlan),
+        ...lessonControls(input, race.player, race.track, step, curvePlan),
         brake: 0,
         aeroMode: "X",
       };
@@ -161,6 +182,6 @@ export function createTutorial(onStep, onFinish) {
     race.lesson = step;
     race.lessonPassed = success;
     race.lessonWaiting = false;
-    return guidedControls(input, race.player, race.track, step, upcoming, curvePlan);
+    return lessonControls(input, race.player, race.track, step, curvePlan);
   };
 }

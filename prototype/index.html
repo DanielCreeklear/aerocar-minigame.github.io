@@ -23,8 +23,6 @@
   </head>
   <body>
     <canvas id="proto-canvas"></canvas>
-    <div id="identity-filter" class="identity-filter" aria-hidden="true"></div>
-    <div id="speed-lines" class="speed-lines" aria-hidden="true"></div>
     <div id="broadcast-watermark" class="broadcast-watermark" aria-hidden="true">
       <span class="bw-dot"></span><span>SECTOR 26 · LIVE</span>
     </div>
@@ -458,48 +456,33 @@
       <div class="lesson-copy" aria-live="polite">
         <small id="tutorial-label"></small>
         <div class="lesson-body">
-          <span id="tutorial-kicker"></span>
           <strong id="tutorial-prompt"></strong>
         </div>
         <span id="tutorial-driving-hint" class="lesson-driving-hint" hidden>
-          O carro acelera sozinho. ERS é impulso, não acelerador.
+          O carro acelera sozinho.
         </span>
-        <div class="lesson-progress" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
       </div>
       <button id="tutorial-skip" type="button">Pular</button>
     </section>
 
     <div id="pause-overlay" class="modal-overlay hidden">
       <div class="modal-card pause-sheet">
-        <div class="pause-head">
-          <div class="modal-kicker">PAUSA</div>
-          <div class="pause-brand">SECTOR 26</div>
-        </div>
+        <div class="pause-head"><h2 class="modal-kicker">Pausa</h2></div>
         <div class="pause-body">
-          <div class="modal-controls pause-keys">
-            <div class="pause-key-row"><kbd>A / D · ← / →</kbd><span>Direção</span></div>
-            <div class="pause-key-row"><kbd>S / ↓</kbd><span>Frear e recarregar ERS</span></div>
-            <div class="pause-key-row"><kbd>ESPAÇO / ↑</kbd><span>Impulso (ERS)</span></div>
-            <div class="pause-key-row"><kbd>X / Z</kbd><span>Reta / curva</span></div>
-            <div class="pause-key-row"><kbd>E / SHIFT</kbd><span>Alternar Aero</span></div>
-            <div class="pause-key-row"><kbd>C</kbd><span>Câmera</span></div>
-            <div class="pause-key-row"><kbd>R</kbd><span>Reiniciar</span></div>
-          </div>
-          <p class="pause-assist-note pause-touch-note pause-touch-tilt">
-            Incline para dirigir; segure à esquerda para frear e à direita para usar ERS. Toque em
-            AERO para alternar.
-          </p>
-          <p class="pause-assist-note pause-touch-note pause-touch-pad">
-            Dirija à esquerda; use BRK para frear, ERS para impulso e AERO para alternar.
-          </p>
-          <p class="pause-assist-note">O carro acelera sozinho; ao frear, o Aero muda para Z.</p>
-          <p id="pause-assist-detail" class="pause-assist-note" aria-live="polite"></p>
           <div class="modal-stack pause-stack">
             <button id="btn-resume" class="rk-launch pause-resume" type="button">
               <span class="rk-launch-label">CONTINUAR</span>
               <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
             </button>
-            <button id="btn-cam" class="action-btn secondary" type="button">CÂMERA [C]</button>
+            <button id="btn-reset" class="action-btn secondary" type="button">Reiniciar</button>
+            <button id="btn-back-menu" class="action-btn secondary" type="button">
+              Menu principal
+            </button>
+          </div>
+          <details id="pause-settings">
+            <summary>Ajustes</summary>
+            <div class="modal-stack">
+            <button id="btn-cam" class="action-btn secondary" type="button">Câmera</button>
             <button id="btn-difficulty" class="action-btn secondary" type="button">
               ASSIST.: ARCADE
             </button>
@@ -510,39 +493,58 @@
             >
               CALIBRAR INCLINAÇÃO
             </button>
-            <button id="btn-mute" class="action-btn secondary" type="button">SOM: ON [M]</button>
+            <button id="btn-mute" class="action-btn secondary" type="button">SOM: ON</button>
             <button id="btn-music" class="action-btn secondary" type="button">MÚSICA: ON</button>
-            <button id="btn-reset" class="action-btn secondary" type="button">REINICIAR [R]</button>
-            <button id="btn-back-menu" class="action-btn pause-exit" type="button">
-              MENU PRINCIPAL
-            </button>
-          </div>
+            </div>
+          </details>
         </div>
       </div>
     </div>
 
     <div id="results-overlay" class="modal-overlay hidden">
-      <div class="res-shell">
-        <div class="res-left">
-          <div class="res-banner">
-            <div class="res-banner-top">
-              <div id="results-title" class="res-title">01º VITÓRIA</div>
-              <div class="res-brand-stamp">SECTOR 26</div>
-            </div>
-            <div id="results-best" class="res-best">MELHOR VOLTA: 00:00.000</div>
+      <section class="res-shell" aria-labelledby="results-title">
+        <header class="res-banner">
+          <div id="results-context" class="res-context"></div>
+          <div class="res-banner-top">
+            <h2 id="results-title" class="res-title"></h2>
+            <strong id="results-time" class="res-time"></strong>
           </div>
-          <div class="res-body">
-            <section id="results-progress" class="res-progress" aria-label="Seu progresso" hidden>
-              <div class="res-progress-label">SEU PROGRESSO</div>
-              <div id="results-comparison" class="res-progress-comparison"></div>
-              <div id="results-sectors" class="res-progress-sectors"></div>
-              <div id="results-goal" class="res-progress-goal"></div>
-            </section>
-            <table class="results-table">
+          <div id="results-best" class="res-best"></div>
+        </header>
+        <div class="res-page" data-result-page="summary">
+          <div class="res-actions">
+            <button id="btn-share-result" class="rk-launch res-launch" type="button">
+              <span class="rk-launch-label">Compartilhar resultado</span>
+              <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
+            </button>
+            <button id="btn-rematch" class="res-sec-btn" type="button">Revanche</button>
+            <button id="btn-results-share" class="res-sec-btn" type="button" data-show-result="share">
+              Pôster
+            </button>
+            <button class="res-sec-btn" type="button" data-show-result="details">Detalhes</button>
+            <button id="btn-results-menu" class="res-sec-btn" type="button">Menu</button>
+          </div>
+        </div>
+        <div class="res-page" data-result-page="details" hidden>
+          <div class="res-details">
+            <table class="results-table" aria-label="Classificação da corrida" hidden>
               <tbody id="results-table"></tbody>
             </table>
+            <section id="results-progress" class="res-progress" aria-label="Seu progresso" hidden>
+              <div id="results-comparison"></div>
+              <div id="results-sectors"></div>
+              <div id="results-goal"></div>
+            </section>
+          </div>
+          <div class="res-sub-actions">
+            <button class="res-sec-btn" type="button" data-show-result="summary">Voltar</button>
+            <button id="btn-results-team" class="res-sec-btn" type="button">Equipe</button>
+          </div>
+        </div>
+        <div class="res-page" data-result-page="share" hidden>
+          <div class="res-share-layout">
             <div id="tt-submit-panel" class="tt-submit-panel hidden">
-              <div id="tt-submit-status" class="tt-submit-status">TIME TRIAL / PRO</div>
+              <div id="tt-submit-status" class="tt-submit-status" role="status"></div>
               <div class="tt-submit-row">
                 <input
                   id="tt-name-input"
@@ -551,51 +553,37 @@
                   maxlength="8"
                   autocomplete="off"
                   spellcheck="false"
-                  placeholder="PILOTO"
+                  placeholder="Piloto"
                   aria-label="Seu nome no ranking"
                 />
-                <button id="btn-tt-submit" class="rk-act-send" type="button">ENVIAR</button>
+                <button id="btn-tt-submit" class="res-sec-btn" type="button">Salvar tempo</button>
               </div>
-              <button id="btn-tt-share" class="rk-link-btn tt-share-btn hidden" type="button">
-                COMPARTILHAR DESAFIO
-              </button>
+              <button id="btn-tt-share" class="res-sec-btn hidden" type="button">Compartilhar desafio</button>
             </div>
-            <div id="results-community-row" class="community-link-row hidden"></div>
-            <div class="res-actions">
-              <button id="btn-rematch" class="rk-launch res-launch" type="button">
-                <span class="rk-launch-label">REVANCHE</span>
-                <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
-              </button>
-              <button id="btn-results-team" class="res-sec-btn" type="button">EQUIPE</button>
-              <button id="btn-results-menu" class="res-sec-btn" type="button">MENU</button>
+            <div class="res-poster-col">
+              <canvas
+                id="results-card-preview"
+                class="res-poster-canvas"
+                width="540"
+                height="675"
+                aria-label="Prévia do pôster para compartilhar"
+              ></canvas>
+              <div class="res-exports">
+                <button id="btn-share-card" class="res-sec-btn" type="button">
+                  <span class="rk-launch-label">Compartilhar pôster</span>
+                </button>
+                <button id="btn-story" class="res-sec-btn" type="button" aria-haspopup="dialog">
+                  Instagram Stories
+                </button>
+              </div>
             </div>
           </div>
+          <div class="res-sub-actions">
+            <button class="res-sec-btn" type="button" data-show-result="summary">Voltar</button>
+          </div>
         </div>
-        <details class="res-poster-details">
-          <summary>COMPARTILHAR RESULTADO</summary>
-          <aside class="res-poster-col">
-            <canvas
-              id="results-card-preview"
-              class="res-poster-canvas"
-              width="540"
-              height="675"
-              aria-label="Prévia do pôster para compartilhar"
-            ></canvas>
-            <div class="res-exports">
-              <button id="btn-share-card" class="rk-launch res-share-btn" type="button">
-                <span class="rk-launch-label">COMPARTILHAR PÔSTER</span>
-                <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
-              </button>
-              <button id="btn-story" class="rk-launch" type="button" aria-haspopup="dialog">
-                <span class="rk-launch-label">INSTAGRAM STORIES</span>
-                <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
-              </button>
-            </div>
-          </aside>
-        </details>
-      </div>
+      </section>
     </div>
-
     <dialog id="story-dialog" aria-labelledby="story-title">
       <div class="story-preview-wrap">
         <img alt="Prévia do resultado em formato vertical" />

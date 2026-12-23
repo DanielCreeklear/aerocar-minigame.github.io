@@ -10,7 +10,7 @@ export function createInputController({
   onToggleDebug,
   onUserGesture,
   onStartMenuConfirm,
-  initialSteeringMode = "tilt",
+  initialSteeringMode = "touch",
   initialTiltSensitivity = "medium",
 } = {}) {
   const keys = new Set();

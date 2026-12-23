@@ -4,6 +4,7 @@ import { createCarFleet } from "./car-fleet.js";
 import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera-3d.js";
 import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
+import { createWingWake } from "./wing-wake.js";
 import { createEnvironment, createSunsetSkyDome } from "./environment-3d.js";
 
 function bakeSunsetEnvironment(renderer, trackId) {
@@ -83,6 +84,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   }
 
   const effects = createEffects3D(scene);
+  const wingWake = createWingWake(scene);
 
   const tutorialLine = createTutorialLine(scene);
   const fleet = createCarFleet(scene, { compactRivals: mobile });
@@ -223,6 +225,13 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
       showcaseRect,
       countdownState,
     );
+    wingWake.update(
+      countdownState.phase === "racing" && !race.player.finished && camRig.mode !== "hood"
+        ? interpolatedPlayer
+        : null,
+      dt,
+      camRig.camera.position,
+    );
     renderer.render(scene, camRig.camera);
   }
 
@@ -236,6 +245,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   function dispose() {
     window.removeEventListener("resize", resize);
     tutorialLine.dispose();
+    wingWake.dispose();
     fleet.dispose();
     envRT.dispose();
     renderer.dispose();

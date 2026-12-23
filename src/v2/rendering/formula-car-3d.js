@@ -175,20 +175,20 @@ function createCarMaterials(team, ghostMode) {
   return {
     paint: new THREE.MeshStandardMaterial({
       color: team.primary,
-      roughness: 0.22,
-      metalness: 0.34,
+      roughness: 0.36,
+      metalness: 0.15,
     }),
     secondary: new THREE.MeshStandardMaterial({
       color: team.secondary,
-      roughness: 0.26,
-      metalness: 0.24,
+      roughness: 0.4,
+      metalness: 0.12,
     }),
     accent: new THREE.MeshStandardMaterial({
       color: team.accent,
       emissive: team.accent,
       emissiveIntensity: 0,
-      roughness: 0.26,
-      metalness: 0.34,
+      roughness: 0.36,
+      metalness: 0.16,
     }),
     carbon: new THREE.MeshStandardMaterial({
       color: 0xffffff,
@@ -204,9 +204,9 @@ function createCarMaterials(team, ghostMode) {
     visor: new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.08, metalness: 0.94 }),
     tire: new THREE.MeshStandardMaterial({ color: 0x1a1b20, roughness: 0.84, metalness: 0.08 }),
     rim: new THREE.MeshStandardMaterial({
-      color: RRT4_PALETTE.GOLD,
-      roughness: 0.26,
-      metalness: 0.8,
+      color: team.id === "apex" ? 0xc19444 : 0x888d92,
+      roughness: 0.37,
+      metalness: 0.62,
     }),
     brakeDisc: new THREE.MeshStandardMaterial({
       color: 0x45454e,
@@ -802,17 +802,17 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     rwFlap.add(rwBrandBacking);
   }
 
-  // Swept modern F1 2026 rear wing endplates with tapered lower waist flanking the beam wing
+  // Cutaway under the trailing edge exposes the separate beam wing.
   const rwEndGeo = createExtrudedProfile(
     [
-      [-0.18, -0.46],
-      [0.2, -0.44],
-      [0.26, -0.1],
-      [0.29, 0.22],
-      [0.14, 0.27],
-      [-0.16, 0.25],
-      [-0.25, 0.08],
-      [-0.22, -0.2],
+      [-0.02, -0.37],
+      [0.22, -0.37],
+      [0.29, -0.12],
+      [0.32, 0.18],
+      [0.21, 0.24],
+      [-0.27, 0.24],
+      [-0.25, -0.05],
+      [-0.02, -0.12],
     ],
     0.026,
     0.01,
@@ -827,11 +827,17 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
       0.048,
       mats.carbon,
     );
-    const endplate = new THREE.Mesh(rwEndGeo, mats.secondary);
+    const endplate = new THREE.Mesh(rwEndGeo, mats.paint);
     endplate.position.set(side * 0.59, 0.72, 2.0);
     const trimBand = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.038, 0.34), mats.accent);
     trimBand.position.set(side * 0.592, 0.86, 2.02);
     rearWing.add(pylon, endplate, trimBand);
+    if (!ghostMode) {
+      const raceNumber = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), mats.numberMat);
+      raceNumber.rotation.y = side * Math.PI / 2;
+      raceNumber.position.set(side * 0.606, 0.735, 1.94);
+      rearWing.add(raceNumber);
+    }
   }
   rearWing.add(rwMain, rwFlap);
 

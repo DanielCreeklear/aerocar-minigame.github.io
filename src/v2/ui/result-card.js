@@ -431,6 +431,7 @@ export async function shareChallengeLink(
   url,
   navigatorRef = globalThis.navigator,
   customText = "Topa bater meu tempo? Corre no SECTOR 26.",
+  clipboardText = url,
 ) {
   if (typeof navigatorRef?.share === "function") {
     try {
@@ -448,7 +449,7 @@ export async function shareChallengeLink(
   const writeText = navigatorRef?.clipboard?.writeText;
   if (typeof writeText !== "function") return { method: "unavailable" };
   try {
-    await writeText.call(navigatorRef.clipboard, url);
+    await writeText.call(navigatorRef.clipboard, clipboardText);
     return { method: "copied" };
   } catch {
     return { method: "unavailable" };

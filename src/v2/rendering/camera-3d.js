@@ -211,15 +211,15 @@ export function updateChaseCamera(
       // Calm, shake-free finish framing behind the car.
       camRig.menuAngle = (camRig.menuAngle + dt * 0.14) % (Math.PI * 2);
       const orbitYaw = playerCar.yaw + Math.PI * 0.78 + Math.sin(camRig.menuAngle) * 0.25;
-      const dist = 7.4;
+      // Portrait has the results at the bottom, landscape has them on the left.
+      const portrait = window.innerWidth <= 720 && window.innerHeight > window.innerWidth;
+      const dist = portrait ? Math.max(7.4, 6.6 / camera.aspect) : 7.4;
       const targetPos = new THREE.Vector3(
         playerCar.x + Math.sin(orbitYaw) * dist,
         playerCar.y + 2.35,
         playerCar.z - Math.cos(orbitYaw) * dist,
       );
-      // On wide screens the result panel occupies the left side, so frame the
-      // car on the open right side while keeping the mobile view centered.
-      const lateral = window.innerWidth > 720 ? 2.7 : 0;
+      const lateral = portrait ? 0 : 2.7;
       const targetLook = new THREE.Vector3(
         playerCar.x + Math.cos(orbitYaw) * lateral,
         playerCar.y + 0.6,
@@ -235,6 +235,7 @@ export function updateChaseCamera(
         camera.fov = camRig.currentFov;
         camera.updateProjectionMatrix();
       }
+      if (portrait) camera.setViewOffset(camera.aspect, 1, 0, 0.2, camera.aspect, 1);
     }
     return;
   }

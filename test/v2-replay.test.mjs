@@ -560,6 +560,16 @@ test("challenge sharing falls back to copying and leaves cancelled shares untouc
   assert.deepEqual(await shareChallengeLink(url, cancelledNavigator), { method: "cancelled" });
 });
 
+test("result sharing copies the lap and invitation together with the link", async () => {
+  const url = "https://sector26.example/";
+  const message = "SECTOR 26 · Aurora · 00:34.650\nTopa bater meu tempo?";
+  const text = `${message}\n${url}`;
+  let copied;
+  const navigatorRef = { clipboard: { writeText: async (value) => { copied = value; } } };
+  assert.deepEqual(await shareChallengeLink(url, navigatorRef, message, text), { method: "copied" });
+  assert.equal(copied, text);
+});
+
 test("Finishing a session snaps previous car pose and clears shake timers", () => {
   const track = createTrack("aurora-prototype");
   const session = createRaceSession({

@@ -52,6 +52,24 @@ export function renderResults(
 ) {
   const p = race.player;
   const isSolo = race.cars.length === 1;
+  const mode = race.challenge
+    ? "Desafio"
+    : race.mode === "time_trial"
+      ? "Time Trial"
+      : race.mode === "practice"
+        ? "Treino"
+        : "Corrida";
+  resultsOverlay.querySelector("#results-context").textContent = `${mode} / ${race.track.name}`;
+  const time = isSolo ? p.bestLapTime : p.totalTime;
+  resultsOverlay.querySelector("#results-time").textContent =
+    Number.isFinite(time) && time > 0 ? formatTime(Math.round(time * 1000)) : "—";
+  resultsOverlay.querySelector("#btn-results-share").textContent =
+    race.mode === "time_trial" ? "Desafio" : "Pôster";
+  const personalBest =
+    saveResult?.contextPersisted &&
+    Number.isFinite(saveResult.previousContextBest) &&
+    Number.isFinite(p.bestLapTime) &&
+    Math.round(p.bestLapTime * 1000) < Math.round(saveResult.previousContextBest * 1000);
   if (isSolo && Number.isFinite(p.bestLapTime)) {
     if (race.challenge) {
       const delta = Math.round(p.bestLapTime * 1000) - Math.round(race.challenge.seconds * 1000);
@@ -63,32 +81,14 @@ export function renderResults(
           ? "Mesmo tempo de " + race.challenge.name
           : margin + " s " + (delta < 0 ? "à frente de " : "atrás de ") + race.challenge.name;
     } else {
-      resultsTitle.textContent =
-        saveResult?.contextPersisted &&
-        Number.isFinite(saveResult.previousContextBest) &&
-        p.bestLapTime < saveResult.previousContextBest
-          ? "NOVO RECORDE"
-          : "VOLTA COMPLETA";
-      resultsBest.textContent =
-        race.mode === "practice"
-          ? "TREINO · " + race.track.name
-          : "TIME TRIAL / " + race.track.name;
+      resultsTitle.textContent = personalBest ? "Novo recorde" : "Volta completa";
+      resultsBest.textContent = "";
     }
   } else {
-    resultsTitle.textContent = `${pad2(p.positionRank)}º ${p.positionRank === 1 ? "VITÓRIA" : "CHEGADA"}`;
-    const bestLabel =
-      p.bestLapTime !== null
-        ? `MELHOR VOLTA ${formatTime(p.bestLapTime * 1000)}`
-        : "VOLTA COMPLETA";
-    const pbSuffix =
-      saveResult?.contextPersisted &&
-      Number.isFinite(saveResult.previousContextBest) &&
-      p.bestLapTime < saveResult.previousContextBest
-        ? " / NOVO RECORDE"
-        : "";
-    const storageWarn =
-      saveResult && saveResult.persisted === false ? " (SEM ARMAZENAMENTO LOCAL)" : "";
-    resultsBest.textContent = `${bestLabel}${pbSuffix}${storageWarn}`;
+    resultsTitle.textContent = p.positionRank === 1 ? "Vitória" : `${p.positionRank}º lugar`;
+    resultsBest.textContent = Number.isFinite(p.bestLapTime)
+      ? `${personalBest ? "Recorde pessoal" : "Melhor volta"} · ${formatTime(Math.round(p.bestLapTime * 1000))}`
+      : "";
   }
 
   const progress = getResultProgress(race, saveResult);
@@ -97,7 +97,8 @@ export function renderResults(
   if (resultsSectors) resultsSectors.textContent = progress?.sectors || "";
   if (resultsGoal) resultsGoal.textContent = progress?.goal || "";
 
-  const rows = race.standings.map((car) => {
+  resultsTable.closest("table").hidden = isSolo;
+  const rows = (isSolo ? [] : race.standings).map((car) => {
     const tr = document.createElement("tr");
     if (car.isPlayer) tr.className = "is-player";
     const posTd = document.createElement("td");
@@ -107,11 +108,7 @@ export function renderResults(
     const timeTd = document.createElement("td");
     timeTd.style.textAlign = "right";
     timeTd.textContent =
-      isSolo && Number.isFinite(car.bestLapTime)
-        ? formatTime(Math.round(car.bestLapTime * 1000))
-        : car.finished
-          ? formatTime(car.totalTime * 1000)
-          : `+${car.gapToLeader.toFixed(2)}s`;
+      car.finished ? formatTime(Math.round(car.totalTime * 1000)) : `+${car.gapToLeader.toFixed(2)}s`;
     tr.append(posTd, nameTd, timeTd);
     return tr;
   });

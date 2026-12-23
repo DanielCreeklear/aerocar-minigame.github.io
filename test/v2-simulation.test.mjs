@@ -790,6 +790,41 @@ test("tutorial rolls forward and pauses contextually until player triggers the a
   assert.equal(race.lessonWaiting, false);
 });
 
+test("tutorial preserves steering and a neutral line away from the track center", () => {
+  const session = createRaceSession({ track, initialMode: "practice" });
+  const race = session.startCountdown({ tutorial: true });
+  const advance = createTutorial(() => {}, () => {});
+  const pos = trackCoordsToWorld(track, 110, 5);
+  const speed = 16;
+  Object.assign(race.player, {
+    ...pos,
+    s: 110,
+    d: 5,
+    speed,
+    vx: Math.sin(pos.yaw) * speed,
+    vz: -Math.cos(pos.yaw) * speed,
+  });
+  const idle = { steering: 0, brake: 0, boost: false, aeroMode: "Z" };
+
+  assert.equal(advance(idle, race, 1 / 60).steering, 0);
+  assert.equal(advance({ ...idle, steering: -0.5 }, race, 1 / 60).steering, -0.5);
+});
+
+test("tutorial accepts reaching the target lane after releasing the steering button", () => {
+  const session = createRaceSession({ track, initialMode: "practice" });
+  const race = session.startCountdown({ tutorial: true });
+  const passed = [];
+  const advance = createTutorial((step, success) => {
+    if (success) passed.push(step);
+  }, () => {});
+  const idle = { steering: 0, brake: 0, boost: false, aeroMode: "Z" };
+  for (let i = 0; i < 50; i++) advance(idle, race, 1 / 60);
+  advance({ ...idle, steering: 1 }, race, 1 / 60);
+  race.player.d = 2;
+  advance(idle, race, 1 / 60);
+  assert.deepEqual(passed, [0]);
+});
+
 test("new mechanic-focused tracks close cleanly with upright normals and distinct profiles", async () => {
   const { createTrack, listTrackDefinitions } = await import("../src/v2/tracks/index.js");
   const defs = listTrackDefinitions();
