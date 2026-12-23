@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRecordsRepository } from "../src/v2/storage/repositories.js";
+import { getMedalProgress } from "../src/v2/ui/medals.js";
+import { buildGameLink } from "../src/v2/config/community.js";
 import { getResultProgress } from "../src/v2/ui/race-results.js";
 
 function memoryStorage() {
@@ -50,4 +52,31 @@ test("result feedback distinguishes first mark, progress, slower runs and unavai
   assert.match(slower.goal, /00:57\.000/);
   assert.match(getResultProgress(race, { contextPersisted: false }).comparison, /DESTA SESSÃO/);
   assert.equal(getResultProgress({ player: { bestLapTime: null } }, null), null);
+});
+
+test("pilot medals use a circuit's time-trial best and exact time thresholds", () => {
+  const trackId = "aurora-prototype";
+  const repo = createRecordsRepository(memoryStorage());
+  repo.recordFinish({ trackId, mode: "race", difficulty: "easy", bestLapSeconds: 30 });
+  assert.match(
+    getMedalProgress(trackId, repo.getContextBestLap(trackId, "time_trial")).goal,
+    /Primeira meta · Bronze/,
+  );
+  repo.recordFinish({ trackId, mode: "time_trial", difficulty: "easy", bestLapSeconds: 36.42 });
+  const best = repo.getContextBestLap(trackId, "time_trial", "pro");
+  assert.equal(
+    getMedalProgress(trackId, best).goal,
+    "Medalha de bronze · Faltam 0,420 s para a prata",
+  );
+  assert.match(getMedalProgress(trackId, 36).goal, /Medalha de prata/);
+  assert.match(getMedalProgress(trackId, 32.5).goal, /Todas as medalhas conquistadas/);
+  assert.equal(getMedalProgress("port-meridian", 30), null);
+});
+
+test("compact challenge links omit the track and ordinary result links still select it", () => {
+  const invitation = new URL(buildGameLink({ challengeId: "abc", trackId: "port-meridian" }));
+  const result = new URL(buildGameLink({ trackId: "port-meridian" }));
+  assert.equal(invitation.pathname + "race/", result.pathname);
+  assert.equal(invitation.search, "?c=abc");
+  assert.equal(result.search, "?track=port-meridian");
 });

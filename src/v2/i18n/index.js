@@ -4,7 +4,6 @@
  */
 const MESSAGES = {
   "pt-BR": {
-    "cup.label": "COPA AURORA / EDIÇÃO 3D",
     "menu.track.change": "Trocar circuito · {name}",
     "menu.timeTrial": "Contra o relógio",
     "menu.timeSummary": "1 volta cronometrada · {km} km",
@@ -15,7 +14,6 @@ const MESSAGES = {
     "menu.back": "Voltar",
     "menu.keyHint": "ESC Voltar · ←/→ Abas · Enter OK",
     "menu.trackSummary": "{cars} pilotos · {laps} voltas · {km} km",
-    "menu.showroomTag": "SHOWROOM",
 
     "tab.team": "EQUIPE",
     "tab.ranking": "RANKING",

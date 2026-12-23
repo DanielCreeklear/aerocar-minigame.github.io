@@ -1,8 +1,8 @@
 import { buildTrackGeometry } from "./geometry.js";
 
 /**
- * Port Meridian (~1.65 km closed technical harbor & viaduct circuit).
- * Designed as the technical counterpart to Circuito Aurora:
+ * Cais do Guindaste (~1.65 km closed technical harbor & viaduct circuit).
+ * Designed as the technical counterpart to Ponte do Poente:
  * - Dockside main straight & heavy T1 braking
  * - Tight dockland chicane (T1-T2-T3)
  * - Elevated Coastal Viaduct sweep (Sector 2)
@@ -30,7 +30,7 @@ const PORT_MERIDIAN_CONTROL_POINTS = [
 export function createPortMeridianTrack() {
   const track = buildTrackGeometry({
     id: "port-meridian",
-    name: "Port Meridian",
+    name: "Cais do Guindaste",
     controlPoints: PORT_MERIDIAN_CONTROL_POINTS,
     sampleSpacing: 2.0,
     subdivisionsPerSegment: 28,

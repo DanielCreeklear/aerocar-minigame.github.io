@@ -1,5 +1,6 @@
 import { RULES_VERSION, verifyTimeTrialReplay } from "../../src/v2/simulation/replay.js";
 import { TRACK_CATALOG } from "../../src/v2/tracks/index.js";
+import { buildGameLink } from "../../src/v2/config/community.js";
 
 const VALID_TRACK_IDS = new Set(TRACK_CATALOG.map((t) => t.id));
 const TOKEN_TTL_MS = 5 * 60 * 1000;
@@ -188,7 +189,7 @@ async function notifyDiscordTop3(env, { playerName, trackId, teamId, lapMs, week
   const content =
     `**[SECTOR 26 · P${weeklyRank} DA SEMANA]** ` +
     `\`${playerName}\` marcou **${formatLapMs(lapMs)}** em **${trackName}** (${teamId.toUpperCase()})` +
-    ` · Desafiar: https://danielcreeklear.github.io/aerocar-minigame.github.io/race/?challenge=${runId}&track=${trackId}`;
+    ` · Desafiar: ${buildGameLink({ challengeId: runId })}`;
   await fetch(env.DISCORD_WEBHOOK_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json" },

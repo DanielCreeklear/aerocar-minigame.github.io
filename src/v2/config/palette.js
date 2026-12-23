@@ -16,7 +16,7 @@ export const RRT4_PALETTE = {
 export const TEAMS = [
   {
     id: "apex",
-    name: "Apex",
+    name: "Oficina Rubra",
     number: "07",
     primary: 0xe52222,
     secondary: 0xf3eedc,
@@ -36,7 +36,7 @@ export const TEAMS = [
   },
   {
     id: "strada",
-    name: "Strada",
+    name: "Linha Prata",
     number: "01",
     primary: 0xd0d4dc,
     secondary: 0x1d1e24,

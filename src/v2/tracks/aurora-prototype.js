@@ -31,7 +31,7 @@ const AURORA_CONTROL_POINTS = [
 export function createAuroraPrototypeTrack() {
   const track = buildTrackGeometry({
     id: "aurora-prototype",
-    name: "Circuito Aurora",
+    name: "Ponte do Poente",
     controlPoints: AURORA_CONTROL_POINTS,
     sampleSpacing: 2.0,
     subdivisionsPerSegment: 28,

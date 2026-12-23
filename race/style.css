@@ -4019,30 +4019,6 @@ body[data-touch-controls="on"] .modal-controls {
   font-size: 16px;
 }
 
-.res-poster-col {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 7px;
-  align-items: center;
-}
-
-.res-poster-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: var(--rrt4-gold);
-}
-
-.res-exports {
-  display: grid;
-  gap: 5px;
-}
-
-.res-exports .rk-launch-label {
-  display: inline;
-  padding: 0;
-}
-
 @media (orientation: portrait) and (max-width: 720px) {
   #results-overlay:not(.hidden) {
     align-items: flex-end;
@@ -4066,19 +4042,8 @@ body[data-touch-controls="on"] .modal-controls {
     width: min(55vw, 420px);
   }
 
-  .res-shell:has(:is([data-result-page="details"], [data-result-page="share"]):not([hidden])) {
+  .res-shell:has([data-result-page="details"]:not([hidden])) {
     width: min(74vw, 480px);
-  }
-
-  .res-share-layout:has(.tt-submit-panel:not(.hidden)) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-    align-items: start;
-    gap: 10px;
-  }
-
-  .res-poster-col {
-    grid-template-columns: 50px minmax(0, 1fr);
   }
 
   .res-banner {
@@ -4476,30 +4441,12 @@ body[data-broadcast="true"] .proximity-ring {
   display: grid;
   gap: 9px;
 }
-.story-kicker {
-  font:
-    700 11px/1 "IBM Plex Mono",
-    ui-monospace,
-    monospace;
-  letter-spacing: 0.12em;
-  color: var(--rrt4-gold);
-  opacity: 0.9;
-}
 #story-dialog h2 {
   font-style: italic;
   font-size: 28px;
   line-height: 1;
   color: var(--rrt4-ivory);
   margin: 0;
-}
-.story-steps {
-  margin: 2px 0 4px;
-  padding-left: 18px;
-  font-size: 14px;
-  line-height: 1.38;
-  color: rgba(243, 238, 220, 0.82);
-  display: grid;
-  gap: 4px;
 }
 #story-dialog button {
   width: 100%;
@@ -4860,5 +4807,102 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 @media (max-width: 520px) {
   .rrt4-cup {
     display: none;
+  }
+}
+
+.menu-secondary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+#menu-main .menu-secondary .rrt4-btn {
+  height: auto;
+  min-height: 40px;
+  background: #2e2a25;
+  font-size: 17px;
+}
+
+.menu-secondary .rrt4-btn-label {
+  padding: 0 8px;
+}
+
+.menu-secondary .rrt4-btn-cap {
+  display: none;
+}
+
+.medal-progress:not([hidden]) {
+  display: grid;
+  gap: 2px;
+  margin-top: 5px;
+  color: var(--rrt4-gold);
+  font-size: 13px;
+}
+
+.medal-progress small {
+  color: var(--rrt4-ivory);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+#tt-submit-status:not([hidden]) {
+  align-self: center;
+  font-size: 13px;
+  color: var(--rrt4-gold);
+}
+
+#challenge-screen {
+  margin: auto;
+  width: min(calc(100vw - 28px), 395px);
+  max-height: calc(100dvh - 28px);
+  padding: clamp(18px, 4vw, 32px);
+  overflow: auto;
+  color: var(--rrt4-ivory);
+  background: #25252b;
+  border: 1px solid var(--rrt4-gold);
+  box-shadow: 6px 6px 0 #151315;
+  touch-action: pan-y;
+}
+
+#challenge-screen[open] {
+  display: grid;
+  gap: 8px;
+}
+
+#challenge-screen::backdrop {
+  background: #121217ae;
+}
+
+#challenge-screen h1 {
+  font-size: 36px;
+  line-height: 1;
+}
+
+#challenge-track {
+  font-size: 22px;
+}
+
+#challenge-time {
+  font: 700 clamp(23px, 7vw, 38px) var(--font-mono);
+  color: var(--rrt4-gold);
+}
+
+#challenge-start:not([hidden]) {
+  justify-content: center;
+  align-items: center;
+  margin-top: 6px;
+}
+
+#challenge-start[hidden] {
+  display: none;
+}
+
+#challenge-start:disabled {
+  opacity: 0.65;
+}
+
+@media (max-height: 420px) and (orientation: landscape) {
+  #menu-main .menu-secondary .rrt4-btn {
+    min-height: 34px;
   }
 }

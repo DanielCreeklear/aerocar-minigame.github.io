@@ -54,9 +54,7 @@ export function sanitizeSettings(raw) {
     musicEnabled: typeof obj.musicEnabled === "boolean" ? obj.musicEnabled : true,
     cameraMode: obj.cameraMode === "hood" ? "hood" : "chase",
     touchControls: VALID_TOUCH_MODES.has(obj.touchControls) ? obj.touchControls : "auto",
-    steeringMode: VALID_STEERING_MODES.has(obj.steeringMode)
-      ? obj.steeringMode
-      : "touch",
+    steeringMode: VALID_STEERING_MODES.has(obj.steeringMode) ? obj.steeringMode : "touch",
     tiltSensitivity: VALID_TILT_SENSITIVITIES.has(obj.tiltSensitivity)
       ? obj.tiltSensitivity
       : "medium",
@@ -127,6 +125,17 @@ export function createRecordsRepository(customStorage) {
     };
   }
 
+  function readContextRecords() {
+    const { data } = readJson(storage, CONTEXT_RECORDS_KEY);
+    return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+  }
+
+  function getContextBestLap(trackId, mode, difficulty) {
+    const key = JSON.stringify([trackId, mode, mode === "time_trial" ? "pro" : difficulty]);
+    const seconds = readContextRecords()[key];
+    return Number.isFinite(seconds) && seconds > 0 && seconds < 3600 ? seconds : null;
+  }
+
   function recordFinish({ bestLapSeconds = null, won = false, trackId, mode, difficulty } = {}) {
     const current = load().data;
     const validLap =
@@ -152,11 +161,7 @@ export function createRecordsRepository(customStorage) {
       (mode === "race" || mode === "time_trial")
     ) {
       const key = JSON.stringify([trackId, mode, mode === "time_trial" ? "pro" : difficulty]);
-      const stored = readJson(storage, CONTEXT_RECORDS_KEY);
-      const records =
-        stored.data && typeof stored.data === "object" && !Array.isArray(stored.data)
-          ? stored.data
-          : {};
+      const records = readContextRecords();
       const oldBest = records[key];
       if (Number.isFinite(oldBest) && oldBest > 0 && oldBest < 3600) previousContextBest = oldBest;
       records[key] =
@@ -172,5 +177,5 @@ export function createRecordsRepository(customStorage) {
     };
   }
 
-  return { load, recordFinish };
+  return { load, recordFinish, getContextBestLap };
 }

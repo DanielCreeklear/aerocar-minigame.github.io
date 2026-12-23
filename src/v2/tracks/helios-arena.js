@@ -1,7 +1,7 @@
 import { buildTrackGeometry } from "./geometry.js";
 
 /**
- * Helios Arena (~2.05 km flowing high-downforce stadium circuit).
+ * Autódromo do Carrossel (~2.05 km flowing high-downforce stadium circuit).
  * Built to showcase rapid Aero X <-> Z switching, banked carousels & corner-exit rhythm:
  * - Crisp launch chute into a wide banked high-G carousel
  * - Alternating medium-fast sweepers with short X burst chutes
@@ -26,7 +26,7 @@ const HELIOS_ARENA_CONTROL_POINTS = [
 export function createHeliosArenaTrack() {
   const track = buildTrackGeometry({
     id: "helios-arena",
-    name: "Helios Arena",
+    name: "Autódromo do Carrossel",
     controlPoints: HELIOS_ARENA_CONTROL_POINTS,
     sampleSpacing: 2.0,
     subdivisionsPerSegment: 28,

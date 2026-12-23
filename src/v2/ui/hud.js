@@ -732,9 +732,9 @@ export function createHud({
       } else if (race.mode === "practice") {
         startLightsLabelEl.textContent = "TREINO LIVRE";
       } else if (isHold) {
-        startLightsLabelEl.textContent = "ESPERE APAGAR!";
+        startLightsLabelEl.textContent = "USE ERS QUANDO AS LUZES APAGAREM";
       } else if (lit >= 5) {
-        startLightsLabelEl.textContent = "PREPARE O ERS...";
+        startLightsLabelEl.textContent = "USE ERS QUANDO AS LUZES APAGAREM";
       } else {
         startLightsLabelEl.textContent = "AGUARDE A LARGADA";
       }

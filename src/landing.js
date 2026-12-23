@@ -2,8 +2,16 @@ import "./landing.css";
 import { RACE_DEFAULTS } from "./v2/config/rules.js";
 import { createTrack } from "./v2/tracks/index.js";
 
+const landingUrl = new URL(window.location.href);
+if (landingUrl.searchParams.get("c")) {
+  const raceUrl = new URL("./race/", landingUrl);
+  raceUrl.search = landingUrl.search;
+  raceUrl.hash = landingUrl.hash;
+  window.location.replace(raceUrl);
+}
+
 const baseUrl = import.meta.env.BASE_URL;
-const play3dUrl = `${baseUrl}prototype/`;
+const play3dUrl = `${baseUrl}race/`;
 const play2dUrl = `${baseUrl}play/`;
 
 for (const id of ["play-btn", "header-play-3d"]) {

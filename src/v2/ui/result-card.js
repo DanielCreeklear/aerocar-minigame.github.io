@@ -456,31 +456,21 @@ export async function shareChallengeLink(
   }
 }
 
-export async function shareOrDownloadResultCard(options) {
-  const card = await generateResultCardBlob(options);
-  return sharePreparedCard(card, options?.challengeUrl);
-}
-
 export async function sharePreparedCard({ blob, filename, data }, challengeUrl) {
   const shareUrl = challengeUrl || COMMUNITY_LINKS.gameUrl;
   const shareText = data.hasChallenge
-    ? `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})\nDesafie meu fantasma: ${shareUrl}`
+    ? `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})\nDesafie meu fantasma!`
     : `SECTOR 26 · ${data.trackName} — ${data.primaryTimeText} (${data.hookLine})`;
 
   if (typeof File !== "undefined" && typeof navigator !== "undefined" && navigator.canShare) {
     try {
       const file = new File([blob], filename, { type: "image/png" });
-      if (navigator.canShare({ files: [file] })) {
-        await navigator.share(
-          data.story
-            ? { files: [file] }
-            : {
-                title: "SECTOR 26",
-                text: shareText,
-                url: shareUrl,
-                files: [file],
-              },
-        );
+      const payload =
+        data.story && !challengeUrl
+          ? { files: [file] }
+          : { title: "SECTOR 26", text: shareText, url: shareUrl, files: [file] };
+      if (navigator.canShare(payload)) {
+        await navigator.share(payload);
         return { method: "shared", filename };
       }
     } catch (err) {
@@ -490,17 +480,7 @@ export async function sharePreparedCard({ blob, filename, data }, challengeUrl) 
     }
   }
 
-  let linkCopied = false;
-  if (!data.story && challengeUrl && typeof navigator?.clipboard?.writeText === "function") {
-    try {
-      await navigator.clipboard.writeText(challengeUrl);
-      linkCopied = true;
-    } catch {
-      linkCopied = false;
-    }
-  }
-
-  return { ...downloadCard({ blob, filename }), linkCopied };
+  return { method: "unavailable" };
 }
 
 export function downloadCard({ blob, filename }) {
