@@ -834,7 +834,7 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     rearWing.add(pylon, endplate, trimBand);
     if (!ghostMode) {
       const raceNumber = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), mats.numberMat);
-      raceNumber.rotation.y = side * Math.PI / 2;
+      raceNumber.rotation.y = (side * Math.PI) / 2;
       raceNumber.position.set(side * 0.606, 0.735, 1.94);
       rearWing.add(raceNumber);
     }
@@ -1011,6 +1011,11 @@ export function createFormulaCarMesh(
     fwFlap: aero.fwFlap,
     rwFlap: aero.rwFlap,
     accentMat: mats.accent,
+    surfaceMaterials: [mats.paint, mats.secondary, mats.carbon, mats.helmet, mats.rim].map(
+      (material) => ({ material, color: material.color.clone() }),
+    ),
+    shade: 0,
+    shadeTime: null,
     brakeDiscMat: mats.brakeDisc,
     tCamLedMat,
     exhaustMat,
@@ -1049,8 +1054,7 @@ export function updateFormulaCarVisual(
 ) {
   if (sample) {
     _trackNormal.set(sample.normal.x, sample.normal.y, sample.normal.z).normalize();
-    const surfaceLift =
-      carState.surfaceType === "kerb" ? 0.028 : carState.surfaceType === "runoff" ? 0.008 : 0.015;
+    const surfaceLift = 0.015;
     rig.root.position.set(
       carState.x + _trackNormal.x * surfaceLift,
       carState.y + _trackNormal.y * surfaceLift,
@@ -1071,8 +1075,21 @@ export function updateFormulaCarVisual(
 
   if (rig.ghostMode) return;
 
+  updateLocalCarLight(rig, sample?.surface, elapsedTime);
   if (!rig.compact) updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse);
   updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse);
+}
+
+function updateLocalCarLight(rig, surface, elapsedTime) {
+  const dt =
+    rig.shadeTime === null ? 1 / 60 : Math.max(0, Math.min(0.05, elapsedTime - rig.shadeTime));
+  rig.shadeTime = elapsedTime;
+  const target = surface === "tunnel" ? 1 : 0;
+  rig.shade += (target - rig.shade) * (1 - Math.exp(-10 * dt));
+  for (const { material, color } of rig.surfaceMaterials) {
+    material.color.copy(color).multiplyScalar(1 - rig.shade * 0.24);
+    material.envMapIntensity = 1 - rig.shade * 0.6;
+  }
 }
 
 function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
@@ -1083,25 +1100,7 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
   const sDt = rawDt > 0 && rawDt < 0.12 ? rawDt : 1 / 60;
 
   const speedNorm = Math.min(1.15, Math.max(0, carState.speed / 90));
-  const kerbIntensity = carState.kerbIntensity || 0;
-  const onRunoff = carState.surfaceType === "runoff" && carState.speed > 6;
   const isBoosting = Boolean(carState.isBoosting);
-
-  // Front-to-rear wheelbase phase offset makes the rear axle strike kerbs just after the front axle
-  const frontKerbPhase = elapsedTime * 34;
-  const rearKerbPhase = frontKerbPhase - 1.35;
-  const leftKerb = kerbIntensity > 0 && carState.d <= 0.3;
-  const rightKerb = kerbIntensity > 0 && carState.d >= -0.3;
-  const kerbHitFL = leftKerb ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
-  const kerbHitRL = leftKerb ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
-  const kerbHitFR = rightKerb ? Math.abs(Math.sin(frontKerbPhase)) * kerbIntensity : 0;
-  const kerbHitRR = rightKerb ? Math.abs(Math.sin(rearKerbPhase)) * kerbIntensity : 0;
-
-  // Gravel chatter only when actually off-track on runoff (wheels stay planted on smooth asphalt!)
-  const gravelFL = onRunoff ? Math.sin(elapsedTime * 46) * 0.022 * speedNorm : 0;
-  const gravelFR = onRunoff ? Math.sin(elapsedTime * 43 + 1.4) * 0.022 * speedNorm : 0;
-  const gravelRL = onRunoff ? Math.sin(elapsedTime * 49 + 2.6) * 0.022 * speedNorm : 0;
-  const gravelRR = onRunoff ? Math.sin(elapsedTime * 45 + 4.1) * 0.022 * speedNorm : 0;
 
   // Impact impulse compresses the hit-side wheels firmly and settles through a damped spring
   const wallHit = carState.wallHitTimer || 0;
@@ -1122,10 +1121,7 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
   susp.lastWallHit = wallHit;
   susp.lastCarHit = carHit;
 
-  const targetWheelFL = kerbHitFL * 0.052 + gravelFL;
-  const targetWheelFR = kerbHitFR * 0.052 + gravelFR;
-  const targetWheelRL = kerbHitRL * 0.048 + gravelRL;
-  const targetWheelRR = kerbHitRR * 0.048 + gravelRR;
+  const [targetWheelFL, targetWheelFR, targetWheelRL, targetWheelRR] = carState.wheelRoadHeight;
 
   const stepSpring = (pos, vel, target, k, c) => {
     const nextVel = vel + ((target - pos) * k - vel * c) * sDt;
@@ -1162,12 +1158,14 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
     37,
   );
 
-  const wheelOffsetFL = Math.max(-0.025, Math.min(0.068, susp.wheelY.fl));
-  const wheelOffsetFR = Math.max(-0.025, Math.min(0.068, susp.wheelY.fr));
-  const wheelOffsetRL = Math.max(-0.024, Math.min(0.064, susp.wheelY.rl));
-  const wheelOffsetRR = Math.max(-0.024, Math.min(0.064, susp.wheelY.rr));
+  const wheelOffsetFL = Math.max(-0.038, Math.min(0.13, susp.wheelY.fl));
+  const wheelOffsetFR = Math.max(-0.038, Math.min(0.13, susp.wheelY.fr));
+  const wheelOffsetRL = Math.max(-0.038, Math.min(0.13, susp.wheelY.rl));
+  const wheelOffsetRR = Math.max(-0.038, Math.min(0.13, susp.wheelY.rr));
 
-  const kerbChassisPush = (wheelOffsetFL + wheelOffsetFR + wheelOffsetRL + wheelOffsetRR) * 0.24;
+  const kerbChassisPush = (wheelOffsetFL + wheelOffsetFR + wheelOffsetRL + wheelOffsetRR) * 0.27;
+  const roadPitch = (wheelOffsetFL + wheelOffsetFR - wheelOffsetRL - wheelOffsetRR) * 0.18;
+  const roadRoll = (wheelOffsetFR + wheelOffsetRR - wheelOffsetFL - wheelOffsetRL) * 0.38;
   const downforceSquat = -speedNorm * (carState.aeroMode === "Z" ? 0.052 : 0.026);
   const porpoise =
     carState.aeroMode === "Z" && carState.speed > 72
@@ -1194,19 +1192,23 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
     -0.078,
     Math.min(
       0.068,
-      -carState.pitch * 1.15 + boostSquat + launchSquat - (carState.hitPitchImpulse || 0) * 1.6,
+      -carState.pitch * 1.15 +
+        roadPitch +
+        boostSquat +
+        launchSquat +
+        (carState.hitPitchImpulse || 0) * 1.6,
     ),
   );
   const targetRoll = Math.max(
     -0.098,
-    Math.min(0.098, carState.roll * 1.2 + (carState.hitRollImpulse || 0) * 1.55),
+    Math.min(0.098, carState.roll * 1.2 + roadRoll + (carState.hitRollImpulse || 0) * 1.55),
   );
 
   [susp.y, susp.vy] = stepSpring(susp.y, susp.vy, targetY, 200, 15.5);
   [susp.pitch, susp.vPitch] = stepSpring(susp.pitch, susp.vPitch, targetPitch, 155, 13);
   [susp.roll, susp.vRoll] = stepSpring(susp.roll, susp.vRoll, targetRoll, 165, 13);
 
-  const chassisY = Math.max(-0.062, Math.min(0.075, susp.y));
+  const chassisY = Math.max(-0.062, Math.min(0.105, susp.y));
   const chassisPitch = Math.max(-0.085, Math.min(0.072, susp.pitch));
   const chassisRoll = Math.max(-0.105, Math.min(0.105, susp.roll));
 

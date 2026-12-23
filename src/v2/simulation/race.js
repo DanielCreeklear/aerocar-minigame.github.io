@@ -143,6 +143,7 @@ export function createRace({
   rivalCount = 3,
   totalLaps = 3,
   seed = 42,
+  legacySurfacePhysics = false,
 } = {}) {
   const playerTeam = TEAMS.find((t) => t.id === playerTeamId) ?? TEAMS[0];
   // Sort rivals from hardest (tier 1 Boss on Pole) to easiest (tier 6 Rookie in front of the player)
@@ -171,6 +172,7 @@ export function createRace({
       startS,
       startD,
       personality: team.personality,
+      legacySurfacePhysics,
     });
     car.laneBias = laneSign * (2.2 + (slot % 3) * 0.55);
     car.aiBasePace = team.personality?.basePace ?? 1.0;
@@ -196,6 +198,7 @@ export function createRace({
     track,
     startS: playerStartS,
     startD: playerStartD,
+    legacySurfacePhysics,
   });
   cars.push(player);
 

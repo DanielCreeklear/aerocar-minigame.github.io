@@ -1,10 +1,16 @@
 import { clamp } from "../../utils/math.js";
 import { TEAMS } from "../config/palette.js";
-import { F1_2026_RULES, RACE_DEFAULTS, VEHICLE_SPEC } from "../config/rules.js";
+import {
+  CURRENT_RULES_VERSION,
+  F1_2026_RULES,
+  LEGACY_SURFACE_RULES,
+  RACE_DEFAULTS,
+  VEHICLE_SPEC,
+} from "../config/rules.js";
 import { TRACK_CATALOG, createTrack } from "../tracks/index.js";
 import { createRace, stepRace } from "./race.js";
 
-export const RULES_VERSION = "2026.3";
+export const RULES_VERSION = CURRENT_RULES_VERSION;
 export const REPLAY_FIXED_DT = 1 / 60;
 export const MAX_TIME_TRIAL_TICKS = 60 * 180; // 3 minutes at 60 Hz
 export const MAX_ENCODED_REPLAY_CHARS = 64 * 1024;
@@ -200,7 +206,11 @@ export function verifyTimeTrialReplay({
   encodedInputs,
   maxTicks = MAX_TIME_TRIAL_TICKS,
   includeGhostSamples = false,
+  rulesVersion = RULES_VERSION,
 } = {}) {
+  if (rulesVersion !== RULES_VERSION && rulesVersion !== LEGACY_SURFACE_RULES) {
+    return { valid: false, reason: "unsupported_rules_version" };
+  }
   if (!VALID_TRACK_IDS.has(trackId)) {
     return { valid: false, reason: "invalid_track" };
   }
@@ -225,6 +235,7 @@ export function verifyTimeTrialReplay({
     rivalCount: 0,
     totalLaps: 1,
     seed,
+    legacySurfacePhysics: rulesVersion === LEGACY_SURFACE_RULES,
   });
 
   const sectorMs = [null, null, null];
@@ -277,7 +288,7 @@ export function verifyTimeTrialReplay({
   return {
     valid: true,
     reason: null,
-    rulesVersion: RULES_VERSION,
+    rulesVersion,
     trackId,
     teamId,
     seed,

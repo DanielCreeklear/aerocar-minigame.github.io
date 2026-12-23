@@ -14,7 +14,7 @@ import {
 } from "../ranking/validation.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
 import { COMMUNITY_LINKS } from "./config/community.js";
-import { RACE_DEFAULTS } from "./config/rules.js";
+import { CURRENT_RULES_VERSION, LEGACY_SURFACE_RULES, RACE_DEFAULTS } from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
@@ -260,7 +260,9 @@ export function mountPrototypeApp(canvas) {
     clearTimeout(shareFeedbackTimer);
     if (resultShareBtnEl) resultShareBtnEl.disabled = false;
     if (resultShareLabel) {
-      resultShareLabel.textContent = lastVerifiedRunId ? "Compartilhar desafio" : "Compartilhar resultado";
+      resultShareLabel.textContent = lastVerifiedRunId
+        ? "Compartilhar desafio"
+        : "Compartilhar resultado";
     }
   }
 
@@ -270,9 +272,10 @@ export function mountPrototypeApp(canvas) {
     const race = session.getRace();
     const { challengeUrl, hasChallenge, timeMs, bestLapMs, positionRank, totalCars, track } =
       getCardOptions();
-    const resultText = totalCars > 1
-      ? `${positionRank}º de ${totalCars} · ${formatTime(timeMs)}`
-      : formatTime(bestLapMs ?? timeMs);
+    const resultText =
+      totalCars > 1
+        ? `${positionRank}º de ${totalCars} · ${formatTime(timeMs)}`
+        : formatTime(bestLapMs ?? timeMs);
     const invitation = hasChallenge ? "Topa correr contra meu fantasma?" : "Topa bater meu tempo?";
     const text = `SECTOR 26 · ${track.name} · ${resultText}\n${invitation}`;
     resultShareBtnEl.disabled = true;
@@ -290,7 +293,8 @@ export function mountPrototypeApp(canvas) {
       return;
     }
     if (result.method === "cancelled") return;
-    resultShareLabel.textContent = result.method === "copied" ? "Resultado copiado" : "Compartilhado";
+    resultShareLabel.textContent =
+      result.method === "copied" ? "Resultado copiado" : "Compartilhado";
     shareFeedbackTimer = setTimeout(resetResultShare, 1800);
   }
 
@@ -460,7 +464,12 @@ export function mountPrototypeApp(canvas) {
     if (trial && remoteRankingClient.isConfigured()) {
       const response = await remoteRankingClient.startTimeTrial({ trackId: track.id });
       if (revision !== startRevision) return;
-      if (response.ok && response.data?.runToken) run = response.data;
+      if (
+        response.ok &&
+        response.data?.runToken &&
+        [CURRENT_RULES_VERSION, LEGACY_SURFACE_RULES].includes(response.data.rulesVersion)
+      )
+        run = response.data;
     }
     activeRunToken = run?.runToken ?? null;
     replayRecorder.reset();
@@ -468,6 +477,7 @@ export function mountPrototypeApp(canvas) {
     session.setMode(mode);
     session.setExternalGhost(trial ? ghost : null);
     session.setSeed(Number.isInteger(run?.seed) ? run.seed : RACE_DEFAULTS.seed);
+    session.setLegacySurfacePhysics(run?.rulesVersion === LEGACY_SURFACE_RULES);
     session.startCountdown({ tutorial: Boolean(tutorial) });
   }
 

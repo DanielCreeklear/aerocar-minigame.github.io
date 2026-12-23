@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { getCircuitArt } from "./circuit-art.js";
 import { addTrackAds, isNearTrackAd } from "./track-ads.js";
 import { RRT4_PALETTE } from "../config/palette.js";
-import { sampleTrackAtS } from "../tracks/geometry.js";
+import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
 import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 import { addTrackSurfaceRibbons } from "./track-ribbons.js";
 import { addTrackLandmark } from "./track-landmark.js";
@@ -105,9 +105,15 @@ function addStartGantryAndGrandstand(group, track) {
   pillarL.position.set(-spanHalf, 3.1, 0);
   const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, gantryArt.depth), frameMat);
   pillarR.position.set(spanHalf, 3.1, 0);
-  const beam = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.0, 1.05, gantryArt.depth), frameMat);
+  const beam = new THREE.Mesh(
+    new THREE.BoxGeometry(fullSpan + 1.0, 1.05, gantryArt.depth),
+    frameMat,
+  );
   beam.position.set(0, 5.4, 0);
-  const trim = new THREE.Mesh(new THREE.BoxGeometry(fullSpan + 1.2, 0.16, gantryArt.depth + 0.1), trimMat);
+  const trim = new THREE.Mesh(
+    new THREE.BoxGeometry(fullSpan + 1.2, 0.16, gantryArt.depth + 0.1),
+    trimMat,
+  );
   trim.position.set(0, 6.02, 0);
   const bannerText = `SECTOR 26 · ${(track.name || "AURORA").toUpperCase()}`;
   const banner = new THREE.Mesh(
@@ -384,8 +390,7 @@ function buildContinuousTunnelShell(samples) {
 
     for (let k = startIdx; k <= endIdx; k++) {
       const s = samples[k];
-      const wL = s.width * 0.5 + 1.4 + s.runoffLeft + 0.55;
-      const wR = s.width * 0.5 + 1.4 + s.runoffRight + 0.55;
+      const { wallHalfLeft: wL, wallHalfRight: wR } = classifyLateralSurface(s, 0);
       const halfSpan = (wL + wR) * 0.5;
       const centerShift = (wR - wL) * 0.5;
 
@@ -892,9 +897,9 @@ function addTracksideFurniture(group, track) {
           ry: -yaw,
         });
         armTransforms.push({
-          x: baseX + s.right.x * (inward * lightStyle.arm / 2),
+          x: baseX + s.right.x * ((inward * lightStyle.arm) / 2),
           y: baseY + lightStyle.height,
-          z: baseZ + s.right.z * (inward * lightStyle.arm / 2),
+          z: baseZ + s.right.z * ((inward * lightStyle.arm) / 2),
           ry: -yaw,
         });
         lampTransforms.push({
@@ -937,8 +942,18 @@ function addTracksideFurniture(group, track) {
     emissiveIntensity: 1.55,
   });
   const { width, height, arm } = lightStyle;
-  addInstancedCollection(group, new THREE.BoxGeometry(width, height, width), mastMat, mastTransforms);
-  addInstancedCollection(group, new THREE.BoxGeometry(arm + width, 0.14, width), mastMat, armTransforms);
+  addInstancedCollection(
+    group,
+    new THREE.BoxGeometry(width, height, width),
+    mastMat,
+    mastTransforms,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.BoxGeometry(arm + width, 0.14, width),
+    mastMat,
+    armTransforms,
+  );
   addInstancedCollection(group, new THREE.BoxGeometry(0.62, 0.1, 0.34), lampMat, lampTransforms);
 
   const boardGeo = new THREE.BoxGeometry(2.0, 1.0, 0.15);
@@ -1065,15 +1080,15 @@ function addTracksideFurniture(group, track) {
   // Red & ivory Tecpro impact barrier blocks reinforcing tight outer corners
   const tecproRed = [];
   const tecproIvory = [];
+  const tecproWidth = 0.95;
   let tpIdx = 0;
   for (let i = 0; i < track.samples.length; i += 2) {
     const s = track.samples[i];
     if (Math.abs(s.curvature) < 0.0085 || s.surface === "tunnel") continue;
     const outer = s.curvature > 0 ? -1 : 1;
-    const offset =
-      outer < 0
-        ? -(s.width * 0.5 + 1.4 + s.runoffLeft - 0.35)
-        : s.width * 0.5 + 1.4 + s.runoffRight - 0.35;
+    const bounds = classifyLateralSurface(s, 0);
+    const wall = outer < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
+    const offset = outer * (wall + tecproWidth / 2);
     const item = {
       x: s.position.x + s.right.x * offset,
       y: s.position.y + 0.52,
@@ -1084,7 +1099,7 @@ function addTracksideFurniture(group, track) {
     else tecproIvory.push(item);
     tpIdx += 1;
   }
-  const tecproGeo = new THREE.BoxGeometry(0.95, 1.04, 3.8);
+  const tecproGeo = new THREE.BoxGeometry(tecproWidth, 1.04, 3.8);
   addInstancedCollection(
     group,
     tecproGeo,

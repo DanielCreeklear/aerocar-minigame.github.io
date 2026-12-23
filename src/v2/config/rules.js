@@ -3,6 +3,9 @@
  * Kept pure (no DOM/Three.js) so simulation and UI layers can share contracts safely.
  */
 
+export const LEGACY_SURFACE_RULES = "2026.3";
+export const CURRENT_RULES_VERSION = "2026.4";
+
 export const VEHICLE_SPEC = {
   wheelbase: 3.2,
   halfWidth: 0.98,

@@ -5,13 +5,17 @@ import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera
 import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createWingWake } from "./wing-wake.js";
-import { createEnvironment, createSunsetSkyDome } from "./environment-3d.js";
+import { createEnvironment, createSunsetSkyDome, getTrackTheme } from "./environment-3d.js";
+import { sampleTrackAtS } from "../tracks/geometry.js";
 
 function bakeSunsetEnvironment(renderer, trackId) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
-  envScene.add(createSunsetSkyDome(trackId));
+  const sky = createSunsetSkyDome(trackId);
+  envScene.add(sky);
   const envRT = pmrem.fromScene(envScene, 0.04);
+  sky.geometry.dispose();
+  sky.material.dispose();
   pmrem.dispose();
   return envRT;
 }
@@ -47,7 +51,11 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.65;
 
-  const { keySun, applyTheme } = createEnvironment(scene);
+  const { keySun, hemi, sunsetRim, applyTheme } = createEnvironment(scene);
+  let lightTheme = getTrackTheme(track?.id);
+  let tunnelShade = 0;
+  const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
+  scene.add(tunnelLamp);
   applyTheme(track?.id, renderer);
   if (!renderer.shadowMap.enabled && keySun) {
     keySun.castShadow = false;
@@ -57,13 +65,13 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
   function setTrack(nextTrack) {
     if (!nextTrack) return;
+    lightTheme = getTrackTheme(nextTrack.id);
+    tunnelShade = 0;
     applyTheme(nextTrack.id, renderer);
-    if (!softwareRenderer) {
-      const nextEnv = bakeSunsetEnvironment(renderer, nextTrack.id);
-      scene.environment = nextEnv.texture;
-      envRT?.dispose?.();
-      envRT = nextEnv;
-    }
+    const nextEnv = bakeSunsetEnvironment(renderer, nextTrack.id);
+    scene.environment = nextEnv.texture;
+    envRT.dispose();
+    envRT = nextEnv;
     if (circuitGroup) {
       scene.remove(circuitGroup);
       circuitGroup.traverse((node) => {
@@ -89,8 +97,6 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   const tutorialLine = createTutorialLine(scene);
   const fleet = createCarFleet(scene, { compactRivals: mobile });
   const { syncCars } = fleet;
-  let lastPlayerSurface = "asphalt";
-  let tunnelFlashTimer = 0;
 
   syncCars(cars);
 
@@ -140,21 +146,34 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
     }
   }
 
-  function updateTunnelExposure(currSurface, dt) {
-    // RRT4 Signature: brief eye-adaptation exposure spike exiting the dark tunnel into sunset light
-    if (lastPlayerSurface === "tunnel" && currSurface !== "tunnel") {
-      tunnelFlashTimer = 0.58;
+  function updateDrivingLight(player, activeTrack, dt) {
+    const [sunX, sunY, sunZ] = lightTheme.sunPos;
+    keySun.target.position.set(player.x, player.y, player.z);
+    keySun.position.set(player.x + sunX, player.y + sunY, player.z + sunZ);
+
+    const inTunnel = player.trackSurface === "tunnel";
+    tunnelShade += ((inTunnel ? 1 : 0) - tunnelShade) * (1 - Math.exp(-5.5 * dt));
+    keySun.intensity = lightTheme.sunIntensity * (1 - tunnelShade * 0.87);
+    hemi.intensity = lightTheme.hemiIntensity * (1 - tunnelShade * 0.52);
+    sunsetRim.intensity = lightTheme.rimIntensity * (1 - tunnelShade * 0.8);
+    scene.environmentIntensity = 0.65 * (1 - tunnelShade * 0.68);
+    renderer.toneMappingExposure = lightTheme.exposure * (1 - tunnelShade * 0.08);
+
+    if (tunnelShade < 0.012) {
+      tunnelLamp.intensity = 0;
+      return;
     }
-    lastPlayerSurface = currSurface;
-    if (tunnelFlashTimer > 0) {
-      tunnelFlashTimer = Math.max(0, tunnelFlashTimer - dt);
-      const t = tunnelFlashTimer / 0.58;
-      renderer.toneMappingExposure = 1.06 + 0.5 * Math.sin(t * Math.PI * 0.85);
-    } else if (currSurface === "tunnel") {
-      renderer.toneMappingExposure += (0.86 - renderer.toneMappingExposure) * Math.min(1, 6 * dt);
-    } else {
-      renderer.toneMappingExposure += (1.06 - renderer.toneMappingExposure) * Math.min(1, 8 * dt);
-    }
+    // Match the spacing of the visible ceiling strips. Fade between lamps
+    // before swapping the light position so there is no lighting jump.
+    const spacing = activeTrack.spacing * 6;
+    const lampS = Math.round(player.s / spacing) * spacing;
+    const lamp = sampleTrackAtS(activeTrack, lampS);
+    const phase = Math.abs(player.s - lampS) / (spacing * 0.5);
+    tunnelLamp.position.set(lamp.position.x, lamp.position.y + 5.45, lamp.position.z);
+    tunnelLamp.intensity =
+      lamp.surface === "tunnel"
+        ? 38 * Math.cos((Math.min(1, phase) * Math.PI) / 2) ** 2 * tunnelShade
+        : 0;
   }
 
   function render(
@@ -173,14 +192,7 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
 
     tutorialLine.update(race);
     const interpolatedPlayer = fleet.update(race, countdownState, blend, simTime);
-    if (keySun && interpolatedPlayer) {
-      keySun.target.position.set(interpolatedPlayer.x, interpolatedPlayer.y, interpolatedPlayer.z);
-      keySun.position.set(
-        interpolatedPlayer.x - 135,
-        interpolatedPlayer.y + 115,
-        interpolatedPlayer.z + 115,
-      );
-    }
+    updateDrivingLight(interpolatedPlayer, race.track, dt);
 
     // Automatically step down pixel ratio if device struggles to hold 45+ FPS
     if (!softwareRenderer && dt > 0 && dt < 0.25) {
@@ -202,8 +214,6 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
         }
       }
     }
-
-    updateTunnelExposure(race.player.trackSurface, dt);
 
     // Subtle optical shutter pop on each live-broadcast camera cut during countdown
     if (isCountdown && (camRig.cutFlashTimer || 0) > 0) {

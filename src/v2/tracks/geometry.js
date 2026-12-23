@@ -361,6 +361,7 @@ export function projectOntoTrack(track, x, z, hintIndex = null) {
   const { surfaceType, wallHalfLeft, wallHalfRight } = classifyLateralSurface(sample, d);
 
   return {
+    track,
     index: Math.floor(refinedS / track.spacing) % n,
     s: refinedS,
     d,

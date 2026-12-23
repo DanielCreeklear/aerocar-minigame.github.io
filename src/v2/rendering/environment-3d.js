@@ -44,7 +44,15 @@ export const TRACK_THEMES = {
     seawall: 0x555b69,
     glitterOpacity: 1.0,
     exposure: 1.06,
-    props: { mountains: true, harbor: true, knolls: true, trees: true, bay: true, mesas: false, pylons: false },
+    props: {
+      mountains: true,
+      harbor: true,
+      knolls: true,
+      trees: true,
+      bay: true,
+      mesas: false,
+      pylons: false,
+    },
   },
   "port-meridian": {
     skyTop: 0x243940,
@@ -70,7 +78,15 @@ export const TRACK_THEMES = {
     seawall: 0x444b54,
     glitterOpacity: 0.09,
     exposure: 1.04,
-    props: { mountains: false, harbor: true, knolls: false, trees: false, bay: true, mesas: false, pylons: false },
+    props: {
+      mountains: false,
+      harbor: true,
+      knolls: false,
+      trees: false,
+      bay: true,
+      mesas: false,
+      pylons: false,
+    },
   },
   "hyperion-flats": {
     skyTop: 0x1e60a8,
@@ -96,7 +112,15 @@ export const TRACK_THEMES = {
     seawall: 0x8d724c,
     glitterOpacity: 0,
     exposure: 1.08,
-    props: { mountains: false, harbor: false, knolls: false, trees: false, bay: false, mesas: true, pylons: false },
+    props: {
+      mountains: false,
+      harbor: false,
+      knolls: false,
+      trees: false,
+      bay: false,
+      mesas: true,
+      pylons: false,
+    },
   },
   "serra-apice": {
     skyTop: 0x1c3a57,
@@ -122,7 +146,15 @@ export const TRACK_THEMES = {
     seawall: 0x4b5852,
     glitterOpacity: 0.06,
     exposure: 1.05,
-    props: { mountains: true, harbor: false, knolls: true, trees: true, bay: false, mesas: false, pylons: false },
+    props: {
+      mountains: true,
+      harbor: false,
+      knolls: true,
+      trees: true,
+      bay: false,
+      mesas: false,
+      pylons: false,
+    },
   },
   "helios-arena": {
     skyTop: 0x111728,
@@ -148,7 +180,15 @@ export const TRACK_THEMES = {
     seawall: 0x353852,
     glitterOpacity: 0,
     exposure: 1.04,
-    props: { mountains: false, harbor: false, knolls: false, trees: false, bay: false, mesas: false, pylons: true },
+    props: {
+      mountains: false,
+      harbor: false,
+      knolls: false,
+      trees: false,
+      bay: false,
+      mesas: false,
+      pylons: true,
+    },
   },
 };
 
@@ -363,17 +403,18 @@ function createTerrainTexture(surface) {
   canvas.width = 256;
   canvas.height = 256;
   const ctx = canvas.getContext("2d");
-  const colors = surface === "sand"
-    ? {
-        base: "#af9872",
-        patches: ["rgba(142, 112, 78, 0.25)", "rgba(207, 177, 126, 0.25)"],
-        grains: ["rgba(126, 102, 69, 0.24)", "rgba(222, 199, 151, 0.16)"],
-      }
-    : {
-        base: "#2b4939",
-        patches: ["rgba(33, 58, 45, 0.34)", "rgba(62, 98, 72, 0.28)"],
-        grains: ["rgba(22, 42, 32, 0.24)", "rgba(78, 114, 84, 0.16)"],
-      };
+  const colors =
+    surface === "sand"
+      ? {
+          base: "#af9872",
+          patches: ["rgba(142, 112, 78, 0.25)", "rgba(207, 177, 126, 0.25)"],
+          grains: ["rgba(126, 102, 69, 0.24)", "rgba(222, 199, 151, 0.16)"],
+        }
+      : {
+          base: "#2b4939",
+          patches: ["rgba(33, 58, 45, 0.34)", "rgba(62, 98, 72, 0.28)"],
+          grains: ["rgba(22, 42, 32, 0.24)", "rgba(78, 114, 84, 0.16)"],
+        };
   ctx.fillStyle = colors.base;
   ctx.fillRect(0, 0, 256, 256);
 
@@ -775,93 +816,100 @@ export function createEnvironment(scene) {
   });
   const seawall = new THREE.Mesh(cliffGeo, seawallMat);
 
-function createDesertMesas() {
-  const group = new THREE.Group();
-  const rockMat = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    flatShading: true,
-    roughness: 1,
-  });
-  const specs = [
-    [-580, -680, 95, 110],
-    [620, -640, 120, 140],
-    [760, 40, 105, 92],
-    [610, 620, 130, 128],
-    [-460, 560, 88, 96],
-    [-720, -120, 110, 134],
-    [-112, -835, 92, 79],
-    [62, -895, 46, 53],
-    [-120, 740, 125, 86],
-  ];
-  const strata = [
-    [0, 1, 0x927052],
-    [0.31, 0.79, 0xa97953],
-    [0.42, 0.72, 0x885d44],
-    [0.58, 0.69, 0xb88961],
-    [0.87, 0.57, 0xc99e77],
-    [1, 0.45, 0xd1b08d],
-    [1, 0, 0xd1b08d],
-  ];
-  const segments = 11;
-  for (const [x, z, radius, height] of specs) {
-    const positions = [];
-    const colors = [];
-    const triangles = [];
-    const seed = x * 0.13 + z * 0.07;
-    for (const [elevation, width, tint] of strata) {
-      const color = new THREE.Color(tint);
-      for (let i = 0; i < segments; i++) {
-        const angle = i / segments * Math.PI * 2;
-        const roughness = 1 + Math.sin(i * 3.1 + seed) * 0.18 + Math.cos(i + seed) * 0.12;
-        const r = radius * width * roughness;
-        positions.push(
-          Math.cos(angle) * r + elevation * radius * 0.21,
-          elevation * height + Math.sin(angle + seed) * height * 0.035 * width,
-          Math.sin(angle) * r * 0.78,
-        );
-        colors.push(color.r, color.g, color.b);
+  function createDesertMesas() {
+    const group = new THREE.Group();
+    const rockMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      flatShading: true,
+      roughness: 1,
+    });
+    const specs = [
+      [-580, -680, 95, 110],
+      [620, -640, 120, 140],
+      [760, 40, 105, 92],
+      [610, 620, 130, 128],
+      [-460, 560, 88, 96],
+      [-720, -120, 110, 134],
+      [-112, -835, 92, 79],
+      [62, -895, 46, 53],
+      [-120, 740, 125, 86],
+    ];
+    const strata = [
+      [0, 1, 0x927052],
+      [0.31, 0.79, 0xa97953],
+      [0.42, 0.72, 0x885d44],
+      [0.58, 0.69, 0xb88961],
+      [0.87, 0.57, 0xc99e77],
+      [1, 0.45, 0xd1b08d],
+      [1, 0, 0xd1b08d],
+    ];
+    const segments = 11;
+    for (const [x, z, radius, height] of specs) {
+      const positions = [];
+      const colors = [];
+      const triangles = [];
+      const seed = x * 0.13 + z * 0.07;
+      for (const [elevation, width, tint] of strata) {
+        const color = new THREE.Color(tint);
+        for (let i = 0; i < segments; i++) {
+          const angle = (i / segments) * Math.PI * 2;
+          const roughness = 1 + Math.sin(i * 3.1 + seed) * 0.18 + Math.cos(i + seed) * 0.12;
+          const r = radius * width * roughness;
+          positions.push(
+            Math.cos(angle) * r + elevation * radius * 0.21,
+            elevation * height + Math.sin(angle + seed) * height * 0.035 * width,
+            Math.sin(angle) * r * 0.78,
+          );
+          colors.push(color.r, color.g, color.b);
+        }
       }
-    }
-    for (let row = 0; row < strata.length - 1; row++) {
-      for (let i = 0; i < segments; i++) {
-        const a = row * segments + i;
-        const b = row * segments + (i + 1) % segments;
-        triangles.push(a, a + segments, b, b, a + segments, b + segments);
+      for (let row = 0; row < strata.length - 1; row++) {
+        for (let i = 0; i < segments; i++) {
+          const a = row * segments + i;
+          const b = row * segments + ((i + 1) % segments);
+          triangles.push(a, a + segments, b, b, a + segments, b + segments);
+        }
       }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+      geometry.setIndex(triangles);
+      geometry.computeVertexNormals();
+      const mesa = new THREE.Mesh(geometry, rockMat);
+      mesa.position.set(x, -4, z);
+      group.add(mesa);
     }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
-    geometry.setIndex(triangles);
-    geometry.computeVertexNormals();
-    const mesa = new THREE.Mesh(geometry, rockMat);
-    mesa.position.set(x, -4, z);
-    group.add(mesa);
+    return group;
   }
-  return group;
-}
 
-function createStadiumPylons() {
-  const group = new THREE.Group();
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0x22263e, roughness: 0.48, metalness: 0.72 });
-  const cyanMat = new THREE.MeshBasicMaterial({ color: 0x46e6ff, toneMapped: false });
-  const magentaMat = new THREE.MeshBasicMaterial({ color: 0xff5ac4, toneMapped: false });
-  const count = 14;
-  for (let i = 0; i < count; i++) {
-    const a = (i / count) * Math.PI * 2;
-    const dist = 560 + (i % 2) * 80;
-    const x = Math.cos(a) * dist + 140;
-    const z = Math.sin(a) * dist;
-    const h = 86 + (i % 3) * 28;
-    const pylon = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), steelMat);
-    pylon.position.set(x, h * 0.5 - 2, z);
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(36, 5, 6), i % 2 === 0 ? cyanMat : magentaMat);
-    bar.position.set(x, h - 4, z);
-    bar.lookAt(140, h - 4, 0);
-    group.add(pylon, bar);
+  function createStadiumPylons() {
+    const group = new THREE.Group();
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x22263e,
+      roughness: 0.48,
+      metalness: 0.72,
+    });
+    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x46e6ff, toneMapped: false });
+    const magentaMat = new THREE.MeshBasicMaterial({ color: 0xff5ac4, toneMapped: false });
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2;
+      const dist = 560 + (i % 2) * 80;
+      const x = Math.cos(a) * dist + 140;
+      const z = Math.sin(a) * dist;
+      const h = 86 + (i % 3) * 28;
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), steelMat);
+      pylon.position.set(x, h * 0.5 - 2, z);
+      const bar = new THREE.Mesh(
+        new THREE.BoxGeometry(36, 5, 6),
+        i % 2 === 0 ? cyanMat : magentaMat,
+      );
+      bar.position.set(x, h - 4, z);
+      bar.lookAt(140, h - 4, 0);
+      group.add(pylon, bar);
+    }
+    return group;
   }
-  return group;
-}
 
   const isClearOfAllTracks = buildTrackClearanceTester();
   const mountainGroup = createCoastalMountainRange();
@@ -928,5 +976,5 @@ function createStadiumPylons() {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  return { keySun, applyTheme };
+  return { keySun, hemi, sunsetRim, applyTheme };
 }

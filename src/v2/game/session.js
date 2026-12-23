@@ -22,6 +22,7 @@ export function createRaceSession({
   let mode = initialMode === "time_trial" || initialMode === "practice" ? initialMode : "race";
   let seed = initialSeed;
   let externalGhost = null;
+  let legacySurfacePhysics = false;
   let phase = "menu";
   let countdownTimer = 0;
   let litCount = 0;
@@ -43,6 +44,7 @@ export function createRaceSession({
       rivalCount: isSolo ? 0 : rivalCount,
       totalLaps: isSolo ? 1 : totalLaps,
       seed,
+      legacySurfacePhysics,
     });
     nextRace.mode = mode;
     nextRace.difficulty = difficulty;
@@ -102,6 +104,10 @@ export function createRaceSession({
 
   function setSeed(nextSeed) {
     if (Number.isInteger(nextSeed)) seed = nextSeed;
+  }
+
+  function setLegacySurfacePhysics(enabled) {
+    legacySurfacePhysics = enabled;
   }
 
   function setExternalGhost(ghost) {
@@ -279,6 +285,7 @@ export function createRaceSession({
     setTrack,
     setMode,
     setSeed,
+    setLegacySurfacePhysics,
     setDifficulty(next) {
       difficulty = next;
       race.difficulty = next;

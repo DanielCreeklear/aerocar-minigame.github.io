@@ -18,6 +18,7 @@ import { formatErsTag, speedCue } from "../src/v2/ui/hud.js";
 import { resolveCarCollisions } from "../src/v2/simulation/collisions.js";
 import { createGhostTracker } from "../src/v2/simulation/ghost.js";
 import { applyDrivingAssist } from "../src/v2/simulation/driving-assist.js";
+import { updateWheelSurface } from "../src/v2/tracks/wheel-surface.js";
 
 const track = createAuroraPrototypeTrack();
 
@@ -51,6 +52,39 @@ test("wall collision feedback distinguishes light and hard impacts", () => {
     return car.hitBurstSeverity;
   }
   assert.ok(impact(4) < impact(16));
+});
+
+test("the front wing hits first and a head-on impact cannot create forward speed", () => {
+  const sample = sampleTrackAtS(track, 95);
+  const pos = trackCoordsToWorld(track, 95, 11);
+  const car = createVehicleState({ id: "nose", teamId: "apex", track, startS: 95, startD: 11 });
+  Object.assign(car, { yaw: pos.yaw + Math.PI / 2, vx: 38, vz: 0 });
+  const projection = projectOntoTrack(track, car.x, car.z, car.trackIndex);
+  assert.ok(projection.d + 0.98 < projection.wallHalfRight, "the centre-based test still clears");
+
+  assert.equal(resolveBarrierBoundary(car, projection), "impact");
+  const wallX = sample.position.x + sample.right.x * projection.wallHalfRight;
+  assert.ok(Math.abs(car.hitContactX - wallX) < 0.06);
+  assert.ok(Math.abs(car.vz) < 0.05, "no forward launch from the barrier");
+  assert.ok(car.vx < 0 && Math.hypot(car.vx, car.vz) < 6);
+});
+
+test("an inside wheel climbs a kerb while the chassis centre is still on the asphalt", () => {
+  const sample = track.samples.find((s) => s.kerbRight > 0.9);
+  assert.ok(sample);
+  const car = createVehicleState({
+    id: "wheel",
+    teamId: "apex",
+    track,
+    startS: sample.s + 3,
+    startD: sample.width / 2 - 0.4,
+  });
+  car.speed = 25;
+  const projection = projectOntoTrack(track, car.x, car.z, car.trackIndex);
+  assert.equal(projection.surfaceType, "asphalt");
+  assert.ok(updateWheelSurface(car, track, projection) > 0);
+  assert.ok(car.wheelRoadHeight[1] > 0.05);
+  assert.equal(car.wheelRoadHeight[0], 0);
 });
 
 function driverPolicy(car, mode) {
@@ -793,7 +827,10 @@ test("tutorial rolls forward and pauses contextually until player triggers the a
 test("tutorial preserves steering and a neutral line away from the track center", () => {
   const session = createRaceSession({ track, initialMode: "practice" });
   const race = session.startCountdown({ tutorial: true });
-  const advance = createTutorial(() => {}, () => {});
+  const advance = createTutorial(
+    () => {},
+    () => {},
+  );
   const pos = trackCoordsToWorld(track, 110, 5);
   const speed = 16;
   Object.assign(race.player, {
@@ -814,9 +851,12 @@ test("tutorial accepts reaching the target lane after releasing the steering but
   const session = createRaceSession({ track, initialMode: "practice" });
   const race = session.startCountdown({ tutorial: true });
   const passed = [];
-  const advance = createTutorial((step, success) => {
-    if (success) passed.push(step);
-  }, () => {});
+  const advance = createTutorial(
+    (step, success) => {
+      if (success) passed.push(step);
+    },
+    () => {},
+  );
   const idle = { steering: 0, brake: 0, boost: false, aeroMode: "Z" };
   for (let i = 0; i < 50; i++) advance(idle, race, 1 / 60);
   advance({ ...idle, steering: 1 }, race, 1 / 60);

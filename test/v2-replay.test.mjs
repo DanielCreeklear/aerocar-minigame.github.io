@@ -23,7 +23,7 @@ import {
 } from "../src/v2/ui/result-card.js";
 import worker from "../worker/src/index.js";
 
-function driveOneLapRecording(trackId, teamId = "apex", seed = 42) {
+function driveOneLapRecording(trackId, teamId = "apex", seed = 42, legacySurfacePhysics = false) {
   const track = createTrack(trackId);
   const session = createRaceSession({
     track,
@@ -31,6 +31,7 @@ function driveOneLapRecording(trackId, teamId = "apex", seed = 42) {
     initialMode: "time_trial",
     seed,
   });
+  session.setLegacySurfacePhysics(legacySurfacePhysics);
   session.startCountdown();
 
   // Finish countdown
@@ -282,6 +283,21 @@ for (const trackId of [
     assert.ok(verified.ghostSamples.length > 10);
   });
 }
+
+test("ghosts recorded before the chassis collision change reproduce their original lap", () => {
+  const run = driveOneLapRecording("aurora-prototype", "apex", 42, true);
+  const verified = verifyTimeTrialReplay({
+    trackId: run.trackId,
+    teamId: run.teamId,
+    seed: run.seed,
+    encodedInputs: run.encodedInputs,
+    rulesVersion: "2026.3",
+    includeGhostSamples: true,
+  });
+  assert.equal(verified.valid, true);
+  assert.equal(verified.lapMs, run.clientLapMs);
+  assert.ok(verified.ghostSamples.length > 10);
+});
 
 test("verifyTimeTrialReplay rejects unfinished laps and invalid tracks", () => {
   const shortFrames = Array.from({ length: 120 }, () =>
@@ -565,8 +581,16 @@ test("result sharing copies the lap and invitation together with the link", asyn
   const message = "SECTOR 26 · Aurora · 00:34.650\nTopa bater meu tempo?";
   const text = `${message}\n${url}`;
   let copied;
-  const navigatorRef = { clipboard: { writeText: async (value) => { copied = value; } } };
-  assert.deepEqual(await shareChallengeLink(url, navigatorRef, message, text), { method: "copied" });
+  const navigatorRef = {
+    clipboard: {
+      writeText: async (value) => {
+        copied = value;
+      },
+    },
+  };
+  assert.deepEqual(await shareChallengeLink(url, navigatorRef, message, text), {
+    method: "copied",
+  });
   assert.equal(copied, text);
 });
 

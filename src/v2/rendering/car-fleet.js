@@ -49,6 +49,8 @@ export function createCarFleet(scene, { compactRivals = false } = {}) {
       // Inherit current simulation fields; only interpolated coordinates need writes.
       rig.pose = Object.create(car);
       rig.susp.lastTime = null;
+      rig.shadeTime = null;
+      rig.shade = 0;
       active.set(car.id, rig);
     }
   }

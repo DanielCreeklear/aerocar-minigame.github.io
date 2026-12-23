@@ -1,7 +1,4 @@
-import {
-  RULES_VERSION,
-  verifyTimeTrialReplay,
-} from "../../src/v2/simulation/replay.js";
+import { RULES_VERSION, verifyTimeTrialReplay } from "../../src/v2/simulation/replay.js";
 import { TRACK_CATALOG } from "../../src/v2/tracks/index.js";
 
 const VALID_TRACK_IDS = new Set(TRACK_CATALOG.map((t) => t.id));
@@ -23,7 +20,7 @@ function getAllowedOrigins(env) {
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") ?? "";
   const allowed = getAllowedOrigins(env);
-  const allowOrigin = allowed.includes(origin) ? origin : allowed[0] ?? "*";
+  const allowOrigin = allowed.includes(origin) ? origin : (allowed[0] ?? "*");
   return {
     "Access-Control-Allow-Origin": allowOrigin,
     "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
@@ -134,9 +131,7 @@ async function checkRateLimit(db, action, ip, maxRequests, windowMs = 60_000) {
 
   if (!row || row.reset_at <= now) {
     await db
-      .prepare(
-        "INSERT OR REPLACE INTO rate_limits (bucket_key, count, reset_at) VALUES (?, 1, ?)",
-      )
+      .prepare("INSERT OR REPLACE INTO rate_limits (bucket_key, count, reset_at) VALUES (?, 1, ?)")
       .bind(bucketKey, now + windowMs)
       .run();
     return true;
@@ -390,7 +385,10 @@ export default {
         return jsonResponse(request, env, { error: "invalid_track" }, 400);
       }
       const scope = url.searchParams.get("scope") === "all" ? "all" : "weekly";
-      const limit = Math.max(1, Math.min(50, Number.parseInt(url.searchParams.get("limit") || "50", 10) || 50));
+      const limit = Math.max(
+        1,
+        Math.min(50, Number.parseInt(url.searchParams.get("limit") || "50", 10) || 50),
+      );
       const weekKey = getIsoWeekKey();
 
       const stmt =
@@ -434,7 +432,7 @@ export default {
     if (ghostMatch && request.method === "GET") {
       const runId = ghostMatch[1];
       const row = await env.DB.prepare(
-        `SELECT id, track_id AS trackId, player_name AS name, team_id AS teamId, seed, lap_ms AS lapMs, replay_rle AS replayRle
+        `SELECT id, track_id AS trackId, player_name AS name, team_id AS teamId, seed, lap_ms AS lapMs, replay_rle AS replayRle, rules_version AS rulesVersion
          FROM runs WHERE id = ?`,
       )
         .bind(runId)
@@ -446,6 +444,7 @@ export default {
         teamId: row.teamId,
         seed: row.seed,
         encodedInputs: row.replayRle,
+        rulesVersion: row.rulesVersion,
         includeGhostSamples: true,
       });
       if (!verified.valid) {

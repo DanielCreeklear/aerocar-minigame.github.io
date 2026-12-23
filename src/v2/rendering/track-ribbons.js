@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { KERB_PROFILE } from "../tracks/wheel-surface.js";
+import { classifyLateralSurface } from "../tracks/geometry.js";
 import { getCircuitArt } from "./circuit-art.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
@@ -183,22 +185,10 @@ function buildBeveledKerbGeometry(samples, sideSign) {
       const w = getW(s);
       const innerD = sideSign * (s.width * 0.5 - 0.05);
       // 4-point beveled profile: flush inner edge -> ramped crest -> outer shoulder -> runoff drop
-      const d0 = innerD;
-      const d1 = innerD + sideSign * (w * 0.24);
-      const d2 = innerD + sideSign * (w * 0.86);
-      const d3 = innerD + sideSign * (w * 1.05);
-      const h0 = 0.015;
-      const h1 = 0.092;
-      const h2 = 0.084;
-      const h3 = -0.008;
       const vCoord = k * ds * 0.26;
-      const pts = [
-        [d0, h0, 0.0],
-        [d1, h1, 0.24],
-        [d2, h2, 0.86],
-        [d3, h3, 1.0],
-      ];
-      for (const [d, h, u] of pts) {
+      for (const [fraction, h] of KERB_PROFILE) {
+        const d = innerD + sideSign * w * fraction;
+        const u = Math.min(1, fraction);
         positions.push(
           s.position.x + s.right.x * d + s.normal.x * h,
           s.position.y + s.right.y * d + s.normal.y * h,
@@ -439,8 +429,8 @@ function buildWallGeometry(samples, sideSign, height = 1.2) {
 
   for (let i = 0; i <= n; i++) {
     const s = samples[i % n];
-    const half = s.width * 0.5;
-    const offset = sideSign < 0 ? -(half + 1.4 + s.runoffLeft) : half + 1.4 + s.runoffRight;
+    const bounds = classifyLateralSurface(s, 0);
+    const offset = sideSign < 0 ? -bounds.wallHalfLeft : bounds.wallHalfRight;
     const uCoord = (sideSign > 0 ? -1 : 1) * i * (samples[1].s - samples[0].s) * 0.015;
 
     const bx = s.position.x + s.right.x * offset;

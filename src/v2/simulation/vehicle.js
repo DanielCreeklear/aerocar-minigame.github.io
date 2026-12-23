@@ -2,6 +2,8 @@ import { clamp, wrapAngle, wrapDelta } from "../../utils/math.js";
 import { F1_2026_RULES, VEHICLE_SPEC } from "../config/rules.js";
 import { projectOntoTrack, trackCoordsToWorld } from "../tracks/geometry.js";
 import { stepPowertrain, updateGearAndRpm } from "./powertrain.js";
+import { resolveChassisBarrier } from "./barrier-contact.js";
+import { updateWheelSurface } from "../tracks/wheel-surface.js";
 
 export function createVehicleState({
   id,
@@ -13,6 +15,7 @@ export function createVehicleState({
   startS = 0,
   startD = 0,
   personality = null,
+  legacySurfacePhysics = false,
 }) {
   const spawn = trackCoordsToWorld(track, startS, startD, 0);
   return {
@@ -22,6 +25,7 @@ export function createVehicleState({
     teamId,
     isPlayer,
     personality,
+    legacySurfacePhysics,
     x: spawn.x,
     y: spawn.y,
     z: spawn.z,
@@ -57,6 +61,8 @@ export function createVehicleState({
     trackSurface: spawn.sample.surface,
     sector: spawn.sample.sector,
     kerbIntensity: 0,
+    wheelRoadHeight: [0, 0, 0, 0],
+    kerbLoad: 0,
     ersEnergy: 1.0,
     aeroMode: "Z",
     isBraking: false,
@@ -158,6 +164,12 @@ export function recordImpactBurst(car, kind, severity, x, y, z, nx, nz) {
 }
 
 export function resolveBarrierBoundary(car, proj, emitImpact = true) {
+  if (!car.legacySurfacePhysics)
+    return resolveChassisBarrier(car, proj, emitImpact, recordImpactBurst);
+  return resolveLegacyBarrier(car, proj, emitImpact);
+}
+
+function resolveLegacyBarrier(car, proj, emitImpact) {
   const minD = -proj.wallHalfLeft + VEHICLE_SPEC.halfWidth;
   const maxD = proj.wallHalfRight - VEHICLE_SPEC.halfWidth;
   if (proj.d >= minD && proj.d <= maxD) return false;
@@ -287,8 +299,10 @@ function stepChassisDynamics(
     (car.slipstreamActive ? F1_2026_RULES.slipstreamGainFactor : 1.0);
   const downforceCoeff = isModeX ? VEHICLE_SPEC.downforceX : VEHICLE_SPEC.downforceZ;
 
-  const surfaceGrip = car.surfaceType === "runoff" ? 0.54 : car.surfaceType === "kerb" ? 0.94 : 1.0;
-  const surfaceDrag = car.surfaceType === "runoff" ? 1.1 : 0;
+  const baseGrip = car.surfaceType === "runoff" ? 0.54 : car.surfaceType === "kerb" ? 0.94 : 1.0;
+  const kerbLoad = car.legacySurfacePhysics ? 0 : car.kerbLoad;
+  const surfaceGrip = baseGrip * (1 - kerbLoad * 0.22);
+  const surfaceDrag = (car.surfaceType === "runoff" ? 1.1 : 0) + kerbLoad * 0.55;
 
   let longAccel = 0;
   if (car.isBraking) {
@@ -475,6 +489,10 @@ export function stepVehicle(car, input, track, dt, raceTime) {
   const lapCompleted = updateLapProgress(car, track, finalProj.s, raceTime);
 
   updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynamics, dt);
+  car.kerbLoad = updateWheelSurface(car, track, finalProj);
+  if (!car.legacySurfacePhysics) {
+    car.kerbIntensity = Math.max(car.kerbIntensity, car.kerbLoad * Math.min(car.speed / 24, 1));
+  }
 
   return { lapCompleted, hitWall, wallImpact };
 }
