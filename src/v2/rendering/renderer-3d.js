@@ -103,8 +103,15 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   if (keySun) {
     keySun.castShadow = quality.shadows;
     if (quality.shadows) {
+      const f = quality.shadowFrustum || 64;
       keySun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
-      keySun.shadow.bias = -0.0006;
+      keySun.shadow.camera.left = -f;
+      keySun.shadow.camera.right = f;
+      keySun.shadow.camera.top = f;
+      keySun.shadow.camera.bottom = -f;
+      keySun.shadow.camera.updateProjectionMatrix();
+      keySun.shadow.bias = -0.0005;
+      keySun.shadow.normalBias = 0.04;
     }
   }
   let { group: circuitGroup, startLights } = createCircuitMesh(track, quality);

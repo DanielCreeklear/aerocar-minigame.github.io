@@ -28,8 +28,9 @@ export function createQualityProfile({ mobile = false, softwareRenderer = false 
       // Keep sharp 1.0..1.25 range on phones without exploding Safari iOS fill-rate
       dprCap: 1.25,
       dprFloor: 1.0,
-      shadows: false,
+      shadows: true,
       shadowMapSize: 512,
+      shadowFrustum: 48,
       carClearcoat: false,
       carNormalMap: false,
       // Keep normalMap in tunnel only where the moving overhead light makes relief pop
@@ -47,7 +48,8 @@ export function createQualityProfile({ mobile = false, softwareRenderer = false 
     dprCap: 1.75,
     dprFloor: 1.25,
     shadows: true,
-    shadowMapSize: 1024,
+    shadowMapSize: 1536,
+    shadowFrustum: 72,
     carClearcoat: true,
     carNormalMap: true,
     tunnelNormalMap: true,

@@ -500,7 +500,7 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     3,
   );
   const hull = new THREE.Mesh(createLoftedHullGeometry(hullStations, 18), mats.paint);
-  hull.castShadow = isPlayer && !ghostMode;
+  hull.castShadow = !ghostMode;
   body.add(hull);
 
   // Smooth nose livery crest seated cleanly proud over the solid forward nosecone
@@ -536,7 +536,7 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
       3,
     );
     const pod = new THREE.Mesh(createLoftedHullGeometry(podStations, 16), mats.paint);
-    pod.castShadow = isPlayer && !ghostMode;
+    pod.castShadow = !ghostMode;
     body.add(pod);
 
     // Sculpted wide F1 radiator scoop: overhanging painted brow lip above dark recessed inlet cavity
@@ -927,7 +927,7 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     { x: 0.59, y: 0.85, z: 2.02, chord: 0.28, thickness: 0.032, camber: 0.028 },
   ]);
   const rwMain = new THREE.Mesh(rwMainGeo, mats.paint);
-  rwMain.castShadow = isPlayer && !ghostMode;
+  rwMain.castShadow = !ghostMode;
 
   const rwFlap = new THREE.Group();
   rwFlap.position.set(0, 0.945, 2.09);

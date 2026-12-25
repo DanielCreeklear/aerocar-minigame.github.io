@@ -244,13 +244,28 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   const fullSpan = spanHalf * 2;
   const pillarL = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, gantryArt.depth), frameMat);
   pillarL.position.set(-spanHalf, 3.1, 0);
+  pillarL.castShadow = true;
   const pillarR = new THREE.Mesh(new THREE.BoxGeometry(0.75, 6.2, gantryArt.depth), frameMat);
   pillarR.position.set(spanHalf, 3.1, 0);
+  pillarR.castShadow = true;
   const beam = new THREE.Mesh(
     new THREE.BoxGeometry(fullSpan + 1.0, 1.05, gantryArt.depth),
     frameMat,
   );
   beam.position.set(0, 5.4, 0);
+  beam.castShadow = true;
+  const gantryShadowStrip = new THREE.Mesh(
+    new THREE.PlaneGeometry(fullSpan, gantryArt.depth + 3.2),
+    new THREE.MeshBasicMaterial({
+      color: 0x060810,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+    }),
+  );
+  gantryShadowStrip.rotation.x = -Math.PI / 2;
+  gantryShadowStrip.position.set(0, 0.036, 0);
+  gantry.add(gantryShadowStrip);
   const trim = new THREE.Mesh(
     new THREE.BoxGeometry(fullSpan + 1.2, 0.16, gantryArt.depth + 0.1),
     trimMat,
@@ -373,6 +388,7 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
     const baseWall = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.4, 54), standMat);
     baseWall.position.set(0.4, 0.7, 0);
+    baseWall.castShadow = true;
     const slopedBowl = new THREE.Mesh(new THREE.PlaneGeometry(52, 8.6), crowdMat);
     slopedBowl.rotation.order = "YXZ";
     slopedBowl.rotation.y = Math.PI / 2;
@@ -381,9 +397,11 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
     const pressBox = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 48), glassMat);
     pressBox.position.set(-3.4, 6.0, 0);
+    pressBox.castShadow = true;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.28, 54), roofMat);
     roof.position.set(0.9, 7.65, 0);
     roof.rotation.z = -0.14;
+    roof.castShadow = true;
     const fascia = new THREE.Mesh(new THREE.PlaneGeometry(52, 0.85), fasciaMat);
     fascia.rotation.y = Math.PI / 2;
     fascia.position.set(6.45, 6.82, 0);
@@ -432,8 +450,10 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
     const mainHall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.6, 52), pitMat);
     mainHall.position.set(0, 2.3, 0);
+    mainHall.castShadow = true;
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 52), roofMat);
     canopy.position.set(-4.4, 4.2, 0);
+    canopy.castShadow = true;
     const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 49), canopyGlowMat);
     ledStrip.position.set(-5.4, 4.04, 0);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(50, 0.8), pitFascia);
@@ -470,10 +490,13 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   });
   const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 13.5, 3.4), towerMat);
   shaft.position.set(0, 6.75, 0);
+  shaft.castShadow = true;
   const pod = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 5.6), glassMat);
   pod.position.set(0, 12.2, 0);
+  pod.castShadow = true;
   const podCap = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.4, 6.0), trimMat);
   podCap.position.set(0, 13.6, 0);
+  podCap.castShadow = true;
   tower.add(shaft, pod, podCap);
   group.add(tower);
 
@@ -1055,8 +1078,10 @@ function addSectorPortals(group, track) {
     const fullSpan = spanHalf * 2;
     const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
     mastL.position.set(-spanHalf, 3.0, 0);
+    mastL.castShadow = true;
     const mastR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
     mastR.position.set(spanHalf, 3.0, 0);
+    mastR.castShadow = true;
     const signBoard = new THREE.Mesh(
       new THREE.BoxGeometry(fullSpan + 0.8, 1.0, 0.4),
       new THREE.MeshBasicMaterial({
@@ -1070,7 +1095,19 @@ function addSectorPortals(group, track) {
       }),
     );
     signBoard.position.set(0, 5.65, 0);
-    portal.add(mastL, mastR, signBoard);
+    signBoard.castShadow = true;
+    const portalShadow = new THREE.Mesh(
+      new THREE.PlaneGeometry(fullSpan, 3.0),
+      new THREE.MeshBasicMaterial({
+        color: 0x060810,
+        transparent: true,
+        opacity: 0.22,
+        depthWrite: false,
+      }),
+    );
+    portalShadow.rotation.x = -Math.PI / 2;
+    portalShadow.position.set(0, 0.036, 0);
+    portal.add(mastL, mastR, signBoard, portalShadow);
     group.add(portal);
   }
 }
