@@ -18,7 +18,7 @@ import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
 import { createRemoteRankingClient } from "./ranking/remote-client.js";
-import { createRenderer3D } from "./rendering/renderer-3d.js";
+import { createRaceGraphics } from "./rendering/race-graphics.js";
 import { createDrivingController } from "./game/driving-controller.js";
 import { createReplayRecorder } from "./simulation/replay.js";
 import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
@@ -26,6 +26,14 @@ import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
 import { createStartMenu } from "./ui/start-menu.js";
+
+function readPreference(key) {
+  try {
+    return globalThis.localStorage?.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Composition root for the SECTOR 26 3D prototype.
@@ -86,11 +94,11 @@ export function mountPrototypeApp(canvas) {
   tiltGaugeBtnEl?.addEventListener("pointerdown", handleQuickCalibrateTilt);
 
   const rankingConsentKey = "sector26.ranking.auto";
-  const savedName = globalThis.localStorage?.getItem("apex_v2_player_name") || "";
-  let autoPublishName = globalThis.localStorage?.getItem(rankingConsentKey) || "";
+  const savedName = readPreference("apex_v2_player_name") || "";
+  let autoPublishName = readPreference(rankingConsentKey) || "";
   let submitRevision = 0;
   const firstDriveKey = "sector26.first-drive-hint";
-  let firstDriveHintSeen = globalThis.localStorage?.getItem(firstDriveKey) === "seen";
+  let firstDriveHintSeen = readPreference(firstDriveKey) === "seen";
 
   function disableAutoPublish() {
     autoPublishName = "";
@@ -236,19 +244,37 @@ export function mountPrototypeApp(canvas) {
     recordsRepo,
   });
 
-  const renderer = createRenderer3D(canvas, track, session.getRace().cars, {
-    cameraMode: settings.cameraMode,
-  });
-  const audio = createEngineAudio({
-    initialMuted: settings.muted,
-    initialMusicEnabled: settings.musicEnabled,
-  });
-  function unlockAudio() {
+  let audio = null;
+  function disableAudio(error) {
+    console.warn("[Sector 26] Áudio indisponível:", error);
+    const previous = audio;
+    audio = null;
     try {
-      void audio.unlock().catch(() => {});
+      previous?.destroy();
     } catch {
-      // Audio availability must not block the race.
+      // Graphics and input remain available if the audio context cannot be closed.
     }
+  }
+
+  try {
+    audio = createEngineAudio({
+      initialMuted: settings.muted,
+      initialMusicEnabled: settings.musicEnabled,
+    });
+  } catch (error) {
+    disableAudio(error);
+  }
+
+  function callAudio(method, ...args) {
+    try {
+      return audio?.[method]?.(...args);
+    } catch (error) {
+      disableAudio(error);
+    }
+  }
+
+  function unlockAudio() {
+    void callAudio("unlock")?.catch(disableAudio);
   }
 
   const challengeScreen = document.getElementById("challenge-screen");
@@ -258,6 +284,7 @@ export function mountPrototypeApp(canvas) {
   const challengeStart = document.getElementById("challenge-start");
   const challengeMenu = document.getElementById("challenge-menu");
   let linkedChallenge = null;
+  let openingChallenge = null;
   let startRevision = 0;
   let tutorial = null;
 
@@ -281,10 +308,44 @@ export function mountPrototypeApp(canvas) {
       }
     },
     onRematch: restartCurrentMode,
-    onEventSound: (kind) => audio.playChime(kind),
+    onEventSound: (kind) => callAudio("playChime", kind),
   });
 
-  const tutorialView = createTutorialView(settings, finishTutorial, audio.playChime);
+  const tutorialView = createTutorialView(settings, finishTutorial, (kind) =>
+    callAudio("playChime", kind),
+  );
+
+  const graphics = createRaceGraphics({
+    canvas,
+    getScene: () => ({ track, cars: session.getRace().cars, cameraMode: settings.cameraMode }),
+    renderFirstFrame: (renderer) =>
+      renderer.render(
+        session.getRace(),
+        0,
+        session.getCountdownView(),
+        startMenu.getShowcaseRect(),
+        1,
+      ),
+    onFailure() {
+      challengeScreen.close();
+      linkedChallenge = null;
+      activeRunToken = null;
+      returnToMenu();
+      startMenu.show();
+    },
+    onReady() {
+      if (!openingChallenge) return;
+      const challengeId = openingChallenge;
+      openingChallenge = null;
+      void handleChallengeGhost(challengeId, { invite: true });
+    },
+  });
+
+  function syncGraphicsCars() {
+    graphics.run("sincronização dos carros", (renderer) =>
+      renderer.syncCars(session.getRace().cars),
+    );
+  }
 
   function finishTutorial() {
     if (!tutorial) return;
@@ -334,6 +395,14 @@ export function mountPrototypeApp(canvas) {
       inputController?.requestGyroPermission();
       inputController?.prepareGyroForRace?.();
     }
+    if (!(await graphics.ready())) {
+      if (revision === startRevision) {
+        tutorial = null;
+        document.getElementById("race-boot-retry").focus();
+      }
+      return;
+    }
+    if (revision !== startRevision) return;
     const trial = mode === "time_trial";
     let run = null;
     if (trial && remoteRankingClient.isConfigured()) {
@@ -390,6 +459,7 @@ export function mountPrototypeApp(canvas) {
         }
       : startMenu.showChallengeStatus;
 
+    if (invite && !graphics.renderer) return;
     if (invite) {
       startMenu.hide();
       challengeTrack.textContent = track.name;
@@ -479,7 +549,7 @@ export function mountPrototypeApp(canvas) {
 
   function handleMuteToggle() {
     unlockAudio();
-    const muted = audio.toggleMute();
+    const muted = callAudio("toggleMute") ?? !settings.muted;
     settings.muted = muted;
     settingsRepo.save({ muted });
     overlays.setMuted(muted);
@@ -488,7 +558,7 @@ export function mountPrototypeApp(canvas) {
 
   function handleMusicToggle() {
     unlockAudio();
-    const musicEnabled = audio.toggleMusic();
+    const musicEnabled = callAudio("toggleMusic") ?? !settings.musicEnabled;
     settings.musicEnabled = musicEnabled;
     settingsRepo.save({ musicEnabled });
     overlays.setMusicEnabled(musicEnabled);
@@ -496,7 +566,8 @@ export function mountPrototypeApp(canvas) {
   }
 
   function handleCameraToggle() {
-    const cameraMode = renderer.toggleCamera();
+    const cameraMode = settings.cameraMode === "hood" ? "chase" : "hood";
+    graphics.run("troca de câmera", (renderer) => renderer.toggleCamera());
     settings.cameraMode = cameraMode;
     settingsRepo.save({ cameraMode });
     return cameraMode;
@@ -585,12 +656,15 @@ export function mountPrototypeApp(canvas) {
       settingsRepo.save({ trackId: nextTrack.id });
     }
     session.setTrack(nextTrack);
-    renderer.setTrack(nextTrack);
-    renderer.syncCars(session.getRace().cars);
     hud.setTrack(nextTrack);
     startMenu.setTrack(nextTrack);
+    startMenu.drawMinimap(session.getRace().cars);
+    graphics.run("troca de pista", (renderer) => {
+      renderer.setTrack(nextTrack);
+      renderer.syncCars(session.getRace().cars);
+    });
     if (globalThis.document?.body) globalThis.document.body.dataset.track = nextTrack.id;
-    audio.triggerMusicEvent?.("track_switch", nextTrack.id);
+    callAudio("triggerMusicEvent", "track_switch", nextTrack.id);
   }
 
   function toggleDebug() {
@@ -622,19 +696,19 @@ export function mountPrototypeApp(canvas) {
         start: "menu_start",
       };
       const pattern = valid[kind] ?? "menu_move";
-      audio.playChime(pattern);
+      callAudio("playChime", pattern);
     },
     onMenuHover: (meta) => {
       if (meta?.blur) {
-        audio.triggerMusicEvent?.("menu_blur");
+        callAudio("triggerMusicEvent", "menu_blur");
         return;
       }
-      audio.triggerMusicEvent?.("menu_hover", meta);
+      callAudio("triggerMusicEvent", "menu_hover", meta);
     },
     onSelectTeam: (teamId) => {
       settingsRepo.save({ teamId });
       session.selectTeam(teamId);
-      audio.triggerMusicEvent?.("team_switch", teamId);
+      callAudio("triggerMusicEvent", "team_switch", teamId);
     },
     onSelectTrack: (trackId) => {
       startMenu.showChallengeStatus("");
@@ -689,7 +763,7 @@ export function mountPrototypeApp(canvas) {
   });
   const unsubscribeSession = session.subscribe((event) => {
     if (event.type === "team_selected") {
-      renderer.syncCars(session.getRace().cars);
+      syncGraphicsCars();
       return;
     }
     if (event.type === "race_finished") {
@@ -736,7 +810,7 @@ export function mountPrototypeApp(canvas) {
       linkedChallenge = null;
       startMenu.hide();
       overlays.hideRaceModals();
-      renderer.syncCars(session.getRace().cars);
+      syncGraphicsCars();
       driving.reset();
       hud.resetTrackers({
         firstDriveHint: !firstDriveHintSeen && !tutorial && session.getMode() === "race",
@@ -744,7 +818,7 @@ export function mountPrototypeApp(canvas) {
     } else if (event.phase === "menu") {
       overlays.hideRaceModals();
       input.releaseAllInputs();
-      renderer.syncCars(session.getRace().cars);
+      syncGraphicsCars();
       hud.resetTrackers({
         firstDriveHint: !firstDriveHintSeen && !tutorial && session.getMode() === "race",
       });
@@ -761,12 +835,12 @@ export function mountPrototypeApp(canvas) {
 
   const driverTag = createDriverTag(
     document.getElementById("driver-tag"),
-    renderer.projectDriver,
+    (car) => graphics.renderer?.projectDriver(car),
     () => ttNameInputEl?.value,
   );
   const loop = createGameLoop({
     onFixedUpdate(dt) {
-      if (quickRestartPending) return;
+      if (!graphics.renderer || quickRestartPending) return;
       if (!tutorial) return driving.step(dt);
       if (session.getPhase() !== "racing") return;
       const controls = tutorial(input.read(), session.getRace(), dt);
@@ -775,15 +849,21 @@ export function mountPrototypeApp(canvas) {
     onRender: ({ rawDt, fps, alpha }) => {
       const race = session.getRace();
       const countdown = session.getCountdownView();
-      const showcaseRect = startMenu.getShowcaseRect();
-      renderer.render(race, rawDt, countdown, showcaseRect, alpha);
-      if (globalThis.document?.body) {
-        const body = globalThis.document.body;
-        if (body.dataset.track !== track.id) body.dataset.track = track.id;
+      startMenu.drawMinimap(race.cars);
+      if (
+        !graphics.run("quadro da corrida", (renderer) => {
+          renderer.render(race, rawDt, countdown, startMenu.getShowcaseRect(), alpha);
+        })
+      ) {
+        const currentRace = session.getRace();
+        const currentPhase = session.getCountdownView();
+        driverTag.update(currentRace, currentPhase.phase);
+        hud.update(currentRace, "", rawDt, currentPhase);
+        return;
       }
       driverTag.update(race, countdown.phase);
-      startMenu.drawMinimap(race.cars);
-      audio.update(race.player, countdown);
+      callAudio("update", race.player, countdown);
+      const renderer = graphics.renderer;
       hud.update(
         race,
         `${fps} FPS · ${renderer.getDrawCalls()} DC${renderer.isSoftwareRenderer() ? " · SW" : ""}`,
@@ -794,6 +874,8 @@ export function mountPrototypeApp(canvas) {
     },
   });
 
+  document.body.dataset.track = track.id;
+  startMenu.drawMinimap(session.getRace().cars);
   loop.start();
 
   // Keep previously shared challenge and track parameters working.
@@ -804,10 +886,12 @@ export function mountPrototypeApp(canvas) {
     if (paramTrack && paramTrack !== track.id) {
       handleSelectTrack(paramTrack, { persist: !challengeId });
     }
-    if (challengeId) void handleChallengeGhost(challengeId, { invite: true });
+    openingChallenge = challengeId;
   } catch {
     // ignore malformed URL params
   }
+
+  graphics.start();
 
   return function destroy() {
     startRevision++;
@@ -825,12 +909,7 @@ export function mountPrototypeApp(canvas) {
     input.destroy();
     hud.destroy();
     startMenu.destroy();
-    audio.destroy();
-    renderer.dispose();
+    callAudio("destroy");
+    graphics.destroy();
   };
 }
-
-globalThis.window?.addEventListener("DOMContentLoaded", () => {
-  const canvas = document.getElementById("proto-canvas");
-  if (canvas) mountPrototypeApp(canvas);
-});

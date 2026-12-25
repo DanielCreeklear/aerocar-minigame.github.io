@@ -13,11 +13,13 @@ function bakeSunsetEnvironment(renderer, trackId) {
   const envScene = new THREE.Scene();
   const sky = createSunsetSkyDome(trackId);
   envScene.add(sky);
-  const envRT = pmrem.fromScene(envScene, 0.04);
-  sky.geometry.dispose();
-  sky.material.dispose();
-  pmrem.dispose();
-  return envRT;
+  try {
+    return pmrem.fromScene(envScene, 0.04);
+  } finally {
+    sky.geometry.dispose();
+    sky.material.dispose();
+    pmrem.dispose();
+  }
 }
 
 function isSoftwareWebGL(gl) {
@@ -32,12 +34,29 @@ function isSoftwareWebGL(gl) {
   }
 }
 
-export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } = {}) {
+export function createRenderer3D(
+  canvas,
+  track,
+  cars,
+  { cameraMode = "chase", onResizeError } = {},
+) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
     powerPreference: "high-performance",
   });
+  renderer.debug.onShaderError = (gl, program) => {
+    throw new Error(gl.getProgramInfoLog(program) || "Shader WebGL inválido.");
+  };
+  try {
+    return createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeError);
+  } catch (error) {
+    renderer.dispose();
+    throw error;
+  }
+}
+
+function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeError) {
   const softwareRenderer = isSoftwareWebGL(renderer.getContext());
   // Touch devices retain contact shadows under cars, without a second scene pass.
   const mobile = window.matchMedia("(pointer: coarse)").matches;
@@ -121,10 +140,15 @@ export function createRenderer3D(canvas, track, cars, { cameraMode = "chase" } =
   }
 
   function resize() {
-    applySize();
+    try {
+      applySize();
+    } catch (error) {
+      if (!onResizeError) throw error;
+      onResizeError(error);
+    }
   }
 
-  resize();
+  applySize();
   window.addEventListener("resize", resize);
 
   function updateStartLights(litCount, isGo, beatPulse = 0) {

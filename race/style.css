@@ -5003,3 +5003,37 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
     display: none;
   }
 }
+
+#menu-main #btn-menu-daily {
+  grid-column: 1 / -1;
+  border-color: #1b1a1a;
+  color: var(--rrt4-gold);
+  background: #25252b;
+}
+
+.race-boot-status:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  gap: 6px 12px;
+  overflow: auto;
+  padding: 8px;
+  text-align: center;
+  background: #25252b;
+  color: var(--rrt4-ivory);
+}
+
+.race-boot-status p {
+  width: 100%;
+  font: 700 clamp(16px, 2.6vw, 24px) / 1.15 var(--font-display);
+}
+
+.race-boot-status a {
+  color: var(--rrt4-gold);
+  font: 700 16px/1.2 var(--font-display);
+}
