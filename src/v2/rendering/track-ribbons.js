@@ -596,8 +596,11 @@ function addStartGridBoxes(group, track) {
 
 export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const useEnvNormals = Boolean(quality.envNormalMaps);
+  const aniso = quality.anisotropy ?? 4;
   const art = getCircuitArt(track.id);
   const asphaltMaps = createAsphaltMaps();
+  asphaltMaps.map.anisotropy = aniso;
+  asphaltMaps.roughnessMap.anisotropy = aniso;
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
     color: art.asphalt,
@@ -620,6 +623,7 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   group.add(asphalt, createRubberLine(track.samples));
 
   const kerbMaps = createKerbTexture(art.kerb);
+  kerbMaps.map.anisotropy = aniso;
   const kerbMat = new THREE.MeshStandardMaterial({
     map: kerbMaps.map,
     ...(useEnvNormals

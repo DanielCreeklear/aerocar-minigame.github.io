@@ -461,6 +461,7 @@ export function createEffects3D(scene) {
   function stepPool(pool, dt, cameraQuat, gravity, mode = "billboard") {
     const { items, dummy, mesh } = pool;
     let changed = false;
+    let aliveCount = 0;
     let colorsDirty = pool.hasPendingColors();
 
     for (let i = 0; i < items.length; i++) {
@@ -478,6 +479,7 @@ export function createEffects3D(scene) {
         continue;
       }
 
+      aliveCount += 1;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
@@ -536,6 +538,7 @@ export function createEffects3D(scene) {
       mesh.setMatrixAt(i, dummy.matrix);
       changed = true;
     }
+    mesh.visible = aliveCount > 0;
     if (colorsDirty && mesh.instanceColor) {
       mesh.instanceColor.needsUpdate = true;
     }

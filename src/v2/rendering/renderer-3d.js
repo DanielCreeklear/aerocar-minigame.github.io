@@ -103,15 +103,22 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   if (keySun) {
     keySun.castShadow = quality.shadows;
     if (quality.shadows) {
-      const f = quality.shadowFrustum || 64;
+      const f = quality.shadowFrustum || 62;
       keySun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
       keySun.shadow.camera.left = -f;
       keySun.shadow.camera.right = f;
       keySun.shadow.camera.top = f;
       keySun.shadow.camera.bottom = -f;
+      keySun.shadow.camera.near = 140;
+      keySun.shadow.camera.far = 420;
       keySun.shadow.camera.updateProjectionMatrix();
+      keySun.shadow.radius = quality.shadowRadius ?? 2.0;
+      keySun.shadow.intensity = quality.shadowIntensity ?? 0.85;
       keySun.shadow.bias = -0.0005;
-      keySun.shadow.normalBias = 0.04;
+      keySun.shadow.normalBias = 0.035;
+      // Update manually so we can skip shadow rendering completely inside tunnels
+      renderer.shadowMap.autoUpdate = false;
+      renderer.shadowMap.needsUpdate = true;
     }
   }
   let { group: circuitGroup, startLights } = createCircuitMesh(track, quality);
@@ -226,8 +233,18 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
 
   function updateDrivingLight(player, activeTrack, dt) {
     const [sunX, sunY, sunZ] = lightTheme.sunPos;
-    keySun.target.position.set(player.x, player.y, player.z);
-    keySun.position.set(player.x + sunX, player.y + sunY, player.z + sunZ);
+    let targetX = player.x;
+    let targetY = player.y;
+    let targetZ = player.z;
+    if (quality.shadows) {
+      // Snap shadow camera anchor to world-space texel increments to eliminate shadow swimming
+      const texelWorld = (quality.shadowFrustum * 2) / quality.shadowMapSize;
+      targetX = Math.round(targetX / texelWorld) * texelWorld;
+      targetY = Math.round(targetY / texelWorld) * texelWorld;
+      targetZ = Math.round(targetZ / texelWorld) * texelWorld;
+    }
+    keySun.target.position.set(targetX, targetY, targetZ);
+    keySun.position.set(targetX + sunX, targetY + sunY, targetZ + sunZ);
 
     const inTunnel = player.trackSurface === "tunnel";
     tunnelShade += ((inTunnel ? 1 : 0) - tunnelShade) * (1 - Math.exp(-5.5 * dt));
@@ -236,6 +253,10 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     sunsetRim.intensity = lightTheme.rimIntensity * (1 - tunnelShade * 0.8);
     scene.environmentIntensity = quality.environmentIntensity * (1 - tunnelShade * 0.68);
     renderer.toneMappingExposure = lightTheme.exposure * (1 - tunnelShade * 0.08);
+
+    if (quality.shadows) {
+      renderer.shadowMap.needsUpdate = tunnelShade < 0.9;
+    }
 
     if (tunnelShade < 0.012) {
       tunnelLamp.intensity = 0;
