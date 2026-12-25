@@ -5,6 +5,7 @@ import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera
 import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createWingWake } from "./wing-wake.js";
+import { createSpeedLines3D } from "./speed-lines-3d.js";
 import { createEnvironment, createSunsetSkyDome, getTrackTheme } from "./environment-3d.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
@@ -70,7 +71,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.65;
 
-  const { keySun, hemi, sunsetRim, applyTheme } = createEnvironment(scene);
+  const { keySun, hemi, sunsetRim, applyTheme, updateEnvironment } = createEnvironment(scene);
   let lightTheme = getTrackTheme(track?.id);
   let tunnelShade = 0;
   const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
@@ -92,14 +93,23 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     envRT.dispose();
     envRT = nextEnv;
     if (circuitGroup) {
+      const disposed = new Set();
       scene.remove(circuitGroup);
       circuitGroup.traverse((node) => {
         if (node.isMesh) {
           node.geometry?.dispose?.();
           const mats = Array.isArray(node.material) ? node.material : [node.material];
           for (const mat of mats) {
-            if (mat?.map?.isCanvasTexture) mat.map.dispose();
-            mat?.dispose?.();
+            if (!mat || disposed.has(mat)) continue;
+            disposed.add(mat);
+            for (const key of ["map", "normalMap", "roughnessMap", "aoMap", "emissiveMap"]) {
+              const tex = mat[key];
+              if (tex && (tex.isCanvasTexture || tex.isDataTexture) && !disposed.has(tex)) {
+                disposed.add(tex);
+                tex.dispose();
+              }
+            }
+            mat.dispose?.();
           }
         }
       });
@@ -112,6 +122,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
 
   const effects = createEffects3D(scene);
   const wingWake = createWingWake(scene);
+  const speedLines = createSpeedLines3D(scene);
 
   const tutorialLine = createTutorialLine(scene);
   const fleet = createCarFleet(scene, { compactRivals: mobile });
@@ -154,18 +165,28 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   function updateStartLights(litCount, isGo, beatPulse = 0) {
     for (let i = 0; i < startLights.length; i++) {
       const mat = startLights[i];
+      const haloMat = mat.userData?.haloMat;
       if (isGo) {
         mat.color.setHex(0x28e070);
         mat.emissive.setHex(0x28e070);
         mat.emissiveIntensity = 2.6;
+        if (haloMat) {
+          haloMat.color.setHex(0x28e070);
+          haloMat.opacity = 0.65;
+        }
       } else if (i < litCount) {
         mat.color.setHex(0xe52222);
         mat.emissive.setHex(0xff2424);
         mat.emissiveIntensity = 1.9 + beatPulse * 1.9;
+        if (haloMat) {
+          haloMat.color.setHex(0xff2424);
+          haloMat.opacity = 0.42 + beatPulse * 0.34;
+        }
       } else {
         mat.color.setHex(0x3a1010);
         mat.emissive.setHex(0x3a1010);
         mat.emissiveIntensity = 0.2;
+        if (haloMat) haloMat.opacity = 0;
       }
     }
   }
@@ -266,6 +287,13 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       dt,
       camRig.camera.position,
     );
+    updateEnvironment(dt);
+    speedLines.update(
+      interpolatedPlayer,
+      dt,
+      camRig.camera,
+      countdownState.phase === "racing" && !race.player.finished,
+    );
     renderer.render(scene, camRig.camera);
   }
 
@@ -280,6 +308,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     window.removeEventListener("resize", resize);
     tutorialLine.dispose();
     wingWake.dispose();
+    speedLines.dispose();
     fleet.dispose();
     envRT.dispose();
     renderer.dispose();

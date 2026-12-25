@@ -4,6 +4,7 @@ import { classifyLateralSurface } from "../tracks/geometry.js";
 import { getCircuitArt } from "./circuit-art.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
+import { buildNormalMapFromHeight, makeSeededRandom } from "./procedural-maps.js";
 
 function createAsphaltMaps() {
   const size = 512;
@@ -69,24 +70,46 @@ function createAsphaltMaps() {
   ctx.fillRect(0, 450, size, 1);
 
   // Subtle side drainage shoulder shading (keeps track center completely clean)
-  const edgeShadeL = ctx.createLinearGradient(0, 0, 56, 0);
-  edgeShadeL.addColorStop(0, "rgba(10, 12, 16, 0.38)");
+  const edgeShadeL = ctx.createLinearGradient(0, 0, 72, 0);
+  edgeShadeL.addColorStop(0, "rgba(6, 8, 12, 0.56)");
+  edgeShadeL.addColorStop(0.45, "rgba(10, 12, 16, 0.22)");
   edgeShadeL.addColorStop(1, "rgba(10, 12, 16, 0)");
   ctx.fillStyle = edgeShadeL;
-  ctx.fillRect(0, 0, 56, size);
-  const edgeShadeR = ctx.createLinearGradient(size, 0, size - 56, 0);
-  edgeShadeR.addColorStop(0, "rgba(10, 12, 16, 0.38)");
+  ctx.fillRect(0, 0, 72, size);
+  const edgeShadeR = ctx.createLinearGradient(size, 0, size - 72, 0);
+  edgeShadeR.addColorStop(0, "rgba(6, 8, 12, 0.56)");
+  edgeShadeR.addColorStop(0.45, "rgba(10, 12, 16, 0.22)");
   edgeShadeR.addColorStop(1, "rgba(10, 12, 16, 0)");
   ctx.fillStyle = edgeShadeR;
-  ctx.fillRect(size - 56, 0, 56, size);
+  ctx.fillRect(size - 72, 0, 72, size);
 
   // Crisp FIA circuit white edge boundary lines only (zero centerline)
   ctx.fillStyle = "#f2ede0";
   ctx.fillRect(8, 0, 10, size);
   ctx.fillRect(size - 18, 0, 10, size);
-  rCtx.fillStyle = "rgb(190, 190, 190)";
+  rCtx.fillStyle = "rgb(186, 186, 186)";
   rCtx.fillRect(8, 0, 10, size);
   rCtx.fillRect(size - 18, 0, 10, size);
+
+  // Build lightweight 256x256 normal map for low-angle RRT4 sunset specular grain
+  const nSize = 256;
+  const nHeight = new Float32Array(nSize * nSize);
+  const nRand = makeSeededRandom(4099);
+  for (let y = 0; y < nSize; y++) {
+    const isJoint = y === 32 || y === 96 || y === 160 || y === 224;
+    for (let x = 0; x < nSize; x++) {
+      const isSeamX = x === 85 || x === 171;
+      const isLine = (x >= 4 && x <= 9) || (x >= nSize - 10 && x <= nSize - 5);
+      let h = 0.5 + (nRand() - 0.5) * 0.22;
+      if (isJoint || isSeamX) h -= 0.3;
+      else if (isLine) h += 0.08;
+      nHeight[y * nSize + x] = h;
+    }
+  }
+  const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
+    strength: 1.45,
+    anisotropy: 8,
+  });
 
   const map = new THREE.CanvasTexture(albedo);
   map.wrapS = THREE.RepeatWrapping;
@@ -98,7 +121,7 @@ function createAsphaltMaps() {
   roughnessMap.wrapT = THREE.RepeatWrapping;
   roughnessMap.anisotropy = 8;
 
-  return { map, roughnessMap };
+  return { map, roughnessMap, normalMap };
 }
 
 function createKerbTexture(paint) {
@@ -150,12 +173,35 @@ function createKerbTexture(paint) {
     ctx.fillRect(x, y, 2 + rand() * 4, 1);
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.ClampToEdgeWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 8;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = THREE.ClampToEdgeWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 8;
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  const nSize = 128;
+  const nHeight = new Float32Array(nSize * nSize);
+  const nRand = makeSeededRandom(3191);
+  for (let y = 0; y < nSize; y++) {
+    const seamY = y < 3 || y > nSize - 4 || (y >= nSize / 2 - 2 && y <= nSize / 2 + 1);
+    for (let x = 0; x < nSize; x++) {
+      const u = x / nSize;
+      const drain = u < 0.06 || u > 0.94;
+      const ridge = Math.sin(u * Math.PI) * 0.35;
+      let h = 0.5 + ridge + (nRand() - 0.5) * 0.08;
+      if (seamY) h -= 0.36;
+      if (drain) h -= 0.25;
+      nHeight[y * nSize + x] = h;
+    }
+  }
+  const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
+    strength: 2.0,
+    wrapX: false,
+    wrapY: true,
+    anisotropy: 8,
+  });
+
+  return { map, normalMap };
 }
 
 function buildBeveledKerbGeometry(samples, sideSign) {
@@ -288,12 +334,46 @@ function createRunoffTexture(art) {
     ctx.fillRect(rand() * 256, rand() * 256, 1, 2);
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = 4;
-  return tex;
+  // Baked contact AO where runoff meets the outer barrier wall and inner kerb
+  const aoEdge = ctx.createLinearGradient(0, 0, 56, 0);
+  aoEdge.addColorStop(0, "rgba(10, 12, 16, 0.5)");
+  aoEdge.addColorStop(1, "rgba(10, 12, 16, 0)");
+  ctx.fillStyle = aoEdge;
+  ctx.fillRect(0, 0, 56, 256);
+  const aoEdgeR = ctx.createLinearGradient(256, 0, 200, 0);
+  aoEdgeR.addColorStop(0, "rgba(10, 12, 16, 0.5)");
+  aoEdgeR.addColorStop(1, "rgba(10, 12, 16, 0)");
+  ctx.fillStyle = aoEdgeR;
+  ctx.fillRect(200, 0, 56, 256);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+
+  const nSize = 128;
+  const nHeight = new Float32Array(nSize * nSize);
+  const nRand = makeSeededRandom(8821);
+  for (let y = 0; y < nSize; y++) {
+    const slabY = art.apronPattern === "slabs" && (y < 2 || (y >= 63 && y <= 65));
+    for (let x = 0; x < nSize; x++) {
+      const slabX =
+        art.apronPattern === "slabs" &&
+        ((y < 64 && x >= 49 && x <= 51) || (y >= 64 && x >= 77 && x <= 79));
+      const drain = art.apronPattern === "drain" && (x < 12 || x > 116);
+      let h = 0.5 + (nRand() - 0.5) * 0.24;
+      if (slabY || slabX) h -= 0.34;
+      if (drain) h -= 0.22;
+      nHeight[y * nSize + x] = h;
+    }
+  }
+  const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
+    strength: 1.4,
+    anisotropy: 4,
+  });
+
+  return { map, normalMap };
 }
 
 function createBarrierTexture(art) {
@@ -310,19 +390,60 @@ function createBarrierTexture(art) {
   const panelWidth = canvas.width / art.panels;
   for (let i = 0; i < art.panels; i++) {
     const x = i * panelWidth;
-    ctx.fillStyle = "rgba(19, 22, 24, .42)";
+    ctx.fillStyle = "rgba(19, 22, 24, .48)";
     ctx.fillRect(x, 8, 3, 44);
+    ctx.fillStyle = "rgba(255, 255, 255, .08)";
+    ctx.fillRect(x + 3, 8, 2, 44);
+    ctx.fillStyle = "rgba(19, 22, 24, .52)";
     ctx.fillRect(x + 8, 40, 3, 3);
     ctx.fillRect(x + panelWidth - 11, 40, 3, 3);
     ctx.fillStyle = art.reflector;
     ctx.fillRect(x + panelWidth / 2 - 7, 8, 14, 5);
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.anisotropy = 4;
-  return tex;
+  // Baked Ambient Occlusion at barrier base (ground contact) and subtle lip under top rail
+  const baseAo = ctx.createLinearGradient(0, 64, 0, 36);
+  baseAo.addColorStop(0, "rgba(8, 10, 14, 0.72)");
+  baseAo.addColorStop(0.5, "rgba(8, 10, 14, 0.28)");
+  baseAo.addColorStop(1, "rgba(8, 10, 14, 0)");
+  ctx.fillStyle = baseAo;
+  ctx.fillRect(0, 36, canvas.width, 28);
+
+  const topAo = ctx.createLinearGradient(0, 8, 0, 18);
+  topAo.addColorStop(0, "rgba(8, 10, 14, 0.45)");
+  topAo.addColorStop(1, "rgba(8, 10, 14, 0)");
+  ctx.fillStyle = topAo;
+  ctx.fillRect(0, 8, canvas.width, 10);
+
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.anisotropy = 4;
+
+  // Compact 128x128 normal map matching rail bevels, vertical panel seams & reflector caps
+  const nSize = 128;
+  const nHeight = new Float32Array(nSize * nSize);
+  const pW = nSize / Math.max(1, Math.round(art.panels / 4));
+  for (let y = 0; y < nSize; y++) {
+    const topRail = y < 16;
+    const botPlinth = y > 104;
+    for (let x = 0; x < nSize; x++) {
+      const seam = x % pW < 2;
+      let h = 0.5;
+      if (topRail) h = 0.78;
+      else if (botPlinth) h = 0.72;
+      else if (seam) h = 0.16;
+      nHeight[y * nSize + x] = h;
+    }
+  }
+  const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
+    strength: 1.9,
+    wrapX: true,
+    wrapY: false,
+    anisotropy: 4,
+  });
+
+  return { map, normalMap };
 }
 
 function buildRibbonGeometry(
@@ -501,8 +622,10 @@ export function addTrackSurfaceRibbons(group, track) {
     map: asphaltMaps.map,
     color: art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
-    roughness: 0.92,
-    metalness: 0.04,
+    normalMap: asphaltMaps.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.9,
+    metalness: 0.06,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -518,10 +641,13 @@ export function addTrackSurfaceRibbons(group, track) {
   asphalt.receiveShadow = true;
   group.add(asphalt, createRubberLine(track.samples));
 
+  const kerbMaps = createKerbTexture(art.kerb);
   const kerbMat = new THREE.MeshStandardMaterial({
-    map: createKerbTexture(art.kerb),
-    roughness: 0.68,
-    metalness: 0.04,
+    map: kerbMaps.map,
+    normalMap: kerbMaps.normalMap,
+    normalScale: new THREE.Vector2(0.7, 0.7),
+    roughness: 0.64,
+    metalness: 0.05,
   });
   const kerbLeftGeo = buildBeveledKerbGeometry(track.samples, -1);
   const kerbRightGeo = buildBeveledKerbGeometry(track.samples, 1);
@@ -536,9 +662,12 @@ export function addTrackSurfaceRibbons(group, track) {
     group.add(mesh);
   }
 
+  const runoffMaps = createRunoffTexture(art);
   const runoffMat = new THREE.MeshStandardMaterial({
-    map: createRunoffTexture(art),
-    roughness: 0.94,
+    map: runoffMaps.map,
+    normalMap: runoffMaps.normalMap,
+    normalScale: new THREE.Vector2(0.5, 0.5),
+    roughness: 0.92,
   });
   const runoffL = new THREE.Mesh(
     buildRibbonGeometry(
@@ -566,10 +695,13 @@ export function addTrackSurfaceRibbons(group, track) {
   runoffR.receiveShadow = true;
   group.add(runoffL, runoffR);
 
+  const barrierMaps = createBarrierTexture(art);
   const barrierMat = new THREE.MeshStandardMaterial({
-    map: createBarrierTexture(art),
-    roughness: 0.52,
-    metalness: 0.15,
+    map: barrierMaps.map,
+    normalMap: barrierMaps.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughness: 0.48,
+    metalness: 0.18,
     side: THREE.DoubleSide,
   });
   group.add(

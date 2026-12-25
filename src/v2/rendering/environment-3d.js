@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { TRACK_CATALOG } from "../tracks/index.js";
 import { freezeStaticTransforms } from "./mesh-optimizer.js";
+import { createTerrainNormalMap, createWaterNormalMap } from "./procedural-maps.js";
 
 function buildTrackClearanceTester() {
   const allTracks = TRACK_CATALOG.map((def) => def.create());
@@ -248,7 +249,12 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
         }
 
         float sunAmt = max(dot(dir, sunDir), 0.0);
-        col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.62 * sunDisc;
+        // Subtle RRT4 atmospheric solar corona + restrained horizontal anamorphic streak
+        col += vec3(0.96, 0.72, 0.36) * pow(sunAmt, 10.0) * 0.22 * sunDisc;
+        col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.68 * sunDisc;
+        float horizAlign = exp(-abs(dir.y - sunDir.y) * 58.0);
+        float azimAlign = pow(sunAmt, 6.0);
+        col += vec3(1.0, 0.76, 0.42) * horizAlign * azimAlign * 0.22 * sunDisc;
         col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9990, 0.9996, sunAmt) * sunDisc;
         gl_FragColor = vec4(col, 1.0);
       }
@@ -770,8 +776,11 @@ export function createEnvironment(scene) {
   sunsetRim.position.set(220, 80, -340);
   scene.add(sunsetRim);
 
+  const waterNormalMap = createWaterNormalMap(128);
   const seaMat = new THREE.MeshStandardMaterial({
     color: 0x143b6b,
+    normalMap: waterNormalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: 0.24,
     metalness: 0.48,
   });
@@ -803,8 +812,11 @@ export function createEnvironment(scene) {
   const { groundGeo, rimGeo, cliffGeo } = buildOrganicIslandGeometry(150, -35, 72);
   const grassTerrain = createTerrainTexture("grass");
   const sandTerrain = createTerrainTexture("sand");
+  const terrainNormalMap = createTerrainNormalMap(128);
   const groundMat = new THREE.MeshStandardMaterial({
     map: grassTerrain,
+    normalMap: terrainNormalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
     color: 0xffffff,
     roughness: 0.94,
   });
@@ -969,6 +981,8 @@ export function createEnvironment(scene) {
     seaMat.color.setHex(t.seaColor);
     seaMat.roughness = t.seaRoughness;
     seaMat.metalness = t.props.mesas ? 0 : 0.48;
+    const waveAmp = t.props.mesas ? 0 : 0.45;
+    seaMat.normalScale.set(waveAmp, waveAmp);
     groundMat.map = t.props.mesas ? sandTerrain : grassTerrain;
     groundMat.color.setHex(t.groundTint);
     seawallCapMat.color.setHex(t.seawallCap);
@@ -985,5 +999,18 @@ export function createEnvironment(scene) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  return { keySun, hemi, sunsetRim, applyTheme };
+  let isOceanActive = true;
+  function applyThemeWithOcean(trackId, rendererInstance = null) {
+    applyTheme(trackId, rendererInstance);
+    isOceanActive = !getTrackTheme(trackId).props.mesas;
+  }
+
+  function updateEnvironment(dt) {
+    if (!isOceanActive || dt <= 0) return;
+    const frameDt = Math.min(dt, 0.05);
+    waterNormalMap.offset.x = (waterNormalMap.offset.x + frameDt * 0.032) % 1;
+    waterNormalMap.offset.y = (waterNormalMap.offset.y + frameDt * 0.018) % 1;
+  }
+
+  return { keySun, hemi, sunsetRim, applyTheme: applyThemeWithOcean, updateEnvironment };
 }

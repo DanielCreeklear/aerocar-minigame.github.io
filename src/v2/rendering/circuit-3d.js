@@ -6,6 +6,7 @@ import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
 import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 import { addTrackSurfaceRibbons } from "./track-ribbons.js";
 import { addTrackLandmark } from "./track-landmark.js";
+import { createTunnelMaps } from "./procedural-maps.js";
 
 function createCanvasLabelTexture(
   label,
@@ -149,6 +150,19 @@ function addStartGantryAndGrandstand(group, track) {
     roughness: 0.4,
     metalness: 0.6,
   });
+  const haloCanvas = document.createElement("canvas");
+  haloCanvas.width = 64;
+  haloCanvas.height = 64;
+  const hCtx = haloCanvas.getContext("2d");
+  const hGrad = hCtx.createRadialGradient(32, 32, 2, 32, 32, 31);
+  hGrad.addColorStop(0, "rgba(255,255,255,0.92)");
+  hGrad.addColorStop(0.32, "rgba(255,255,255,0.38)");
+  hGrad.addColorStop(1, "rgba(255,255,255,0)");
+  hCtx.fillStyle = hGrad;
+  hCtx.fillRect(0, 0, 64, 64);
+  const startHaloTex = new THREE.CanvasTexture(haloCanvas);
+  const haloGeo = new THREE.PlaneGeometry(1.55, 1.55);
+
   for (let i = -2; i <= 2; i++) {
     const bezel = new THREE.Mesh(bezelGeo, bezelMat);
     bezel.position.set(i * 1.25, 4.45, 0.8);
@@ -159,7 +173,18 @@ function addStartGantryAndGrandstand(group, track) {
     });
     const bulb = new THREE.Mesh(lensGeo, bulbMat);
     bulb.position.set(i * 1.25, 4.45, 0.83);
-    gantry.add(bezel, bulb);
+    const haloMat = new THREE.MeshBasicMaterial({
+      map: startHaloTex,
+      color: 0xff2424,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const halo = new THREE.Mesh(haloGeo, haloMat);
+    halo.position.set(i * 1.25, 4.45, 0.94);
+    bulbMat.userData.haloMat = haloMat;
+    gantry.add(bezel, bulb, halo);
     startLights.push(bulbMat);
   }
   // Secondary lower twin truss strut & vertical gold edge beacons
@@ -338,10 +363,10 @@ function createJumbotronTexture(trackName) {
   ctx.fillStyle = "#ffb900";
   ctx.fillRect(0, 0, 512, 42);
   ctx.fillStyle = "#12151f";
-  ctx.font = "italic 900 26px sans-serif";
+  ctx.font = "italic 900 28px 'Barlow Condensed', sans-serif";
   ctx.fillText("SECTOR 26  //  LIVE", 18, 30);
   ctx.textAlign = "right";
-  ctx.font = "700 20px sans-serif";
+  ctx.font = "700 22px 'Barlow Condensed', sans-serif";
   ctx.fillText(trackName.toUpperCase(), 494, 29);
 
   // Crisp mock leaderboard rows matching our 6 real teams
@@ -359,7 +384,7 @@ function createJumbotronTexture(trackName) {
     ctx.fillStyle = color;
     ctx.fillRect(18, y - 18, 6, 20);
     ctx.fillStyle = "#f3eedc";
-    ctx.font = "700 21px sans-serif";
+    ctx.font = "700 23px 'Barlow Condensed', sans-serif";
     ctx.fillText(pos, 34, y - 1);
     ctx.fillText(team, 82, y - 1);
     ctx.textAlign = "right";
@@ -375,6 +400,7 @@ function createJumbotronTexture(trackName) {
 
 function buildContinuousTunnelShell(samples) {
   const positions = [];
+  const uvs = [];
   const indices = [];
   // 7-point vaulted arch profile spanning wallL -> wallR without curve gaps
   const ARCH_SEGS = 6;
@@ -393,12 +419,16 @@ function buildContinuousTunnelShell(samples) {
       const { wallHalfLeft: wL, wallHalfRight: wR } = classifyLateralSurface(s, 0);
       const halfSpan = (wL + wR) * 0.5;
       const centerShift = (wR - wL) * 0.5;
+      const uCoord = s.s * 0.085;
+      let ptIdx = 0;
 
       const pushPt = (lat, up) => {
         const cx = s.position.x + s.right.x * lat + s.normal.x * up;
         const cy = s.position.y + s.right.y * lat + s.normal.y * up;
         const cz = s.position.z + s.right.z * lat + s.normal.z * up;
         positions.push(cx, cy, cz);
+        uvs.push(uCoord, ptIdx / (ringPts - 1));
+        ptIdx += 1;
       };
 
       pushPt(centerShift - halfSpan, -0.35);
@@ -436,6 +466,7 @@ function buildContinuousTunnelShell(samples) {
   if (positions.length === 0) return null;
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
   geo.setIndex(indices);
   geo.computeVertexNormals();
   return geo;
@@ -654,9 +685,14 @@ function addBridgeAndTunnelStructures(group, track) {
     roughness: 0.4,
     metalness: 0.65,
   });
+  const tunnelMaps = createTunnelMaps();
   const tunnelMat = new THREE.MeshStandardMaterial({
-    color: 0x1d1e24,
-    roughness: 0.82,
+    color: 0xffffff,
+    map: tunnelMaps.map,
+    normalMap: tunnelMaps.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 0.78,
+    metalness: 0.08,
     side: THREE.DoubleSide,
   });
   const portalMat = new THREE.MeshStandardMaterial({ color: 0x2b303c, roughness: 0.72 });

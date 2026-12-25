@@ -234,24 +234,64 @@ export function createCurvedHaloGeometry(points, tubularSegments = 24, radius = 
 }
 
 /**
- * Builds a watertight Formula tire with rounded shoulders and closed inner rim barrel via LatheGeometry.
+ * Builds a watertight Formula 2026 18-inch low-profile slick tire via LatheGeometry:
+ * recessed bead flange, taut slight-bulge sidewall, firm rounded shoulder, and wide flat tread.
  */
-export function createSculptedTireGeometry(radius, width, radialSegments = 24) {
+export function createSculptedTireGeometry(radius, width, radialSegments = 28) {
   const halfW = width * 0.5;
-  const shoulder = radius * 0.91;
-  const rimR = radius * 0.56;
+  const rimR = radius * 0.64; // Authentic 18-inch rim-to-OD ratio
+  const bulgeR = radius * 0.815;
+  const shoulderR = radius * 0.968;
+  const outerBulgeX = halfW * 1.015;
 
   const pts = [
-    new THREE.Vector2(rimR, -halfW * 0.84),
-    new THREE.Vector2(shoulder * 0.94, -halfW),
-    new THREE.Vector2(radius * 0.985, -halfW * 0.82),
-    new THREE.Vector2(radius, -halfW * 0.45),
-    new THREE.Vector2(radius, halfW * 0.45),
-    new THREE.Vector2(radius * 0.985, halfW * 0.82),
-    new THREE.Vector2(shoulder * 0.94, halfW),
-    new THREE.Vector2(rimR, halfW * 0.84),
-    new THREE.Vector2(rimR, -halfW * 0.84),
+    // Inner bead seat (closes cleanly against the rim barrel)
+    new THREE.Vector2(rimR, -halfW * 0.86),
+    new THREE.Vector2(rimR * 1.045, -halfW * 0.91),
+    // Taut low-profile sidewall with subtle radial load bulge
+    new THREE.Vector2(bulgeR, -outerBulgeX),
+    new THREE.Vector2(radius * 0.91, -halfW * 0.985),
+    // Crisp motorsport shoulder transition into wide flat contact patch
+    new THREE.Vector2(shoulderR, -halfW * 0.88),
+    new THREE.Vector2(radius * 0.996, -halfW * 0.72),
+    new THREE.Vector2(radius, -halfW * 0.48),
+    new THREE.Vector2(radius, halfW * 0.48),
+    new THREE.Vector2(radius * 0.996, halfW * 0.72),
+    new THREE.Vector2(shoulderR, halfW * 0.88),
+    new THREE.Vector2(radius * 0.91, halfW * 0.985),
+    new THREE.Vector2(bulgeR, outerBulgeX),
+    new THREE.Vector2(rimR * 1.045, halfW * 0.91),
+    new THREE.Vector2(rimR, halfW * 0.86),
+    new THREE.Vector2(rimR, -halfW * 0.86),
   ];
+
+  const geo = new THREE.LatheGeometry(pts, radialSegments);
+  geo.rotateZ(Math.PI / 2);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/**
+ * Builds a recessed motorsport rim barrel & machined outer lip flange facing outward (`side`).
+ */
+export function createWheelRimGeometry(radius, width, side = 1, radialSegments = 28) {
+  const rimR = radius * 0.645;
+  const innerBarrelR = rimR * 0.84;
+  const lipOut = width * 0.455 * side;
+  const lipEdge = width * 0.425 * side;
+  const dishDepth = width * 0.24 * side;
+
+  const pts = [
+    new THREE.Vector2(innerBarrelR * 0.88, -width * 0.36 * side),
+    new THREE.Vector2(rimR * 0.98, -width * 0.38 * side),
+    new THREE.Vector2(rimR * 1.015, lipEdge),
+    new THREE.Vector2(rimR * 1.025, lipOut),
+    new THREE.Vector2(rimR * 0.945, lipOut),
+    new THREE.Vector2(innerBarrelR * 1.04, lipEdge * 0.86),
+    new THREE.Vector2(innerBarrelR * 0.96, dishDepth),
+    new THREE.Vector2(innerBarrelR * 0.42, dishDepth * 0.88),
+  ];
+  if (side < 0) pts.reverse();
 
   const geo = new THREE.LatheGeometry(pts, radialSegments);
   geo.rotateZ(Math.PI / 2);
