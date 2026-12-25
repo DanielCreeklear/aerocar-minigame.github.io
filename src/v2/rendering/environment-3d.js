@@ -29,21 +29,21 @@ export const TRACK_THEMES = {
     sunDir: [0.62, 0.11, -0.78],
     fogColor: 0x4b6a94,
     fogDensity: 0.00038,
-    hemiSky: 0x9ec6ff,
-    hemiGround: 0x16223d,
-    hemiIntensity: 0.92,
-    sunColor: 0xffe0b2,
-    sunIntensity: 3.35,
+    hemiSky: 0xb6d4ff,
+    hemiGround: 0x334466,
+    hemiIntensity: 1.22,
+    sunColor: 0xffe2b5,
+    sunIntensity: 3.15,
     sunPos: [-220, 128, 190],
-    rimColor: 0x6ea8ff,
-    rimIntensity: 1.15,
+    rimColor: 0x7cb8ff,
+    rimIntensity: 1.25,
     seaColor: 0x10325e,
     seaRoughness: 0.2,
     groundTint: 0xffffff,
     seawallCap: 0x767a88,
     seawall: 0x4b5160,
     glitterOpacity: 1.0,
-    exposure: 1.08,
+    exposure: 1.09,
     props: {
       mountains: true,
       harbor: true,
@@ -63,21 +63,21 @@ export const TRACK_THEMES = {
     sunDir: [-0.55, 0.14, -0.82],
     fogColor: 0x3b535e,
     fogDensity: 0.00054,
-    hemiSky: 0x9cc0cf,
-    hemiGround: 0x15222a,
-    hemiIntensity: 0.94,
+    hemiSky: 0xb2d2df,
+    hemiGround: 0x2c404c,
+    hemiIntensity: 1.18,
     sunColor: 0xeee2c4,
-    sunIntensity: 2.95,
+    sunIntensity: 2.85,
     sunPos: [-240, 112, -140],
-    rimColor: 0x60a5b8,
-    rimIntensity: 1.15,
+    rimColor: 0x6ec0d6,
+    rimIntensity: 1.2,
     seaColor: 0x0e2a35,
     seaRoughness: 0.24,
     groundTint: 0xc4ccd0,
     seawallCap: 0x697078,
     seawall: 0x404750,
     glitterOpacity: 0.14,
-    exposure: 1.06,
+    exposure: 1.07,
     props: {
       mountains: false,
       harbor: true,
@@ -98,13 +98,13 @@ export const TRACK_THEMES = {
     fogColor: 0xdcc596,
     fogDensity: 0.00034,
     hemiSky: 0xeaf0ff,
-    hemiGround: 0x735634,
-    hemiIntensity: 1.05,
+    hemiGround: 0x80613c,
+    hemiIntensity: 1.24,
     sunColor: 0xfff0cc,
-    sunIntensity: 3.45,
+    sunIntensity: 3.35,
     sunPos: [160, 200, -210],
     rimColor: 0xffc878,
-    rimIntensity: 0.95,
+    rimIntensity: 1.0,
     seaColor: 0xa48a65,
     seaRoughness: 1,
     groundTint: 0xebd4a8,
@@ -131,21 +131,21 @@ export const TRACK_THEMES = {
     sunDir: [-0.72, 0.17, 0.67],
     fogColor: 0x607c87,
     fogDensity: 0.0005,
-    hemiSky: 0xc2dfff,
-    hemiGround: 0x1b3026,
-    hemiIntensity: 0.95,
+    hemiSky: 0xd0e6ff,
+    hemiGround: 0x2c4738,
+    hemiIntensity: 1.18,
     sunColor: 0xebe6d2,
-    sunIntensity: 3.2,
+    sunIntensity: 3.1,
     sunPos: [-260, 145, 220],
     rimColor: 0x86ccb8,
-    rimIntensity: 1.1,
+    rimIntensity: 1.15,
     seaColor: 0x163d47,
     seaRoughness: 0.24,
     groundTint: 0x9ec4a6,
     seawallCap: 0x707c76,
     seawall: 0x4b5852,
     glitterOpacity: 0.08,
-    exposure: 1.06,
+    exposure: 1.07,
     props: {
       mountains: true,
       harbor: false,
@@ -165,21 +165,21 @@ export const TRACK_THEMES = {
     sunDir: [0.42, 0.08, -0.9],
     fogColor: 0x1a1738,
     fogDensity: 0.00048,
-    hemiSky: 0x7fa6ff,
-    hemiGround: 0x140d29,
-    hemiIntensity: 0.95,
+    hemiSky: 0x95b8ff,
+    hemiGround: 0x231b45,
+    hemiIntensity: 1.2,
     sunColor: 0xd4ecff,
-    sunIntensity: 3.05,
+    sunIntensity: 3.0,
     sunPos: [-180, 195, 160],
     rimColor: 0x9cc4ff,
-    rimIntensity: 1.1,
+    rimIntensity: 1.2,
     seaColor: 0x0b142e,
     seaRoughness: 0.14,
     groundTint: 0x5c6082,
     seawallCap: 0x575d7d,
     seawall: 0x353852,
     glitterOpacity: 0,
-    exposure: 1.08,
+    exposure: 1.09,
     props: {
       mountains: false,
       harbor: false,
@@ -231,29 +231,29 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.18, h));
         col = mix(col, topColor, smoothstep(0.18, 0.72, h));
 
-        // Sculpted RRT4 dusk cloud strata framed cleanly across the visible horizon band (h = 0.02..0.36)
-        if (h > 0.02 && h < 0.42) {
-          float planeT = 0.22 / (h + 0.045);
+        // Sculpted RRT4 dusk cloud strata framed cleanly across portrait & landscape skies
+        if (h > 0.02 && h < 0.66) {
+          float planeT = 0.28 / (h + 0.055);
           vec2 uv = dir.xz * planeT;
           float waveA = sin(uv.x * 0.65 + uv.y * 0.35 + 1.1) * cos(uv.y * 0.9 - uv.x * 0.22);
           float waveB = sin(uv.x * 1.45 - uv.y * 0.72 + 0.4) * 0.55;
-          float strata = smoothstep(-0.08, 0.55, waveA + waveB);
-          float bandEnv = smoothstep(0.025, 0.085, h) * (1.0 - smoothstep(0.22, 0.4, h));
-          float sunSide = pow(max(dot(dir, sunDir), 0.0), 1.8);
-          float underLit = 1.0 - smoothstep(0.04, 0.22, h);
-          vec3 cloudTop = vec3(0.2, 0.27, 0.46);
-          vec3 cloudAmber = vec3(0.98, 0.68, 0.36);
-          vec3 cloudCol = mix(cloudTop, cloudAmber, clamp(sunSide * 0.7 + underLit * 0.45, 0.0, 1.0));
-          col = mix(col, cloudCol, strata * bandEnv * clouds);
+          float strata = smoothstep(-0.12, 0.52, waveA + waveB);
+          float bandEnv = smoothstep(0.025, 0.09, h) * (1.0 - smoothstep(0.32, 0.64, h));
+          float sunSide = pow(max(dot(dir, sunDir), 0.0), 1.6);
+          float underLit = 1.0 - smoothstep(0.04, 0.32, h);
+          vec3 cloudTop = vec3(0.24, 0.28, 0.5);
+          vec3 cloudAmber = vec3(0.98, 0.68, 0.38);
+          vec3 cloudCol = mix(cloudTop, cloudAmber, clamp(sunSide * 0.68 + underLit * 0.48, 0.0, 1.0));
+          col = mix(col, cloudCol, strata * bandEnv * max(clouds, 0.28));
         }
 
         float sunAmt = max(dot(dir, sunDir), 0.0);
         // Subtle RRT4 atmospheric solar corona + restrained horizontal anamorphic streak
-        col += vec3(0.96, 0.72, 0.36) * pow(sunAmt, 10.0) * 0.22 * sunDisc;
-        col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.68 * sunDisc;
+        col += vec3(0.96, 0.72, 0.36) * pow(sunAmt, 10.0) * 0.26 * sunDisc;
+        col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.72 * sunDisc;
         float horizAlign = exp(-abs(dir.y - sunDir.y) * 58.0);
         float azimAlign = pow(sunAmt, 6.0);
-        col += vec3(1.0, 0.76, 0.42) * horizAlign * azimAlign * 0.22 * sunDisc;
+        col += vec3(1.0, 0.76, 0.42) * horizAlign * azimAlign * 0.26 * sunDisc;
         col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9990, 0.9996, sunAmt) * sunDisc;
         gl_FragColor = vec4(col, 1.0);
       }
@@ -268,7 +268,12 @@ function createCoastalMountainRange() {
   const innerR = 760;
   const outerR = 1140;
   const positions = [];
+  const colors = [];
   const indices = [];
+  const baseCol = new THREE.Color(0x636c8c); // Warm-cool horizon atmospheric haze at mountain foot
+  const peakCol = new THREE.Color(0x1f2d4b); // Deep steel-blue ridge crest
+  const sunPeakCol = new THREE.Color(0x7c5a68); // Subtle dusk bounce on sunward peaks
+  const tmpCol = new THREE.Color();
 
   for (let i = 0; i <= segs; i++) {
     const angle = (i / segs) * Math.PI * 2;
@@ -284,7 +289,12 @@ function createCoastalMountainRange() {
     const height = Math.max(10, ridge * bayMask);
 
     positions.push(150 + cos * innerR, -6, -35 + sin * innerR);
+    colors.push(baseCol.r, baseCol.g, baseCol.b);
+
+    const sunKiss = Math.max(0, -sin * 0.6 + cos * 0.5) * Math.min(1, height / 70);
+    tmpCol.copy(peakCol).lerp(sunPeakCol, sunKiss * 0.48);
     positions.push(150 + cos * outerR, height, -35 + sin * outerR);
+    colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
 
     if (i < segs) {
       const b = i * 2;
@@ -294,14 +304,15 @@ function createCoastalMountainRange() {
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x263554,
+    color: 0xffffff,
+    vertexColors: true,
     roughness: 0.88,
-    metalness: 0.06,
-    flatShading: true,
+    metalness: 0.04,
     side: THREE.DoubleSide,
   });
   return new THREE.Mesh(geo, mat);

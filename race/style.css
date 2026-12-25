@@ -1720,14 +1720,14 @@ a,
   body[data-steering-mode="touch"] .touch-btn {
     left: auto;
     right: max(12px, env(safe-area-inset-right));
-    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+    bottom: max(112px, calc(env(safe-area-inset-bottom) + 106px));
   }
   body[data-steering-mode="analog"] .hud-bottom,
   body[data-steering-mode="touch"] .hud-bottom {
     position: fixed;
     z-index: 6;
     pointer-events: none;
-    bottom: max(146px, calc(env(safe-area-inset-bottom) + 140px));
+    bottom: max(172px, calc(env(safe-area-inset-bottom) + 166px));
     left: auto;
     right: max(12px, env(safe-area-inset-right));
   }
@@ -1820,7 +1820,7 @@ body[data-touch-controls="on"][data-steering-mode="analog"] .touch-btn,
 body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
   left: auto;
   right: max(12px, env(safe-area-inset-right));
-  bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+  bottom: max(112px, calc(env(safe-area-inset-bottom) + 106px));
 }
 
 body[data-touch-controls="on"][data-steering-mode="analog"] .hud-bottom,
@@ -1828,7 +1828,7 @@ body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
   position: fixed;
   z-index: 6;
   pointer-events: none;
-  bottom: max(146px, calc(env(safe-area-inset-bottom) + 140px));
+  bottom: max(172px, calc(env(safe-area-inset-bottom) + 166px));
   left: auto;
   right: max(12px, env(safe-area-inset-right));
 }

@@ -14,11 +14,33 @@ function bakeSunsetEnvironment(renderer, trackId) {
   const envScene = new THREE.Scene();
   const sky = createSunsetSkyDome(trackId);
   envScene.add(sky);
+
+  // Zero-cost studio/GI bounce cards baked once into the PMREM cube map
+  // so dark chassis colors (e.g. Kairo green) catch crisp highlights from every angle.
+  const extras = [];
+  const addCard = (color, intensity, pos, rot, w, h) => {
+    const geo = new THREE.PlaneGeometry(w, h);
+    const mat = new THREE.MeshBasicMaterial({
+      color: new THREE.Color(color).multiplyScalar(intensity),
+      side: THREE.DoubleSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(...pos);
+    mesh.rotation.set(...rot);
+    envScene.add(mesh);
+    extras.push(geo, mat);
+  };
+  addCard(0xffdfb0, 2.2, [-14, 7, 10], [0, Math.PI * 0.65, 0], 18, 9); // Warm sunset key card
+  addCard(0x9ecbff, 1.45, [14, 8, -10], [0, -Math.PI * 0.35, 0], 20, 10); // Cool twilight fill card
+  addCard(0xeaf2ff, 1.25, [0, 16, 0], [Math.PI / 2, 0, 0], 24, 24); // Overhead skylight diffuser
+  addCard(0x46526c, 0.9, [0, -12, 0], [-Math.PI / 2, 0, 0], 36, 36); // Ground bounce fill
+
   try {
-    return pmrem.fromScene(envScene, 0.04);
+    return pmrem.fromScene(envScene, 0.035);
   } finally {
     sky.geometry.dispose();
     sky.material.dispose();
+    for (const r of extras) r.dispose();
     pmrem.dispose();
   }
 }
