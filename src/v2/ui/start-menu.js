@@ -661,7 +661,7 @@ export function createStartMenu({
       buildHardwareOptionRow({
         id: "sub-toggle-debug",
         label: "MOSTRAR FPS",
-        value: settings.showFps ? "Ligado" : "Desligado",
+        value: t(settings.showFps ? "settings.on" : "settings.off"),
       }),
     );
     if (canDisableAutoPublish?.()) {

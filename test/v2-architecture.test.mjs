@@ -268,6 +268,23 @@ test("Practice mode runs one solo lap and does not record a race result", () => 
   assert.equal(recordCalls, 0);
 });
 
+test("settings and records start with defaults when browser storage access is blocked", () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    get() {
+      throw new DOMException("Storage is disabled", "SecurityError");
+    },
+  });
+  try {
+    assert.equal(createSettingsRepository().load().data.trackId, "aurora-prototype");
+    assert.equal(createRecordsRepository().load().data.bestLapSeconds, null);
+  } finally {
+    if (original) Object.defineProperty(globalThis, "localStorage", original);
+    else delete globalThis.localStorage;
+  }
+});
+
 test("Settings and Records repositories validate corrupted/NaN inputs and expose write failures", () => {
   assert.deepEqual(
     sanitizeSettings({ teamId: "unknown", muted: "yes", cameraMode: 123, touchControls: "bad" }),

@@ -694,12 +694,21 @@ function createBayLandmarks(isClearOfAllTracks) {
     const beamMat = new THREE.MeshBasicMaterial({
       color: 0xffd275,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.06,
+      vertexColors: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
     });
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(16, 130, 12, 1, true), beamMat);
+    const beamGeometry = new THREE.ConeGeometry(16, 130, 24, 8, true);
+    const vertices = beamGeometry.getAttribute("position");
+    const colors = new Float32Array(vertices.count * 4);
+    for (let i = 0; i < vertices.count; i++) {
+      const strength = (vertices.getY(i) + 65) / 130;
+      colors.set([1, 1, 1, strength * strength], i * 4);
+    }
+    beamGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 4));
+    const beam = new THREE.Mesh(beamGeometry, beamMat);
     beam.rotation.z = -Math.PI / 2;
     beam.rotation.y = 0.45;
     beam.position.set(-58, 33.5, 28);

@@ -9,7 +9,11 @@ const VALID_TRACK_IDS = new Set(TRACK_CATALOG.map((t) => t.id));
 
 function resolveStorage(customStorage) {
   if (customStorage !== undefined) return customStorage;
-  return typeof globalThis !== "undefined" ? (globalThis.localStorage ?? null) : null;
+  try {
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function readJson(storage, key) {
