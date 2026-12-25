@@ -288,14 +288,15 @@ export function mountPrototypeApp(canvas) {
   let startRevision = 0;
   let tutorial = null;
 
+  const touchPointer = window.matchMedia("(hover: none) and (pointer: coarse)");
+  const showsTouchControls = () =>
+    settings.touchControls === "on" || (settings.touchControls === "auto" && touchPointer.matches);
+
   const hud = createHud({
     track,
     initialDifficulty: settings.difficulty,
     getControlMode: () => ({
-      touch:
-        settings.touchControls === "on" ||
-        (settings.touchControls !== "off" &&
-          Boolean(globalThis.matchMedia?.("(pointer: coarse)")?.matches)),
+      touch: showsTouchControls(),
       tilt: settings.steeringMode === "tilt",
     }),
     initialDebugVisible: settings.showFps,
@@ -592,12 +593,17 @@ export function mountPrototypeApp(canvas) {
   const TOUCH_ORDER = ["auto", "on", "off"];
   let touchMode = settings.touchControls || "auto";
 
+  function updateTouchLayout() {
+    document.body.toggleAttribute("data-touch-active", showsTouchControls());
+  }
+
   function applyTouchMode(mode) {
     touchMode = mode;
     settings.touchControls = mode;
     if (globalThis.document?.body) {
       globalThis.document.body.dataset.touchControls = mode;
     }
+    updateTouchLayout();
     inputController?.setTouchControlsEnabled(mode !== "off");
   }
 
@@ -646,6 +652,7 @@ export function mountPrototypeApp(canvas) {
   }
 
   applyTouchMode(touchMode);
+  touchPointer.addEventListener("change", updateTouchLayout);
 
   function handleSelectTrack(nextTrackId, { persist = true } = {}) {
     startRevision++;
@@ -896,6 +903,7 @@ export function mountPrototypeApp(canvas) {
   return function destroy() {
     startRevision++;
     loop.stop();
+    touchPointer.removeEventListener("change", updateTouchLayout);
     tutorialView.destroy();
     unsubscribeSession();
     ttSubmitBtnEl.removeEventListener("click", handleSubmitTimeTrial);

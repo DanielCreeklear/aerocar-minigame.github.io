@@ -166,55 +166,6 @@
         <span id="tilt-gauge-label" class="tilt-gauge-label">INCLINAÇÃO · ZERO</span>
       </button>
 
-      <div id="touch-arcade-pad" class="touch-arcade-pad">
-        <div id="touch-analog-pad" class="touch-analog-pad" aria-label="Analógico de direção">
-          <span class="analog-arrow left" aria-hidden="true">‹</span>
-          <span class="analog-center-tick" aria-hidden="true"></span>
-          <span id="touch-analog-knob" class="touch-analog-knob" aria-hidden="true"></span>
-          <span class="analog-arrow right" aria-hidden="true">›</span>
-        </div>
-        <div id="touch-steer-pad" class="touch-steer-pad" aria-label="Direção">
-          <button
-            id="btn-steer-left"
-            class="touch-pad-btn steer"
-            type="button"
-            aria-label="Virar à esquerda"
-          >
-            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
-              <path
-                d="M8 2L3 6l5 4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="square"
-              />
-            </svg>
-          </button>
-          <button
-            id="btn-steer-right"
-            class="touch-pad-btn steer"
-            type="button"
-            aria-label="Virar à direita"
-          >
-            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
-              <path
-                d="M4 2l5 4-5 4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="square"
-              />
-            </svg>
-          </button>
-        </div>
-        <div id="touch-pedal-pad" class="touch-pedal-pad" aria-label="Freio e ERS">
-          <button id="btn-touch-brake" class="touch-pad-btn brake" type="button" aria-label="Freio">
-            FREIO
-          </button>
-          <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
-        </div>
-      </div>
-
       <div class="hud-bottom">
         <div class="aero-slot">
           <div class="aero-panel">
@@ -240,6 +191,59 @@
             <span id="hud-gear" class="gear-num">1</span>
             <span id="hud-speed" class="speed-num">000</span>
             <span class="speed-unit">KM/H</span>
+          </div>
+        </div>
+        <div id="touch-arcade-pad" class="touch-arcade-pad">
+          <div id="touch-analog-pad" class="touch-analog-pad" aria-label="Analógico de direção">
+            <span class="analog-arrow left" aria-hidden="true">‹</span>
+            <span class="analog-center-tick" aria-hidden="true"></span>
+            <span id="touch-analog-knob" class="touch-analog-knob" aria-hidden="true"></span>
+            <span class="analog-arrow right" aria-hidden="true">›</span>
+          </div>
+          <div id="touch-steer-pad" class="touch-steer-pad" aria-label="Direção">
+            <button
+              id="btn-steer-left"
+              class="touch-pad-btn steer"
+              type="button"
+              aria-label="Virar à esquerda"
+            >
+              <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M8 2L3 6l5 4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="square"
+                />
+              </svg>
+            </button>
+            <button
+              id="btn-steer-right"
+              class="touch-pad-btn steer"
+              type="button"
+              aria-label="Virar à direita"
+            >
+              <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M4 2l5 4-5 4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="square"
+                />
+              </svg>
+            </button>
+          </div>
+          <div id="touch-pedal-pad" class="touch-pedal-pad" aria-label="Freio e ERS">
+            <button
+              id="btn-touch-brake"
+              class="touch-pad-btn brake"
+              type="button"
+              aria-label="Freio"
+            >
+              FREIO
+            </button>
+            <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
           </div>
         </div>
       </div>
