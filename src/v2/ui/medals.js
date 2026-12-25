@@ -5,6 +5,7 @@ const PONTE_TARGETS = [
   { name: "Bronze", timeMs: 43000 },
   { name: "Prata", timeMs: 36000 },
   { name: "Ouro", timeMs: 32500 },
+  { name: "Platina", timeMs: 30500 },
 ];
 
 export function getMedalProgress(trackId, bestLapSeconds) {
@@ -13,10 +14,12 @@ export function getMedalProgress(trackId, bestLapSeconds) {
     Number.isFinite(bestLapSeconds) && bestLapSeconds > 0
       ? Math.round(bestLapSeconds * 1000)
       : null;
-  const next = PONTE_TARGETS.find((target) => bestMs === null || bestMs > target.timeMs);
-  const earned = PONTE_TARGETS.filter((target) => bestMs !== null && bestMs <= target.timeMs).at(
-    -1,
-  );
+  const targets =
+    bestMs !== null && bestMs <= PONTE_TARGETS[2].timeMs
+      ? PONTE_TARGETS
+      : PONTE_TARGETS.slice(0, -1);
+  const next = targets.find((target) => bestMs === null || bestMs > target.timeMs);
+  const earned = targets.filter((target) => bestMs !== null && bestMs <= target.timeMs).at(-1);
   const gap = next && bestMs !== null ? (bestMs - next.timeMs) / 1000 : null;
   const goal =
     gap !== null
@@ -26,7 +29,7 @@ export function getMedalProgress(trackId, bestLapSeconds) {
         : "Todas as medalhas conquistadas";
   return {
     goal: earned ? `Medalha de ${earned.name.toLowerCase()} · ${goal}` : goal,
-    targets: PONTE_TARGETS.map(({ name, timeMs }) => `${name} ${formatTime(timeMs)}`).join(" · "),
+    targets: targets.map(({ name, timeMs }) => `${name} ${formatTime(timeMs)}`).join(" · "),
   };
 }
 

@@ -52,9 +52,9 @@ export function createPortMeridianTrack() {
     },
   });
   track.sectorNames = {
-    1: "S1 · DOCK CHICANE",
-    2: "S2 · COASTAL VIADUCT",
-    3: "S3 · MERIDIAN TUNNEL",
+    1: "S1 · DOCAS",
+    2: "S2 · VIADUTO",
+    3: "S3 · TÚNEL DO CAIS",
   };
   return track;
 }

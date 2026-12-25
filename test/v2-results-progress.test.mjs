@@ -69,7 +69,9 @@ test("pilot medals use a circuit's time-trial best and exact time thresholds", (
     "Medalha de bronze · Faltam 0,420 s para a prata",
   );
   assert.match(getMedalProgress(trackId, 36).goal, /Medalha de prata/);
-  assert.match(getMedalProgress(trackId, 32.5).goal, /Todas as medalhas conquistadas/);
+  assert.doesNotMatch(getMedalProgress(trackId, 32.501).targets, /Platina/);
+  assert.match(getMedalProgress(trackId, 32.5).goal, /2,000 s para a platina/);
+  assert.match(getMedalProgress(trackId, 30.5).goal, /Todas as medalhas conquistadas/);
   assert.equal(getMedalProgress("port-meridian", 30), null);
 });
 

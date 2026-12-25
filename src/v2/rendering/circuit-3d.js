@@ -28,7 +28,7 @@ function createCanvasLabelTexture(
   ctx.font = `italic 700 ${fontSize}px 'Barlow Condensed', sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(label, width * 0.5, barColor ? 38 : 34);
+  ctx.fillText(label, width * 0.5, barColor ? 38 : 34, width - 12);
   return new THREE.CanvasTexture(canvas);
 }
 
@@ -832,8 +832,8 @@ function addSectorPortals(group, track) {
   const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.55 });
   const names = track.sectorNames || {};
   const sectorGates = [
-    { sector: 2, label: names[2] || "S2 · SUNSET BRIDGE", bar: "#ffb808" },
-    { sector: 3, label: names[3] || "S3 · HARBOR DISTRICT", bar: "#e52222" },
+    { sector: 2, label: names[2] || "SETOR 2", bar: "#ffb808" },
+    { sector: 3, label: names[3] || "SETOR 3", bar: "#e52222" },
   ];
 
   for (const gate of sectorGates) {
@@ -855,7 +855,13 @@ function addSectorPortals(group, track) {
     const signBoard = new THREE.Mesh(
       new THREE.BoxGeometry(fullSpan + 0.8, 1.0, 0.4),
       new THREE.MeshBasicMaterial({
-        map: createCanvasLabelTexture(gate.label, "#f3eedc", gate.bar, 32, 512),
+        map: createCanvasLabelTexture(
+          gate.label,
+          "#f3eedc",
+          gate.bar,
+          36,
+          Math.round((fullSpan + 0.8) * 64),
+        ),
       }),
     );
     signBoard.position.set(0, 5.65, 0);

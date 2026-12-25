@@ -1,3 +1,5 @@
+import { LEGACY_SURFACE_RULES } from "../../src/v2/config/rules.js";
+import { getDailyChallenge } from "../../src/v2/config/daily.js";
 import { RULES_VERSION, verifyTimeTrialReplay } from "../../src/v2/simulation/replay.js";
 import { TRACK_CATALOG } from "../../src/v2/tracks/index.js";
 import { buildGameLink } from "../../src/v2/config/community.js";
@@ -199,6 +201,8 @@ async function notifyDiscordTop3(env, { playerName, trackId, teamId, lapMs, week
 
 export default {
   async fetch(request, env, ctx) {
+    const rulesVersion =
+      env.RANKING_RULES_VERSION === LEGACY_SURFACE_RULES ? LEGACY_SURFACE_RULES : RULES_VERSION;
     const url = new URL(request.url);
     const { pathname } = url;
 
@@ -209,7 +213,7 @@ export default {
     if (pathname === "/api/health" && request.method === "GET") {
       return jsonResponse(request, env, {
         ok: true,
-        rulesVersion: RULES_VERSION,
+        rulesVersion,
         tracks: TRACK_CATALOG.map((t) => t.id),
       });
     }
@@ -243,23 +247,29 @@ export default {
       }
 
       const now = Date.now();
+      const daily = body?.dailyDate == null ? null : getDailyChallenge(now);
+      if (daily && (body.dailyDate !== daily.date || trackId !== daily.trackId)) {
+        return jsonResponse(request, env, { error: "daily_changed" }, 409);
+      }
       const seed = Number.parseInt(env.DEFAULT_SEED ?? "42", 10) || 42;
       const payload = {
         runId: crypto.randomUUID(),
         trackId,
         mode: "time_trial",
-        rulesVersion: RULES_VERSION,
+        rulesVersion,
         seed,
         issuedAt: now,
-        expiresAt: now + TOKEN_TTL_MS,
+        expiresAt: Math.min(now + TOKEN_TTL_MS, daily?.endsAt ?? Infinity),
+        ...(daily ? { dailyDate: daily.date } : {}),
       };
       const runToken = await signToken(payload, secret);
       return jsonResponse(request, env, {
         runToken,
         runId: payload.runId,
         seed,
-        rulesVersion: RULES_VERSION,
+        rulesVersion,
         expiresAt: payload.expiresAt,
+        ...(daily ? { dailyDate: daily.date } : {}),
       });
     }
 
@@ -277,10 +287,10 @@ export default {
 
       const tokenPayload = await verifyToken(body?.runToken, secret);
       const now = Date.now();
-      if (!tokenPayload || tokenPayload.expiresAt < now || tokenPayload.mode !== "time_trial") {
+      if (!tokenPayload || tokenPayload.expiresAt <= now || tokenPayload.mode !== "time_trial") {
         return jsonResponse(request, env, { error: "invalid_or_expired_token" }, 403);
       }
-      if (tokenPayload.rulesVersion !== RULES_VERSION) {
+      if (tokenPayload.rulesVersion !== rulesVersion) {
         return jsonResponse(request, env, { error: "rules_version_mismatch" }, 409);
       }
 
@@ -293,6 +303,7 @@ export default {
       }
 
       const verification = verifyTimeTrialReplay({
+        rulesVersion,
         trackId: tokenPayload.trackId,
         teamId: String(body?.teamId ?? "apex"),
         seed: tokenPayload.seed,
@@ -309,7 +320,9 @@ export default {
       }
 
       const playerName = sanitizePlayerName(body?.name);
-      const weekKey = getIsoWeekKey(now);
+      const dailyDate = tokenPayload.dailyDate ?? null;
+      const mode = dailyDate ? "daily" : "time_trial";
+      const weekKey = dailyDate ?? getIsoWeekKey(now);
 
       await env.DB.batch([
         env.DB.prepare("INSERT INTO used_tokens (run_id, expires_at) VALUES (?, ?)").bind(
@@ -319,11 +332,12 @@ export default {
         env.DB.prepare(
           `INSERT INTO runs
             (id, track_id, mode, rules_version, week_key, player_name, team_id, seed, lap_ms, s1_ms, s2_ms, s3_ms, replay_rle, created_at)
-           VALUES (?, ?, 'time_trial', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         ).bind(
           tokenPayload.runId,
           verification.trackId,
-          RULES_VERSION,
+          mode,
+          rulesVersion,
           weekKey,
           playerName,
           verification.teamId,
@@ -340,13 +354,13 @@ export default {
 
       const rankRow = await env.DB.prepare(
         `SELECT COUNT(*) + 1 AS rank FROM runs
-         WHERE track_id = ? AND mode = 'time_trial' AND rules_version = ? AND week_key = ? AND lap_ms < ?`,
+         WHERE track_id = ? AND mode = ? AND rules_version = ? AND week_key = ? AND lap_ms < ?`,
       )
-        .bind(verification.trackId, RULES_VERSION, weekKey, verification.lapMs)
+        .bind(verification.trackId, mode, rulesVersion, weekKey, verification.lapMs)
         .first();
       const weeklyRank = rankRow?.rank ?? 1;
 
-      if (ctx?.waitUntil) {
+      if (!dailyDate && ctx?.waitUntil) {
         ctx.waitUntil(
           notifyDiscordTop3(env, {
             playerName,
@@ -372,49 +386,52 @@ export default {
           s1Ms: verification.s1Ms,
           s2Ms: verification.s2Ms,
           s3Ms: verification.s3Ms,
-          weeklyRank,
+          ...(dailyDate ? { dailyDate, dailyRank: weeklyRank } : { weeklyRank }),
           weekKey,
-          rulesVersion: RULES_VERSION,
+          rulesVersion,
         },
         201,
       );
     }
 
     if (pathname === "/api/leaderboard" && request.method === "GET") {
-      const trackId = url.searchParams.get("trackId") || "aurora-prototype";
+      const requestedScope = url.searchParams.get("scope");
+      const scope = ["all", "daily"].includes(requestedScope) ? requestedScope : "weekly";
+      const daily = scope === "daily" ? getDailyChallenge() : null;
+      const trackId = daily?.trackId ?? (url.searchParams.get("trackId") || "aurora-prototype");
       if (!VALID_TRACK_IDS.has(trackId)) {
         return jsonResponse(request, env, { error: "invalid_track" }, 400);
       }
-      const scope = url.searchParams.get("scope") === "all" ? "all" : "weekly";
       const limit = Math.max(
         1,
         Math.min(50, Number.parseInt(url.searchParams.get("limit") || "50", 10) || 50),
       );
-      const weekKey = getIsoWeekKey();
+      const weekKey = daily?.date ?? getIsoWeekKey();
 
       const stmt =
-        scope === "weekly"
+        scope !== "all"
           ? env.DB.prepare(
               `SELECT id, player_name AS name, team_id AS teamId, lap_ms AS time, s1_ms AS s1Ms, s2_ms AS s2Ms, s3_ms AS s3Ms, week_key AS weekKey, created_at AS createdAt
                FROM runs
-               WHERE track_id = ? AND mode = 'time_trial' AND rules_version = ? AND week_key = ?
+               WHERE track_id = ? AND mode = ? AND rules_version = ? AND week_key = ?
                ORDER BY lap_ms ASC, created_at ASC
                LIMIT ?`,
-            ).bind(trackId, RULES_VERSION, weekKey, limit)
+            ).bind(trackId, daily ? "daily" : "time_trial", rulesVersion, weekKey, limit)
           : env.DB.prepare(
               `SELECT id, player_name AS name, team_id AS teamId, lap_ms AS time, s1_ms AS s1Ms, s2_ms AS s2Ms, s3_ms AS s3Ms, week_key AS weekKey, created_at AS createdAt
                FROM runs
                WHERE track_id = ? AND mode = 'time_trial' AND rules_version = ?
                ORDER BY lap_ms ASC, created_at ASC
                LIMIT ?`,
-            ).bind(trackId, RULES_VERSION, limit);
+            ).bind(trackId, rulesVersion, limit);
 
       const { results } = await stmt.all();
       return jsonResponse(request, env, {
         trackId,
         scope,
+        ...(daily ? { dailyDate: daily.date, endsAt: daily.endsAt } : {}),
         weekKey,
-        rulesVersion: RULES_VERSION,
+        rulesVersion,
         entries: (results ?? []).map((r) => ({
           id: r.id,
           name: r.name,

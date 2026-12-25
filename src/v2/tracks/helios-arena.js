@@ -48,9 +48,9 @@ export function createHeliosArenaTrack() {
     },
   });
   track.sectorNames = {
-    1: "S1 · CARROSSEL HELIOS",
-    2: "S2 · VIADUTO SOLAR",
-    3: "S3 · ARENA FINAL",
+    1: "S1 · RETA DA ARENA",
+    2: "S2 · CARROSSEL",
+    3: "S3 · RETA FINAL",
   };
   return track;
 }

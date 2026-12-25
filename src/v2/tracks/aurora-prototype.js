@@ -53,9 +53,9 @@ export function createAuroraPrototypeTrack() {
     },
   });
   track.sectorNames = {
-    1: "S1 · GRANDSTAND",
-    2: "S2 · SUNSET BRIDGE",
-    3: "S3 · HARBOR DISTRICT",
+    1: "S1 · ARQUIBANCADA",
+    2: "S2 · PONTE DO POENTE",
+    3: "S3 · TÚNEL DO PORTO",
   };
   return track;
 }

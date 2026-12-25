@@ -49,3 +49,10 @@ Em outro terminal, na raiz do projeto:
 ```bash
 VITE_RANKING_API_URL=http://127.0.0.1:8787 npm run dev
 ```
+
+
+## Desafio diário
+
+O Worker escolhe uma pista a cada dia UTC, em rotação entre as cinco pistas. Os resultados diários ficam separados dos placares semanal e geral na tabela `runs`, sem migração de banco. O jogo recebe a data e a pista pelo placar de hoje. Os convites continuam abrindo os fantasmas de resultados anteriores.
+
+Publique o Worker atualizado antes de liberar o placar diário no site. O valor `RANKING_RULES_VERSION` mantém a versão usada pelos placares públicos atuais. Após o deploy, consulte `/api/leaderboard?scope=daily` para conferir a data e a pista e verifique se os placares semanal e geral ainda listam suas voltas anteriores.
