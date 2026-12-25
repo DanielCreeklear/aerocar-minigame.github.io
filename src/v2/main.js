@@ -333,8 +333,10 @@ export function mountPrototypeApp(canvas) {
       activeRunToken = null;
       returnToMenu();
       startMenu.show();
+      startMenu.syncGraphicsActions();
     },
     onReady() {
+      startMenu.syncGraphicsActions();
       if (!openingChallenge) return;
       const challengeId = openingChallenge;
       openingChallenge = null;
@@ -406,7 +408,7 @@ export function mountPrototypeApp(canvas) {
     if (revision !== startRevision) return;
     const trial = mode === "time_trial";
     let run = null;
-    if (trial && remoteRankingClient.isConfigured()) {
+    if (trial && !daily?.local && remoteRankingClient.isConfigured()) {
       const response = await remoteRankingClient.startTimeTrial({
         trackId: track.id,
         dailyDate: daily?.date,
@@ -421,7 +423,7 @@ export function mountPrototypeApp(canvas) {
       )
         run = response.data;
     }
-    if (daily && !run) {
+    if (daily && !daily.local && !run) {
       const message = "Placar diário indisponível. Abra o Desafio diário para atualizar.";
       startMenu.showChallengeStatus(message);
       if (session.getPhase() === "finished") {
@@ -431,7 +433,7 @@ export function mountPrototypeApp(canvas) {
       if (!quick) return;
       // Keep the restart playable locally if the server cannot issue a new attempt in time.
     }
-    activeDaily = daily;
+    activeDaily = daily && { ...daily, local: !run };
     activeRunToken = run?.runToken ?? null;
     replayRecorder.reset();
     resetTimeTrialUi();
@@ -443,6 +445,7 @@ export function mountPrototypeApp(canvas) {
     session.setLegacySurfacePhysics(activeRulesVersion === LEGACY_SURFACE_RULES);
     const nextRace = session.startCountdown({ tutorial: Boolean(tutorial), quick });
     nextRace.dailyDate = daily?.date ?? null;
+    nextRace.localDaily = Boolean(activeDaily?.local);
   }
 
   function playChallenge(challenge) {
@@ -779,7 +782,7 @@ export function mountPrototypeApp(canvas) {
         showTimeTrialSubmitUi(lapMs, event.saveResult?.contextPersisted);
         let previousBest = event.saveResult?.previousContextBest;
         if (activeDaily) {
-          const key = "sector26.daily.best";
+          const key = activeDaily.local ? "sector26.daily.local-best" : "sector26.daily.best";
           try {
             const best = JSON.parse(localStorage.getItem(key) ?? "null");
             previousBest = best?.date === activeDaily.date ? best.seconds : null;

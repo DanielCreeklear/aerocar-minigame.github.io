@@ -54,7 +54,9 @@ export function renderResults(
   const p = race.player;
   const isSolo = race.cars.length === 1;
   const mode = race.dailyDate
-    ? "Desafio diário"
+    ? race.localDaily
+      ? "Desafio diário · volta local"
+      : "Desafio diário"
     : race.challenge
       ? "Desafio"
       : race.mode === "time_trial"

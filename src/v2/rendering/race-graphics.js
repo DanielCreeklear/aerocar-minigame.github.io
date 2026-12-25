@@ -12,6 +12,11 @@ export function createRaceGraphics({ canvas, getScene, renderFirstFrame, onFailu
     status.hidden = !messageText;
     message.textContent = messageText;
     retry.hidden = !canRetry;
+    document.body.dataset.graphicsState = canRetry
+      ? "unavailable"
+      : messageText
+        ? "loading"
+        : "ready";
   }
 
   function disposeRenderer() {

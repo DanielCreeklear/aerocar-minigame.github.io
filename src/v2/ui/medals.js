@@ -1,23 +1,25 @@
 import { formatTime } from "../../utils/math.js";
 
-// A replayable reference lap on Ponte do Poente takes 34.383 s in both supported rulesets.
-const PONTE_TARGETS = [
-  { name: "Bronze", timeMs: 43000 },
-  { name: "Prata", timeMs: 36000 },
-  { name: "Ouro", timeMs: 32500 },
-  { name: "Platina", timeMs: 30500 },
-];
+// Targets follow reproducible solo laps with the current and legacy rules (seed 42).
+// Reference times: Ponte 34.383, Cais 30.283, Salinas 37.167, Serra 31.417, Carrossel 29.683.
+const TARGET_TIMES = {
+  "aurora-prototype": [43000, 36000, 32500, 30500],
+  "port-meridian": [38000, 32000, 28500],
+  "hyperion-flats": [46500, 39000, 35000],
+  "serra-apice": [39500, 33000, 29500],
+  "helios-arena": [37000, 31000, 28000],
+};
+const MEDAL_NAMES = ["Bronze", "Prata", "Ouro", "Platina"];
 
 export function getMedalProgress(trackId, bestLapSeconds) {
-  if (trackId !== "aurora-prototype") return null;
+  if (!Object.hasOwn(TARGET_TIMES, trackId)) return null;
+  const times = TARGET_TIMES[trackId];
   const bestMs =
     Number.isFinite(bestLapSeconds) && bestLapSeconds > 0
       ? Math.round(bestLapSeconds * 1000)
       : null;
-  const targets =
-    bestMs !== null && bestMs <= PONTE_TARGETS[2].timeMs
-      ? PONTE_TARGETS
-      : PONTE_TARGETS.slice(0, -1);
+  const visibleTimes = bestMs !== null && bestMs <= times[2] ? times : times.slice(0, 3);
+  const targets = visibleTimes.map((timeMs, index) => ({ name: MEDAL_NAMES[index], timeMs }));
   const next = targets.find((target) => bestMs === null || bestMs > target.timeMs);
   const earned = targets.filter((target) => bestMs !== null && bestMs <= target.timeMs).at(-1);
   const gap = next && bestMs !== null ? (bestMs - next.timeMs) / 1000 : null;

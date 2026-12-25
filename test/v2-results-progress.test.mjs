@@ -72,7 +72,12 @@ test("pilot medals use a circuit's time-trial best and exact time thresholds", (
   assert.doesNotMatch(getMedalProgress(trackId, 32.501).targets, /Platina/);
   assert.match(getMedalProgress(trackId, 32.5).goal, /2,000 s para a platina/);
   assert.match(getMedalProgress(trackId, 30.5).goal, /Todas as medalhas conquistadas/);
-  assert.equal(getMedalProgress("port-meridian", 30), null);
+  assert.match(getMedalProgress("port-meridian", 30).goal, /Medalha de prata/);
+  for (const id of ["port-meridian", "hyperion-flats", "serra-apice", "helios-arena"]) {
+    assert.match(getMedalProgress(id, null).targets, /Bronze.*Prata.*Ouro/);
+    assert.doesNotMatch(getMedalProgress(id, 20).targets, /Platina/);
+  }
+  assert.equal(getMedalProgress("unknown", 30), null);
 });
 
 test("compact challenge links omit the track and ordinary result links still select it", () => {
