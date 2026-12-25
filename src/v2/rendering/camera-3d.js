@@ -161,6 +161,143 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   }
 }
 
+export const REPLAY_CAMERAS = [
+  { id: "tv", label: "TV", code: "CAM 01" },
+  { id: "heli", label: "HELI", code: "CAM 02" },
+  { id: "chase", label: "CHASE", code: "CAM 03" },
+  { id: "onboard", label: "T-CAM", code: "CAM 04" },
+];
+
+function updateReplayCamera(camRig, playerCar, track, dt, replayCameraId = "tv") {
+  const { camera } = camRig;
+  camera.clearViewOffset();
+
+  const speed = playerCar.speed || 0;
+  const inTunnel = playerCar.trackSurface === "tunnel";
+  const safeDt = Math.min(0.05, Math.max(1 / 240, dt));
+
+  if (replayCameraId === "tv") {
+    const state = camRig.replayTv ?? (camRig.replayTv = { active: false, anchorS: 0, side: 1, height: 2.8, pos: new THREE.Vector3(), shotIndex: 0 });
+    const distToAnchor = (() => {
+      if (!state.active) return Infinity;
+      const dx = playerCar.x - state.pos.x;
+      const dz = playerCar.z - state.pos.z;
+      return Math.hypot(dx, dz);
+    })();
+    const sampleCar = sampleTrackAtS(track, playerCar.s);
+    const carBeyondAnchor = (() => {
+      if (!state.active) return true;
+      const vx = playerCar.x - state.pos.x;
+      const vz = playerCar.z - state.pos.z;
+      const fwdDot = vx * sampleCar.tangent.x + vz * sampleCar.tangent.z;
+      return fwdDot > 28;
+    })();
+
+    if (!state.active || distToAnchor > 78 || carBeyondAnchor || camRig.lastReplayCam !== "tv") {
+      state.shotIndex += 1;
+      const leadDist = inTunnel ? 24 : 38 + (state.shotIndex % 3) * 10;
+      const anchor = sampleTrackAtS(track, playerCar.s + leadDist);
+      const anchorInTunnel = anchor.surface === "tunnel";
+      const outer = Math.abs(anchor.curvature) > 0.004 ? (anchor.curvature > 0 ? -1 : 1) : state.shotIndex % 2 === 0 ? 1 : -1;
+      const runoff = outer < 0 ? anchor.runoffLeft : anchor.runoffRight;
+      const latOffset = anchorInTunnel
+        ? outer * (anchor.width * 0.5 - 1.0)
+        : outer * (anchor.width * 0.5 + 1.4 + runoff + 3.2);
+      const camH = anchorInTunnel ? 2.4 : state.shotIndex % 3 === 0 ? 1.15 : state.shotIndex % 3 === 1 ? 3.2 : 5.4;
+
+      state.pos.set(
+        anchor.position.x + anchor.right.x * latOffset,
+        anchor.position.y + camH,
+        anchor.position.z + anchor.right.z * latOffset,
+      );
+      state.active = true;
+      state.side = outer;
+      state.height = camH;
+      camRig.currentRoll = state.shotIndex % 2 === 0 ? 0.025 : -0.025;
+      camera.position.copy(state.pos);
+    }
+
+    const lookAt = camRig.currentLookAt.set(playerCar.x, playerCar.y + 0.55, playerCar.z);
+    camera.position.copy(state.pos);
+    camera.lookAt(lookAt);
+    camera.rotateZ(camRig.currentRoll * 0.65);
+
+    const d = Math.max(6, state.pos.distanceTo(lookAt));
+    const targetFov = clamp(54 - (d - 10) * 0.34, 28, 52);
+    camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-8 * safeDt));
+    if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
+      camera.fov = camRig.currentFov;
+      camera.updateProjectionMatrix();
+    }
+    camRig.lastReplayCam = "tv";
+    return;
+  }
+
+  if (replayCameraId === "heli") {
+    const sample = sampleTrackAtS(track, playerCar.s);
+    const orbit = (playerCar.s * 0.008) % (Math.PI * 2);
+    const sideX = sample.right.x * Math.cos(orbit) + sample.tangent.x * Math.sin(orbit);
+    const sideZ = sample.right.z * Math.cos(orbit) + sample.tangent.z * Math.sin(orbit);
+    const dist = inTunnel ? 6.5 : 22;
+    const height = inTunnel ? 2.6 : 12.5;
+    const targetPos = new THREE.Vector3(
+      playerCar.x + sideX * dist - sample.tangent.x * 6,
+      playerCar.y + height,
+      playerCar.z + sideZ * dist - sample.tangent.z * 6,
+    );
+    const blend = camRig.lastReplayCam !== "heli" ? 1 : 1 - Math.exp(-3.4 * safeDt);
+    camRig.currentPos.lerp(targetPos, blend);
+    camRig.currentLookAt.lerp(new THREE.Vector3(playerCar.x, playerCar.y + 0.6, playerCar.z), blend);
+    camera.position.copy(camRig.currentPos);
+    camera.lookAt(camRig.currentLookAt);
+    const targetFov = inTunnel ? 58 : 48;
+    camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-5 * safeDt));
+    if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
+      camera.fov = camRig.currentFov;
+      camera.updateProjectionMatrix();
+    }
+    camRig.lastReplayCam = "heli";
+    return;
+  }
+
+  if (replayCameraId === "onboard") {
+    const fwdX = Math.sin(playerCar.yaw);
+    const fwdZ = -Math.cos(playerCar.yaw);
+    camera.position.set(playerCar.x - fwdX * 0.15, playerCar.y + 1.08, playerCar.z - fwdZ * 0.15);
+    camera.lookAt(playerCar.x + fwdX * 32, playerCar.y + 0.88, playerCar.z + fwdZ * 32);
+    const targetFov = 62 + clamp(speed / 90, 0, 1.1) * 14;
+    camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-8 * safeDt));
+    if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
+      camera.fov = camRig.currentFov;
+      camera.updateProjectionMatrix();
+    }
+    camRig.lastReplayCam = "onboard";
+    return;
+  }
+
+  // Fallback: smooth cinematic replay chase camera
+  const fwdX = Math.sin(playerCar.yaw);
+  const fwdZ = -Math.cos(playerCar.yaw);
+  const targetPos = new THREE.Vector3(
+    playerCar.x - fwdX * 6.2,
+    playerCar.y + (inTunnel ? 1.8 : 2.35),
+    playerCar.z - fwdZ * 6.2,
+  );
+  const targetLook = new THREE.Vector3(playerCar.x + fwdX * 14, playerCar.y + 0.72, playerCar.z + fwdZ * 14);
+  const blend = camRig.lastReplayCam !== "chase" ? 1 : 1 - Math.exp(-7.5 * safeDt);
+  camRig.currentPos.lerp(targetPos, blend);
+  camRig.currentLookAt.lerp(targetLook, blend);
+  camera.position.copy(camRig.currentPos);
+  camera.lookAt(camRig.currentLookAt);
+  const targetFov = 54 + clamp(speed / 90, 0, 1.1) * 16;
+  camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-6 * safeDt));
+  if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
+    camera.fov = camRig.currentFov;
+    camera.updateProjectionMatrix();
+  }
+  camRig.lastReplayCam = "chase";
+}
+
 export function updateChaseCamera(
   camRig,
   playerCar,
@@ -171,6 +308,11 @@ export function updateChaseCamera(
   showcaseRect = null,
   countdownState = null,
 ) {
+  if (phase === "replay") {
+    camRig.lastPhase = "replay";
+    updateReplayCamera(camRig, playerCar, track, dt, countdownState?.replayCamera || "tv");
+    return;
+  }
   if (phase === "menu") {
     camRig.lastPhase = "menu";
     updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect);

@@ -480,6 +480,9 @@
               <span class="rk-launch-label">Revanche</span>
               <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
             </button>
+            <button id="btn-watch-replay" class="res-sec-btn" type="button" hidden>
+              Ver replay
+            </button>
             <button id="btn-share-result" class="res-sec-btn" type="button" aria-haspopup="dialog">
               <span class="rk-launch-label">Compartilhar resultado</span>
             </button>
@@ -531,6 +534,46 @@
         </div>
       </section>
     </div>
+    <section id="replay-hud" class="replay-hud hidden" aria-label="Controles de replay">
+      <div class="replay-top">
+        <div class="replay-badge-group">
+          <span class="replay-live-badge"><span class="replay-dot" aria-hidden="true"></span>REPLAY</span>
+          <span id="replay-cam-label" class="replay-cam-label">CAM 01 · TV</span>
+        </div>
+        <button id="btn-replay-exit" class="replay-btn replay-exit-btn" type="button">Sair</button>
+      </div>
+      <div class="replay-bottom">
+        <div
+          id="replay-progress-track"
+          class="replay-progress-track"
+          role="slider"
+          aria-label="Progresso do replay"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="0"
+          tabindex="0"
+        >
+          <div id="replay-progress-fill" class="replay-progress-fill"></div>
+        </div>
+        <div class="replay-controls">
+          <span id="replay-time" class="replay-time">00:00 / 00:00</span>
+          <div class="replay-control-btns">
+            <button
+              id="btn-replay-play"
+              class="replay-btn"
+              type="button"
+              aria-label="Pausar replay"
+              aria-pressed="false"
+            >
+              II
+            </button>
+            <button id="btn-replay-cam" class="replay-btn replay-cam-btn" type="button">
+              CAM
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
     <dialog id="story-dialog" aria-labelledby="story-title">
       <div class="story-preview-wrap">
         <img alt="Prévia do resultado em formato vertical" />

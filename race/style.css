@@ -5037,3 +5037,207 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
   color: var(--rrt4-gold);
   font: 700 16px/1.2 var(--font-display);
 }
+
+/* ==========================================================================
+   RRT4 Broadcast Replay HUD
+   ========================================================================== */
+body[data-replay="true"] .hud,
+body[data-replay="true"] .hud-top,
+body[data-replay="true"] .hud-bottom,
+body[data-replay="true"] .touch-arcade-pad,
+body[data-replay="true"] .touch-btn,
+body[data-replay="true"] .touch-zone-rails,
+body[data-replay="true"] .tilt-gauge,
+body[data-replay="true"] #results-overlay,
+body[data-replay="true"] #driver-tag,
+body[data-replay="true"] #btn-quick-restart {
+  display: none !important;
+}
+
+.replay-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+    max(14px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.replay-hud.hidden {
+  display: none;
+}
+
+.replay-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.replay-badge-group {
+  display: inline-flex;
+  align-items: stretch;
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.72);
+  border: 2px solid #121215;
+}
+
+.replay-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: #e52222;
+  color: #f8f6ee;
+  font: italic 700 14px/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.replay-dot {
+  width: 7px;
+  height: 7px;
+  background: #f8f6ee;
+  display: inline-block;
+  animation: replay-pulse 1.1s steps(2, start) infinite;
+}
+
+@keyframes replay-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.2;
+  }
+}
+
+.replay-cam-label {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  background: #25252b;
+  color: var(--rrt4-gold);
+  border-left: 2px solid #121215;
+  font: italic 700 14px/1 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.replay-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 8px 10px 9px;
+  background: rgba(37, 37, 43, 0.94);
+  border: 2px solid #121215;
+  border-left: 4px solid var(--rrt4-gold);
+  box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.72);
+  pointer-events: auto;
+}
+
+.replay-progress-track {
+  position: relative;
+  width: 100%;
+  height: 14px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  touch-action: none;
+}
+
+.replay-progress-track::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: #141418;
+}
+
+.replay-progress-fill {
+  position: relative;
+  height: 4px;
+  width: 0%;
+  background: var(--rrt4-gold);
+  pointer-events: none;
+}
+
+.replay-progress-fill::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: -4px;
+  width: 6px;
+  height: 12px;
+  background: #f8f6ee;
+  border: 1px solid #121215;
+}
+
+.replay-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.replay-time {
+  color: var(--rrt4-ivory);
+  font: italic 700 15px/1 var(--font-display);
+  letter-spacing: 0.05em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.replay-control-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.replay-btn {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 6px 12px;
+  background: #18181d;
+  color: var(--rrt4-ivory);
+  border: 2px solid #121215;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
+  font: italic 700 14px/1 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+
+.replay-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.72);
+}
+
+.replay-cam-btn {
+  background: var(--rrt4-gold);
+  color: #16161a;
+}
+
+.replay-exit-btn {
+  border-left: 4px solid #e52222;
+}
+
+@media (max-width: 480px) {
+  .replay-bottom {
+    padding: 7px 9px 8px;
+  }
+  .replay-btn {
+    min-height: 38px;
+    padding: 6px 11px;
+  }
+}
+
