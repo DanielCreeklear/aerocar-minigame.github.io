@@ -191,10 +191,8 @@ export function createEffects3D(scene) {
     sparkMat,
   );
 
-  const debrisMat = new THREE.MeshStandardMaterial({
+  const debrisMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
-    roughness: 0.45,
-    metalness: 0.35,
     side: THREE.DoubleSide,
   });
   const debris = createParticlePool(

@@ -6,6 +6,7 @@ import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createWingWake } from "./wing-wake.js";
 import { createEnvironment, createSunsetSkyDome, getTrackTheme } from "./environment-3d.js";
+import { createQualityProfile } from "./quality-profile.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
 function bakeSunsetEnvironment(renderer, trackId) {
@@ -60,15 +61,16 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   const softwareRenderer = isSoftwareWebGL(renderer.getContext());
   // Touch devices retain contact shadows under cars, without a second scene pass.
   const mobile = window.matchMedia("(pointer: coarse)").matches;
-  renderer.shadowMap.enabled = !softwareRenderer && !mobile;
+  const quality = createQualityProfile({ mobile, softwareRenderer });
+  renderer.shadowMap.enabled = quality.shadows;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.06;
+  renderer.toneMappingExposure = 1.08;
 
   const scene = new THREE.Scene();
   let envRT = bakeSunsetEnvironment(renderer, track?.id);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.82;
+  scene.environmentIntensity = quality.environmentIntensity;
 
   const { keySun, hemi, sunsetRim, applyTheme, updateEnvironment } = createEnvironment(scene);
   let lightTheme = getTrackTheme(track?.id);
@@ -76,10 +78,14 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
   scene.add(tunnelLamp);
   applyTheme(track?.id, renderer);
-  if (!renderer.shadowMap.enabled && keySun) {
-    keySun.castShadow = false;
+  if (keySun) {
+    keySun.castShadow = quality.shadows;
+    if (quality.shadows) {
+      keySun.shadow.mapSize.set(quality.shadowMapSize, quality.shadowMapSize);
+      keySun.shadow.bias = -0.0006;
+    }
   }
-  let { group: circuitGroup, startLights } = createCircuitMesh(track);
+  let { group: circuitGroup, startLights } = createCircuitMesh(track, quality);
   scene.add(circuitGroup);
 
   function setTrack(nextTrack) {
@@ -113,7 +119,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
         }
       });
     }
-    const rebuilt = createCircuitMesh(nextTrack);
+    const rebuilt = createCircuitMesh(nextTrack, quality);
     circuitGroup = rebuilt.group;
     startLights = rebuilt.startLights;
     scene.add(circuitGroup);
@@ -123,7 +129,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   const wingWake = createWingWake(scene);
 
   const tutorialLine = createTutorialLine(scene);
-  const fleet = createCarFleet(scene, { compactRivals: mobile });
+  const fleet = createCarFleet(scene, { compactRivals: mobile, quality });
   const { syncCars } = fleet;
 
   syncCars(cars);
@@ -133,7 +139,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     cameraMode,
   );
 
-  let dprCap = softwareRenderer ? 0.65 : mobile ? 1.5 : 1.5;
+  let dprCap = quality.dprCap;
   let emaFrameMs = 16.6;
   let perfCheckTimer = 0;
   let stableFrameTime = 0;
@@ -199,7 +205,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     keySun.intensity = lightTheme.sunIntensity * (1 - tunnelShade * 0.87);
     hemi.intensity = lightTheme.hemiIntensity * (1 - tunnelShade * 0.52);
     sunsetRim.intensity = lightTheme.rimIntensity * (1 - tunnelShade * 0.8);
-    scene.environmentIntensity = 0.82 * (1 - tunnelShade * 0.68);
+    scene.environmentIntensity = quality.environmentIntensity * (1 - tunnelShade * 0.68);
     renderer.toneMappingExposure = lightTheme.exposure * (1 - tunnelShade * 0.08);
 
     if (tunnelShade < 0.012) {
@@ -244,14 +250,19 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       perfCheckTimer += dt;
       if (perfCheckTimer >= 2.0) {
         perfCheckTimer = 0;
+        const floor = quality.dprFloor;
         const nextCap =
-          emaFrameMs > 46 ? 0.85 : emaFrameMs > 30 ? 1.0 : emaFrameMs > 23 ? 1.25 : dprCap;
+          emaFrameMs > 44
+            ? Math.max(floor, dprCap - 0.25)
+            : emaFrameMs > 28
+              ? Math.max(floor, Math.min(dprCap, 1.0))
+              : dprCap;
         if (nextCap < dprCap) {
           dprCap = nextCap;
           stableFrameTime = 0;
           applySize();
-        } else if (stableFrameTime >= 10 && dprCap < 1.5) {
-          dprCap = dprCap < 1.0 ? 1.0 : dprCap < 1.25 ? 1.25 : 1.5;
+        } else if (stableFrameTime >= 10 && dprCap < quality.dprCap) {
+          dprCap = Math.min(quality.dprCap, dprCap + 0.25);
           stableFrameTime = 0;
           applySize();
         }

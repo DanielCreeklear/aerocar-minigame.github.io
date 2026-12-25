@@ -18,7 +18,7 @@ function fillInterpolatedPose(car, alpha, target) {
 }
 
 // The pool is bounded by the team catalog. Reuse meshes across menu, retries and practice.
-export function createCarFleet(scene, { compactRivals = false } = {}) {
+export function createCarFleet(scene, { compactRivals = false, quality = {} } = {}) {
   const pool = new Map();
   const active = new Map();
   let ghost;
@@ -31,6 +31,7 @@ export function createCarFleet(scene, { compactRivals = false } = {}) {
         createFormulaCarMesh(team, role === "player", {
           ghostMode: role === "ghost",
           compact: compactRivals && role === "rival",
+          quality,
         }),
       );
     }

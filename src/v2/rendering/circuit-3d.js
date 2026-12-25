@@ -217,7 +217,8 @@ function createControlTowerTexture() {
   return tex;
 }
 
-function addStartGantryAndGrandstand(group, track) {
+function addStartGantryAndGrandstand(group, track, quality = {}) {
+  const useEnvNormals = Boolean(quality.envNormalMaps);
   const start = sampleTrackAtS(track, 0);
   const yaw = Math.atan2(start.tangent.x, -start.tangent.z);
   const gantry = new THREE.Group();
@@ -228,11 +229,10 @@ function addStartGantryAndGrandstand(group, track) {
   const gantryArt = getCircuitArt(track.id).gantry;
   const gantryHex = `#${gantryArt.frame.toString(16).padStart(6, "0")}`;
   const trimHex = `#${gantryArt.trim.toString(16).padStart(6, "0")}`;
-  const archNormalMap = createArchitecturalNormalMap(64, 2, 1);
+  const archNormalMap = useEnvNormals ? createArchitecturalNormalMap(64, 2, 1) : null;
   const frameMat = new THREE.MeshStandardMaterial({
     map: createArchitecturalPanelTexture(gantryHex, trimHex, 2),
-    normalMap: archNormalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    ...(archNormalMap ? { normalMap: archNormalMap, normalScale: new THREE.Vector2(0.55, 0.55) } : {}),
     roughness: 0.68,
     metalness: 0.16,
   });
@@ -340,8 +340,7 @@ function addStartGantryAndGrandstand(group, track) {
   // Sloped stadium grandstands with crowd texture, press glass box, and truss roof ribs
   const standMat = new THREE.MeshStandardMaterial({
     map: createArchitecturalPanelTexture("#2e3340", "#ffb900", 6),
-    normalMap: archNormalMap,
-    normalScale: new THREE.Vector2(0.5, 0.5),
+    ...(archNormalMap ? { normalMap: archNormalMap, normalScale: new THREE.Vector2(0.5, 0.5) } : {}),
     roughness: 0.72,
   });
   const crowdMat = new THREE.MeshStandardMaterial({ map: createCrowdTexture(), roughness: 0.82 });
@@ -404,8 +403,7 @@ function addStartGantryAndGrandstand(group, track) {
   // Opposite-side Pit Lane Garages + Race Control Tower for authentic circuit symmetry
   const pitMat = new THREE.MeshStandardMaterial({
     map: createArchitecturalPanelTexture("#363b4a", "#e52222", 6),
-    normalMap: archNormalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
+    ...(archNormalMap ? { normalMap: archNormalMap, normalScale: new THREE.Vector2(0.55, 0.55) } : {}),
     roughness: 0.68,
     metalness: 0.14,
   });
@@ -417,6 +415,7 @@ function addStartGantryAndGrandstand(group, track) {
     emissiveIntensity: 0.48,
     roughness: 0.55,
   });
+  const canopyGlowMat = new THREE.MeshBasicMaterial({ color: 0xffdca0 });
   const pitFascia = new THREE.MeshBasicMaterial({
     map: createCanvasLabelTexture("PIT COMPLEX · SECTOR 26", "#ffb808", "#e52222", 26, 512),
   });
@@ -435,10 +434,12 @@ function addStartGantryAndGrandstand(group, track) {
     mainHall.position.set(0, 2.3, 0);
     const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 52), roofMat);
     canopy.position.set(-4.4, 4.2, 0);
+    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 49), canopyGlowMat);
+    ledStrip.position.set(-5.4, 4.04, 0);
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(50, 0.8), pitFascia);
     sign.rotation.y = -Math.PI / 2;
     sign.position.set(-6.52, 4.2, 0);
-    pit.add(mainHall, canopy, sign);
+    pit.add(mainHall, canopy, ledStrip, sign);
 
     for (let bay = -20; bay <= 20; bay += 10) {
       const door = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.9, 6.4), doorMat);
@@ -460,8 +461,7 @@ function addStartGantryAndGrandstand(group, track) {
   const towerTex = createControlTowerTexture();
   const towerMat = new THREE.MeshStandardMaterial({
     map: towerTex,
-    normalMap: archNormalMap,
-    normalScale: new THREE.Vector2(0.45, 0.45),
+    ...(archNormalMap ? { normalMap: archNormalMap, normalScale: new THREE.Vector2(0.45, 0.45) } : {}),
     emissiveMap: towerTex,
     emissive: 0xffaa4d,
     emissiveIntensity: 0.24,
@@ -1325,12 +1325,12 @@ function addTracksideFurniture(group, track) {
   );
 }
 
-export function createCircuitMesh(track) {
+export function createCircuitMesh(track, quality = {}) {
   const group = new THREE.Group();
   group.name = "CircuitAurora";
 
-  addTrackSurfaceRibbons(group, track);
-  const startLights = addStartGantryAndGrandstand(group, track);
+  addTrackSurfaceRibbons(group, track, quality);
+  const startLights = addStartGantryAndGrandstand(group, track, quality);
   addBridgeAndTunnelStructures(group, track);
   addSectorLandmarks(group, track);
   addTrackLandmark(group, track);

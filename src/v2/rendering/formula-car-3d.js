@@ -210,7 +210,7 @@ function createTextDecalTexture(text, bgHex, fgHex, w = 128, h = 64, fontSize = 
   return new THREE.CanvasTexture(canvas);
 }
 
-function createCarMaterials(team, ghostMode) {
+function createCarMaterials(team, ghostMode, quality = {}) {
   if (ghostMode) {
     const ghostMat = new THREE.MeshBasicMaterial({
       color: RRT4_PALETTE.GOLD,
@@ -241,49 +241,75 @@ function createCarMaterials(team, ghostMode) {
     };
   }
 
+  const useClearcoat = Boolean(quality.carClearcoat);
+  const useCarNormals = quality.carNormalMap !== false;
   if (!sharedCarbonTex) sharedCarbonTex = createCarbonWeaveTexture();
-  if (!sharedCarbonNormalTex) sharedCarbonNormalTex = createCarbonNormalMap(64);
-  if (!sharedTireNormalTex) sharedTireNormalTex = createTireNormalMap(64);
+  if (useCarNormals && !sharedCarbonNormalTex) sharedCarbonNormalTex = createCarbonNormalMap(64);
+  if (useCarNormals && !sharedTireNormalTex) sharedTireNormalTex = createTireNormalMap(64);
+
+  const paintMat = useClearcoat
+    ? new THREE.MeshPhysicalMaterial({
+        color: team.primary,
+        roughness: 0.26,
+        metalness: 0.24,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.14,
+        envMapIntensity: 1.35,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: team.primary,
+        roughness: 0.24,
+        metalness: 0.26,
+        envMapIntensity: 1.3,
+      });
+
+  const helmetMat = useClearcoat
+    ? new THREE.MeshPhysicalMaterial({
+        color: team.helmet,
+        roughness: 0.14,
+        metalness: 0.42,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.08,
+        envMapIntensity: 1.4,
+      })
+    : new THREE.MeshStandardMaterial({
+        color: team.helmet,
+        roughness: 0.12,
+        metalness: 0.48,
+        envMapIntensity: 1.35,
+      });
 
   return {
-    paint: new THREE.MeshStandardMaterial({
-      color: team.primary,
-      roughness: 0.28,
-      metalness: 0.22,
-      envMapIntensity: 1.25,
-    }),
+    paint: paintMat,
     secondary: new THREE.MeshStandardMaterial({
       color: team.secondary,
-      roughness: 0.34,
-      metalness: 0.16,
-      envMapIntensity: 1.15,
+      roughness: 0.32,
+      metalness: 0.18,
+      envMapIntensity: 1.2,
     }),
     accent: new THREE.MeshStandardMaterial({
       color: team.accent,
       emissive: team.accent,
       emissiveIntensity: 0,
-      roughness: 0.32,
-      metalness: 0.2,
+      roughness: 0.3,
+      metalness: 0.22,
     }),
     carbon: new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: sharedCarbonTex,
-      normalMap: sharedCarbonNormalTex,
-      normalScale: new THREE.Vector2(0.55, 0.55),
-      roughness: 0.42,
-      metalness: 0.32,
+      ...(useCarNormals
+        ? { normalMap: sharedCarbonNormalTex, normalScale: new THREE.Vector2(0.55, 0.55) }
+        : {}),
+      roughness: 0.4,
+      metalness: 0.34,
     }),
-    helmet: new THREE.MeshStandardMaterial({
-      color: team.helmet,
-      roughness: 0.12,
-      metalness: 0.48,
-      envMapIntensity: 1.35,
-    }),
+    helmet: helmetMat,
     visor: new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.06, metalness: 0.96 }),
     tire: new THREE.MeshStandardMaterial({
       color: 0x1a1b20,
-      normalMap: sharedTireNormalTex,
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      ...(useCarNormals
+        ? { normalMap: sharedTireNormalTex, normalScale: new THREE.Vector2(0.45, 0.45) }
+        : {}),
       roughness: 0.82,
       metalness: 0.08,
     }),
@@ -1049,12 +1075,12 @@ function pruneEmptyGroups(node) {
 export function createFormulaCarMesh(
   teamId = "apex",
   isPlayer = false,
-  { ghostMode = false, compact = false } = {},
+  { ghostMode = false, compact = false, quality = {} } = {},
 ) {
   const team = TEAMS.find((t) => t.id === teamId) ?? TEAMS[0];
   const root = new THREE.Group();
   root.name = ghostMode ? "GhostFormulaCar" : "FormulaCar";
-  const mats = createCarMaterials(team, ghostMode);
+  const mats = createCarMaterials(team, ghostMode, quality);
 
   if (!ghostMode) {
     if (!sharedBlobTex)

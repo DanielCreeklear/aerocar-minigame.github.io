@@ -594,15 +594,16 @@ function addStartGridBoxes(group, track) {
   }
 }
 
-export function addTrackSurfaceRibbons(group, track) {
+export function addTrackSurfaceRibbons(group, track, quality = {}) {
+  const useEnvNormals = Boolean(quality.envNormalMaps);
   const art = getCircuitArt(track.id);
   const asphaltMaps = createAsphaltMaps();
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
     color: art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
-    roughness: 0.88,
-    metalness: 0.08,
+    roughness: 0.8,
+    metalness: 0.14,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -621,10 +622,11 @@ export function addTrackSurfaceRibbons(group, track) {
   const kerbMaps = createKerbTexture(art.kerb);
   const kerbMat = new THREE.MeshStandardMaterial({
     map: kerbMaps.map,
-    normalMap: kerbMaps.normalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.62,
-    metalness: 0.05,
+    ...(useEnvNormals
+      ? { normalMap: kerbMaps.normalMap, normalScale: new THREE.Vector2(0.55, 0.55) }
+      : {}),
+    roughness: 0.58,
+    metalness: 0.06,
   });
   const kerbLeftGeo = buildBeveledKerbGeometry(track.samples, -1);
   const kerbRightGeo = buildBeveledKerbGeometry(track.samples, 1);
@@ -673,10 +675,11 @@ export function addTrackSurfaceRibbons(group, track) {
   const barrierMaps = createBarrierTexture(art);
   const barrierMat = new THREE.MeshStandardMaterial({
     map: barrierMaps.map,
-    normalMap: barrierMaps.normalMap,
-    normalScale: new THREE.Vector2(0.65, 0.65),
-    roughness: 0.46,
-    metalness: 0.2,
+    ...(useEnvNormals
+      ? { normalMap: barrierMaps.normalMap, normalScale: new THREE.Vector2(0.65, 0.65) }
+      : {}),
+    roughness: 0.44,
+    metalness: 0.22,
     side: THREE.DoubleSide,
   });
   group.add(
