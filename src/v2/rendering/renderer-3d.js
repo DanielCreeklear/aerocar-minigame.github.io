@@ -5,7 +5,6 @@ import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera
 import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createWingWake } from "./wing-wake.js";
-import { createSpeedLines3D } from "./speed-lines-3d.js";
 import { createEnvironment, createSunsetSkyDome, getTrackTheme } from "./environment-3d.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
@@ -69,7 +68,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   const scene = new THREE.Scene();
   let envRT = bakeSunsetEnvironment(renderer, track?.id);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.65;
+  scene.environmentIntensity = 0.82;
 
   const { keySun, hemi, sunsetRim, applyTheme, updateEnvironment } = createEnvironment(scene);
   let lightTheme = getTrackTheme(track?.id);
@@ -122,7 +121,6 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
 
   const effects = createEffects3D(scene);
   const wingWake = createWingWake(scene);
-  const speedLines = createSpeedLines3D(scene);
 
   const tutorialLine = createTutorialLine(scene);
   const fleet = createCarFleet(scene, { compactRivals: mobile });
@@ -135,7 +133,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     cameraMode,
   );
 
-  let dprCap = softwareRenderer ? 0.65 : 1.25;
+  let dprCap = softwareRenderer ? 0.65 : mobile ? 1.5 : 1.5;
   let emaFrameMs = 16.6;
   let perfCheckTimer = 0;
   let stableFrameTime = 0;
@@ -201,7 +199,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     keySun.intensity = lightTheme.sunIntensity * (1 - tunnelShade * 0.87);
     hemi.intensity = lightTheme.hemiIntensity * (1 - tunnelShade * 0.52);
     sunsetRim.intensity = lightTheme.rimIntensity * (1 - tunnelShade * 0.8);
-    scene.environmentIntensity = 0.65 * (1 - tunnelShade * 0.68);
+    scene.environmentIntensity = 0.82 * (1 - tunnelShade * 0.68);
     renderer.toneMappingExposure = lightTheme.exposure * (1 - tunnelShade * 0.08);
 
     if (tunnelShade < 0.012) {
@@ -239,21 +237,21 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     const interpolatedPlayer = fleet.update(race, countdownState, blend, simTime);
     updateDrivingLight(interpolatedPlayer, race.track, dt);
 
-    // Automatically step down pixel ratio if device struggles to hold 45+ FPS
+    // Automatically step down pixel ratio gently if device struggles to hold 40+ FPS
     if (!softwareRenderer && dt > 0 && dt < 0.25) {
-      emaFrameMs += (dt * 1000 - emaFrameMs) * 0.08;
-      stableFrameTime = emaFrameMs < 18 ? stableFrameTime + dt : 0;
+      emaFrameMs += (dt * 1000 - emaFrameMs) * 0.06;
+      stableFrameTime = emaFrameMs < 18.5 ? stableFrameTime + dt : 0;
       perfCheckTimer += dt;
-      if (perfCheckTimer >= 1.5) {
+      if (perfCheckTimer >= 2.0) {
         perfCheckTimer = 0;
         const nextCap =
-          emaFrameMs > 42 ? 0.65 : emaFrameMs > 34 ? 0.78 : emaFrameMs > 23 ? 1.0 : dprCap;
+          emaFrameMs > 46 ? 0.85 : emaFrameMs > 30 ? 1.0 : emaFrameMs > 23 ? 1.25 : dprCap;
         if (nextCap < dprCap) {
           dprCap = nextCap;
           stableFrameTime = 0;
           applySize();
-        } else if (stableFrameTime >= 15 && dprCap < 1.25) {
-          dprCap = dprCap < 0.78 ? 0.78 : dprCap < 1 ? 1 : 1.25;
+        } else if (stableFrameTime >= 10 && dprCap < 1.5) {
+          dprCap = dprCap < 1.0 ? 1.0 : dprCap < 1.25 ? 1.25 : 1.5;
           stableFrameTime = 0;
           applySize();
         }
@@ -288,12 +286,6 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       camRig.camera.position,
     );
     updateEnvironment(dt);
-    speedLines.update(
-      interpolatedPlayer,
-      dt,
-      camRig.camera,
-      countdownState.phase === "racing" && !race.player.finished,
-    );
     renderer.render(scene, camRig.camera);
   }
 
@@ -308,7 +300,6 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     window.removeEventListener("resize", resize);
     tutorialLine.dispose();
     wingWake.dispose();
-    speedLines.dispose();
     fleet.dispose();
     envRT.dispose();
     renderer.dispose();

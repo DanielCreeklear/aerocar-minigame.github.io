@@ -2,7 +2,6 @@ import * as THREE from "three";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { TRACK_CATALOG } from "../tracks/index.js";
 import { freezeStaticTransforms } from "./mesh-optimizer.js";
-import { createTerrainNormalMap, createWaterNormalMap } from "./procedural-maps.js";
 
 function buildTrackClearanceTester() {
   const allTracks = TRACK_CATALOG.map((def) => def.create());
@@ -776,11 +775,8 @@ export function createEnvironment(scene) {
   sunsetRim.position.set(220, 80, -340);
   scene.add(sunsetRim);
 
-  const waterNormalMap = createWaterNormalMap(128);
   const seaMat = new THREE.MeshStandardMaterial({
     color: 0x143b6b,
-    normalMap: waterNormalMap,
-    normalScale: new THREE.Vector2(0.45, 0.45),
     roughness: 0.24,
     metalness: 0.48,
   });
@@ -812,11 +808,8 @@ export function createEnvironment(scene) {
   const { groundGeo, rimGeo, cliffGeo } = buildOrganicIslandGeometry(150, -35, 72);
   const grassTerrain = createTerrainTexture("grass");
   const sandTerrain = createTerrainTexture("sand");
-  const terrainNormalMap = createTerrainNormalMap(128);
   const groundMat = new THREE.MeshStandardMaterial({
     map: grassTerrain,
-    normalMap: terrainNormalMap,
-    normalScale: new THREE.Vector2(0.45, 0.45),
     color: 0xffffff,
     roughness: 0.94,
   });
@@ -981,8 +974,6 @@ export function createEnvironment(scene) {
     seaMat.color.setHex(t.seaColor);
     seaMat.roughness = t.seaRoughness;
     seaMat.metalness = t.props.mesas ? 0 : 0.48;
-    const waveAmp = t.props.mesas ? 0 : 0.45;
-    seaMat.normalScale.set(waveAmp, waveAmp);
     groundMat.map = t.props.mesas ? sandTerrain : grassTerrain;
     groundMat.color.setHex(t.groundTint);
     seawallCapMat.color.setHex(t.seawallCap);
@@ -999,17 +990,17 @@ export function createEnvironment(scene) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  let isOceanActive = true;
+  let baseGlitterOpacity = 1.0;
+  let shimmerTime = 0;
   function applyThemeWithOcean(trackId, rendererInstance = null) {
     applyTheme(trackId, rendererInstance);
-    isOceanActive = !getTrackTheme(trackId).props.mesas;
+    baseGlitterOpacity = getTrackTheme(trackId).glitterOpacity;
   }
 
   function updateEnvironment(dt) {
-    if (!isOceanActive || dt <= 0) return;
-    const frameDt = Math.min(dt, 0.05);
-    waterNormalMap.offset.x = (waterNormalMap.offset.x + frameDt * 0.032) % 1;
-    waterNormalMap.offset.y = (waterNormalMap.offset.y + frameDt * 0.018) % 1;
+    if (baseGlitterOpacity <= 0 || dt <= 0) return;
+    shimmerTime += Math.min(dt, 0.05);
+    sunGlitterMat.opacity = baseGlitterOpacity * (0.9 + Math.sin(shimmerTime * 1.6) * 0.1);
   }
 
   return { keySun, hemi, sunsetRim, applyTheme: applyThemeWithOcean, updateEnvironment };

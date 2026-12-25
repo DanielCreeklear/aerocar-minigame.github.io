@@ -91,26 +91,6 @@ function createAsphaltMaps() {
   rCtx.fillRect(8, 0, 10, size);
   rCtx.fillRect(size - 18, 0, 10, size);
 
-  // Build lightweight 256x256 normal map for low-angle RRT4 sunset specular grain
-  const nSize = 256;
-  const nHeight = new Float32Array(nSize * nSize);
-  const nRand = makeSeededRandom(4099);
-  for (let y = 0; y < nSize; y++) {
-    const isJoint = y === 32 || y === 96 || y === 160 || y === 224;
-    for (let x = 0; x < nSize; x++) {
-      const isSeamX = x === 85 || x === 171;
-      const isLine = (x >= 4 && x <= 9) || (x >= nSize - 10 && x <= nSize - 5);
-      let h = 0.5 + (nRand() - 0.5) * 0.22;
-      if (isJoint || isSeamX) h -= 0.3;
-      else if (isLine) h += 0.08;
-      nHeight[y * nSize + x] = h;
-    }
-  }
-  const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
-    strength: 1.45,
-    anisotropy: 8,
-  });
-
   const map = new THREE.CanvasTexture(albedo);
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
@@ -121,7 +101,7 @@ function createAsphaltMaps() {
   roughnessMap.wrapT = THREE.RepeatWrapping;
   roughnessMap.anisotropy = 8;
 
-  return { map, roughnessMap, normalMap };
+  return { map, roughnessMap };
 }
 
 function createKerbTexture(paint) {
@@ -622,10 +602,8 @@ export function addTrackSurfaceRibbons(group, track) {
     map: asphaltMaps.map,
     color: art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
-    normalMap: asphaltMaps.normalMap,
-    normalScale: new THREE.Vector2(0.55, 0.55),
-    roughness: 0.9,
-    metalness: 0.06,
+    roughness: 0.88,
+    metalness: 0.08,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -644,9 +622,7 @@ export function addTrackSurfaceRibbons(group, track) {
   const kerbMaps = createKerbTexture(art.kerb);
   const kerbMat = new THREE.MeshStandardMaterial({
     map: kerbMaps.map,
-    normalMap: kerbMaps.normalMap,
-    normalScale: new THREE.Vector2(0.7, 0.7),
-    roughness: 0.64,
+    roughness: 0.62,
     metalness: 0.05,
   });
   const kerbLeftGeo = buildBeveledKerbGeometry(track.samples, -1);
@@ -665,9 +641,7 @@ export function addTrackSurfaceRibbons(group, track) {
   const runoffMaps = createRunoffTexture(art);
   const runoffMat = new THREE.MeshStandardMaterial({
     map: runoffMaps.map,
-    normalMap: runoffMaps.normalMap,
-    normalScale: new THREE.Vector2(0.5, 0.5),
-    roughness: 0.92,
+    roughness: 0.9,
   });
   const runoffL = new THREE.Mesh(
     buildRibbonGeometry(
@@ -698,10 +672,8 @@ export function addTrackSurfaceRibbons(group, track) {
   const barrierMaps = createBarrierTexture(art);
   const barrierMat = new THREE.MeshStandardMaterial({
     map: barrierMaps.map,
-    normalMap: barrierMaps.normalMap,
-    normalScale: new THREE.Vector2(0.75, 0.75),
-    roughness: 0.48,
-    metalness: 0.18,
+    roughness: 0.46,
+    metalness: 0.2,
     side: THREE.DoubleSide,
   });
   group.add(

@@ -86,6 +86,137 @@ function createCrowdTexture() {
   return tex;
 }
 
+function createArchitecturalPanelTexture(baseHex, accentHex = "#ffb900", repeatX = 2) {
+  const w = 128;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, w, h);
+
+  // Clean modular industrial cladding panels
+  for (let y = 0; y < h; y += 32) {
+    ctx.fillStyle = "rgba(8, 10, 16, 0.28)";
+    ctx.fillRect(0, y, w, 2);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+    ctx.fillRect(0, y + 2, w, 1);
+  }
+  for (let x = 0; x < w; x += 32) {
+    ctx.fillStyle = "rgba(8, 10, 16, 0.34)";
+    ctx.fillRect(x, 0, 2, h);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.07)";
+    ctx.fillRect(x + 2, 0, 1, h);
+  }
+
+  // Subtle RRT4 accent trim band
+  ctx.fillStyle = accentHex;
+  ctx.fillRect(0, 14, w, 5);
+
+  // Baked vertical Ambient Occlusion (top lip overhang + ground contact)
+  const aoTop = ctx.createLinearGradient(0, 0, 0, 26);
+  aoTop.addColorStop(0, "rgba(8, 10, 16, 0.5)");
+  aoTop.addColorStop(1, "rgba(8, 10, 16, 0)");
+  ctx.fillStyle = aoTop;
+  ctx.fillRect(0, 0, w, 26);
+
+  const aoBot = ctx.createLinearGradient(0, h, 0, h - 32);
+  aoBot.addColorStop(0, "rgba(8, 10, 16, 0.62)");
+  aoBot.addColorStop(1, "rgba(8, 10, 16, 0)");
+  ctx.fillStyle = aoBot;
+  ctx.fillRect(0, h - 32, w, 32);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.repeat.set(repeatX, 1);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createGarageDoorTexture() {
+  const w = 128;
+  const h = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+
+  // Warm illuminated interior glow spilling inside open RRT4 pit bay
+  const bayGrad = ctx.createLinearGradient(0, 0, 0, h);
+  bayGrad.addColorStop(0, "#191c26");
+  bayGrad.addColorStop(0.28, "#252936");
+  bayGrad.addColorStop(0.45, "#4d3524");
+  bayGrad.addColorStop(0.82, "#d88a3e");
+  bayGrad.addColorStop(1, "#ffbe68");
+  ctx.fillStyle = bayGrad;
+  ctx.fillRect(0, 0, w, h);
+
+  // Horizontal roll-up shutter slats across top half
+  for (let y = 0; y < 58; y += 6) {
+    ctx.fillStyle = "rgba(10, 12, 18, 0.55)";
+    ctx.fillRect(0, y, w, 2);
+  }
+  // Overhead pit bay light strip
+  ctx.fillStyle = "#ffe6a8";
+  ctx.fillRect(16, 60, w - 32, 6);
+
+  // Dark frame jambs & contact AO
+  ctx.fillStyle = "#14161e";
+  ctx.fillRect(0, 0, 8, h);
+  ctx.fillRect(w - 8, 0, 8, h);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createControlTowerTexture() {
+  const w = 128;
+  const h = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#2b303e";
+  ctx.fillRect(0, 0, w, h);
+
+  // Structural concrete ribs
+  for (let y = 0; y < h; y += 32) {
+    ctx.fillStyle = "rgba(10, 12, 18, 0.42)";
+    ctx.fillRect(0, y, w, 3);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
+    ctx.fillRect(0, y + 3, w, 2);
+  }
+  // Vertical amber/red motorsport stripe + slit windows
+  ctx.fillStyle = "#ffb900";
+  ctx.fillRect(14, 0, 8, h);
+  for (let y = 24; y < h - 24; y += 44) {
+    ctx.fillStyle = "#e8a85a";
+    ctx.fillRect(42, y, 64, 10);
+    ctx.fillStyle = "rgba(18, 22, 32, 0.55)";
+    ctx.fillRect(62, y, 3, 10);
+    ctx.fillRect(84, y, 3, 10);
+  }
+
+  // Base contact AO
+  const ao = ctx.createLinearGradient(0, h, 0, h - 56);
+  ao.addColorStop(0, "rgba(8, 10, 16, 0.72)");
+  ao.addColorStop(1, "rgba(8, 10, 16, 0)");
+  ctx.fillStyle = ao;
+  ctx.fillRect(0, h - 56, w, 56);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function addStartGantryAndGrandstand(group, track) {
   const start = sampleTrackAtS(track, 0);
   const yaw = Math.atan2(start.tangent.x, -start.tangent.z);
@@ -95,7 +226,13 @@ function addStartGantryAndGrandstand(group, track) {
 
   const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.6 });
   const gantryArt = getCircuitArt(track.id).gantry;
-  const frameMat = new THREE.MeshStandardMaterial({ color: gantryArt.frame, roughness: 0.76 });
+  const gantryHex = `#${gantryArt.frame.toString(16).padStart(6, "0")}`;
+  const trimHex = `#${gantryArt.trim.toString(16).padStart(6, "0")}`;
+  const frameMat = new THREE.MeshStandardMaterial({
+    map: createArchitecturalPanelTexture(gantryHex, trimHex, 2),
+    roughness: 0.68,
+    metalness: 0.16,
+  });
   const trimMat = new THREE.MeshStandardMaterial({ color: gantryArt.trim, roughness: 0.61 });
 
   const wallL = start.width * 0.5 + 1.4 + start.runoffLeft;
@@ -198,7 +335,10 @@ function addStartGantryAndGrandstand(group, track) {
   group.add(gantry);
 
   // Sloped stadium grandstands with crowd texture, press glass box, and truss roof ribs
-  const standMat = new THREE.MeshStandardMaterial({ color: 0x2c303b, roughness: 0.78 });
+  const standMat = new THREE.MeshStandardMaterial({
+    map: createArchitecturalPanelTexture("#2e3340", "#ffb900", 6),
+    roughness: 0.72,
+  });
   const crowdMat = new THREE.MeshStandardMaterial({ map: createCrowdTexture(), roughness: 0.82 });
   const glassMat = new THREE.MeshStandardMaterial({
     color: 0x628ec4,
@@ -257,8 +397,19 @@ function addStartGantryAndGrandstand(group, track) {
   }
 
   // Opposite-side Pit Lane Garages + Race Control Tower for authentic circuit symmetry
-  const pitMat = new THREE.MeshStandardMaterial({ color: 0x353946, roughness: 0.72 });
-  const doorMat = new THREE.MeshStandardMaterial({ color: 0x1a1d24, roughness: 0.55 });
+  const pitMat = new THREE.MeshStandardMaterial({
+    map: createArchitecturalPanelTexture("#363b4a", "#e52222", 6),
+    roughness: 0.68,
+    metalness: 0.14,
+  });
+  const doorTex = createGarageDoorTexture();
+  const doorMat = new THREE.MeshStandardMaterial({
+    map: doorTex,
+    emissiveMap: doorTex,
+    emissive: 0xffa852,
+    emissiveIntensity: 0.48,
+    roughness: 0.55,
+  });
   const pitFascia = new THREE.MeshBasicMaterial({
     map: createCanvasLabelTexture("PIT COMPLEX · SECTOR 26", "#ffb808", "#e52222", 26, 512),
   });
@@ -299,7 +450,16 @@ function addStartGantryAndGrandstand(group, track) {
     tcS.position.z + tcS.right.z * 18.5,
   );
   tower.rotation.y = -tcYaw;
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 13.5, 3.4), darkMat);
+  const towerTex = createControlTowerTexture();
+  const towerMat = new THREE.MeshStandardMaterial({
+    map: towerTex,
+    emissiveMap: towerTex,
+    emissive: 0xffaa4d,
+    emissiveIntensity: 0.24,
+    roughness: 0.65,
+    metalness: 0.16,
+  });
+  const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 13.5, 3.4), towerMat);
   shaft.position.set(0, 6.75, 0);
   const pod = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 5.6), glassMat);
   pod.position.set(0, 12.2, 0);
@@ -689,10 +849,8 @@ function addBridgeAndTunnelStructures(group, track) {
   const tunnelMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: tunnelMaps.map,
-    normalMap: tunnelMaps.normalMap,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughness: 0.78,
-    metalness: 0.08,
+    roughness: 0.76,
+    metalness: 0.1,
     side: THREE.DoubleSide,
   });
   const portalMat = new THREE.MeshStandardMaterial({ color: 0x2b303c, roughness: 0.72 });
