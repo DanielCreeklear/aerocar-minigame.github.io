@@ -1497,15 +1497,6 @@ a,
 /* Dedicated arcade touch pad (shown in TOQUE mode: slide-thumb ◀ ▶ + BRK/ERS) */
 .touch-arcade-pad {
   display: none;
-  position: fixed;
-  inset: auto 0 max(10px, calc(env(safe-area-inset-bottom) + 6px)) 0;
-  padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
-  justify-content: space-between;
-  align-items: flex-end;
-  pointer-events: none;
-  touch-action: none;
-  -webkit-touch-callout: none;
-  z-index: 9;
 }
 
 /* Horizontal proportional analog stick (default mobile steering mode) */
@@ -1684,215 +1675,124 @@ a,
   color: var(--rrt4-ink);
 }
 
-@media (hover: none) and (pointer: coarse) {
-  .touch-btn,
-  .touch-zone-rails {
-    display: flex;
-  }
-  .touch-btn {
-    position: fixed;
-    right: max(12px, env(safe-area-inset-right));
-    bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
-    z-index: 10;
-  }
-  body[data-steering-mode="tilt"] .tilt-gauge {
-    display: flex;
-  }
-  body[data-steering-mode="analog"] .touch-arcade-pad,
-  body[data-steering-mode="touch"] .touch-arcade-pad {
-    display: flex;
-  }
-  body[data-steering-mode="analog"] .touch-analog-pad {
-    display: flex;
-  }
-  body[data-steering-mode="analog"] .touch-steer-pad {
-    display: none;
-  }
-  body[data-steering-mode="touch"] .touch-analog-pad {
-    display: none;
-  }
-  body[data-steering-mode="analog"] .touch-zone-rails,
-  body[data-steering-mode="touch"] .touch-zone-rails {
-    display: none;
-  }
-  /* Aero sits above the pedals, with steering on its own side. */
-  body[data-steering-mode="analog"] .touch-btn,
-  body[data-steering-mode="touch"] .touch-btn {
-    left: auto;
-    right: max(12px, env(safe-area-inset-right));
-    bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
-  }
-  body[data-steering-mode="analog"] .hud-bottom,
-  body[data-steering-mode="touch"] .hud-bottom {
-    position: fixed;
-    z-index: 6;
-    pointer-events: none;
-    bottom: max(146px, calc(env(safe-area-inset-bottom) + 140px));
-    left: auto;
-    right: max(12px, env(safe-area-inset-right));
-  }
-  body[data-steering-mode="analog"] .speed-readout,
-  body[data-steering-mode="touch"] .speed-readout {
-    justify-content: flex-end;
-  }
-  .aero-panel {
-    display: none;
-  }
-}
-
-@media (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 520px) {
-  body[data-steering-mode="analog"] .hud-bottom,
-  body[data-steering-mode="touch"] .hud-bottom {
-    position: fixed;
-    z-index: 6;
-    pointer-events: none;
-    bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px));
-    left: 0;
-    right: 0;
-    transform: none;
-    justify-content: center;
-    gap: 0;
-    align-items: center;
-  }
-  body[data-steering-mode="analog"] .speed-readout,
-  body[data-steering-mode="touch"] .speed-readout {
-    justify-content: center;
-  }
-  body[data-steering-mode="analog"] .touch-btn,
-  body[data-steering-mode="touch"] .touch-btn {
-    left: auto;
-    right: max(12px, env(safe-area-inset-right));
-    bottom: max(90px, calc(env(safe-area-inset-bottom) + 84px));
-  }
-  .touch-analog-pad {
-    width: 176px;
-    height: 66px;
-  }
-  .touch-pad-btn.steer {
-    width: 68px;
-    height: 64px;
-  }
-  .touch-pad-btn.brake {
-    width: 62px;
-    height: 60px;
-  }
-  .touch-pad-btn.ers {
-    width: 74px;
-    height: 66px;
-  }
-}
-
-body[data-touch-controls="on"] .touch-btn {
-  display: flex;
+/* One grid reserves space for each touch control, even when the viewport changes. */
+body[data-touch-active] .hud-bottom {
   position: fixed;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(84px, calc(env(safe-area-inset-bottom) + 78px));
-  z-index: 10;
+  inset: auto 0 max(10px, calc(env(safe-area-inset-bottom) + 6px)) 0;
+  z-index: 9;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    ". speed"
+    ". aero"
+    "steering pedals";
+  align-items: end;
+  gap: 8px;
+  padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right));
 }
 
-body[data-touch-controls="on"][data-steering-mode="tilt"] .touch-zone-rails,
-body[data-touch-controls="on"][data-steering-mode="tilt"] .tilt-gauge {
-  display: flex;
-}
-
-body[data-touch-controls="on"][data-steering-mode="analog"] .touch-arcade-pad,
-body[data-touch-controls="on"][data-steering-mode="touch"] .touch-arcade-pad {
-  display: flex;
-}
-
-body[data-touch-controls="on"][data-steering-mode="analog"] .touch-analog-pad {
-  display: flex;
-}
-
-body[data-touch-controls="on"][data-steering-mode="analog"] .touch-steer-pad,
-body[data-touch-controls="on"][data-steering-mode="touch"] .touch-analog-pad {
+body[data-touch-active] .aero-panel {
   display: none;
 }
 
-body[data-touch-controls="on"][data-steering-mode="analog"] .touch-zone-rails,
-body[data-touch-controls="on"][data-steering-mode="analog"] .tilt-gauge,
-body[data-touch-controls="on"][data-steering-mode="touch"] .touch-zone-rails,
-body[data-touch-controls="on"][data-steering-mode="touch"] .tilt-gauge {
+body[data-touch-active] .aero-slot {
+  grid-area: aero;
+  justify-self: end;
+  display: grid;
+  justify-items: end;
+  gap: 4px;
+}
+
+body[data-touch-active] .aero-assist:not([hidden]) {
+  position: static;
+  grid-row: 1;
+  max-width: 140px;
+  white-space: normal;
+  text-align: end;
+}
+
+body[data-touch-active] .touch-btn {
+  display: flex;
+  min-width: 104px;
+  height: 44px;
+  padding: 4px 47px 4px 8px;
+}
+
+body[data-touch-active] .speed-panel {
+  grid-area: speed;
+  justify-self: end;
+}
+
+body[data-touch-active] .touch-arcade-pad {
+  display: contents;
+}
+
+body[data-touch-active] :is(.touch-analog-pad, .touch-steer-pad) {
+  grid-area: steering;
+  justify-self: start;
+  max-width: 100%;
+}
+
+body[data-touch-active] .touch-pedal-pad {
+  grid-area: pedals;
+  justify-self: end;
+}
+
+body[data-touch-active][data-steering-mode="analog"] .touch-analog-pad {
+  display: flex;
+}
+
+body[data-touch-active][data-steering-mode="analog"] .touch-steer-pad,
+body[data-touch-active][data-steering-mode="tilt"] .touch-arcade-pad {
   display: none;
 }
 
-body[data-touch-controls="on"][data-steering-mode="analog"] .touch-btn,
-body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
-  left: auto;
-  right: max(12px, env(safe-area-inset-right));
-  bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
+body[data-touch-active][data-steering-mode="tilt"] .hud-bottom {
+  bottom: max(62px, calc(env(safe-area-inset-bottom) + 56px));
+  grid-template-areas: ". speed" ". aero";
 }
 
-body[data-touch-controls="on"][data-steering-mode="analog"] .hud-bottom,
-body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
-  position: fixed;
-  z-index: 6;
-  pointer-events: none;
-  bottom: max(146px, calc(env(safe-area-inset-bottom) + 140px));
-  left: auto;
-  right: max(12px, env(safe-area-inset-right));
+body[data-touch-active][data-steering-mode="tilt"] :is(.touch-zone-rails, .tilt-gauge) {
+  display: flex;
 }
 
-body[data-touch-controls="on"][data-steering-mode="analog"] .speed-readout,
-body[data-touch-controls="on"][data-steering-mode="touch"] .speed-readout {
-  justify-content: flex-end;
+@media (max-width: 350px) {
+  body[data-touch-active] .touch-pad-btn.steer {
+    width: 56px;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  body[data-touch-controls="on"][data-steering-mode="analog"] .hud-bottom,
-  body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
-    position: fixed;
-    z-index: 6;
-    pointer-events: none;
-    bottom: max(10px, calc(env(safe-area-inset-bottom) + 6px));
-    left: 0;
-    right: 0;
-    transform: none;
-    justify-content: center;
-    gap: 0;
-    align-items: center;
+  body[data-touch-active]:not([data-steering-mode="tilt"]) .hud-bottom {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas:
+      ". . aero"
+      "steering speed pedals";
   }
-  body[data-touch-controls="on"][data-steering-mode="analog"] .speed-readout,
-  body[data-touch-controls="on"][data-steering-mode="touch"] .speed-readout {
-    justify-content: center;
+
+  body[data-touch-active]:not([data-steering-mode="tilt"]) .speed-panel {
+    justify-self: center;
   }
-  body[data-touch-controls="on"][data-steering-mode="analog"] .touch-btn,
-  body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
-    left: auto;
-    right: max(12px, env(safe-area-inset-right));
-    bottom: max(90px, calc(env(safe-area-inset-bottom) + 84px));
-  }
-  body[data-touch-controls="on"] .touch-analog-pad {
+
+  body[data-touch-active] .touch-analog-pad {
     width: 176px;
     height: 66px;
   }
-  body[data-touch-controls="on"] .touch-pad-btn.steer {
+
+  body[data-touch-active] .touch-pad-btn.steer {
     width: 68px;
     height: 64px;
   }
-  body[data-touch-controls="on"] .touch-pad-btn.brake {
+
+  body[data-touch-active] .touch-pad-btn.brake {
     width: 62px;
     height: 60px;
   }
-  body[data-touch-controls="on"] .touch-pad-btn.ers {
+
+  body[data-touch-active] .touch-pad-btn.ers {
     width: 74px;
     height: 66px;
   }
-}
-
-body[data-touch-controls="on"] .aero-panel {
-  display: none;
-}
-
-body[data-touch-controls="off"] .touch-btn,
-body[data-touch-controls="off"] .touch-zone-rails,
-body[data-touch-controls="off"] .tilt-gauge,
-body[data-touch-controls="off"] .touch-arcade-pad {
-  display: none !important;
-}
-
-body[data-touch-controls="off"] .aero-panel {
-  display: flex !important;
 }
 
 /* ==================== RRT4 START SCREEN (exact 2D homage) ==================== */
@@ -2018,7 +1918,6 @@ body[data-touch-controls="off"] .aero-panel {
 
 .rrt4-btn:hover,
 .rrt4-btn.kbd-focus {
-  transform: translateX(4px);
   background: #36332f;
   outline: 2px solid var(--rrt4-ink);
   outline-offset: 0;
@@ -3376,12 +3275,17 @@ body[data-touch-controls="on"] .modal-controls {
 /* ==================== RRT4 1998 RECORD / RANKING SCREEN ==================== */
 
 .rk-bar {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.rk-context {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
-  gap: 8px 16px;
-  margin-bottom: 16px;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .rk-tabs {
@@ -3421,7 +3325,8 @@ body[data-touch-controls="on"] .modal-controls {
   color: var(--rrt4-ink);
   background: rgba(32, 29, 24, 0.12);
   padding: 4px 8px;
-  margin-left: 4px;
+  min-inline-size: 14ch;
+  text-align: center;
 }
 
 .rk-grid {
@@ -3434,6 +3339,7 @@ body[data-touch-controls="on"] .modal-controls {
 /* Pure arcade / RRT4 timing sheet (warm charcoal on sunshine yellow, flat rules) */
 .rk-sheet {
   width: 100%;
+  container-type: inline-size;
   border: 2px solid var(--rrt4-ink);
   background: #26231f;
   font-family: var(--font-mono);
@@ -3443,7 +3349,7 @@ body[data-touch-controls="on"] .modal-controls {
 .rk-head,
 .rk-line {
   display: grid;
-  grid-template-columns: 38px minmax(112px, 1.35fr) 158px 98px 66px 102px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   padding: 0 10px;
@@ -3460,7 +3366,8 @@ body[data-touch-controls="on"] .modal-controls {
 }
 
 .rk-line {
-  height: 38px;
+  min-height: 38px;
+  padding-block: 7px;
   font-size: 14px;
   font-weight: 700;
   color: var(--rrt4-ivory);
@@ -3477,7 +3384,7 @@ body[data-touch-controls="on"] .modal-controls {
 }
 
 .rk-line.is-first {
-  height: 46px;
+  min-height: 46px;
   background: #161411;
   color: var(--rrt4-gold);
   border-bottom: 2px solid var(--rrt4-gold);
@@ -3708,48 +3615,54 @@ body[data-touch-controls="on"] .modal-controls {
 
 @media (max-width: 900px) {
   .rk-grid {
-    grid-template-columns: 1fr;
-  }
-  .rk-head,
-  .rk-line {
-    grid-template-columns: 32px minmax(0, 1fr) 96px 56px 108px;
-  }
-  .rk-sectors,
-  .rk-head-sec {
-    display: none;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 560px) {
-  .rk-head {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
+.rk-sectors,
+.rk-head-sec,
+.rk-gap,
+.rk-head-gap,
+.rk-head > :last-child {
+  display: none;
+}
+
+.rk-acts {
+  grid-column: 2 / -1;
+  justify-content: flex-start;
+}
+
+.rk-acts:empty {
+  display: none;
+}
+
+@container (min-width: 455px) {
+  .rk-head,
+  .rk-line {
+    grid-template-columns: 32px minmax(0, 1fr) 92px 60px 136px;
   }
-  .rk-line,
-  .rk-line.is-first {
-    grid-template-columns: 28px minmax(0, 1fr) auto;
-    height: auto;
-    min-height: 38px;
-    padding: 7px 10px;
-    row-gap: 6px;
-  }
-  .rk-line.is-first {
-    min-height: 44px;
-    padding: 9px 10px;
-  }
+
   .rk-gap,
-  .rk-head-gap {
-    display: none;
+  .rk-head-gap,
+  .rk-head > :last-child {
+    display: block;
   }
+
   .rk-acts {
-    grid-column: 2 / -1;
-    justify-content: flex-start;
+    grid-column: auto;
+    justify-content: flex-end;
   }
-  .rk-acts:empty {
-    display: none;
+}
+
+@container (min-width: 620px) {
+  .rk-head,
+  .rk-line {
+    grid-template-columns: 38px minmax(0, 1fr) 140px 92px 66px 136px;
   }
-  .rk-act {
-    padding: 5px 10px;
-    font-size: 12px;
+
+  .rk-sectors,
+  .rk-head-sec {
+    display: block;
   }
 }
 
@@ -4743,10 +4656,14 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 }
 
 #menu-sound {
-  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
   width: auto;
-  padding: 4px 10px;
+  padding: 0 10px;
   font-size: 14px;
+  white-space: nowrap;
 }
 
 #menu-challenge-status:not([hidden]) {
@@ -4929,6 +4846,13 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 .rk-empty-note {
   padding: 6px 8px;
   font-size: 14px;
+}
+
+.rk-rules {
+  color: var(--rrt4-ink);
+}
+
+.rk-empty-note {
   color: var(--rrt4-ivory);
 }
 
@@ -5020,6 +4944,8 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
   justify-content: center;
   align-content: center;
   align-items: center;
+  pointer-events: auto;
+  touch-action: pan-y;
   gap: 6px 12px;
   overflow: auto;
   padding: 8px;
@@ -5033,7 +4959,135 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
   font: 700 clamp(16px, 2.6vw, 24px) / 1.15 var(--font-display);
 }
 
-.race-boot-status a {
+.race-boot-status a:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid currentColor;
+  padding: 6px 10px;
   color: var(--rrt4-gold);
   font: 700 16px/1.2 var(--font-display);
+}
+
+#menu-team-art {
+  aspect-ratio: 1.875;
+  object-fit: contain;
+}
+
+.rrt4-graphics-note,
+.tm-fallback {
+  display: none;
+}
+
+body[data-graphics-state="unavailable"] .rrt4-graphics-note {
+  position: relative;
+  z-index: 4;
+  display: block;
+  color: var(--rrt4-ink);
+  margin-bottom: 12px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rrt4-graphics-note a {
+  color: inherit;
+}
+
+body[data-graphics-state="unavailable"] .tm-fallback {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.tm-fallback-image {
+  width: min(94%, 620px);
+  height: 100%;
+  min-height: 0;
+  object-fit: contain;
+}
+
+.tm-wm-num {
+  opacity: 0.58;
+}
+
+[data-race-start]:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+
+.rk-daily-notice:not([hidden]) {
+  margin-top: 8px;
+  font: 700 14px var(--font-display);
+  color: var(--rrt4-ivory);
+}
+
+#menu-medals {
+  line-height: 1.2;
+}
+
+#menu-medals strong {
+  min-block-size: 1lh;
+}
+
+#menu-medals small {
+  min-block-size: 2lh;
+}
+
+@media (max-width: 420px) {
+  .tm-item-cap {
+    display: none;
+  }
+  .tm-item-name {
+    font-size: clamp(14px, 4vw, 16px);
+  }
+}
+
+@media (max-width: 350px) {
+  .tm-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (pointer: coarse) {
+  .rrt4-frame {
+    overflow-y: auto;
+    touch-action: pan-y;
+  }
+  .rrt4-body {
+    flex-shrink: 0;
+    min-height: min-content;
+  }
+  .rrt4-showcase {
+    min-height: 114px;
+  }
+  .rrt4-showcase:has(#race-boot-status:not([hidden])) {
+    min-height: 142px;
+  }
+  .rrt4-frame .rrt4-btn,
+  #menu-main .menu-secondary .rrt4-btn,
+  #btn-sub-back,
+  .rrt4-sub-tab,
+  #btn-cycle-track,
+  .rk-key,
+  .rk-act,
+  .rk-launch,
+  .rk-link-btn,
+  .res-sec-btn,
+  .res-secondary-links button,
+  .rrt4-graphics-note a,
+  .race-boot-status a:not([hidden]) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .rrt4-graphics-note a {
+    display: inline-flex;
+    align-items: center;
+  }
+  .rk-act {
+    padding: 5px 8px;
+  }
+  .rrt4-sub-bottom {
+    padding-block: 4px max(6px, env(safe-area-inset-bottom));
+  }
 }

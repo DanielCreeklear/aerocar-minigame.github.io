@@ -166,55 +166,6 @@
         <span id="tilt-gauge-label" class="tilt-gauge-label">INCLINAÇÃO · ZERO</span>
       </button>
 
-      <div id="touch-arcade-pad" class="touch-arcade-pad">
-        <div id="touch-analog-pad" class="touch-analog-pad" aria-label="Analógico de direção">
-          <span class="analog-arrow left" aria-hidden="true">‹</span>
-          <span class="analog-center-tick" aria-hidden="true"></span>
-          <span id="touch-analog-knob" class="touch-analog-knob" aria-hidden="true"></span>
-          <span class="analog-arrow right" aria-hidden="true">›</span>
-        </div>
-        <div id="touch-steer-pad" class="touch-steer-pad" aria-label="Direção">
-          <button
-            id="btn-steer-left"
-            class="touch-pad-btn steer"
-            type="button"
-            aria-label="Virar à esquerda"
-          >
-            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
-              <path
-                d="M8 2L3 6l5 4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="square"
-              />
-            </svg>
-          </button>
-          <button
-            id="btn-steer-right"
-            class="touch-pad-btn steer"
-            type="button"
-            aria-label="Virar à direita"
-          >
-            <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
-              <path
-                d="M4 2l5 4-5 4"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2.2"
-                stroke-linecap="square"
-              />
-            </svg>
-          </button>
-        </div>
-        <div id="touch-pedal-pad" class="touch-pedal-pad" aria-label="Freio e ERS">
-          <button id="btn-touch-brake" class="touch-pad-btn brake" type="button" aria-label="Freio">
-            FREIO
-          </button>
-          <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
-        </div>
-      </div>
-
       <div class="hud-bottom">
         <div class="aero-slot">
           <div class="aero-panel">
@@ -242,6 +193,59 @@
             <span class="speed-unit">KM/H</span>
           </div>
         </div>
+        <div id="touch-arcade-pad" class="touch-arcade-pad">
+          <div id="touch-analog-pad" class="touch-analog-pad" aria-label="Analógico de direção">
+            <span class="analog-arrow left" aria-hidden="true">‹</span>
+            <span class="analog-center-tick" aria-hidden="true"></span>
+            <span id="touch-analog-knob" class="touch-analog-knob" aria-hidden="true"></span>
+            <span class="analog-arrow right" aria-hidden="true">›</span>
+          </div>
+          <div id="touch-steer-pad" class="touch-steer-pad" aria-label="Direção">
+            <button
+              id="btn-steer-left"
+              class="touch-pad-btn steer"
+              type="button"
+              aria-label="Virar à esquerda"
+            >
+              <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M8 2L3 6l5 4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="square"
+                />
+              </svg>
+            </button>
+            <button
+              id="btn-steer-right"
+              class="touch-pad-btn steer"
+              type="button"
+              aria-label="Virar à direita"
+            >
+              <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
+                <path
+                  d="M4 2l5 4-5 4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.2"
+                  stroke-linecap="square"
+                />
+              </svg>
+            </button>
+          </div>
+          <div id="touch-pedal-pad" class="touch-pedal-pad" aria-label="Freio e ERS">
+            <button
+              id="btn-touch-brake"
+              class="touch-pad-btn brake"
+              type="button"
+              aria-label="Freio"
+            >
+              FREIO
+            </button>
+            <button id="btn-touch-ers" class="touch-pad-btn ers" type="button">ERS</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -263,8 +267,9 @@
         <header class="rrt4-header">
           <div class="rrt4-brand">
             <img
+              id="menu-team-art"
               class="rrt4-brand-logo"
-              src="../sector26-badge.svg"
+              src="../result-cars/apex.webp"
               alt=""
               width="124"
               height="41"
@@ -280,13 +285,13 @@
 
         <main class="rrt4-body">
           <nav id="menu-main" class="rrt4-menu" aria-label="Menu principal">
-            <button id="btn-menu-race" class="rrt4-btn primary" type="button">
+            <button id="btn-menu-race" data-race-start class="rrt4-btn primary" type="button">
               <span class="rrt4-btn-label">Correr</span>
               <span class="rrt4-btn-cap" aria-hidden="true"
                 ><span class="rrt4-btn-dot"></span
               ></span>
             </button>
-            <button id="btn-start-timetrial" class="rrt4-btn" type="button">
+            <button id="btn-start-timetrial" data-race-start class="rrt4-btn" type="button">
               <span class="rrt4-btn-label">Contra o relógio</span>
               <span class="rrt4-btn-cap" aria-hidden="true"
                 ><span class="rrt4-btn-dot"></span
@@ -324,13 +329,13 @@
           </nav>
 
           <nav id="menu-race-modes" class="rrt4-menu hidden" aria-label="Treino">
-            <button id="btn-start-practice" class="rrt4-btn training" type="button">
+            <button id="btn-start-practice" data-race-start class="rrt4-btn training" type="button">
               <span class="rrt4-btn-label">Treino rápido</span>
               <span class="rrt4-btn-cap" aria-hidden="true"
                 ><span class="rrt4-btn-dot"></span
               ></span>
             </button>
-            <button id="btn-start-tutorial" class="rrt4-btn" type="button">
+            <button id="btn-start-tutorial" data-race-start class="rrt4-btn" type="button">
               <span class="rrt4-btn-label">Escola de pilotagem</span>
               <span class="rrt4-btn-cap" aria-hidden="true"
                 ><span class="rrt4-btn-dot"></span
@@ -392,6 +397,9 @@
               <button class="rrt4-sub-tab" data-sub-tab="settings" type="button">AJUSTES</button>
             </nav>
           </div>
+          <p class="rrt4-graphics-note">
+            Corridas 3D indisponíveis. <a href="../play/">Jogar o clássico 2D</a>
+          </p>
           <div id="menu-sub-body" class="rrt4-sub-body"></div>
         </div>
         <div class="rrt4-sub-bottom">
