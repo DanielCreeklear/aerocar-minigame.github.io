@@ -14,7 +14,10 @@ function getConfiguredApiUrl() {
   }
 }
 
-export function createRemoteRankingClient({ baseUrl = getConfiguredApiUrl(), fetchImpl = globalThis.fetch } = {}) {
+export function createRemoteRankingClient({
+  baseUrl = getConfiguredApiUrl(),
+  fetchImpl = globalThis.fetch,
+} = {}) {
   const apiBase = normalizeBaseUrl(baseUrl);
   const configured = Boolean(apiBase && typeof fetchImpl === "function");
 
@@ -39,7 +42,10 @@ export function createRemoteRankingClient({ baseUrl = getConfiguredApiUrl(), fet
       }
       return { ok: true, status: res.status, data };
     } catch (err) {
-      return { ok: false, error: err?.name === "AbortError" ? "timeout" : err?.message ?? "network_error" };
+      return {
+        ok: false,
+        error: err?.name === "AbortError" ? "timeout" : (err?.message ?? "network_error"),
+      };
     } finally {
       if (timer !== null) clearTimeout(timer);
     }
@@ -50,11 +56,15 @@ export function createRemoteRankingClient({ baseUrl = getConfiguredApiUrl(), fet
     getBaseUrl: () => apiBase,
     getRulesVersion: () => RULES_VERSION,
 
-    async startTimeTrial({ trackId, turnstileToken = null } = {}) {
-      return requestJson("/api/runs/start", {
-        method: "POST",
-        body: JSON.stringify({ trackId, mode: "time_trial", turnstileToken }),
-      });
+    async startTimeTrial({ trackId, turnstileToken = null, dailyDate, timeoutMs } = {}) {
+      return requestJson(
+        "/api/runs/start",
+        {
+          method: "POST",
+          body: JSON.stringify({ trackId, mode: "time_trial", turnstileToken, dailyDate }),
+        },
+        timeoutMs,
+      );
     },
 
     async submitTimeTrial({ runToken, name, teamId, inputs, claimedLapMs } = {}) {
@@ -67,7 +77,7 @@ export function createRemoteRankingClient({ baseUrl = getConfiguredApiUrl(), fet
     async fetchLeaderboard({ trackId, scope = "weekly", limit = 50 } = {}) {
       const params = new URLSearchParams({
         trackId: String(trackId ?? "aurora-prototype"),
-        scope: scope === "all" ? "all" : "weekly",
+        scope: ["all", "daily"].includes(scope) ? scope : "weekly",
         limit: String(limit),
       });
       return requestJson(`/api/leaderboard?${params.toString()}`, { method: "GET" });

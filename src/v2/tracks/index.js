@@ -12,6 +12,7 @@ export const TRACK_CATALOG = [
   {
     id: "aurora-prototype",
     name: "Ponte do Poente",
+    profile: "Mista",
     cup: "COPA DO LITORAL",
     subtitle: "Circuito costeiro · Ponte do pôr-do-sol · Túnel do porto",
     create: createAuroraPrototypeTrack,
@@ -19,6 +20,7 @@ export const TRACK_CATALOG = [
   {
     id: "port-meridian",
     name: "Cais do Guindaste",
+    profile: "Curvas técnicas",
     cup: "COPA DO LITORAL",
     subtitle: "Docas técnicas · Chicane portuária · Viaduto costeiro",
     create: createPortMeridianTrack,
@@ -26,6 +28,7 @@ export const TRACK_CATALOG = [
   {
     id: "hyperion-flats",
     name: "Salinas",
+    profile: "Alta velocidade",
     cup: "COPA VELOCIDADE",
     subtitle: "Retas longas · Aero X e vácuo · Freadas para ERS",
     create: createHyperionFlatsTrack,
@@ -33,6 +36,7 @@ export const TRACK_CATALOG = [
   {
     id: "serra-apice",
     name: "Serra da Agulha",
+    profile: "Curvas técnicas",
     cup: "COPA TÉCNICA",
     subtitle: "Subida de serra · Drift controlado · Saídas Apex X",
     create: createSerraApiceTrack,
@@ -40,6 +44,7 @@ export const TRACK_CATALOG = [
   {
     id: "helios-arena",
     name: "Autódromo do Carrossel",
+    profile: "Alta velocidade",
     cup: "COPA VELOCIDADE",
     subtitle: "Carrossel inclinado · Trocas rápidas X ↔ Z · Alta carga",
     create: createHeliosArenaTrack,
@@ -47,7 +52,13 @@ export const TRACK_CATALOG = [
 ];
 
 export function listTrackDefinitions() {
-  return TRACK_CATALOG.map(({ id, name, cup, subtitle }) => ({ id, name, cup, subtitle }));
+  return TRACK_CATALOG.map(({ id, name, cup, subtitle, profile }) => ({
+    id,
+    name,
+    cup,
+    subtitle,
+    profile,
+  }));
 }
 
 export function getTrackDefinition(trackId = TRACK_CATALOG[0].id) {
@@ -56,5 +67,5 @@ export function getTrackDefinition(trackId = TRACK_CATALOG[0].id) {
 
 export function createTrack(trackId = TRACK_CATALOG[0].id) {
   const def = getTrackDefinition(trackId);
-  return def.create();
+  return Object.assign(def.create(), { profile: def.profile });
 }

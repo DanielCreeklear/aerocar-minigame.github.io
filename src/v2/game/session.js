@@ -25,6 +25,7 @@ export function createRaceSession({
   let legacySurfacePhysics = false;
   let phase = "menu";
   let countdownTimer = 0;
+  let countdownDuration = RACE_DEFAULTS.countdownDuration;
   let litCount = 0;
   let displayNumber = 3;
   let goFlashTimer = 0;
@@ -132,10 +133,12 @@ export function createRaceSession({
     return race;
   }
 
-  function startCountdown({ tutorial = false } = {}) {
+  function startCountdown({ tutorial = false, quick = false } = {}) {
     resetRaceData();
     race.tutorial = tutorial && mode === "practice";
-    countdownTimer = race.tutorial ? 0 : RACE_DEFAULTS.countdownDuration;
+    countdownDuration =
+      quick && mode === "time_trial" ? COUNTDOWN_BEAT_SEC : RACE_DEFAULTS.countdownDuration;
+    countdownTimer = race.tutorial ? 0 : countdownDuration;
     litCount = race.tutorial ? 0 : 1;
     displayNumber = 3;
     goFlashTimer = 0;
@@ -157,7 +160,7 @@ export function createRaceSession({
     }
 
     // Exact 144 BPM beat-locked sequence: 1 light per beat (0..4), beat 5 = tension hold, beat 6 = DROP / GO!
-    const elapsed = Math.max(0, RACE_DEFAULTS.countdownDuration - countdownTimer);
+    const elapsed = Math.max(0, countdownDuration - countdownTimer);
     const beatIndex = Math.floor(elapsed / COUNTDOWN_BEAT_SEC);
     if (countdownTimer > 0) {
       litCount = Math.min(5, beatIndex + 1);
@@ -305,15 +308,14 @@ export function createRaceSession({
     getTeamId: () => teamId,
     getLastSaveResult: () => lastSaveResult,
     getCountdownView: () => {
-      const elapsed =
-        phase === "countdown" ? Math.max(0, RACE_DEFAULTS.countdownDuration - countdownTimer) : 0;
+      const elapsed = phase === "countdown" ? Math.max(0, countdownDuration - countdownTimer) : 0;
       const rawBeat = elapsed / COUNTDOWN_BEAT_SEC;
       const beatIndex = phase === "countdown" ? Math.min(5, Math.floor(rawBeat)) : 0;
       const beatPhase = phase === "countdown" ? rawBeat - Math.floor(rawBeat) : 0;
       const beatPulse = phase === "countdown" ? Math.pow(1 - beatPhase, 2.6) : 0;
       const progress =
         phase === "countdown"
-          ? Math.min(1, elapsed / RACE_DEFAULTS.countdownDuration)
+          ? Math.min(1, elapsed / countdownDuration)
           : phase === "racing"
             ? 1
             : 0;

@@ -53,13 +53,15 @@ export function renderResults(
 ) {
   const p = race.player;
   const isSolo = race.cars.length === 1;
-  const mode = race.challenge
-    ? "Desafio"
-    : race.mode === "time_trial"
-      ? "Contra o relógio"
-      : race.mode === "practice"
-        ? "Treino"
-        : "Corrida";
+  const mode = race.dailyDate
+    ? "Desafio diário"
+    : race.challenge
+      ? "Desafio"
+      : race.mode === "time_trial"
+        ? "Contra o relógio"
+        : race.mode === "practice"
+          ? "Treino"
+          : "Corrida";
   resultsOverlay.querySelector("#results-context").textContent = `${mode} / ${race.track.name}`;
   const time = isSolo ? p.bestLapTime : p.totalTime;
   resultsOverlay.querySelector("#results-time").textContent =

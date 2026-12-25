@@ -383,7 +383,11 @@ export function createHud({
         nextGapDelta = race.challenge.name;
       }
     } else if (totalCars === 1) {
-      nextGapRival = race.mode === "practice" ? "TREINO" : "CONTRA O RELÓGIO";
+      nextGapRival = race.dailyDate
+        ? "DESAFIO DIÁRIO"
+        : race.mode === "practice"
+          ? "TREINO"
+          : "CONTRA O RELÓGIO";
     } else if (rank === 1) {
       const second = race.standings[1];
       nextGapRival = "LÍDER";
@@ -731,9 +735,7 @@ export function createHud({
         startLightsLabelEl.textContent = "FANTASMA · " + race.challenge.name;
       } else if (race.mode === "practice") {
         startLightsLabelEl.textContent = "TREINO LIVRE";
-      } else if (isHold) {
-        startLightsLabelEl.textContent = "USE ERS QUANDO AS LUZES APAGAREM";
-      } else if (lit >= 5) {
+      } else if (lit >= 5 && race.mode === "race") {
         startLightsLabelEl.textContent = "USE ERS QUANDO AS LUZES APAGAREM";
       } else {
         startLightsLabelEl.textContent = "AGUARDE A LARGADA";

@@ -81,10 +81,10 @@ const MESSAGES = {
     "settings.steer.tilt": "INCLINAR",
     "settings.steer.touch": "BOTÕES",
     "settings.steerHelp.analog":
-      "Use o analógico e o AERO à esquerda. Freio e ERS ficam à direita.",
+      "Use o analógico à esquerda. Aero, Freio e ERS ficam à direita.",
     "settings.steerHelp.tilt":
       "Incline para dirigir. Freio à esquerda, ERS à direita. Toque no indicador para recalibrar.",
-    "settings.steerHelp.touch": "Use as setas e o AERO à esquerda. Freio e ERS ficam à direita.",
+    "settings.steerHelp.touch": "Use as setas à esquerda. Aero, Freio e ERS ficam à direita.",
     "settings.tilt.low": "SUAVE",
     "settings.tilt.medium": "PADRÃO",
     "settings.tilt.high": "ÁGIL",

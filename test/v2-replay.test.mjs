@@ -1,3 +1,4 @@
+import { getDailyChallenge } from "../src/v2/config/daily.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { computeRivalInput } from "../src/v2/ai/driver.js";
@@ -88,12 +89,12 @@ function createMockD1() {
           return usedTokens.has(args[0]) ? { run_id: args[0] } : null;
         }
         if (normalized.startsWith("SELECT COUNT(*) + 1 AS rank FROM runs")) {
-          const [trackId, rulesVersion, weekKey, lapMs] = args;
+          const [trackId, mode, rulesVersion, weekKey, lapMs] = args;
           let faster = 0;
           for (const r of runs.values()) {
             if (
               r.track_id === trackId &&
-              r.mode === "time_trial" &&
+              r.mode === mode &&
               r.rules_version === rulesVersion &&
               r.week_key === weekKey &&
               r.lap_ms < lapMs
@@ -120,12 +121,12 @@ function createMockD1() {
       },
       async all() {
         if (normalized.includes("FROM runs") && normalized.includes("week_key = ?")) {
-          const [trackId, rulesVersion, weekKey, limit] = args;
+          const [trackId, mode, rulesVersion, weekKey, limit] = args;
           const rows = Array.from(runs.values())
             .filter(
               (r) =>
                 r.track_id === trackId &&
-                r.mode === "time_trial" &&
+                r.mode === mode &&
                 r.rules_version === rulesVersion &&
                 r.week_key === weekKey,
             )
@@ -194,6 +195,7 @@ function createMockD1() {
           const [
             id,
             track_id,
+            mode,
             rules_version,
             week_key,
             player_name,
@@ -209,7 +211,7 @@ function createMockD1() {
           runs.set(id, {
             id,
             track_id,
-            mode: "time_trial",
+            mode,
             rules_version,
             week_key,
             player_name,
@@ -440,6 +442,77 @@ test("Cloudflare Worker verifies replays, ignores fake claimed times, and serves
     const ghost = await ghostRes.json();
     assert.equal(ghost.id, runId);
     assert.ok(ghost.samples.length > 10);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test("daily ranking accepts the assigned track, isolates results and rotates at midnight UTC", async () => {
+  const env = {
+    DB: createMockD1(),
+    SIGNING_SECRET: "test-secret-key-with-at-least-32-bytes-123456",
+    DEFAULT_SEED: "42",
+    RANKING_RULES_VERSION: "2026.3",
+  };
+  const call = (path, body) =>
+    worker.fetch(
+      new Request(
+        `https://ranking.local${path}`,
+        body ? { method: "POST", body: JSON.stringify(body) } : {},
+      ),
+      env,
+    );
+  const realNow = Date.now;
+  let now = Date.UTC(2026, 11, 23, 12);
+  Date.now = () => now;
+  try {
+    const daily = getDailyChallenge(now);
+    const run = driveOneLapRecording(daily.trackId, "apex", 42, true);
+    const board = async () => (await call("/api/leaderboard?scope=daily")).json();
+    assert.equal((await board()).trackId, daily.trackId);
+    const start = (trackId) => call("/api/runs/start", { trackId, dailyDate: daily.date });
+    assert.equal(
+      (await start(daily.trackId === "aurora-prototype" ? "port-meridian" : "aurora-prototype"))
+        .status,
+      409,
+    );
+    const token = await (await start(daily.trackId)).json();
+    assert.equal(token.dailyDate, daily.date);
+    assert.equal(token.rulesVersion, "2026.3");
+    now += run.clientTotalMs + 2000;
+    const result = await call("/api/runs/submit", {
+      runToken: token.runToken,
+      name: "DAN",
+      teamId: "apex",
+      inputs: run.encodedInputs,
+    });
+    assert.equal(result.status, 201);
+    assert.equal((await result.json()).dailyRank, 1);
+    assert.equal((await board()).entries[0].time, run.clientLapMs);
+    assert.equal((await call(`/api/runs/${token.runId}/ghost`)).status, 200);
+    for (const scope of ["weekly", "all"]) {
+      const ordinary = await (
+        await call(`/api/leaderboard?scope=${scope}&trackId=${daily.trackId}`)
+      ).json();
+      assert.deepEqual(ordinary.entries, []);
+    }
+    now = daily.endsAt - 1000;
+    const lateToken = await (await start(daily.trackId)).json();
+    assert.equal(lateToken.expiresAt, daily.endsAt);
+    now = daily.endsAt;
+    const expired = await call("/api/runs/submit", {
+      runToken: lateToken.runToken,
+      name: "DAN",
+      inputs: run.encodedInputs,
+    });
+    assert.equal(expired.status, 403);
+    const tomorrow = await board();
+    assert.notEqual(tomorrow.trackId, daily.trackId);
+    assert.deepEqual(tomorrow.entries, []);
+    const tracks = new Set(
+      Array.from({ length: 5 }, (_, day) => getDailyChallenge(now + day * 86400000).trackId),
+    );
+    assert.equal(tracks.size, 5);
   } finally {
     Date.now = realNow;
   }

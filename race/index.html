@@ -41,7 +41,7 @@
             </div>
             <span id="hud-gap" class="gap-text">
               <span id="hud-gap-rival" class="gap-rival">#01 LINHA PRATA · </span>
-              <span id="hud-gap-delta">+0.00s</span>
+              <span id="hud-gap-delta"></span>
             </span>
           </div>
 
@@ -65,6 +65,16 @@
               <div id="hud-time" class="time-main">00:00.000</div>
               <div id="hud-best" class="time-best is-empty">MELHOR --:--.---</div>
             </div>
+            <button
+              id="btn-quick-restart"
+              class="pause-btn"
+              type="button"
+              aria-label="Reiniciar volta"
+              title="Reiniciar volta"
+              hidden
+            >
+              ↻
+            </button>
             <button id="btn-pause" class="pause-btn" type="button" aria-label="Pausar">
               <svg class="ui-icon" viewBox="0 0 12 12" aria-hidden="true">
                 <rect x="2" y="1.5" width="3" height="9" fill="currentColor" />
@@ -307,6 +317,9 @@
               >
                 <span class="rrt4-btn-label">Treinar</span>
               </button>
+              <button id="btn-menu-daily" class="rrt4-btn" type="button">
+                <span class="rrt4-btn-label">Desafio diário</span>
+              </button>
             </div>
           </nav>
 
@@ -351,6 +364,7 @@
                   </button>
                 </div>
                 <div id="menu-challenge-status" class="rrt4-info-sub" role="status" hidden></div>
+                <div id="menu-track-profile" class="rrt4-info-sub"></div>
                 <div id="menu-track-sub" class="rrt4-info-sub">6 pilotos · 3 voltas · 1.95 km</div>
                 <div id="menu-medals" class="medal-progress" hidden></div>
               </div>

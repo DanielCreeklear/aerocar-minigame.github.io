@@ -51,8 +51,8 @@ export function createSerraApiceTrack() {
   });
   track.sectorNames = {
     1: "S1 · SUBIDA DA SERRA",
-    2: "S2 · MIRANTE ALTO",
-    3: "S3 · DESCIDA DO ÁPICE",
+    2: "S2 · CUME",
+    3: "S3 · DESCIDA DA AGULHA",
   };
   return track;
 }

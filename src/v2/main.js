@@ -44,6 +44,11 @@ export function mountPrototypeApp(canvas) {
   const settings = settingsRepo.load().data;
   let inputController = null;
   let activeRunToken = null;
+  let activeDaily = null;
+  let quickRestartPending = false;
+  let activeRulesVersion = CURRENT_RULES_VERSION;
+  let activeSeed = RACE_DEFAULTS.seed;
+  const quickRestartButton = document.getElementById("btn-quick-restart");
   let lastVerifiedRunId = null;
   let lastFinishedLapMs = null;
   let lastVerifiedMeta = null;
@@ -111,13 +116,14 @@ export function mountPrototypeApp(canvas) {
     resetResultShare();
   }
 
-  function showTimeTrialSubmitUi(lapMs) {
+  function showTimeTrialSubmitUi(lapMs, savedLocally) {
     lastFinishedLapMs = Math.round(lapMs);
     ttPanelEl?.classList.toggle("hidden", !activeRunToken);
     ttSubmitRowEl.hidden = !activeRunToken;
     rememberRankingEl.checked = Boolean(autoPublishName);
     ttSubmitBtnEl.disabled = false;
-    ttStatusEl.hidden = true;
+    ttStatusEl.hidden = Boolean(activeRunToken);
+    ttStatusEl.textContent = savedLocally ? "Volta salva no aparelho." : "Volta desta sessão.";
     resultDetailsBtn.textContent = activeRunToken ? "Detalhes e ranking" : "Detalhes";
     resetResultShare();
   }
@@ -190,9 +196,11 @@ export function mountPrototypeApp(canvas) {
       verified: true,
     };
     ttSubmitRowEl.hidden = true;
-    ttStatusEl.textContent = lastVerifiedMeta.weeklyRank
-      ? `Publicado · P${lastVerifiedMeta.weeklyRank} da semana`
-      : "Tempo publicado";
+    ttStatusEl.textContent = response.data?.dailyRank
+      ? `Publicado · P${response.data.dailyRank} de hoje`
+      : lastVerifiedMeta.weeklyRank
+        ? `Publicado · P${lastVerifiedMeta.weeklyRank} da semana`
+        : "Tempo publicado";
     if (remember) autoPublishName = name;
     else if (autoPublishName) disableAutoPublish();
     try {
@@ -290,12 +298,37 @@ export function mountPrototypeApp(canvas) {
 
   function restartCurrentMode() {
     if (tutorial) return startTutorial();
-    return startMode(session.getMode(), session.getExternalGhost());
+    return startMode(session.getMode(), session.getExternalGhost(), { daily: activeDaily });
   }
 
-  async function startMode(mode, ghost = null) {
+  async function quickRestart() {
+    if (
+      session.getMode() !== "time_trial" ||
+      session.getPhase() !== "racing" ||
+      quickRestartButton.disabled
+    )
+      return;
+    quickRestartButton.disabled = true;
+    quickRestartPending = true;
+    try {
+      await startMode("time_trial", session.getExternalGhost(), {
+        daily: activeDaily,
+        quick: true,
+      });
+    } finally {
+      quickRestartPending = false;
+      quickRestartButton.disabled = false;
+    }
+  }
+
+  function startDaily(daily) {
+    if (daily.trackId !== track.id) handleSelectTrack(daily.trackId, { persist: false });
+    return startMode("time_trial", null, { daily });
+  }
+
+  async function startMode(mode, ghost = null, { daily = null, quick = false } = {}) {
     const revision = ++startRevision;
-    startMenu.showChallengeStatus("");
+    startMenu.showChallengeStatus(daily && !quick ? "Preparando desafio diário…" : "");
     unlockAudio();
     if (settings.steeringMode === "tilt") {
       inputController?.requestGyroPermission();
@@ -304,23 +337,42 @@ export function mountPrototypeApp(canvas) {
     const trial = mode === "time_trial";
     let run = null;
     if (trial && remoteRankingClient.isConfigured()) {
-      const response = await remoteRankingClient.startTimeTrial({ trackId: track.id });
+      const response = await remoteRankingClient.startTimeTrial({
+        trackId: track.id,
+        dailyDate: daily?.date,
+        timeoutMs: quick ? 1500 : undefined,
+      });
       if (revision !== startRevision) return;
       if (
         response.ok &&
         response.data?.runToken &&
+        (daily ? response.data.dailyDate === daily.date : !response.data.dailyDate) &&
         [CURRENT_RULES_VERSION, LEGACY_SURFACE_RULES].includes(response.data.rulesVersion)
       )
         run = response.data;
     }
+    if (daily && !run) {
+      const message = "Placar diário indisponível. Abra o Desafio diário para atualizar.";
+      startMenu.showChallengeStatus(message);
+      if (session.getPhase() === "finished") {
+        ttStatusEl.textContent = message;
+        ttStatusEl.hidden = false;
+      }
+      if (!quick) return;
+      // Keep the restart playable locally if the server cannot issue a new attempt in time.
+    }
+    activeDaily = daily;
     activeRunToken = run?.runToken ?? null;
     replayRecorder.reset();
     resetTimeTrialUi();
     session.setMode(mode);
     session.setExternalGhost(trial ? ghost : null);
-    session.setSeed(Number.isInteger(run?.seed) ? run.seed : RACE_DEFAULTS.seed);
-    session.setLegacySurfacePhysics(run?.rulesVersion === LEGACY_SURFACE_RULES);
-    session.startCountdown({ tutorial: Boolean(tutorial) });
+    activeSeed = Number.isInteger(run?.seed) ? run.seed : quick ? activeSeed : RACE_DEFAULTS.seed;
+    activeRulesVersion = run?.rulesVersion ?? (quick ? activeRulesVersion : CURRENT_RULES_VERSION);
+    session.setSeed(activeSeed);
+    session.setLegacySurfacePhysics(activeRulesVersion === LEGACY_SURFACE_RULES);
+    const nextRace = session.startCountdown({ tutorial: Boolean(tutorial), quick });
+    nextRace.dailyDate = daily?.date ?? null;
   }
 
   function playChallenge(challenge) {
@@ -400,6 +452,7 @@ export function mountPrototypeApp(canvas) {
 
   function returnToMenu() {
     tutorial = null;
+    activeDaily = null;
     tutorialView.hide();
     startRevision++;
     session.returnToMenu();
@@ -458,6 +511,7 @@ export function mountPrototypeApp(canvas) {
     onToggleDifficulty: handleToggleDifficulty,
     onCalibrateGyro: handleCalibrateGyro,
     onRestartRace: restartCurrentMode,
+    onQuickRestart: quickRestart,
     onToggleMute: handleMuteToggle,
     onToggleMusic: handleMusicToggle,
     onReturnToMenu: returnToMenu,
@@ -549,7 +603,7 @@ export function mountPrototypeApp(canvas) {
     initialTeamId: session.getTeamId(),
     settings,
     recordsRepo,
-    rankingRepo,
+    onStartDaily: startDaily,
     remoteRankingClient,
     onStartRace: () => startMode("race"),
     onStartTimeTrial: () => startMode("time_trial"),
@@ -604,7 +658,9 @@ export function mountPrototypeApp(canvas) {
     initialSteeringMode: settings.steeringMode,
     initialTiltSensitivity: settings.tiltSensitivity,
     onReset: () => {
-      if (session.getPhase() !== "menu") restartCurrentMode();
+      if (session.getMode() === "time_trial" && session.getPhase() === "racing")
+        void quickRestart();
+      else if (session.getPhase() !== "menu") restartCurrentMode();
     },
     onToggleCamera: () => {
       handleCameraToggle();
@@ -639,12 +695,28 @@ export function mountPrototypeApp(canvas) {
     if (event.type === "race_finished") {
       if (event.mode === "time_trial" && Number.isFinite(event.bestLapTime)) {
         const lapMs = Math.round(event.bestLapTime * 1000);
-        showTimeTrialSubmitUi(lapMs);
-        const previousBest = event.saveResult?.previousContextBest;
+        showTimeTrialSubmitUi(lapMs, event.saveResult?.contextPersisted);
+        let previousBest = event.saveResult?.previousContextBest;
+        if (activeDaily) {
+          const key = "sector26.daily.best";
+          try {
+            const best = JSON.parse(localStorage.getItem(key) ?? "null");
+            previousBest = best?.date === activeDaily.date ? best.seconds : null;
+            if (!Number.isFinite(previousBest) || event.bestLapTime < previousBest) {
+              localStorage.setItem(
+                key,
+                JSON.stringify({ date: activeDaily.date, seconds: event.bestLapTime }),
+              );
+            }
+          } catch {
+            previousBest = null;
+          }
+        }
         if (previousBest == null || event.bestLapTime < previousBest) {
-          void localRankingService
-            .save(autoPublishName || ttNameInputEl.value || "ACE", lapMs)
-            .catch(() => {});
+          if (!activeDaily)
+            void localRankingService
+              .save(autoPublishName || ttNameInputEl.value || "ACE", lapMs)
+              .catch(() => {});
           if (autoPublishName && activeRunToken) {
             ttSubmitRowEl.hidden = true;
             void submitTimeTrial(autoPublishName, true);
@@ -657,6 +729,7 @@ export function mountPrototypeApp(canvas) {
       return;
     }
     if (event.type !== "phase_changed") return;
+    quickRestartButton.hidden = event.phase !== "racing" || session.getMode() !== "time_trial";
 
     if (event.phase === "countdown") {
       challengeScreen.close();
@@ -693,6 +766,7 @@ export function mountPrototypeApp(canvas) {
   );
   const loop = createGameLoop({
     onFixedUpdate(dt) {
+      if (quickRestartPending) return;
       if (!tutorial) return driving.step(dt);
       if (session.getPhase() !== "racing") return;
       const controls = tutorial(input.read(), session.getRace(), dt);

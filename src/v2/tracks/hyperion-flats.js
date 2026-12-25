@@ -51,9 +51,9 @@ export function createHyperionFlatsTrack() {
     },
   });
   track.sectorNames = {
-    1: "S1 · SLIPSTREAM STRAIGHT",
-    2: "S2 · HYPERION SKYBRIDGE",
-    3: "S3 · PARABOLICA RETURN",
+    1: "S1 · RETA DO SAL",
+    2: "S2 · COTOVELOS",
+    3: "S3 · RETORNO",
   };
   return track;
 }

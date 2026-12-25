@@ -1715,11 +1715,11 @@ a,
   body[data-steering-mode="touch"] .touch-zone-rails {
     display: none;
   }
-  /* Balanced 2-left / 2-right console layout: move AERO to left shoulder above steering */
+  /* Aero sits above the pedals, with steering on its own side. */
   body[data-steering-mode="analog"] .touch-btn,
   body[data-steering-mode="touch"] .touch-btn {
-    left: max(12px, env(safe-area-inset-left));
-    right: auto;
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
     bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
   }
   body[data-steering-mode="analog"] .hud-bottom,
@@ -1727,7 +1727,7 @@ a,
     position: fixed;
     z-index: 6;
     pointer-events: none;
-    bottom: max(102px, calc(env(safe-area-inset-bottom) + 96px));
+    bottom: max(146px, calc(env(safe-area-inset-bottom) + 140px));
     left: auto;
     right: max(12px, env(safe-area-inset-right));
   }
@@ -1760,8 +1760,8 @@ a,
   }
   body[data-steering-mode="analog"] .touch-btn,
   body[data-steering-mode="touch"] .touch-btn {
-    left: max(12px, env(safe-area-inset-left));
-    right: auto;
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
     bottom: max(90px, calc(env(safe-area-inset-bottom) + 84px));
   }
   .touch-analog-pad {
@@ -1818,8 +1818,8 @@ body[data-touch-controls="on"][data-steering-mode="touch"] .tilt-gauge {
 
 body[data-touch-controls="on"][data-steering-mode="analog"] .touch-btn,
 body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
-  left: max(12px, env(safe-area-inset-left));
-  right: auto;
+  left: auto;
+  right: max(12px, env(safe-area-inset-right));
   bottom: max(92px, calc(env(safe-area-inset-bottom) + 86px));
 }
 
@@ -1828,7 +1828,7 @@ body[data-touch-controls="on"][data-steering-mode="touch"] .hud-bottom {
   position: fixed;
   z-index: 6;
   pointer-events: none;
-  bottom: max(102px, calc(env(safe-area-inset-bottom) + 96px));
+  bottom: max(146px, calc(env(safe-area-inset-bottom) + 140px));
   left: auto;
   right: max(12px, env(safe-area-inset-right));
 }
@@ -1858,8 +1858,8 @@ body[data-touch-controls="on"][data-steering-mode="touch"] .speed-readout {
   }
   body[data-touch-controls="on"][data-steering-mode="analog"] .touch-btn,
   body[data-touch-controls="on"][data-steering-mode="touch"] .touch-btn {
-    left: max(12px, env(safe-area-inset-left));
-    right: auto;
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
     bottom: max(90px, calc(env(safe-area-inset-bottom) + 84px));
   }
   body[data-touch-controls="on"] .touch-analog-pad {
@@ -4904,5 +4904,102 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 @media (max-height: 420px) and (orientation: landscape) {
   #menu-main .menu-secondary .rrt4-btn {
     min-height: 34px;
+  }
+}
+
+#btn-quick-restart[hidden],
+.rk-link-btn[hidden] {
+  display: none;
+}
+
+#btn-quick-restart {
+  font: 700 24px/1 var(--font-display);
+}
+
+#btn-quick-restart:disabled {
+  opacity: 0.5;
+}
+
+.rk-launch-dot,
+:is(#btn-menu-race, #btn-start-timetrial) .rrt4-btn-dot {
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.rk-rules,
+.rk-empty-note {
+  padding: 6px 8px;
+  font-size: 14px;
+  color: var(--rrt4-ivory);
+}
+
+.hw-action {
+  align-items: center;
+  padding: 0 12px;
+}
+
+.tm-item-name {
+  min-width: 0;
+  white-space: nowrap;
+  font-size: clamp(13px, 2.25vw, 21px);
+  letter-spacing: 0;
+}
+
+@media (max-width: 720px) {
+  .tm-item-cap {
+    width: 18px;
+  }
+  .tm-item {
+    gap: 5px;
+  }
+}
+
+@media (pointer: coarse) {
+  .cfg-manual {
+    display: none;
+  }
+  .cfg-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #btn-quick-restart {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 420px) and (orientation: landscape) {
+  #menu-main .menu-secondary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  #menu-main .menu-secondary .rrt4-btn {
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 420px) and (orientation: portrait) {
+  .hud:has(#btn-quick-restart:not([hidden])) .hud-top-left {
+    min-width: 0;
+  }
+
+  .hud:has(#btn-quick-restart:not([hidden])) .ers-panel {
+    width: min(28vw, 112px);
+  }
+
+  .hud:has(#btn-quick-restart:not([hidden])) .minimap-canvas {
+    width: 32px;
+    height: 32px;
+  }
+
+  .hud:has(#btn-quick-restart:not([hidden])) .time-main {
+    font-size: 20px;
+  }
+
+  .hud:has(#btn-quick-restart:not([hidden])) .hud-top-right-main {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 350px) and (orientation: portrait) {
+  .hud:has(#btn-quick-restart:not([hidden])) .minimap-canvas {
+    display: none;
   }
 }

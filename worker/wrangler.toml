@@ -5,6 +5,8 @@ compatibility_date = "2026-06-01"
 [vars]
 ALLOWED_ORIGINS = "https://danielcreeklear.github.io,http://localhost:5173,http://127.0.0.1:4173,http://127.0.0.1:5173"
 DEFAULT_SEED = "42"
+# Keep existing weekly and all-time results on the production ruleset.
+RANKING_RULES_VERSION = "2026.3"
 
 # Crie o banco gratuito com:
 #   npx wrangler d1 create sector26-ranking
