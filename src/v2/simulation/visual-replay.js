@@ -107,7 +107,6 @@ export function createVisualReplayBuffer() {
       dst.speed = p0.speed + (p1.speed - p0.speed) * a;
       dst.steerAngle = p0.steerAngle + (p1.steerAngle - p0.steerAngle) * a;
       dst.slipAngle = p0.slipAngle + (p1.slipAngle - p0.slipAngle) * a;
-      dst.wheelSpin = p0.wheelSpin + wrapAngle(p1.wheelSpin - p0.wheelSpin) * a;
       dst.brakeHeat = p0.brakeHeat + (p1.brakeHeat - p0.brakeHeat) * a;
       dst.kerbIntensity = p0.kerbIntensity + (p1.kerbIntensity - p0.kerbIntensity) * a;
 

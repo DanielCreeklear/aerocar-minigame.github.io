@@ -974,6 +974,13 @@ export function mountPrototypeApp(canvas) {
           if (replayTime > duration) replayTime = 0;
         }
         visualReplay.applyAt(race, replayTime);
+        if (!replayPaused) {
+          for (let i = 0; i < race.cars.length; i++) {
+            const c = race.cars[i];
+            c.wheelSpin = (c.wheelSpin || 0) + ((c.speed || 0) / 0.35) * rawDt;
+            c.prevWheelSpin = c.wheelSpin;
+          }
+        }
         const replayCam = REPLAY_CAMERAS[replayCamIndex] || REPLAY_CAMERAS[0];
         graphics.run("quadro do replay", (renderer) => {
           renderer.render(
