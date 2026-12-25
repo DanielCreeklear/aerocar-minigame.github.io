@@ -6,7 +6,7 @@ import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
 import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 import { addTrackSurfaceRibbons } from "./track-ribbons.js";
 import { addTrackLandmark } from "./track-landmark.js";
-import { createTunnelMaps } from "./procedural-maps.js";
+import { createArchitecturalNormalMap, createTunnelMaps } from "./procedural-maps.js";
 
 function createCanvasLabelTexture(
   label,
@@ -228,8 +228,11 @@ function addStartGantryAndGrandstand(group, track) {
   const gantryArt = getCircuitArt(track.id).gantry;
   const gantryHex = `#${gantryArt.frame.toString(16).padStart(6, "0")}`;
   const trimHex = `#${gantryArt.trim.toString(16).padStart(6, "0")}`;
+  const archNormalMap = createArchitecturalNormalMap(64, 2, 1);
   const frameMat = new THREE.MeshStandardMaterial({
     map: createArchitecturalPanelTexture(gantryHex, trimHex, 2),
+    normalMap: archNormalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
     roughness: 0.68,
     metalness: 0.16,
   });
@@ -337,6 +340,8 @@ function addStartGantryAndGrandstand(group, track) {
   // Sloped stadium grandstands with crowd texture, press glass box, and truss roof ribs
   const standMat = new THREE.MeshStandardMaterial({
     map: createArchitecturalPanelTexture("#2e3340", "#ffb900", 6),
+    normalMap: archNormalMap,
+    normalScale: new THREE.Vector2(0.5, 0.5),
     roughness: 0.72,
   });
   const crowdMat = new THREE.MeshStandardMaterial({ map: createCrowdTexture(), roughness: 0.82 });
@@ -399,6 +404,8 @@ function addStartGantryAndGrandstand(group, track) {
   // Opposite-side Pit Lane Garages + Race Control Tower for authentic circuit symmetry
   const pitMat = new THREE.MeshStandardMaterial({
     map: createArchitecturalPanelTexture("#363b4a", "#e52222", 6),
+    normalMap: archNormalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
     roughness: 0.68,
     metalness: 0.14,
   });
@@ -453,6 +460,8 @@ function addStartGantryAndGrandstand(group, track) {
   const towerTex = createControlTowerTexture();
   const towerMat = new THREE.MeshStandardMaterial({
     map: towerTex,
+    normalMap: archNormalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
     emissiveMap: towerTex,
     emissive: 0xffaa4d,
     emissiveIntensity: 0.24,
@@ -849,6 +858,8 @@ function addBridgeAndTunnelStructures(group, track) {
   const tunnelMat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     map: tunnelMaps.map,
+    normalMap: tunnelMaps.normalMap,
+    normalScale: new THREE.Vector2(0.65, 0.65),
     roughness: 0.76,
     metalness: 0.1,
     side: THREE.DoubleSide,

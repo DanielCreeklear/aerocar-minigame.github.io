@@ -159,26 +159,25 @@ function createKerbTexture(paint) {
   map.anisotropy = 8;
   map.colorSpace = THREE.SRGBColorSpace;
 
-  const nSize = 128;
+  const nSize = 64;
   const nHeight = new Float32Array(nSize * nSize);
-  const nRand = makeSeededRandom(3191);
   for (let y = 0; y < nSize; y++) {
-    const seamY = y < 3 || y > nSize - 4 || (y >= nSize / 2 - 2 && y <= nSize / 2 + 1);
+    const seamY = y < 2 || y > nSize - 3 || (y >= nSize / 2 - 1 && y <= nSize / 2);
     for (let x = 0; x < nSize; x++) {
       const u = x / nSize;
       const drain = u < 0.06 || u > 0.94;
-      const ridge = Math.sin(u * Math.PI) * 0.35;
-      let h = 0.5 + ridge + (nRand() - 0.5) * 0.08;
+      const ridge = Math.sin(u * Math.PI) * 0.36;
+      let h = 0.5 + ridge;
       if (seamY) h -= 0.36;
-      if (drain) h -= 0.25;
+      if (drain) h -= 0.24;
       nHeight[y * nSize + x] = h;
     }
   }
   const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
-    strength: 2.0,
+    strength: 1.75,
     wrapX: false,
     wrapY: true,
-    anisotropy: 8,
+    anisotropy: 2,
   });
 
   return { map, normalMap };
@@ -622,6 +621,8 @@ export function addTrackSurfaceRibbons(group, track) {
   const kerbMaps = createKerbTexture(art.kerb);
   const kerbMat = new THREE.MeshStandardMaterial({
     map: kerbMaps.map,
+    normalMap: kerbMaps.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
     roughness: 0.62,
     metalness: 0.05,
   });
@@ -672,6 +673,8 @@ export function addTrackSurfaceRibbons(group, track) {
   const barrierMaps = createBarrierTexture(art);
   const barrierMat = new THREE.MeshStandardMaterial({
     map: barrierMaps.map,
+    normalMap: barrierMaps.normalMap,
+    normalScale: new THREE.Vector2(0.65, 0.65),
     roughness: 0.46,
     metalness: 0.2,
     side: THREE.DoubleSide,

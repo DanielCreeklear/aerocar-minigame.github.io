@@ -172,7 +172,34 @@ export function createTerrainNormalMap(size = 128) {
 }
 
 /**
- * Ribbed concrete tunnel texture + normal map with RRT4 warm grime & corner AO.
+ * Clean zero-noise geometric normal map for modular industrial panels
+ * (gantry, pit complex, grandstands, control tower). Shared & tiny (64x64).
+ */
+export function createArchitecturalNormalMap(size = 64, repeatX = 2, repeatY = 1) {
+  const height = new Float32Array(size * size);
+  for (let y = 0; y < size; y++) {
+    const jointY = y % 16 === 0;
+    const trim = y >= 7 && y <= 10;
+    for (let x = 0; x < size; x++) {
+      const jointX = x % 16 === 0;
+      let h = 0.56;
+      if (jointX || jointY) h = 0.14;
+      else if (trim) h = 0.78;
+      height[y * size + x] = h;
+    }
+  }
+  return buildNormalMapFromHeight(height, size, {
+    strength: 1.5,
+    wrapX: true,
+    wrapY: false,
+    repeatX,
+    repeatY,
+    anisotropy: 2,
+  });
+}
+
+/**
+ * Ribbed concrete tunnel texture + clean zero-noise normal map with RRT4 warm grime & corner AO.
  */
 export function createTunnelMaps() {
   const w = 256;
@@ -182,7 +209,6 @@ export function createTunnelMaps() {
   albedo.height = h;
   const ctx = albedo.getContext("2d");
 
-  const height = new Float32Array(w * h);
   const rand = makeSeededRandom(7331);
 
   ctx.fillStyle = "#262832";
@@ -192,18 +218,8 @@ export function createTunnelMaps() {
   for (let y = 0; y < h; y++) {
     const vNorm = y / h;
     const panelJointY = y % 64 < 3;
-    // Lower concrete safety dado band with RRT4 warm amber accent stripe near wheel height
     const isDado = vNorm < 0.26 || vNorm > 0.74;
     const isStripe = (vNorm > 0.18 && vNorm < 0.205) || (vNorm > 0.795 && vNorm < 0.82);
-
-    for (let x = 0; x < w; x++) {
-      const panelJointX = x % 64 < 3;
-      const rib = (x % 16) < 2 ? -0.14 : 0.04;
-      let val = 0.52 + rib + (rand() - 0.5) * 0.14;
-      if (panelJointX || panelJointY) val = 0.12;
-      if (isDado && !panelJointX && !panelJointY) val += 0.06;
-      height[y * w + x] = Math.max(0, Math.min(1, val));
-    }
 
     if (isStripe) {
       ctx.fillStyle = "#d98236";
@@ -229,7 +245,7 @@ export function createTunnelMaps() {
     ctx.fillRect(x, 0, 2, h);
   }
 
-  // Subtle grime & mineral speckle
+  // Subtle grime & mineral speckle (albedo only — keeps normal map razor clean)
   for (let i = 0; i < 2200; i++) {
     const shade = 24 + Math.floor(rand() * 28);
     ctx.fillStyle = `rgba(${shade}, ${shade + 2}, ${shade + 8}, 0.26)`;
@@ -257,17 +273,33 @@ export function createTunnelMaps() {
   ctx.fillStyle = aoCeil;
   ctx.fillRect(0, h * 0.4, w, h * 0.2);
 
+  // Compact 128x128 zero-noise geometric normal map matching concrete ribs & seams
+  const nSize = 128;
+  const nHeight = new Float32Array(nSize * nSize);
+  for (let y = 0; y < nSize; y++) {
+    const vNorm = y / nSize;
+    const jointY = y % 32 < 2;
+    const isDado = vNorm < 0.26 || vNorm > 0.74;
+    for (let x = 0; x < nSize; x++) {
+      const jointX = x % 32 < 2;
+      const rib = x % 8 === 0 ? -0.16 : 0.04;
+      let val = 0.54 + rib + (isDado ? 0.08 : 0);
+      if (jointX || jointY) val = 0.12;
+      nHeight[y * nSize + x] = val;
+    }
+  }
+
   const map = new THREE.CanvasTexture(albedo);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
   map.anisotropy = 4;
 
-  const normalMap = buildNormalMapFromHeight(height, w, {
-    strength: 2.1,
+  const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
+    strength: 1.7,
     wrapX: true,
     wrapY: false,
-    anisotropy: 4,
+    anisotropy: 2,
   });
 
   return { map, normalMap };
