@@ -1166,8 +1166,11 @@ function addTracksideFurniture(group, track) {
         if (lightStyle.side && side !== lightStyle.side) continue;
         if (isNearTrackAd(track, s.s, side)) continue;
         const wallHalf = side < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
-        // Seat lamp pole flush against outer face of the barrier wall
-        const offset = side * (wallHalf + lightStyle.width * 0.5 + 0.08);
+        const hasTecpro =
+          Math.abs(s.curvature) >= 0.0085 && (s.curvature > 0 ? -1 : 1) === side;
+        // Seat lamp pole flush against outer face of barrier (or just behind Tecpro on tight outer corners)
+        const extraClear = hasTecpro ? 1.08 : 0.08;
+        const offset = side * (wallHalf + lightStyle.width * 0.5 + extraClear);
         const baseX = s.position.x + s.right.x * offset;
         const baseY = s.position.y;
         const baseZ = s.position.z + s.right.z * offset;
@@ -1196,11 +1199,11 @@ function addTracksideFurniture(group, track) {
     if (i % 9 === 0 && Math.abs(s.curvature) >= 0.009) {
       const outer = s.curvature > 0 ? -1 : 1;
       const wallHalf = outer < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
-      // Mount chevrons flush along the outer barrier wall
-      const offset = outer * (wallHalf + 0.16);
+      // Offset by board half-width (1.0m) + clearance so chevron NEVER slices through barrier wall
+      const offset = outer * (wallHalf + 1.0 + 0.22);
       const entry = {
         x: s.position.x + s.right.x * offset,
-        y: s.position.y + 1.55,
+        y: s.position.y + 1.68,
         z: s.position.z + s.right.z * offset,
         ry: -yaw,
       };
@@ -1353,7 +1356,7 @@ function addTracksideFurniture(group, track) {
     }),
     apexBollardTransforms,
   );
-  const chevronGeo = new THREE.BoxGeometry(2.2, 0.95, 0.14);
+  const chevronGeo = new THREE.BoxGeometry(2.0, 0.88, 0.14);
   addInstancedCollection(
     group,
     chevronGeo,
@@ -1367,10 +1370,10 @@ function addTracksideFurniture(group, track) {
     chevronL,
   );
 
-  // Red & ivory Tecpro impact barrier blocks reinforcing tight outer corners
+  // Red & ivory Tecpro impact barrier blocks reinforcing tight outer corners cleanly along barrier
   const tecproRed = [];
   const tecproIvory = [];
-  const tecproWidth = 0.95;
+  const tecproWidth = 0.86;
   let tpIdx = 0;
   for (let i = 0; i < track.samples.length; i += 2) {
     const s = track.samples[i];
@@ -1378,10 +1381,10 @@ function addTracksideFurniture(group, track) {
     const outer = s.curvature > 0 ? -1 : 1;
     const bounds = classifyLateralSurface(s, 0);
     const wall = outer < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
-    const offset = outer * (wall + tecproWidth / 2);
+    const offset = outer * (wall + tecproWidth * 0.5 + 0.1);
     const item = {
       x: s.position.x + s.right.x * offset,
-      y: s.position.y + 0.52,
+      y: s.position.y + 0.62,
       z: s.position.z + s.right.z * offset,
       ry: -Math.atan2(s.tangent.x, -s.tangent.z),
     };
@@ -1389,7 +1392,7 @@ function addTracksideFurniture(group, track) {
     else tecproIvory.push(item);
     tpIdx += 1;
   }
-  const tecproGeo = new THREE.BoxGeometry(tecproWidth, 1.04, 3.8);
+  const tecproGeo = new THREE.BoxGeometry(tecproWidth, 1.24, 2.35);
   addInstancedCollection(
     group,
     tecproGeo,
