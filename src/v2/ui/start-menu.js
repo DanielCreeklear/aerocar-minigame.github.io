@@ -416,7 +416,7 @@ export function createStartMenu({
     for (const [scope, label] of [
       ["weekly", t("rank.scope.weekly")],
       ["all", t("rank.scope.all")],
-      ["daily", "Hoje"],
+      ["daily", "HOJE"],
     ]) {
       const key = makeEl("button", `rk-key${rankingScope === scope ? " active" : ""}`, label);
       key.type = "button";
@@ -532,7 +532,7 @@ export function createStartMenu({
     const lCap = makeEl("span", "rk-launch-cap");
     lCap.append(makeEl("span", "rk-launch-dot"));
     launchBtn.append(
-      makeEl("span", "rk-launch-label", dailyScope ? "Correr hoje" : t("rank.startTimeTrial")),
+      makeEl("span", "rk-launch-label", dailyScope ? "CORRER HOJE" : t("rank.startTimeTrial")),
       lCap,
     );
 
@@ -662,6 +662,7 @@ export function createStartMenu({
         id: "sub-toggle-debug",
         label: "MOSTRAR FPS",
         value: t(settings.showFps ? "settings.on" : "settings.off"),
+        isAccent: Boolean(settings.showFps),
       }),
     );
     if (canDisableAutoPublish?.()) {
@@ -753,7 +754,7 @@ export function createStartMenu({
       ["A / D · ← / →", t("settings.ctrl.steer")],
       ["S / ↓", t("settings.ctrl.brake")],
       ["ESPAÇO / ↑", t("settings.ctrl.ers")],
-      ["X / Z", "Aero: reta / curva"],
+      ["X / Z", "AERO: RETA / CURVA"],
       ["E / SHIFT", t("settings.ctrl.aero")],
       ["C", t("settings.ctrl.camera")],
       ["M", t("settings.ctrl.mute")],

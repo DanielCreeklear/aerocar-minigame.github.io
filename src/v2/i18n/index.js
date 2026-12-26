@@ -92,7 +92,7 @@ const MESSAGES = {
     "settings.ctrl.steer": "ESTERÇAR",
     "settings.ctrl.brake": "FREAR E RECARREGAR ERS",
     "settings.ctrl.ers": "IMPULSO (ERS)",
-    "settings.ctrl.aero": "AERO X / Z",
+    "settings.ctrl.aero": "ALTERNAR AERO (X / Z)",
     "settings.ctrl.camera": "CÂMERA",
     "settings.ctrl.mute": "SOM",
     "settings.ctrl.reset": "REINICIAR",
