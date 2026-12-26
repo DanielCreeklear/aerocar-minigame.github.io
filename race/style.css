@@ -3736,9 +3736,33 @@ body[data-touch-controls="on"] .modal-controls {
 }
 
 @media (max-width: 700px) {
+  /* Drop redundant big title on mobile since the active tab already shows the screen */
+  #menu-sub-title {
+    display: none;
+  }
+  .rrt4-sub-headbar {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    gap: 6px;
+  }
+  .rrt4-sub-tabs {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rrt4-sub-tab {
+    min-height: 38px;
+    padding: 4px 8px;
+    font-size: 14px;
+  }
+  .rrt4-sub-inner {
+    padding-top: 10px;
+  }
+
+  /* Compact 02 / RANKING */
   .rk-bar {
     gap: 6px;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
   .rk-bar .rk-tabs {
     width: 100%;
@@ -3754,8 +3778,8 @@ body[data-touch-controls="on"] .modal-controls {
   }
   .rk-bar .rk-key {
     flex: 0 0 auto;
-    min-height: 36px;
-    padding: 6px 10px;
+    min-height: 34px;
+    padding: 5px 10px;
     font-size: 11px;
     white-space: nowrap;
   }
@@ -3771,43 +3795,94 @@ body[data-touch-controls="on"] .modal-controls {
     line-height: 1.2;
     margin: 0;
   }
+  .rk-sheet {
+    max-height: min(35dvh, 240px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .rk-head {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
   .rk-spec {
     display: grid;
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: 104px minmax(0, 1fr);
     align-items: center;
   }
   .rk-map-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 104px;
     height: 100%;
     min-height: 92px;
     border-bottom: none;
     border-right: 1px solid var(--rrt4-ink);
-    padding: 6px;
+    padding: 8px;
   }
-  .rk-map-wrap canvas,
-  .rk-map-wrap svg {
-    max-height: 82px;
+  .rk-map {
     width: 100%;
+    height: auto;
+    max-height: 88px;
+    aspect-ratio: 4 / 3;
+    object-fit: contain;
   }
   .rk-spec-body {
     padding: 8px 10px;
+  }
+  .rk-spec-title {
+    font-size: 22px;
   }
   .rk-spec-meta {
     margin: 2px 0 6px;
     font-size: 11px;
   }
   .rk-kv {
-    margin-bottom: 8px;
+    margin-bottom: 6px;
   }
   .rk-kv-row {
     padding: 3px 0;
     font-size: 11px;
+    gap: 8px;
   }
   .rk-launch {
-    height: 38px;
-    font-size: 17px;
+    height: 36px;
+    font-size: 16px;
   }
   .rk-link-btn {
-    margin-top: 6px;
+    margin-top: 5px;
+    font-size: 11px;
+  }
+
+  /* Compact 03 / AJUSTES */
+  .hw-row {
+    min-height: 38px;
+    padding: 4px 10px;
+    gap: 8px;
+  }
+  .hw-label {
+    font-size: 12px;
+    letter-spacing: 0.04em;
+  }
+  .hw-dial {
+    min-width: 132px;
+    height: 28px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+  .hw-note,
+  .hw-help,
+  .cfg-manual-tip {
+    font-size: 11px;
+    line-height: 1.25;
+    padding: 5px 10px;
+  }
+  .cfg-manual {
+    padding: 8px 10px;
+  }
+  .cfg-key-row {
+    padding: 3px 0;
     font-size: 11px;
   }
 }
