@@ -2016,9 +2016,14 @@ body[data-touch-controls="off"] .aero-panel {
   transition: transform 0.1s ease-out;
 }
 
-.rrt4-btn:hover,
+.rrt4-btn:hover {
+  transform: translateX(2px);
+  background: #36332f;
+  outline: 2px solid var(--rrt4-ink);
+  outline-offset: 0;
+}
+
 .rrt4-btn.kbd-focus {
-  transform: translateX(4px);
   background: #36332f;
   outline: 2px solid var(--rrt4-ink);
   outline-offset: 0;
@@ -3741,7 +3746,12 @@ body[data-touch-controls="on"] .modal-controls {
     display: none;
   }
   .rrt4-sub-headbar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: var(--rrt4-gold);
     margin-bottom: 8px;
+    padding-top: 4px;
     padding-bottom: 6px;
     gap: 6px;
   }
@@ -3884,6 +3894,12 @@ body[data-touch-controls="on"] .modal-controls {
   .cfg-key-row {
     padding: 3px 0;
     font-size: 11px;
+  }
+}
+
+@media (pointer: coarse) and (max-width: 700px) {
+  .cfg-manual {
+    display: none;
   }
 }
 
