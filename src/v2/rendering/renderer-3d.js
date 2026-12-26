@@ -385,6 +385,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       dt,
       camRig.camera.position,
     );
+    updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
     updateEnvironment(dt);
     renderer.render(scene, camRig.camera);
   }

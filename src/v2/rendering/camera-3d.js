@@ -63,21 +63,21 @@ export function toggleCameraMode(camRig) {
   return camRig.mode;
 }
 
-// Pre-race TV broadcast cuts centered cleanly on the player car & grid pack
+// Pre-race TV broadcast cuts framing the player car and the full 6-car staggered grid pack ahead
 const SHOWROOM = [
   {
     code: "CAM 01",
     label: "GRID",
-    seconds: 6.0,
-    fov: 44,
-    angle: 0.55,
-    pan: 0.52,
-    height: 0.34,
-    lift: -0.06,
-    zoom: 1.18,
-    push: -0.1,
-    lookAhead: -0.45,
-    lookLift: 0.56,
+    seconds: 6.5,
+    fov: 46,
+    angle: Math.PI + 0.34,
+    pan: -0.24,
+    height: 0.3,
+    lift: -0.04,
+    zoom: 1.16,
+    push: -0.08,
+    lookAhead: 1.2,
+    lookLift: 0.65,
   },
   {
     code: "CAM 02",
@@ -85,7 +85,7 @@ const SHOWROOM = [
     seconds: 5.0,
     fov: 40,
     angle: -0.52,
-    pan: -0.44,
+    pan: -0.42,
     height: 0.17,
     lift: 0.05,
     zoom: 1.04,
@@ -96,16 +96,16 @@ const SHOWROOM = [
   {
     code: "CAM 03",
     label: "HELI",
-    seconds: 5.0,
-    fov: 45,
-    angle: 1.15,
-    pan: 0.68,
-    height: 0.62,
-    lift: -0.14,
-    zoom: 1.24,
-    push: -0.12,
-    lookAhead: -0.6,
-    lookLift: 0.6,
+    seconds: 5.5,
+    fov: 46,
+    angle: Math.PI - 0.55,
+    pan: 0.48,
+    height: 0.56,
+    lift: -0.1,
+    zoom: 1.28,
+    push: -0.1,
+    lookAhead: 1.6,
+    lookLift: 0.72,
   },
   {
     code: "CAM 04",

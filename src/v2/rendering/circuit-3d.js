@@ -1404,6 +1404,96 @@ function addTracksideFurniture(group, track) {
   );
 }
 
+const _crowdDummyPos = new THREE.Vector3();
+const _crowdDummyScale = new THREE.Vector3(1, 1, 1);
+const _crowdDummyQuat = new THREE.Quaternion();
+const _crowdMatrix = new THREE.Matrix4();
+const _crowdColor = new THREE.Color();
+
+function createJumpingCrowd(track) {
+  const palette = [0xe52222, 0xffb808, 0xf3eedc, 0x2d68d8, 0x18a86b, 0xff7a22];
+  const entries = [];
+  const standOffsets = [-45, 35];
+  let seed = 9187;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+
+  for (const offsetS of standOffsets) {
+    const s = sampleTrackAtS(track, offsetS);
+    const sBounds = classifyLateralSurface(s, 0);
+    const standDist = sBounds.wallHalfLeft + 6.5;
+    const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
+    const cosY = Math.cos(-syaw);
+    const sinY = Math.sin(-syaw);
+    const baseX = s.position.x - s.right.x * standDist;
+    const baseY = s.position.y;
+    const baseZ = s.position.z - s.right.z * standDist;
+
+    for (let row = 0; row < 5; row++) {
+      const localX = 3.2 - row * 1.45;
+      const localY = 1.65 + row * 0.92;
+      for (let z = -23; z <= 23; z += 1.75) {
+        if (rand() < 0.08) continue;
+        const jz = z + (rand() - 0.5) * 0.45;
+        const wx = baseX + localX * cosY + jz * sinY;
+        const wz = baseZ - localX * sinY + jz * cosY;
+        const cluster = Math.floor((z + 25) / 13) % palette.length;
+        const hex = rand() < 0.62 ? palette[cluster] : palette[Math.floor(rand() * palette.length)];
+        entries.push({
+          x: wx,
+          y: baseY + localY,
+          z: wz,
+          phase: rand() * Math.PI * 2 + z * 0.14,
+          speed: 5.5 + rand() * 3.8,
+          amp: 0.24 + rand() * 0.34,
+          sy: 0.85 + rand() * 0.38,
+          color: hex,
+        });
+      }
+    }
+  }
+
+  const geo = new THREE.BoxGeometry(0.42, 0.92, 0.36);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const mesh = new THREE.InstancedMesh(geo, mat, entries.length);
+  mesh.frustumCulled = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+
+  for (let i = 0; i < entries.length; i++) {
+    _crowdColor.setHex(entries[i].color);
+    mesh.setColorAt(i, _crowdColor);
+  }
+  if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+
+  let lastVisible = true;
+  function update(time, visible = false) {
+    if (!visible) {
+      if (lastVisible) {
+        mesh.visible = false;
+        lastVisible = false;
+      }
+      return;
+    }
+    if (!lastVisible) {
+      mesh.visible = true;
+      lastVisible = true;
+    }
+    for (let i = 0; i < entries.length; i++) {
+      const e = entries[i];
+      const hop = Math.abs(Math.sin(time * e.speed + e.phase)) * e.amp;
+      _crowdDummyPos.set(e.x, e.y + hop, e.z);
+      _crowdDummyScale.set(1, e.sy + hop * 0.32, 1);
+      _crowdMatrix.compose(_crowdDummyPos, _crowdDummyQuat, _crowdDummyScale);
+      mesh.setMatrixAt(i, _crowdMatrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  return { mesh, update };
+}
+
 export function createCircuitMesh(track, quality = {}) {
   const group = new THREE.Group();
   group.name = "CircuitAurora";
@@ -1420,5 +1510,9 @@ export function createCircuitMesh(track, quality = {}) {
   mergeStaticMeshesByMaterial(group, { spatialGridSize: 220 });
   freezeStaticTransforms(group);
 
-  return { group, startLights };
+  // Add animated jumping crowd AFTER static merge so it stays dynamic and can hide during racing
+  const crowd = createJumpingCrowd(track);
+  group.add(crowd.mesh);
+
+  return { group, startLights, updateCrowd: crowd.update };
 }
