@@ -3723,14 +3723,92 @@ body[data-touch-controls="on"] .modal-controls {
 @media (max-width: 900px) {
   .rk-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
   .rk-head,
   .rk-line {
-    grid-template-columns: 32px minmax(0, 1fr) 96px 56px 108px;
+    grid-template-columns: 32px minmax(0, 1fr) 92px 54px minmax(136px, auto);
   }
   .rk-sectors,
   .rk-head-sec {
     display: none;
+  }
+}
+
+@media (max-width: 700px) {
+  .rk-bar {
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+  .rk-bar .rk-tabs {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 5px;
+    padding-bottom: 2px;
+  }
+  .rk-bar .rk-tabs::-webkit-scrollbar {
+    display: none;
+  }
+  .rk-bar .rk-key {
+    flex: 0 0 auto;
+    min-height: 36px;
+    padding: 6px 10px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .rk-mode-tag {
+    flex: 0 0 auto;
+    min-width: 72px;
+    font-size: 11px;
+    padding: 4px 6px;
+  }
+  .rk-rules {
+    padding: 2px 4px;
+    font-size: 12px;
+    line-height: 1.2;
+    margin: 0;
+  }
+  .rk-spec {
+    display: grid;
+    grid-template-columns: 88px minmax(0, 1fr);
+    align-items: center;
+  }
+  .rk-map-wrap {
+    height: 100%;
+    min-height: 92px;
+    border-bottom: none;
+    border-right: 1px solid var(--rrt4-ink);
+    padding: 6px;
+  }
+  .rk-map-wrap canvas,
+  .rk-map-wrap svg {
+    max-height: 82px;
+    width: 100%;
+  }
+  .rk-spec-body {
+    padding: 8px 10px;
+  }
+  .rk-spec-meta {
+    margin: 2px 0 6px;
+    font-size: 11px;
+  }
+  .rk-kv {
+    margin-bottom: 8px;
+  }
+  .rk-kv-row {
+    padding: 3px 0;
+    font-size: 11px;
+  }
+  .rk-launch {
+    height: 38px;
+    font-size: 17px;
+  }
+  .rk-link-btn {
+    margin-top: 6px;
+    font-size: 11px;
   }
 }
 
