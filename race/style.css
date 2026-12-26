@@ -5052,28 +5052,209 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 .race-boot-status:not([hidden]) {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 4;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   justify-content: center;
-  align-content: center;
   align-items: center;
-  gap: 6px 12px;
-  overflow: auto;
-  padding: 8px;
+  gap: 8px;
+  overflow: hidden;
+  padding: 12px 16px;
   text-align: center;
-  background: #25252b;
+  background: #1a1b20;
   color: var(--rrt4-ivory);
+  border: 2px solid #121215;
+}
+
+.boot-color-bars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    #f3eedc 0% 25%,
+    #ffb900 25% 50%,
+    #e52222 50% 75%,
+    #363a47 75% 100%
+  );
+}
+
+.boot-header {
+  display: inline-flex;
+  align-items: stretch;
+  border: 2px solid #121215;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
+}
+
+.boot-feed-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: #25252b;
+  color: var(--rrt4-gold);
+  border-left: 2px solid #121215;
+  font: italic 700 12px/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .race-boot-status p {
   width: 100%;
-  font: 700 clamp(16px, 2.6vw, 24px) / 1.15 var(--font-display);
+  margin: 2px 0 0;
+  font: italic 700 clamp(16px, 2.8vw, 22px) / 1.15 var(--font-display);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.boot-signal-track {
+  position: relative;
+  width: min(76%, 220px);
+  height: 5px;
+  background: #0f1014;
+  border: 1px solid #30323c;
+  overflow: hidden;
+}
+
+.boot-signal-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 38%;
+  background: var(--rrt4-gold);
+  animation: boot-sweep 1.15s ease-in-out infinite;
+}
+
+@keyframes boot-sweep {
+  0% {
+    left: -38%;
+  }
+  50% {
+    left: 62%;
+  }
+  100% {
+    left: 100%;
+  }
+}
+
+.boot-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 14px;
+  margin-top: 2px;
 }
 
 .race-boot-status a {
   color: var(--rrt4-gold);
-  font: 700 16px/1.2 var(--font-display);
+  font: 700 14px/1.2 var(--font-display);
+  letter-spacing: 0.03em;
+  text-decoration: underline;
+}
+
+/* ==========================================================================
+   Menu Live Broadcast Overlay (RRT4 / F1 TV Pre-Race Feed)
+   ========================================================================== */
+.broadcast-hud {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px;
+}
+
+.broadcast-corner {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-color: rgba(243, 238, 220, 0.55);
+  border-style: solid;
+  border-width: 0;
+}
+.broadcast-corner.tl {
+  top: 5px;
+  left: 5px;
+  border-top-width: 2px;
+  border-left-width: 2px;
+}
+.broadcast-corner.tr {
+  top: 5px;
+  right: 5px;
+  border-top-width: 2px;
+  border-right-width: 2px;
+}
+.broadcast-corner.bl {
+  bottom: 5px;
+  left: 5px;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+}
+.broadcast-corner.br {
+  bottom: 5px;
+  right: 5px;
+  border-bottom-width: 2px;
+  border-right-width: 2px;
+}
+
+.broadcast-top {
+  display: inline-flex;
+  align-items: stretch;
+  align-self: flex-start;
+  border: 2px solid #121215;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
+}
+
+.broadcast-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 7px;
+  background: #e52222;
+  color: #f8f6ee;
+  font: italic 700 11px/1 var(--font-display);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.broadcast-cam-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  background: rgba(37, 37, 43, 0.94);
+  color: var(--rrt4-gold);
+  border-left: 2px solid #121215;
+  font: italic 700 11px/1 var(--font-display);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+}
+
+.broadcast-lower-third {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  background: rgba(24, 24, 29, 0.88);
+  border: 1px solid #121215;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.broadcast-lt-bar {
+  width: 4px;
+  align-self: stretch;
+  background: var(--rrt4-gold);
+}
+
+.broadcast-lt-text {
+  padding: 3px 8px;
+  color: var(--rrt4-ivory);
+  font: italic 700 11px/1.1 var(--font-display);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
 }
 
 /* ==========================================================================

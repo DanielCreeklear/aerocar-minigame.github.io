@@ -347,10 +347,34 @@
           <section class="rrt4-art-col">
             <div id="menu-showcase" class="rrt4-showcase">
               <div class="rrt4-halftone"></div>
+              <div class="broadcast-hud" aria-hidden="true">
+                <span class="broadcast-corner tl"></span>
+                <span class="broadcast-corner tr"></span>
+                <span class="broadcast-corner bl"></span>
+                <span class="broadcast-corner br"></span>
+                <div class="broadcast-top">
+                  <span class="broadcast-live-pill"><span class="replay-dot"></span>AO VIVO</span>
+                  <span id="showcase-cam-label" class="broadcast-cam-tag">CAM 01 · GRID</span>
+                </div>
+                <div class="broadcast-lower-third">
+                  <span class="broadcast-lt-bar"></span>
+                  <span class="broadcast-lt-text">PRÉ-CORRIDA · GRID DE LARGADA</span>
+                </div>
+              </div>
               <section id="race-boot-status" class="race-boot-status" aria-label="Status da pista">
-                <p id="race-boot-message" role="status">Preparando a pista…</p>
-                <a id="race-boot-retry" href="" hidden>Tentar novamente</a>
-                <a href="../play/">Jogar o clássico 2D</a>
+                <div class="boot-color-bars" aria-hidden="true"></div>
+                <div class="boot-header">
+                  <span class="broadcast-live-pill"><span class="replay-dot"></span>SINAL</span>
+                  <span class="boot-feed-tag">FEED 3D · TV</span>
+                </div>
+                <p id="race-boot-message" role="status">Sintonizando transmissão…</p>
+                <div class="boot-signal-track" aria-hidden="true">
+                  <div class="boot-signal-sweep"></div>
+                </div>
+                <div class="boot-links">
+                  <a id="race-boot-retry" href="" hidden>Tentar novamente</a>
+                  <a href="../play/">Jogar o clássico 2D</a>
+                </div>
                 <noscript>Ative o JavaScript para jogar.</noscript>
               </section>
             </div>

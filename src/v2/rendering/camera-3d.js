@@ -63,59 +63,63 @@ export function toggleCameraMode(camRig) {
   return camRig.mode;
 }
 
-// Pre-race TV broadcast cuts framing the starting grid, grandstand, pit parasols, and gantry
+// Pre-race TV broadcast cuts centered cleanly on the player car & grid pack
 const SHOWROOM = [
   {
-    name: "grid_wide",
-    seconds: 6.5,
-    fov: 46,
-    angle: 0.42,
-    pan: -0.26,
+    code: "CAM 01",
+    label: "GRID",
+    seconds: 6.0,
+    fov: 44,
+    angle: 0.55,
+    pan: 0.52,
     height: 0.34,
-    lift: -0.04,
-    zoom: 1.55,
-    push: -0.18,
-    lookAhead: -5.5,
-    lookLift: 1.0,
-  },
-  {
-    name: "grandstand_sweep",
-    seconds: 5.5,
-    fov: 42,
-    angle: -0.78,
-    pan: 0.42,
-    height: 0.16,
-    lift: 0.08,
-    zoom: 1.28,
+    lift: -0.06,
+    zoom: 1.18,
     push: -0.1,
-    lookAhead: -2.0,
-    lookLift: 1.25,
+    lookAhead: -0.45,
+    lookLift: 0.56,
   },
   {
-    name: "pit_parasols",
+    code: "CAM 02",
+    label: "PIT WALL",
     seconds: 5.0,
     fov: 40,
-    angle: 2.35,
-    pan: 0.48,
-    height: 0.24,
-    lift: -0.05,
-    zoom: 1.22,
+    angle: -0.52,
+    pan: -0.44,
+    height: 0.17,
+    lift: 0.05,
+    zoom: 1.04,
     push: -0.08,
-    lookAhead: -3.2,
-    lookLift: 0.85,
+    lookAhead: 0.15,
+    lookLift: 0.52,
   },
   {
-    name: "hero_close",
+    code: "CAM 03",
+    label: "HELI",
+    seconds: 5.0,
+    fov: 45,
+    angle: 1.15,
+    pan: 0.68,
+    height: 0.62,
+    lift: -0.14,
+    zoom: 1.24,
+    push: -0.12,
+    lookAhead: -0.6,
+    lookLift: 0.6,
+  },
+  {
+    code: "CAM 04",
+    label: "DETAIL",
     seconds: 4.5,
     fov: 32,
-    angle: 3.72,
-    pan: -0.44,
-    height: 0.11,
-    lift: 0.04,
+    angle: 3.68,
+    pan: -0.42,
+    height: 0.13,
+    lift: 0.03,
     zoom: 0.88,
-    push: -0.08,
-    lookAhead: 0.4,
-    lookLift: 0.52,
+    push: -0.06,
+    lookAhead: 0.25,
+    lookLift: 0.48,
   },
 ];
 const REEL_LENGTH = SHOWROOM.reduce((sum, shot) => sum + shot.seconds, 0);
@@ -132,18 +136,20 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
     }
     time -= candidate.seconds;
   }
+  camRig.showcaseShot = shot;
+
   const t = time / shot.seconds;
   const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
   const baseFov = shot.fov;
   const tanHalfV = Math.tan(THREE.MathUtils.degToRad(baseFov * 0.5));
-  let radius = 8.4;
+  let radius = 7.6;
   if (showcaseRect && showcaseRect.vh > 0) {
     const horizSpanPerMeter = 2 * tanHalfV * (showcaseRect.width / showcaseRect.vh);
     const vertSpanPerMeter = 2 * tanHalfV * (showcaseRect.height / showcaseRect.vh);
     radius = Math.max(
-      7.4,
-      6.2 / Math.max(0.18, horizSpanPerMeter),
-      2.7 / Math.max(0.18, vertSpanPerMeter),
+      6.8,
+      5.8 / Math.max(0.18, horizSpanPerMeter),
+      2.6 / Math.max(0.18, vertSpanPerMeter),
     );
   }
   radius *= shot.zoom + ease * shot.push;
@@ -151,14 +157,15 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   const orbitYaw = playerCar.yaw + shot.angle + ease * shot.pan;
   const fwdX = Math.sin(playerCar.yaw);
   const fwdZ = -Math.cos(playerCar.yaw);
+  // Keep look target tightly anchored to the car so setViewOffset always centers it cleanly
   const lookX = playerCar.x + fwdX * (shot.lookAhead || 0);
-  const lookY = playerCar.y + (shot.lookLift ?? 0.65);
+  const lookY = playerCar.y + (shot.lookLift ?? 0.55);
   const lookZ = playerCar.z + fwdZ * (shot.lookAhead || 0);
 
   camera.position.set(
-    lookX + Math.sin(orbitYaw) * radius,
-    playerCar.y + Math.max(0.85, height),
-    lookZ - Math.cos(orbitYaw) * radius,
+    playerCar.x + Math.sin(orbitYaw) * radius,
+    playerCar.y + Math.max(0.9, height),
+    playerCar.z - Math.cos(orbitYaw) * radius,
   );
   camera.lookAt(lookX, lookY, lookZ);
 

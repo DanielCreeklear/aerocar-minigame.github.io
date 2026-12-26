@@ -79,6 +79,8 @@ export function mountPrototypeApp(canvas) {
   const resultDetailsBtn = document.getElementById("btn-results-details");
   const tiltGaugeBtnEl = globalThis.document?.getElementById("tilt-gauge");
   const tiltGaugeLabelEl = globalThis.document?.getElementById("tilt-gauge-label");
+  const showcaseCamLabelEl = globalThis.document?.getElementById("showcase-cam-label");
+  let lastShowcaseCamLabel = "";
   const watchReplayBtnEl = globalThis.document?.getElementById("btn-watch-replay");
   const replayHudEl = globalThis.document?.getElementById("replay-hud");
   const replayCamLabelEl = globalThis.document?.getElementById("replay-cam-label");
@@ -1140,6 +1142,14 @@ export function mountPrototypeApp(canvas) {
       driverTag.update(race, countdown.phase);
       callAudio("update", race.player, countdown);
       const renderer = graphics.renderer;
+      if (countdown.phase === "menu") {
+        const shot = renderer.getShowcaseShot?.();
+        const label = shot ? `${shot.code} · ${shot.label}` : "";
+        if (label && label !== lastShowcaseCamLabel) {
+          lastShowcaseCamLabel = label;
+          if (showcaseCamLabelEl) showcaseCamLabelEl.textContent = label;
+        }
+      }
       hud.update(
         race,
         `${fps} FPS · ${renderer.getDrawCalls()} DC${renderer.isSoftwareRenderer() ? " · SW" : ""}`,
