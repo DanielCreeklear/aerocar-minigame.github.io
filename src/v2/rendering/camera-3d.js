@@ -2,6 +2,9 @@ import * as THREE from "three";
 import { clamp, wrapAngle } from "../../utils/math.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
+const _camTargetPos = new THREE.Vector3();
+const _camTargetLook = new THREE.Vector3();
+
 export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
   const camera = new THREE.PerspectiveCamera(58, aspect, 0.4, 2800);
   return {
@@ -219,12 +222,12 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
       : state.side * (anchor.width * 0.5 + 0.5);
     const camH = anchorInTunnel ? 2.55 : 4.1 + Math.sin(t * 0.35) * 1.1;
 
-    const targetPos = new THREE.Vector3(
+    const targetPos = _camTargetPos.set(
       anchor.position.x + anchor.right.x * latOffset,
       anchor.position.y + camH,
       anchor.position.z + anchor.right.z * latOffset,
     );
-    const targetLook = new THREE.Vector3(
+    const targetLook = _camTargetLook.set(
       playerCar.x + sampleCar.tangent.x * 3.5,
       playerCar.y + 0.62,
       playerCar.z + sampleCar.tangent.z * 3.5,
@@ -266,12 +269,12 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
     const backDist = inTunnel ? 7.2 : 12.2 + speedRatio * 2.0;
     const height = inTunnel ? 2.55 : 5.8 + Math.cos(t * 0.5) * 0.9;
 
-    const targetPos = new THREE.Vector3(
+    const targetPos = _camTargetPos.set(
       playerCar.x - sample.tangent.x * backDist + sample.right.x * latDist,
       playerCar.y + height,
       playerCar.z - sample.tangent.z * backDist + sample.right.z * latDist,
     );
-    const targetLook = new THREE.Vector3(
+    const targetLook = _camTargetLook.set(
       playerCar.x + sample.tangent.x * 5.5,
       playerCar.y + 0.68,
       playerCar.z + sample.tangent.z * 5.5,
@@ -345,12 +348,12 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
     5.2 + speedRatio * 0.85 + (playerCar.isBoosting ? 0.5 : 0) - (playerCar.isBraking ? 0.45 : 0);
   const latSway =
     Math.sin(t * 1.65) * 0.12 - (playerCar.slipAngle || 0) * 0.6 - (playerCar.steerAngle || 0) * 0.38;
-  const targetPos = new THREE.Vector3(
+  const targetPos = _camTargetPos.set(
     playerCar.x - fwdX * followDist + rightX * latSway,
     playerCar.y + (inTunnel ? 1.76 : 2.18) + Math.cos(t * 2.3) * 0.035,
     playerCar.z - fwdZ * followDist + rightZ * latSway,
   );
-  const targetLook = new THREE.Vector3(
+  const targetLook = _camTargetLook.set(
     playerCar.x + fwdX * 12 + rightX * (playerCar.steerAngle || 0) * 1.3,
     playerCar.y + 0.7,
     playerCar.z + fwdZ * 12 + rightZ * (playerCar.steerAngle || 0) * 1.3,

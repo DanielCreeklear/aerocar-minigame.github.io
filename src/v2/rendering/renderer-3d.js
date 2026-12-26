@@ -94,9 +94,15 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   scene.environment = envRT.texture;
   scene.environmentIntensity = quality.environmentIntensity;
 
-  const { keySun, hemi, sunsetRim, applyTheme, updateEnvironment } = createEnvironment(scene);
+  const { keySun, hemi, sunsetRim, applyTheme, updateEnvironment } = createEnvironment(
+    scene,
+    quality,
+  );
   let lightTheme = getTrackTheme(track?.id);
   let tunnelShade = 0;
+  let shadowFrameTick = 0;
+  let forceShadowRefresh = true;
+  let lastStartLightsKey = "";
   const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
   scene.add(tunnelLamp);
   applyTheme(track?.id, renderer);
@@ -159,6 +165,8 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     circuitGroup = rebuilt.group;
     startLights = rebuilt.startLights;
     scene.add(circuitGroup);
+    forceShadowRefresh = true;
+    lastStartLightsKey = "";
   }
 
   const effects = createEffects3D(scene);
@@ -203,6 +211,9 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   window.addEventListener("resize", resize);
 
   function updateStartLights(litCount, isGo, beatPulse = 0) {
+    const key = isGo ? "go" : `${litCount}:${Math.round(beatPulse * 20)}`;
+    if (key === lastStartLightsKey) return;
+    lastStartLightsKey = key;
     for (let i = 0; i < startLights.length; i++) {
       const mat = startLights[i];
       const haloMat = mat.userData?.haloMat;
@@ -255,7 +266,11 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     renderer.toneMappingExposure = lightTheme.exposure * (1 - tunnelShade * 0.08);
 
     if (quality.shadows) {
-      renderer.shadowMap.needsUpdate = tunnelShade < 0.9;
+      shadowFrameTick = (shadowFrameTick + 1) & 1;
+      const shouldUpdateShadow =
+        forceShadowRefresh || (tunnelShade < 0.9 && (!quality.mobile || shadowFrameTick === 0));
+      renderer.shadowMap.needsUpdate = shouldUpdateShadow;
+      if (shouldUpdateShadow) forceShadowRefresh = false;
     }
 
     if (tunnelShade < 0.012) {

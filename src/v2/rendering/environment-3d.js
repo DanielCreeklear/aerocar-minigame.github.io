@@ -757,7 +757,8 @@ function createBayLandmarks(isClearOfAllTracks) {
   return group;
 }
 
-export function createEnvironment(scene) {
+export function createEnvironment(scene, quality = null) {
+  const mobile = Boolean(quality?.mobile);
   scene.fog = new THREE.FogExp2(0x4b6a94, 0.00038);
 
   const sky = createSunsetSkyDome();
@@ -825,7 +826,7 @@ export function createEnvironment(scene) {
     roughness: 0.94,
   });
   const ground = new THREE.Mesh(groundGeo, groundMat);
-  ground.receiveShadow = true;
+  ground.receiveShadow = !mobile;
 
   const seawallCapMat = new THREE.MeshStandardMaterial({
     color: 0x767a88,
