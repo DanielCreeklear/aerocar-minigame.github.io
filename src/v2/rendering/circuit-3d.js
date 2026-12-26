@@ -469,6 +469,32 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
     group.add(pit);
   }
 
+  // RRT4 paddock/grid parasols lined along the pit wall (strictly outside barrier envelope)
+  const poleMat = new THREE.MeshStandardMaterial({ color: 0x262933, roughness: 0.55, metalness: 0.45 });
+  const parasolColors = [0xe52222, 0xffb900, 0xf2eee4];
+  const parasolMats = parasolColors.map(
+    (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.65, side: THREE.DoubleSide }),
+  );
+  const poleGeo = new THREE.CylinderGeometry(0.06, 0.075, 2.9, 6);
+  const coneGeo = new THREE.ConeGeometry(2.15, 0.65, 8);
+  for (let i = 0; i < 6; i++) {
+    const pS = -48 + i * 18;
+    const ps = sampleTrackAtS(track, pS);
+    const offset = ps.width * 0.5 + 3.2;
+    const px = ps.position.x + ps.right.x * offset;
+    const py = ps.position.y;
+    const pz = ps.position.z + ps.right.z * offset;
+
+    const pole = new THREE.Mesh(poleGeo, poleMat);
+    pole.position.set(px, py + 1.45, pz);
+    pole.castShadow = true;
+
+    const canopy = new THREE.Mesh(coneGeo, parasolMats[i % parasolMats.length]);
+    canopy.position.set(px, py + 2.95, pz);
+    canopy.castShadow = true;
+    group.add(pole, canopy);
+  }
+
   const tcS = sampleTrackAtS(track, 6);
   const tcYaw = Math.atan2(tcS.tangent.x, -tcS.tangent.z);
   const tower = new THREE.Group();

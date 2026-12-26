@@ -5269,6 +5269,17 @@ body[data-replay="true"] #btn-quick-restart {
   border-left: 4px solid #e52222;
 }
 
+.replay-rec-btn {
+  border-left: 3px solid #e52222;
+  color: #f8f6ee;
+}
+
+.replay-rec-btn.is-recording {
+  background: #e52222;
+  color: #f8f6ee;
+  animation: replay-pulse 1.0s steps(2, start) infinite;
+}
+
 @media (max-width: 480px) {
   .replay-bottom {
     padding: 7px 9px 8px;

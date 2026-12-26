@@ -83,11 +83,131 @@ export function mountPrototypeApp(canvas) {
   const replayHudEl = globalThis.document?.getElementById("replay-hud");
   const replayCamLabelEl = globalThis.document?.getElementById("replay-cam-label");
   const replayExitBtnEl = globalThis.document?.getElementById("btn-replay-exit");
+  const replayRecBtnEl = globalThis.document?.getElementById("btn-replay-rec");
   const replayPlayBtnEl = globalThis.document?.getElementById("btn-replay-play");
   const replayCamBtnEl = globalThis.document?.getElementById("btn-replay-cam");
   const replayTimeEl = globalThis.document?.getElementById("replay-time");
   const replayProgressTrackEl = globalThis.document?.getElementById("replay-progress-track");
   const replayProgressFillEl = globalThis.document?.getElementById("replay-progress-fill");
+
+  const canRecordReplay =
+    typeof globalThis.MediaRecorder !== "undefined" && typeof canvas?.captureStream === "function";
+  if (replayRecBtnEl) replayRecBtnEl.hidden = !canRecordReplay;
+
+  let replayRecorderObj = null;
+  let replayRecordStream = null;
+  let replayRecordChunks = [];
+  let replayRecordMime = "";
+  let replayIsRecording = false;
+  let replaySaveOnStop = false;
+
+  function pickReplayMimeType() {
+    if (typeof globalThis.MediaRecorder?.isTypeSupported !== "function") return "";
+    const candidates = [
+      "video/mp4;codecs=avc1",
+      "video/mp4",
+      "video/webm;codecs=vp9",
+      "video/webm;codecs=vp8",
+      "video/webm",
+    ];
+    for (const mime of candidates) {
+      if (globalThis.MediaRecorder.isTypeSupported(mime)) return mime;
+    }
+    return "";
+  }
+
+  function updateReplayRecButton() {
+    if (!replayRecBtnEl) return;
+    replayRecBtnEl.textContent = replayIsRecording ? "■ SALVAR" : "● REC";
+    replayRecBtnEl.classList.toggle("is-recording", replayIsRecording);
+    replayRecBtnEl.setAttribute("aria-pressed", String(replayIsRecording));
+    replayRecBtnEl.setAttribute(
+      "aria-label",
+      replayIsRecording ? "Parar e baixar vídeo do replay" : "Gravar e baixar vídeo do replay",
+    );
+  }
+
+  function stopReplayRecording(save = true) {
+    replaySaveOnStop = save;
+    if (replayRecorderObj && replayRecorderObj.state !== "inactive") {
+      try {
+        replayRecorderObj.stop();
+      } catch {
+        // ignore stop race
+      }
+    }
+    if (replayRecordStream) {
+      for (const trackItem of replayRecordStream.getTracks?.() || []) {
+        trackItem.stop?.();
+      }
+      replayRecordStream = null;
+    }
+    replayIsRecording = false;
+    updateReplayRecButton();
+  }
+
+  async function saveRecordedReplayBlob(blob, mime) {
+    if (!blob || blob.size === 0) return;
+    const ext = mime.includes("mp4") ? "mp4" : "webm";
+    const filename = `sector26-replay-${track.id || "race"}.${ext}`;
+    try {
+      const file = new File([blob], filename, { type: blob.type || mime || `video/${ext}` });
+      if (globalThis.navigator?.canShare?.({ files: [file] })) {
+        await globalThis.navigator.share({ files: [file], title: "SECTOR 26 — Replay" });
+        return;
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") return;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  function toggleReplayRecording() {
+    if (!replayActive || !canRecordReplay) return;
+    if (replayIsRecording) {
+      stopReplayRecording(true);
+      return;
+    }
+    try {
+      replayRecordMime = pickReplayMimeType();
+      replayRecordStream = canvas.captureStream(30);
+      replayRecordChunks = [];
+      replaySaveOnStop = true;
+      const options = replayRecordMime
+        ? { mimeType: replayRecordMime, videoBitsPerSecond: 3_500_000 }
+        : { videoBitsPerSecond: 3_500_000 };
+      const mr = new globalThis.MediaRecorder(replayRecordStream, options);
+      replayRecorderObj = mr;
+      mr.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) replayRecordChunks.push(ev.data);
+      };
+      mr.onstop = () => {
+        const shouldSave = replaySaveOnStop;
+        const mime = replayRecordMime || mr.mimeType || "video/webm";
+        const chunks = replayRecordChunks;
+        replayRecordChunks = [];
+        replayRecorderObj = null;
+        if (shouldSave && chunks.length > 0) {
+          void saveRecordedReplayBlob(new Blob(chunks, { type: mime }), mime);
+        }
+      };
+      if (replayTime >= visualReplay.getDuration() - 0.5) replayTime = 0;
+      replayPaused = false;
+      mr.start(250);
+      replayIsRecording = true;
+      updateReplayRecButton();
+      updateReplayHud();
+    } catch {
+      stopReplayRecording(false);
+    }
+  }
 
   function formatReplayClock(sec) {
     const safe = Math.max(0, Math.floor(sec || 0));
@@ -125,10 +245,12 @@ export function mountPrototypeApp(canvas) {
     inputController?.releaseAllInputs();
     if (globalThis.document?.body) globalThis.document.body.dataset.replay = "true";
     replayHudEl?.classList.remove("hidden");
+    updateReplayRecButton();
     updateReplayHud();
   }
 
   function exitReplay() {
+    if (replayIsRecording) stopReplayRecording(false);
     if (!replayActive) return;
     replayActive = false;
     replayPaused = false;
@@ -173,6 +295,7 @@ export function mountPrototypeApp(canvas) {
 
   watchReplayBtnEl?.addEventListener("click", enterReplay);
   replayExitBtnEl?.addEventListener("click", exitReplay);
+  replayRecBtnEl?.addEventListener("click", toggleReplayRecording);
   replayPlayBtnEl?.addEventListener("click", toggleReplayPlay);
   replayCamBtnEl?.addEventListener("click", cycleReplayCamera);
   replayProgressTrackEl?.addEventListener("pointerdown", handleReplayScrubDown);
@@ -971,7 +1094,14 @@ export function mountPrototypeApp(canvas) {
         const duration = visualReplay.getDuration();
         if (!replayPaused && duration > 0) {
           replayTime += rawDt;
-          if (replayTime > duration) replayTime = 0;
+          if (replayTime > duration) {
+            if (replayIsRecording) {
+              replayTime = duration;
+              stopReplayRecording(true);
+            } else {
+              replayTime = 0;
+            }
+          }
         }
         visualReplay.applyAt(race, replayTime);
         if (!replayPaused) {
@@ -1045,6 +1175,7 @@ export function mountPrototypeApp(canvas) {
     exitReplay();
     watchReplayBtnEl?.removeEventListener("click", enterReplay);
     replayExitBtnEl?.removeEventListener("click", exitReplay);
+    replayRecBtnEl?.removeEventListener("click", toggleReplayRecording);
     replayPlayBtnEl?.removeEventListener("click", toggleReplayPlay);
     replayCamBtnEl?.removeEventListener("click", cycleReplayCamera);
     replayProgressTrackEl?.removeEventListener("pointerdown", handleReplayScrubDown);

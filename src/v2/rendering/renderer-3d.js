@@ -272,10 +272,15 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     }
   }
 
-  function updateDrivingLight(player, activeTrack, dt) {
+  function updateDrivingLight(player, activeTrack, dt, isMenu = false) {
     const [sunX, sunY, sunZ] = lightTheme.sunPos;
-    keySun.target.position.set(player.x, player.y, player.z);
-    keySun.position.set(player.x + sunX, player.y + sunY, player.z + sunZ);
+    const lead = isMenu || !quality.shadows ? 0 : (quality.shadowFrustum || 56) * 0.58;
+    const fwdX = Math.sin(player.yaw || 0);
+    const fwdZ = -Math.cos(player.yaw || 0);
+    const tx = player.x + fwdX * lead;
+    const tz = player.z + fwdZ * lead;
+    keySun.target.position.set(tx, player.y, tz);
+    keySun.position.set(tx + sunX, player.y + sunY, tz + sunZ);
 
     const inTunnel = player.trackSurface === "tunnel";
     tunnelShade += ((inTunnel ? 1 : 0) - tunnelShade) * (1 - Math.exp(-5.5 * dt));
@@ -325,7 +330,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
 
     tutorialLine.update(race);
     const interpolatedPlayer = fleet.update(race, countdownState, blend, simTime);
-    updateDrivingLight(interpolatedPlayer, race.track, dt);
+    updateDrivingLight(interpolatedPlayer, race.track, dt, isMenu);
 
     // Automatically step down pixel ratio gently if device struggles to hold 40+ FPS
     if (!softwareRenderer && dt > 0 && dt < 0.25) {
