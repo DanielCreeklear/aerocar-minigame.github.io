@@ -42,6 +42,7 @@ function addInstancedCollection(group, geometry, material, transforms) {
     const t = transforms[i];
     dummy.position.set(t.x, t.y, t.z);
     dummy.rotation.set(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0);
+    dummy.scale.set(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   }
@@ -761,6 +762,221 @@ function buildBankedUndersideDeck(samples) {
   return geo;
 }
 
+const TUNNEL_BUILDING_THEMES = {
+  "aurora-prototype": { tower: 0x3b4354, podium: 0x4b5160, accent: 0xffb900, window: 0xffe4a3 },
+  "port-meridian": { tower: 0x2f3b46, podium: 0x3e4752, accent: 0xe52222, window: 0xd8f3ff },
+  "hyperion-flats": { tower: 0xcab899, podium: 0x8d8271, accent: 0xff7a2f, window: 0xfff0c8 },
+  "serra-apice": { tower: 0x454952, podium: 0x565a62, accent: 0xffb900, window: 0xffdfa0 },
+  "helios-arena": { tower: 0x303344, podium: 0x404456, accent: 0xe52222, window: 0xffe59e },
+};
+
+function buildContinuousEmbankment(samples) {
+  const positions = [];
+  const indices = [];
+  const GROUND_Y = -0.65;
+  let segStart = -1;
+
+  const emitSpan = (startIdx, endIdx) => {
+    const count = endIdx - startIdx + 1;
+    if (count < 2) return;
+    const baseOffset = positions.length / 3;
+    for (let k = startIdx; k <= endIdx; k++) {
+      const s = samples[k];
+      const bounds = classifyLateralSurface(s, 0);
+      const wL = bounds.wallHalfLeft + 0.08;
+      const wR = bounds.wallHalfRight + 0.08;
+      const topY = s.position.y - 0.14;
+      const botY = Math.min(topY - 0.1, GROUND_Y);
+
+      const lx = s.position.x - s.right.x * wL;
+      const lz = s.position.z - s.right.z * wL;
+      const rx = s.position.x + s.right.x * wR;
+      const rz = s.position.z + s.right.z * wR;
+      // Slightly battered retaining wall flaring 0.65m outward at the base
+      const blx = s.position.x - s.right.x * (wL + 0.65);
+      const blz = s.position.z - s.right.z * (wL + 0.65);
+      const brx = s.position.x + s.right.x * (wR + 0.65);
+      const brz = s.position.z + s.right.z * (wR + 0.65);
+
+      positions.push(lx, topY, lz, blx, botY, blz, rx, topY, rz, brx, botY, brz);
+    }
+    for (let j = 0; j < count - 1; j++) {
+      const a = baseOffset + j * 4;
+      const b = a + 4;
+      // Left outer retaining face
+      indices.push(a, a + 1, b, b, a + 1, b + 1);
+      // Right outer retaining face
+      indices.push(a + 2, b + 2, a + 3, b + 2, b + 3, a + 3);
+    }
+  };
+
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i];
+    const isElevatedGround = s.surface !== "bridge" && s.surface !== "tunnel" && s.position.y > 0.25;
+    if (isElevatedGround) {
+      if (segStart < 0) segStart = i;
+    } else if (segStart >= 0) {
+      emitSpan(segStart, i - 1);
+      segStart = -1;
+    }
+  }
+  if (segStart >= 0) emitSpan(segStart, samples.length - 1);
+
+  if (positions.length === 0) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function addTunnelOverbuildings(group, track) {
+  const theme = TUNNEL_BUILDING_THEMES[track.id] || TUNNEL_BUILDING_THEMES["aurora-prototype"];
+  const n = track.samples.length;
+  const step = n > 1 ? Math.max(0.5, track.samples[1].s - track.samples[0].s) : 2;
+  const stride = Math.max(2, Math.round(11 / step));
+
+  const podiumTransforms = [];
+  const towerTransforms = [];
+  const windowTransforms = [];
+  const accentTransforms = [];
+
+  let blockIdx = 0;
+  for (let i = 0; i < n; i++) {
+    const s = track.samples[i];
+    if (s.surface !== "tunnel") continue;
+    const prevS = track.samples[(i - 1 + n) % n];
+    const nextS = track.samples[(i + 1) % n];
+    const isEdge = prevS.surface !== "tunnel" || nextS.surface !== "tunnel";
+    if (!isEdge && i % stride !== 0) continue;
+
+    const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
+    const { wallHalfLeft: wL, wallHalfRight: wR } = classifyLateralSurface(s, 0);
+    const centerShift = (wR - wL) * 0.5;
+    const cx = s.position.x + s.right.x * centerShift;
+    const cz = s.position.z + s.right.z * centerShift;
+    const spanLen = isEdge ? 8.5 : Math.max(12.2, stride * step + 1.8);
+    const buttressW = 7.6;
+
+    // Grounded concrete side buttress walls extending down below island terrain (-0.75)
+    for (const side of [-1, 1]) {
+      const wallHalf = side < 0 ? wL : wR;
+      const bOff = side * (wallHalf + buttressW * 0.5 - 0.15);
+      const topY = s.position.y + 7.2;
+      const botY = -0.75;
+      const h = Math.max(2, topY - botY);
+      podiumTransforms.push({
+        x: s.position.x + s.right.x * bOff,
+        y: botY + h * 0.5,
+        z: s.position.z + s.right.z * bOff,
+        ry: -syaw,
+        sx: buttressW,
+        sy: h,
+        sz: spanLen,
+      });
+    }
+
+    // Heavy horizontal podium slab bridging cleanly OVER the tunnel arch crown (y + 6.6)
+    const deckW = wL + wR + buttressW * 2 - 0.2;
+    const deckH = 3.6;
+    const deckBaseY = s.position.y + 6.68;
+    podiumTransforms.push({
+      x: cx,
+      y: deckBaseY + deckH * 0.5,
+      z: cz,
+      ry: -syaw,
+      sx: deckW,
+      sy: deckH,
+      sz: spanLen,
+    });
+
+    // Edge fascia accent bar announcing the building entrance/exit
+    if (isEdge) {
+      accentTransforms.push({
+        x: cx,
+        y: deckBaseY + 0.45,
+        z: cz,
+        ry: -syaw,
+        sx: deckW + 0.4,
+        sy: 0.72,
+        sz: spanLen + 0.35,
+      });
+    }
+
+    // Stepped RRT4 tower block perched right atop the tunnel podium deck
+    const towerBaseY = deckBaseY + deckH;
+    const towerPattern = [14, 21, 11, 25, 16];
+    const towerH = isEdge ? 10.5 : towerPattern[blockIdx % towerPattern.length];
+    const towerW = isEdge ? deckW * 0.92 : deckW * (blockIdx % 2 === 0 ? 0.86 : 0.68);
+    const towerD = spanLen * 0.94;
+    towerTransforms.push({
+      x: cx,
+      y: towerBaseY + towerH * 0.5,
+      z: cz,
+      ry: -syaw,
+      sx: towerW,
+      sy: towerH,
+      sz: towerD,
+    });
+
+    // Roofline accent parapet strip
+    accentTransforms.push({
+      x: cx,
+      y: towerBaseY + towerH + 0.35,
+      z: cz,
+      ry: -syaw,
+      sx: towerW + 0.5,
+      sy: 0.7,
+      sz: towerD + 0.5,
+    });
+
+    // Illuminated horizontal window floor bands wrapping the tower facade
+    for (let wy = 3.2; wy < towerH - 1.5; wy += 4.0) {
+      windowTransforms.push({
+        x: cx,
+        y: towerBaseY + wy,
+        z: cz,
+        ry: -syaw,
+        sx: towerW + 0.16,
+        sy: 1.1,
+        sz: towerD + 0.16,
+      });
+    }
+    blockIdx += 1;
+  }
+
+  if (podiumTransforms.length === 0) return;
+
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  const podiumMat = new THREE.MeshStandardMaterial({
+    color: theme.podium,
+    roughness: 0.84,
+    metalness: 0.12,
+  });
+  const towerMat = new THREE.MeshStandardMaterial({
+    color: theme.tower,
+    roughness: 0.64,
+    metalness: 0.24,
+  });
+  const windowMat = new THREE.MeshStandardMaterial({
+    color: theme.window,
+    emissive: theme.window,
+    emissiveIntensity: 0.55,
+    roughness: 0.28,
+    metalness: 0.35,
+  });
+  const accentMat = new THREE.MeshStandardMaterial({
+    color: theme.accent,
+    roughness: 0.42,
+    metalness: 0.3,
+  });
+
+  addInstancedCollection(group, unitBox, podiumMat, podiumTransforms);
+  addInstancedCollection(group, unitBox, towerMat, towerTransforms);
+  addInstancedCollection(group, unitBox, windowMat, windowTransforms);
+  addInstancedCollection(group, unitBox, accentMat, accentTransforms);
+}
+
 function addBridgeAndTunnelStructures(group, track) {
   const pierTransforms = [];
   const pylonTopTransforms = [];
@@ -931,6 +1147,10 @@ function addBridgeAndTunnelStructures(group, track) {
   if (bankedDeckGeo) {
     group.add(new THREE.Mesh(bankedDeckGeo, deckMat));
   }
+  const embankmentGeo = buildContinuousEmbankment(track.samples);
+  if (embankmentGeo) {
+    group.add(new THREE.Mesh(embankmentGeo, deckMat));
+  }
   addInstancedCollection(group, new THREE.BoxGeometry(26.8, 1.3, 2.2), deckMat, capTransforms);
   addInstancedCollection(group, new THREE.BoxGeometry(1.5, 18.5, 1.5), deckMat, pierTransforms);
   addInstancedCollection(
@@ -950,6 +1170,7 @@ function addBridgeAndTunnelStructures(group, track) {
   if (tunnelShellGeo) {
     group.add(new THREE.Mesh(tunnelShellGeo, tunnelMat));
   }
+  addTunnelOverbuildings(group, track);
   addInstancedCollection(group, new THREE.BoxGeometry(27.8, 2.2, 2.4), portalMat, portalTransforms);
   addInstancedCollection(group, new THREE.BoxGeometry(5.2, 0.14, 0.45), stripMat, stripTransforms);
   addInstancedCollection(
@@ -1110,11 +1331,21 @@ function addSectorPortals(group, track) {
     const rightAnchor = gBounds.wallHalfRight + 0.32;
     const centerX = (leftAnchor + rightAnchor) * 0.5;
     const fullSpan = rightAnchor - leftAnchor;
-    const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
-    mastL.position.set(leftAnchor, 3.0, 0);
+    const mastTopLocal = 6.0;
+    const mastBotWorld =
+      sample.surface === "bridge"
+        ? sample.position.y - 1.65
+        : Math.min(sample.position.y - 0.25, -0.65);
+    const mastBotLocal = mastBotWorld - sample.position.y;
+    const mastHeight = Math.max(6.0, mastTopLocal - mastBotLocal);
+    const mastCenterY = mastBotLocal + mastHeight * 0.5;
+    const mastGeo = new THREE.BoxGeometry(0.55, mastHeight, 0.55);
+
+    const mastL = new THREE.Mesh(mastGeo, darkMat);
+    mastL.position.set(leftAnchor, mastCenterY, 0);
     mastL.castShadow = true;
-    const mastR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
-    mastR.position.set(rightAnchor, 3.0, 0);
+    const mastR = new THREE.Mesh(mastGeo, darkMat);
+    mastR.position.set(rightAnchor, mastCenterY, 0);
     mastR.castShadow = true;
     const signBoard = new THREE.Mesh(
       new THREE.BoxGeometry(fullSpan + 0.8, 1.0, 0.4),
@@ -1155,6 +1386,7 @@ function addTracksideFurniture(group, track) {
   const lampTransforms = [];
   const chevronR = [];
   const chevronL = [];
+  const chevronPostTransforms = [];
 
   for (let i = 0; i < track.samples.length; i++) {
     const s = track.samples[i];
@@ -1175,22 +1407,27 @@ function addTracksideFurniture(group, track) {
         const baseY = s.position.y;
         const baseZ = s.position.z + s.right.z * offset;
         const inward = -side;
+        const mastTopY = baseY + lightStyle.height;
+        const mastBotY =
+          s.surface === "bridge" ? baseY - 1.65 : Math.min(baseY - 0.25, -0.65);
+        const mastH = Math.max(lightStyle.height, mastTopY - mastBotY);
 
         mastTransforms.push({
           x: baseX,
-          y: baseY + lightStyle.height / 2,
+          y: mastBotY + mastH * 0.5,
           z: baseZ,
           ry: -yaw,
+          sy: mastH,
         });
         armTransforms.push({
           x: baseX + s.right.x * ((inward * lightStyle.arm) / 2),
-          y: baseY + lightStyle.height,
+          y: mastTopY,
           z: baseZ + s.right.z * ((inward * lightStyle.arm) / 2),
           ry: -yaw,
         });
         lampTransforms.push({
           x: baseX + s.right.x * (inward * lightStyle.arm),
-          y: baseY + lightStyle.height - 0.1,
+          y: mastTopY - 0.1,
           z: baseZ + s.right.z * (inward * lightStyle.arm),
           ry: -yaw,
         });
@@ -1201,14 +1438,28 @@ function addTracksideFurniture(group, track) {
       const wallHalf = outer < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
       // Offset by board half-width (1.0m) + clearance so chevron NEVER slices through barrier wall
       const offset = outer * (wallHalf + 1.0 + 0.22);
+      const cx = s.position.x + s.right.x * offset;
+      const cz = s.position.z + s.right.z * offset;
       const entry = {
-        x: s.position.x + s.right.x * offset,
+        x: cx,
         y: s.position.y + 1.68,
-        z: s.position.z + s.right.z * offset,
+        z: cz,
         ry: -yaw,
       };
       if (s.curvature > 0) chevronR.push(entry);
       else chevronL.push(entry);
+
+      const postTopY = s.position.y + 1.45;
+      const postBotY =
+        s.surface === "bridge" ? s.position.y - 1.65 : Math.min(s.position.y - 0.25, -0.65);
+      const postH = Math.max(1.5, postTopY - postBotY);
+      chevronPostTransforms.push({
+        x: cx,
+        y: postBotY + postH * 0.5,
+        z: cz,
+        ry: -yaw,
+        sy: postH,
+      });
     }
   }
 
@@ -1226,10 +1477,10 @@ function addTracksideFurniture(group, track) {
     emissive: 0xffc878,
     emissiveIntensity: 1.55,
   });
-  const { width, height, arm } = lightStyle;
+  const { width, arm } = lightStyle;
   addInstancedCollection(
     group,
-    new THREE.BoxGeometry(width, height, width),
+    new THREE.BoxGeometry(width, 1, width),
     mastMat,
     mastTransforms,
   );
@@ -1242,7 +1493,6 @@ function addTracksideFurniture(group, track) {
   addInstancedCollection(group, new THREE.BoxGeometry(0.62, 0.1, 0.34), lampMat, lampTransforms);
 
   const boardGeo = new THREE.BoxGeometry(2.0, 1.0, 0.15);
-  const boardPostGeo = new THREE.BoxGeometry(0.12, 1.8, 0.12);
   const boardMats = {};
   for (const dist of [150, 100, 50]) {
     for (const direction of ["left", "right"]) {
@@ -1265,7 +1515,7 @@ function addTracksideFurniture(group, track) {
       if (s.surface !== "tunnel") {
         const bBounds = classifyLateralSurface(s, 0);
         const wallHalf = entrySide < 0 ? bBounds.wallHalfLeft : bBounds.wallHalfRight;
-        const sideOffset = entrySide * (wallHalf + 0.55);
+        const sideOffset = entrySide * (wallHalf + 1.25);
         const bx = s.position.x + s.right.x * sideOffset;
         const bz = s.position.z + s.right.z * sideOffset;
         const board = new THREE.Mesh(
@@ -1275,8 +1525,12 @@ function addTracksideFurniture(group, track) {
         board.position.set(bx, s.position.y + 1.85, bz);
         board.rotation.y = bYaw;
 
-        const post = new THREE.Mesh(boardPostGeo, poleMat);
-        post.position.set(bx, s.position.y + 0.9, bz);
+        const postTopY = s.position.y + 1.5;
+        const postBotY =
+          s.surface === "bridge" ? s.position.y - 1.65 : Math.min(s.position.y - 0.25, -0.65);
+        const postH = Math.max(1.8, postTopY - postBotY);
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, postH, 0.12), poleMat);
+        post.position.set(bx, postBotY + postH * 0.5, bz);
         post.rotation.y = bYaw;
         group.add(board, post);
       }
@@ -1368,6 +1622,12 @@ function addTracksideFurniture(group, track) {
     chevronGeo,
     new THREE.MeshBasicMaterial({ map: createCanvasLabelTexture("<<<", "#ffb900", null, 46) }),
     chevronL,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.BoxGeometry(0.14, 1, 0.14),
+    poleMat,
+    chevronPostTransforms,
   );
 
   // Red & ivory Tecpro impact barrier blocks reinforcing tight outer corners cleanly along barrier

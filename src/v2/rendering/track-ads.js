@@ -110,7 +110,6 @@ export function addTrackAds(group, track) {
   });
   const backingGeo = new THREE.BoxGeometry(BOARD_WIDTH + 0.24, BOARD_HEIGHT + 0.24, 0.22);
   const faceGeo = new THREE.PlaneGeometry(BOARD_WIDTH, BOARD_HEIGHT);
-  const postGeo = new THREE.BoxGeometry(0.24, 3.4, 0.24);
 
   SLOTS.forEach(({ progress, side }, slot) => {
     const ad =
@@ -149,21 +148,41 @@ export function addTrackAds(group, track) {
       sample.tangent.z * Math.sin(APPROACH_ANGLE);
     adGroup.rotation.y = Math.atan2(facingX, facingZ);
 
+    const boardCenterY = 2.35;
+    const boardTopY = boardCenterY + BOARD_HEIGHT * 0.5 - 0.1;
+    // On bridges, bolt into the concrete deck girder below; elsewhere ground into island terrain (-0.65).
+    const postBottomWorldY =
+      sample.surface === "bridge"
+        ? sample.position.y - 1.65
+        : Math.min(sample.position.y - 0.25, -0.65);
+    const postBottomLocalY = postBottomWorldY - sample.position.y;
+    const postHeight = Math.max(3.4, boardTopY - postBottomLocalY);
+    const postCenterY = postBottomLocalY + postHeight * 0.5;
+    const dynamicPostGeo = new THREE.BoxGeometry(0.24, postHeight, 0.24);
+
     const backing = new THREE.Mesh(backingGeo, frameMat);
-    backing.position.set(0, 2.35, -0.12);
+    backing.position.set(0, boardCenterY, -0.12);
 
     const board = new THREE.Mesh(
       faceGeo,
       new THREE.MeshBasicMaterial({ map: createAdTexture(ad) }),
     );
-    board.position.set(0, 2.35, 0.01);
+    board.position.set(0, boardCenterY, 0.01);
 
-    const postL = new THREE.Mesh(postGeo, frameMat);
-    postL.position.set(-3.1, 1.7, -0.18);
-    const postR = new THREE.Mesh(postGeo, frameMat);
-    postR.position.set(3.1, 1.7, -0.18);
+    const postL = new THREE.Mesh(dynamicPostGeo, frameMat);
+    postL.position.set(-3.1, postCenterY, -0.18);
+    const postR = new THREE.Mesh(dynamicPostGeo, frameMat);
+    postR.position.set(3.1, postCenterY, -0.18);
 
-    adGroup.add(backing, board, postL, postR);
+    // Horizontal steel tie-back struts anchoring posts to the outer face of the concrete barrier wall
+    const bracketGeo = new THREE.BoxGeometry(0.22, 0.22, BOARD_CORNER_CLEARANCE + 0.35);
+    const bracketZ = (BOARD_CORNER_CLEARANCE + 0.05) * 0.5;
+    const bracketL = new THREE.Mesh(bracketGeo, frameMat);
+    bracketL.position.set(-3.1, 0.65, bracketZ);
+    const bracketR = new THREE.Mesh(bracketGeo, frameMat);
+    bracketR.position.set(3.1, 0.65, bracketZ);
+
+    adGroup.add(backing, board, postL, postR, bracketL, bracketR);
     group.add(adGroup);
   });
 }
