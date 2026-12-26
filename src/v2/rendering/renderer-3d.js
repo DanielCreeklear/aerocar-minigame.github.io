@@ -163,8 +163,8 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       renderer.shadowMap.needsUpdate = true;
     }
   }
-  let { group: circuitGroup, startLights } = createCircuitMesh(track, quality);
-  circuitCache.set(currentTrackId, { group: circuitGroup, startLights });
+  let { group: circuitGroup, startLights, updateCrowd } = createCircuitMesh(track, quality);
+  circuitCache.set(currentTrackId, { group: circuitGroup, startLights, updateCrowd });
   scene.add(circuitGroup);
 
   function setTrack(nextTrack) {
@@ -194,6 +194,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     }
     circuitGroup = entry.group;
     startLights = entry.startLights;
+    updateCrowd = entry.updateCrowd;
     scene.add(circuitGroup);
     forceShadowRefresh = true;
     lastStartLightsKey = "";
