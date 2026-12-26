@@ -137,7 +137,6 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   );
   let lightTheme = getTrackTheme(track?.id);
   let tunnelShade = 0;
-  let shadowFrameTick = 0;
   let forceShadowRefresh = true;
   let lastStartLightsKey = "";
   const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
@@ -275,18 +274,8 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
 
   function updateDrivingLight(player, activeTrack, dt) {
     const [sunX, sunY, sunZ] = lightTheme.sunPos;
-    let targetX = player.x;
-    let targetY = player.y;
-    let targetZ = player.z;
-    if (quality.shadows) {
-      // Snap shadow camera anchor to world-space texel increments to eliminate shadow swimming
-      const texelWorld = (quality.shadowFrustum * 2) / quality.shadowMapSize;
-      targetX = Math.round(targetX / texelWorld) * texelWorld;
-      targetY = Math.round(targetY / texelWorld) * texelWorld;
-      targetZ = Math.round(targetZ / texelWorld) * texelWorld;
-    }
-    keySun.target.position.set(targetX, targetY, targetZ);
-    keySun.position.set(targetX + sunX, targetY + sunY, targetZ + sunZ);
+    keySun.target.position.set(player.x, player.y, player.z);
+    keySun.position.set(player.x + sunX, player.y + sunY, player.z + sunZ);
 
     const inTunnel = player.trackSurface === "tunnel";
     tunnelShade += ((inTunnel ? 1 : 0) - tunnelShade) * (1 - Math.exp(-5.5 * dt));
@@ -297,9 +286,8 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     renderer.toneMappingExposure = lightTheme.exposure * (1 - tunnelShade * 0.08);
 
     if (quality.shadows) {
-      shadowFrameTick = (shadowFrameTick + 1) & 1;
-      const shouldUpdateShadow =
-        forceShadowRefresh || (tunnelShade < 0.9 && (!quality.mobile || shadowFrameTick === 0));
+      // Always update every frame outdoors so shadows never lag behind or strobe at high speed
+      const shouldUpdateShadow = forceShadowRefresh || tunnelShade < 0.9;
       renderer.shadowMap.needsUpdate = shouldUpdateShadow;
       if (shouldUpdateShadow) forceShadowRefresh = false;
     }

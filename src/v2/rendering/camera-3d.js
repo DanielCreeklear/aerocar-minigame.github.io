@@ -183,76 +183,92 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
   const kerbAmp = playerCar.kerbIntensity > 0 ? 0.025 * playerCar.kerbIntensity : 0;
 
   if (replayCameraId === "tv") {
-    // Dynamic RRT4 trackside cable-cam / crane that actively glides along the track chasing the car
+    // Authentic F1 / RRT4 trackside TV broadcast camera with crisp cuts & telephoto zoom
     const state =
       camRig.replayTv ??
       (camRig.replayTv = {
-        side: 1,
-        sideTimer: 0,
-        height: 4.2,
-        leadLag: -12,
+        active: false,
+        shotIndex: 0,
+        shotAge: 0,
         pos: new THREE.Vector3(),
         lookPos: new THREE.Vector3(),
+        roll: 0,
       });
+    state.shotAge += safeDt;
 
-    state.sideTimer += safeDt;
     const sampleCar = sampleTrackAtS(track, playerCar.s);
-    const desiredSide =
-      Math.abs(sampleCar.curvature) > 0.0035
-        ? sampleCar.curvature > 0
-          ? -1
-          : 1
-        : state.side;
+    const distToAnchor = state.active
+      ? Math.hypot(playerCar.x - state.pos.x, playerCar.z - state.pos.z)
+      : Infinity;
+    const carPassedMeters = state.active
+      ? (playerCar.x - state.pos.x) * sampleCar.tangent.x +
+        (playerCar.z - state.pos.z) * sampleCar.tangent.z
+      : Infinity;
 
-    // Smoothly switch side only every ~6.5s so cuts feel calm and intentional
-    if (camRig.lastReplayCam !== "tv") {
-      state.side = desiredSide;
-      state.sideTimer = 0;
-    } else if (state.sideTimer > 6.5 && desiredSide !== state.side) {
-      state.side = desiredSide;
-      state.sideTimer = 0;
+    const needsCut =
+      !state.active ||
+      camRig.lastReplayCam !== "tv" ||
+      (state.shotAge >= 3.2 && (carPassedMeters > 48 || distToAnchor > 125)) ||
+      distToAnchor > 170;
+
+    if (needsCut) {
+      state.shotIndex += 1;
+      state.shotAge = 0;
+
+      // Pick a clear trackside vantage ahead so the car charges in, whips past, and blasts away
+      let leadDist = inTunnel ? 36 : 58 + (state.shotIndex % 3) * 16;
+      let anchor = sampleTrackAtS(track, playerCar.s + leadDist);
+      if (!inTunnel && anchor.surface === "tunnel") {
+        leadDist = 38;
+        anchor = sampleTrackAtS(track, playerCar.s + leadDist);
+      }
+
+      const anchorInTunnel = anchor.surface === "tunnel";
+      const side =
+        Math.abs(anchor.curvature) > 0.003
+          ? anchor.curvature > 0
+            ? -1
+            : 1
+          : state.shotIndex % 2 === 0
+            ? 1
+            : -1;
+
+      // Keep camera just on the track/barrier edge, elevated enough to clear grandstands & walls
+      const latOffset = anchorInTunnel
+        ? side * (anchor.width * 0.44)
+        : side * (anchor.width * 0.5 + 0.75);
+      const curveLift = Math.min(2.2, Math.abs(anchor.curvature) * 160);
+      const heightPreset = state.shotIndex % 3 === 0 ? 4.4 : state.shotIndex % 3 === 1 ? 6.2 : 7.8;
+      const camH = anchorInTunnel ? 2.65 : heightPreset + curveLift;
+
+      state.pos.set(
+        anchor.position.x + anchor.right.x * latOffset,
+        anchor.position.y + camH,
+        anchor.position.z + anchor.right.z * latOffset,
+      );
+      state.lookPos.set(playerCar.x, playerCar.y + 0.65, playerCar.z);
+      state.roll = side * 0.016;
+      state.active = true;
+      camera.position.copy(state.pos);
     }
 
-    // Trackside crane stays right beside/slightly behind the player's car, always inside barriers
-    const lagOffset = inTunnel ? -8.5 : -11.5 + Math.sin(t * 0.45) * 4.5;
-    const anchor = sampleTrackAtS(track, playerCar.s + lagOffset);
-    const anchorInTunnel = anchor.surface === "tunnel";
-    const latOffset = anchorInTunnel
-      ? state.side * (anchor.width * 0.42)
-      : state.side * (anchor.width * 0.5 + 0.5);
-    const camH = anchorInTunnel ? 2.55 : 4.1 + Math.sin(t * 0.35) * 1.1;
+    // Planted tripod camera smoothly panning to follow the car
+    _camTargetLook.set(playerCar.x, playerCar.y + 0.65, playerCar.z);
+    state.lookPos.lerp(_camTargetLook, 1 - Math.exp(-9.5 * safeDt));
 
-    const targetPos = _camTargetPos.set(
-      anchor.position.x + anchor.right.x * latOffset,
-      anchor.position.y + camH,
-      anchor.position.z + anchor.right.z * latOffset,
-    );
-    const targetLook = _camTargetLook.set(
-      playerCar.x + sampleCar.tangent.x * 3.5,
-      playerCar.y + 0.62,
-      playerCar.z + sampleCar.tangent.z * 3.5,
-    );
-
-    const posBlend = camRig.lastReplayCam !== "tv" ? 1 : 1 - Math.exp(-5.2 * safeDt);
-    const lookBlend = camRig.lastReplayCam !== "tv" ? 1 : 1 - Math.exp(-9.0 * safeDt);
-    state.pos.lerp(targetPos, posBlend);
-    state.lookPos.lerp(targetLook, lookBlend);
-
-    const tvVib = (0.02 + speedRatio * 0.028) * (playerCar.isBoosting ? 1.35 : 1) + kerbAmp * 0.4;
+    const microJitter = (0.008 + speedRatio * 0.012) * (playerCar.isBoosting ? 1.3 : 1);
     camera.position.set(
-      state.pos.x + Math.sin(t * 3.7) * tvVib,
-      state.pos.y + Math.cos(t * 2.9) * tvVib * 0.7,
-      state.pos.z + Math.cos(t * 3.1) * tvVib,
+      state.pos.x + Math.sin(t * 3.1) * microJitter,
+      state.pos.y + Math.cos(t * 2.4) * microJitter * 0.6,
+      state.pos.z + Math.cos(t * 2.7) * microJitter,
     );
     camera.lookAt(state.lookPos);
+    camera.rotateZ(state.roll);
 
-    const targetRoll = clamp(state.side * 0.018 + (playerCar.roll || 0) * 0.14, -0.055, 0.055);
-    camRig.currentRoll += (targetRoll - camRig.currentRoll) * (1 - Math.exp(-5.5 * safeDt));
-    camera.rotateZ(camRig.currentRoll);
-
-    const d = Math.max(8, state.pos.distanceTo(state.lookPos));
-    const targetFov = clamp(48 - (d - 12) * 0.35 + speedRatio * 6, 32, 50);
-    camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-6.5 * safeDt));
+    // Real telephoto zoom: tight FOV far away, wider as car whips past
+    const d = Math.max(6, state.pos.distanceTo(state.lookPos));
+    const targetFov = clamp(50 - (d - 12) * 0.28, 25, 48);
+    camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-7.5 * safeDt));
     if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
       camera.fov = camRig.currentFov;
       camera.updateProjectionMatrix();
