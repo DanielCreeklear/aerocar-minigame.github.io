@@ -728,17 +728,90 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   tCamLed.position.set(0, 0.946, 0.38);
   body.add(tCamStalk, tCamPod, tCamLed);
 
-  // Integrated recessed cockpit opening + spline teardrop Halo
-  const cockpitRim = new THREE.Mesh(new THREE.TorusGeometry(0.25, 0.042, 8, 22), mats.carbon);
+  // Integrated recessed cockpit survival cell + padded headrest + F1 steering wheel + Halo
+  const cockpitRim = new THREE.Mesh(new THREE.TorusGeometry(0.245, 0.036, 8, 22), mats.carbon);
   cockpitRim.rotation.x = Math.PI / 2;
-  cockpitRim.scale.set(0.86, 1.45, 0.7);
-  cockpitRim.position.set(0, 0.52, -0.08);
+  cockpitRim.scale.set(0.88, 1.48, 0.68);
+  cockpitRim.position.set(0, 0.515, -0.07);
   body.add(cockpitRim);
 
-  const cockpitFloor = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.08, 16), mats.carbon);
-  cockpitFloor.scale.set(0.88, 1, 1.55);
-  cockpitFloor.position.set(0, 0.45, -0.06);
-  body.add(cockpitFloor);
+  // Deep recessed carbon tub floor and side bolsters (eliminates flat floating disc look)
+  const cockpitFloor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.05, 0.66), mats.carbon);
+  cockpitFloor.position.set(0, 0.42, -0.06);
+  const cockpitWallL = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.14, 0.62), mats.carbon);
+  cockpitWallL.position.set(-0.19, 0.48, -0.06);
+  cockpitWallL.rotation.z = -0.14;
+  const cockpitWallR = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.14, 0.62), mats.carbon);
+  cockpitWallR.position.set(0.19, 0.48, -0.06);
+  cockpitWallR.rotation.z = 0.14;
+  const cockpitBulkhead = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.05), mats.carbon);
+  cockpitBulkhead.position.set(0, 0.48, -0.37);
+  body.add(cockpitFloor, cockpitWallL, cockpitWallR, cockpitBulkhead);
+
+  // Sculpted U-shaped F1 headrest padding framing the helmet
+  const headrestBack = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.135, 0.11), mats.carbon);
+  headrestBack.position.set(0, 0.58, 0.185);
+  const headrestPadL = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.115, 0.25), mats.secondary);
+  headrestPadL.position.set(-0.168, 0.562, 0.065);
+  headrestPadL.rotation.y = 0.1;
+  const headrestPadR = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.115, 0.25), mats.secondary);
+  headrestPadR.position.set(0.168, 0.562, 0.065);
+  headrestPadR.rotation.y = -0.1;
+  const headrestTrim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.022, 0.08), mats.accent);
+  headrestTrim.position.set(0, 0.642, 0.175);
+  body.add(headrestBack, headrestPadL, headrestPadR, headrestTrim);
+
+  // Driver shoulders / fireproof suit torso + HANS device collar + twin racing harness straps
+  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.11, 0.22), mats.carbon);
+  torso.position.set(0, 0.495, 0.02);
+  const shoulderGeo = new THREE.SphereGeometry(0.085, 10, 8);
+  shoulderGeo.scale(1.15, 0.68, 1.05);
+  const shoulderL = new THREE.Mesh(shoulderGeo, mats.secondary);
+  shoulderL.position.set(-0.11, 0.535, 0.0);
+  const shoulderR = new THREE.Mesh(shoulderGeo, mats.secondary);
+  shoulderR.position.set(0.11, 0.535, 0.0);
+  const hansCollar = new THREE.Mesh(
+    new THREE.TorusGeometry(0.105, 0.02, 7, 16, Math.PI * 1.25),
+    mats.carbon,
+  );
+  hansCollar.rotation.x = Math.PI / 2 - 0.2;
+  hansCollar.rotation.z = -Math.PI * 0.125;
+  hansCollar.position.set(0, 0.56, 0.02);
+  const harnessL = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 0.24), mats.accent);
+  harnessL.position.set(-0.072, 0.558, -0.055);
+  harnessL.rotation.x = 0.28;
+  const harnessR = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 0.24), mats.accent);
+  harnessR.position.set(0.072, 0.558, -0.055);
+  harnessR.rotation.x = 0.28;
+  body.add(torso, shoulderL, shoulderR, hansCollar, harnessL, harnessR);
+
+  // Tilted steering column + F1 butterfly steering wheel with glowing OLED telemetry screen & shift LEDs
+  const wheelGroup = new THREE.Group();
+  wheelGroup.position.set(0, 0.565, -0.255);
+  wheelGroup.rotation.x = -0.32;
+  const wheelColumn = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.022, 0.16, 8), mats.carbon);
+  wheelColumn.rotation.x = Math.PI / 2;
+  wheelColumn.position.set(0, -0.01, -0.07);
+  const wheelPlate = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.1, 0.022), mats.carbon);
+  const gripGeo = new THREE.BoxGeometry(0.032, 0.095, 0.03);
+  const gripL = new THREE.Mesh(gripGeo, mats.tire);
+  gripL.position.set(-0.102, -0.004, 0.005);
+  gripL.rotation.z = 0.08;
+  const gripR = new THREE.Mesh(gripGeo, mats.tire);
+  gripR.position.set(0.102, -0.004, 0.005);
+  gripR.rotation.z = -0.08;
+  const oledMat = ghostMode
+    ? mats.paint
+    : new THREE.MeshBasicMaterial({ color: 0x2de2e6 });
+  const oledScreen = new THREE.Mesh(new THREE.BoxGeometry(0.086, 0.046, 0.008), oledMat);
+  oledScreen.position.set(0, 0.012, 0.012);
+  const shiftLedMat = ghostMode
+    ? mats.paint
+    : new THREE.MeshBasicMaterial({ color: 0xffb900 });
+  const shiftLeds = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.01, 0.008), shiftLedMat);
+  shiftLeds.position.set(0, 0.042, 0.013);
+  wheelGroup.add(wheelColumn, wheelPlate, gripL, gripR, oledScreen, shiftLeds);
+  body.add(wheelGroup);
 
   const haloGeo = createCurvedHaloGeometry(
     [
@@ -754,7 +827,10 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     0.026,
   );
   const haloPillar = createStrutMesh([0, 0.49, -0.52], [0, 0.725, -0.37], 0.024, mats.carbon);
-  body.add(new THREE.Mesh(haloGeo, mats.carbon), haloPillar);
+  const haloBaseFairing = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.045, 0.14), mats.carbon);
+  haloBaseFairing.position.set(0, 0.495, -0.495);
+  haloBaseFairing.rotation.x = 0.25;
+  body.add(new THREE.Mesh(haloGeo, mats.carbon), haloPillar, haloBaseFairing);
 
   // The floor rises toward the tail, leaving open channels between the strakes.
   const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.026, 0.52), mats.carbon);
@@ -812,25 +888,29 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   body.add(exhaustGlow, exhaustCore);
 
   const driver = new THREE.Group();
-  driver.position.set(0, 0.53, -0.02);
-  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.145, 20, 16), mats.helmet);
-  helmet.scale.set(0.96, 1.0, 1.1);
-  helmet.position.set(0, 0.08, 0);
+  driver.position.set(0, 0.535, -0.02);
+  const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.142, 20, 16), mats.helmet);
+  helmet.scale.set(0.95, 1.0, 1.12);
+  helmet.position.set(0, 0.095, 0);
   // Closed flush glossy visor hugging helmet curvature (zero open cylinder edges)
   const visor = new THREE.Mesh(
-    new THREE.SphereGeometry(0.148, 18, 12, Math.PI * 0.16, Math.PI * 0.68, 1.08, 0.42),
+    new THREE.SphereGeometry(0.145, 18, 12, Math.PI * 0.16, Math.PI * 0.68, 1.08, 0.42),
     mats.visor,
   );
-  visor.scale.set(0.96, 1.0, 1.11);
-  visor.position.set(0, 0.08, 0);
+  visor.scale.set(0.95, 1.0, 1.13);
+  visor.position.set(0, 0.095, 0);
   visor.rotation.y = Math.PI;
   const brow = new THREE.Mesh(
-    new THREE.SphereGeometry(0.147, 20, 3, 0, Math.PI * 2, 0.93, 0.14),
+    new THREE.SphereGeometry(0.144, 20, 3, 0, Math.PI * 2, 0.93, 0.14),
     mats.secondary,
   );
   brow.scale.copy(helmet.scale);
   brow.position.copy(helmet.position);
-  driver.add(helmet, visor, brow);
+  // Modern F1 rear helmet aero spoiler lip
+  const helmetSpoiler = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.032, 0.085), mats.accent);
+  helmetSpoiler.position.set(0, 0.165, 0.115);
+  helmetSpoiler.rotation.x = -0.35;
+  driver.add(helmet, visor, brow, helmetSpoiler);
   body.add(driver);
 
   return {
