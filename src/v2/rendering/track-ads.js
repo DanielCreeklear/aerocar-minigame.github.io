@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { TRACK_ADS } from "../config/track-ads.js";
-import { sampleTrackAtS } from "../tracks/geometry.js";
+import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
 
 const SLOTS = [
   { progress: 0.14, side: 1 },
@@ -10,7 +10,11 @@ const SLOTS = [
 ];
 
 const LIGHT_CLEARANCE = 26;
-const APPROACH_ANGLE = 0.32;
+const APPROACH_ANGLE = 0.2;
+const BOARD_WIDTH = 9;
+const BOARD_HEIGHT = 2.25;
+// Extra outward margin so the inward-angled corner never intersects the barrier wall
+const BOARD_CORNER_CLEARANCE = (BOARD_WIDTH * 0.5) * Math.sin(APPROACH_ANGLE) + 0.65;
 
 export function isNearTrackAd(track, distance, side) {
   return SLOTS.some((slot) => {
@@ -99,30 +103,67 @@ function createAdTexture(ad) {
 }
 
 export function addTrackAds(group, track) {
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0x22252e,
+    roughness: 0.62,
+    metalness: 0.35,
+  });
+  const backingGeo = new THREE.BoxGeometry(BOARD_WIDTH + 0.24, BOARD_HEIGHT + 0.24, 0.22);
+  const faceGeo = new THREE.PlaneGeometry(BOARD_WIDTH, BOARD_HEIGHT);
+  const postGeo = new THREE.BoxGeometry(0.24, 3.4, 0.24);
+
   SLOTS.forEach(({ progress, side }, slot) => {
     const ad =
       TRACK_ADS.find((entry) => entry.trackId === track.id && entry.slot === slot) ??
       TRACK_ADS.find((entry) => entry.trackId === "*" && entry.slot === slot);
-    const sample = sampleTrackAtS(track, track.length * progress);
-    const runoff = side < 0 ? sample.runoffLeft : sample.runoffRight;
-    // Place the face just behind the barrier and in front of the lamp posts.
-    const distance = side * (sample.width / 2 + 1.4 + runoff + 0.35);
-    const board = new THREE.Mesh(
-      new THREE.PlaneGeometry(9, 2.25),
-      new THREE.MeshBasicMaterial({ map: createAdTexture(ad), side: THREE.DoubleSide }),
-    );
-    board.position.set(
+
+    let sDist = track.length * progress;
+    let sample = sampleTrackAtS(track, sDist);
+    // Avoid placing trackside sponsor boards inside tunnels
+    let guard = 0;
+    while (sample.surface === "tunnel" && guard < 12) {
+      sDist += 28;
+      sample = sampleTrackAtS(track, sDist);
+      guard += 1;
+    }
+    if (sample.surface === "tunnel") return;
+
+    const bounds = classifyLateralSurface(sample, 0);
+    const wallHalf = side < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
+    const distance = side * (wallHalf + BOARD_CORNER_CLEARANCE);
+
+    const adGroup = new THREE.Group();
+    adGroup.position.set(
       sample.position.x + sample.right.x * distance,
-      sample.position.y + 2.3,
+      sample.position.y,
       sample.position.z + sample.right.z * distance,
     );
-    // Face into the track and slightly toward cars approaching the board.
+
+    // Face into the track and slightly toward approaching cars
     const inward = side > 0 ? -1 : 1;
-    const facingX = inward * sample.right.x * Math.cos(APPROACH_ANGLE) -
+    const facingX =
+      inward * sample.right.x * Math.cos(APPROACH_ANGLE) -
       sample.tangent.x * Math.sin(APPROACH_ANGLE);
-    const facingZ = inward * sample.right.z * Math.cos(APPROACH_ANGLE) -
+    const facingZ =
+      inward * sample.right.z * Math.cos(APPROACH_ANGLE) -
       sample.tangent.z * Math.sin(APPROACH_ANGLE);
-    board.rotation.y = Math.atan2(facingX, facingZ);
-    group.add(board);
+    adGroup.rotation.y = Math.atan2(facingX, facingZ);
+
+    const backing = new THREE.Mesh(backingGeo, frameMat);
+    backing.position.set(0, 2.35, -0.12);
+
+    const board = new THREE.Mesh(
+      faceGeo,
+      new THREE.MeshBasicMaterial({ map: createAdTexture(ad) }),
+    );
+    board.position.set(0, 2.35, 0.01);
+
+    const postL = new THREE.Mesh(postGeo, frameMat);
+    postL.position.set(-3.1, 1.7, -0.18);
+    const postR = new THREE.Mesh(postGeo, frameMat);
+    postR.position.set(3.1, 1.7, -0.18);
+
+    adGroup.add(backing, board, postL, postR);
+    group.add(adGroup);
   });
 }

@@ -377,12 +377,14 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
   for (const offsetS of [-45, 35, 115]) {
     const s = sampleTrackAtS(track, offsetS);
+    const sBounds = classifyLateralSurface(s, 0);
+    const standDist = sBounds.wallHalfLeft + 6.5;
     const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
     const stand = new THREE.Group();
     stand.position.set(
-      s.position.x - s.right.x * 19.5,
+      s.position.x - s.right.x * standDist,
       s.position.y,
-      s.position.z - s.right.z * 19.5,
+      s.position.z - s.right.z * standDist,
     );
     stand.rotation.y = -syaw;
 
@@ -439,12 +441,14 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   });
   for (const pitS of [-32, 32]) {
     const ps = sampleTrackAtS(track, pitS);
+    const pBounds = classifyLateralSurface(ps, 0);
+    const pitDist = pBounds.wallHalfRight + 7.2;
     const pyaw = Math.atan2(ps.tangent.x, -ps.tangent.z);
     const pit = new THREE.Group();
     pit.position.set(
-      ps.position.x + ps.right.x * 19,
+      ps.position.x + ps.right.x * pitDist,
       ps.position.y,
-      ps.position.z + ps.right.z * 19,
+      ps.position.z + ps.right.z * pitDist,
     );
     pit.rotation.y = -pyaw;
 
@@ -480,7 +484,8 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   for (let i = 0; i < 6; i++) {
     const pS = -48 + i * 18;
     const ps = sampleTrackAtS(track, pS);
-    const offset = ps.width * 0.5 + 3.2;
+    const pBounds = classifyLateralSurface(ps, 0);
+    const offset = pBounds.wallHalfRight + 2.6;
     const px = ps.position.x + ps.right.x * offset;
     const py = ps.position.y;
     const pz = ps.position.z + ps.right.z * offset;
@@ -496,12 +501,14 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   }
 
   const tcS = sampleTrackAtS(track, 6);
+  const tcBounds = classifyLateralSurface(tcS, 0);
+  const tcDist = tcBounds.wallHalfRight + 6.5;
   const tcYaw = Math.atan2(tcS.tangent.x, -tcS.tangent.z);
   const tower = new THREE.Group();
   tower.position.set(
-    tcS.position.x + tcS.right.x * 18.5,
+    tcS.position.x + tcS.right.x * tcDist,
     tcS.position.y,
-    tcS.position.z + tcS.right.z * 18.5,
+    tcS.position.z + tcS.right.z * tcDist,
   );
   tower.rotation.y = -tcYaw;
   const towerTex = createControlTowerTexture();
@@ -1091,22 +1098,23 @@ function addSectorPortals(group, track) {
   ];
 
   for (const gate of sectorGates) {
-    const sample = track.samples.find((s) => s.sector === gate.sector);
+    const sample = track.samples.find((s) => s.sector === gate.sector && s.surface !== "tunnel");
     if (!sample) continue;
     const yaw = Math.atan2(sample.tangent.x, -sample.tangent.z);
     const portal = new THREE.Group();
     portal.position.set(sample.position.x, sample.position.y, sample.position.z);
     portal.rotation.y = -yaw;
 
-    const wallL = sample.width * 0.5 + 1.4 + sample.runoffLeft;
-    const wallR = sample.width * 0.5 + 1.4 + sample.runoffRight;
-    const spanHalf = Math.max(wallL, wallR) + 0.85;
-    const fullSpan = spanHalf * 2;
+    const gBounds = classifyLateralSurface(sample, 0);
+    const leftAnchor = -(gBounds.wallHalfLeft + 0.32);
+    const rightAnchor = gBounds.wallHalfRight + 0.32;
+    const centerX = (leftAnchor + rightAnchor) * 0.5;
+    const fullSpan = rightAnchor - leftAnchor;
     const mastL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
-    mastL.position.set(-spanHalf, 3.0, 0);
+    mastL.position.set(leftAnchor, 3.0, 0);
     mastL.castShadow = true;
     const mastR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.0, 0.55), darkMat);
-    mastR.position.set(spanHalf, 3.0, 0);
+    mastR.position.set(rightAnchor, 3.0, 0);
     mastR.castShadow = true;
     const signBoard = new THREE.Mesh(
       new THREE.BoxGeometry(fullSpan + 0.8, 1.0, 0.4),
@@ -1120,7 +1128,7 @@ function addSectorPortals(group, track) {
         ),
       }),
     );
-    signBoard.position.set(0, 5.65, 0);
+    signBoard.position.set(centerX, 5.65, 0);
     signBoard.castShadow = true;
     const portalShadow = new THREE.Mesh(
       new THREE.PlaneGeometry(fullSpan, 3.0),
@@ -1132,7 +1140,7 @@ function addSectorPortals(group, track) {
       }),
     );
     portalShadow.rotation.x = -Math.PI / 2;
-    portalShadow.position.set(0, 0.036, 0);
+    portalShadow.position.set(centerX, 0.036, 0);
     portal.add(mastL, mastR, signBoard, portalShadow);
     group.add(portal);
   }
@@ -1150,15 +1158,16 @@ function addTracksideFurniture(group, track) {
 
   for (let i = 0; i < track.samples.length; i++) {
     const s = track.samples[i];
+    if (s.surface === "tunnel") continue;
     const yaw = Math.atan2(s.tangent.x, -s.tangent.z);
-    if (i % lightStride === 0 && s.surface !== "tunnel") {
+    const bounds = classifyLateralSurface(s, 0);
+    if (i % lightStride === 0) {
       for (const side of [-1, 1]) {
         if (lightStyle.side && side !== lightStyle.side) continue;
         if (isNearTrackAd(track, s.s, side)) continue;
-        const offset =
-          side < 0
-            ? -(s.width * 0.5 + 1.4 + s.runoffLeft + 0.75)
-            : s.width * 0.5 + 1.4 + s.runoffRight + 0.75;
+        const wallHalf = side < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
+        // Seat lamp pole flush against outer face of the barrier wall
+        const offset = side * (wallHalf + lightStyle.width * 0.5 + 0.08);
         const baseX = s.position.x + s.right.x * offset;
         const baseY = s.position.y;
         const baseZ = s.position.z + s.right.z * offset;
@@ -1186,10 +1195,9 @@ function addTracksideFurniture(group, track) {
     }
     if (i % 9 === 0 && Math.abs(s.curvature) >= 0.009) {
       const outer = s.curvature > 0 ? -1 : 1;
-      const offset =
-        outer < 0
-          ? -(s.width * 0.5 + 1.4 + s.runoffLeft + 0.35)
-          : s.width * 0.5 + 1.4 + s.runoffRight + 0.35;
+      const wallHalf = outer < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
+      // Mount chevrons flush along the outer barrier wall
+      const offset = outer * (wallHalf + 0.16);
       const entry = {
         x: s.position.x + s.right.x * offset,
         y: s.position.y + 1.55,
@@ -1250,19 +1258,25 @@ function addTracksideFurniture(group, track) {
     const entrySide = turnRight ? -1 : 1;
     for (const dist of [150, 100, 50]) {
       const s = sampleTrackAtS(track, apexS - dist);
-      const board = new THREE.Mesh(boardGeo, boardMats[`${dist}-${turnRight ? "right" : "left"}`]);
-      const sideRunoff = entrySide < 0 ? s.runoffLeft : s.runoffRight;
-      const sideOffset = entrySide * (s.width * 0.5 + 1.4 + sideRunoff + 0.85);
-      const bx = s.position.x + s.right.x * sideOffset;
-      const bz = s.position.z + s.right.z * sideOffset;
       const bYaw = -Math.atan2(s.tangent.x, -s.tangent.z);
-      board.position.set(bx, s.position.y + 1.85, bz);
-      board.rotation.y = bYaw;
+      if (s.surface !== "tunnel") {
+        const bBounds = classifyLateralSurface(s, 0);
+        const wallHalf = entrySide < 0 ? bBounds.wallHalfLeft : bBounds.wallHalfRight;
+        const sideOffset = entrySide * (wallHalf + 0.55);
+        const bx = s.position.x + s.right.x * sideOffset;
+        const bz = s.position.z + s.right.z * sideOffset;
+        const board = new THREE.Mesh(
+          boardGeo,
+          boardMats[`${dist}-${turnRight ? "right" : "left"}`],
+        );
+        board.position.set(bx, s.position.y + 1.85, bz);
+        board.rotation.y = bYaw;
 
-      const post = new THREE.Mesh(boardPostGeo, poleMat);
-      post.position.set(bx, s.position.y + 0.9, bz);
-      post.rotation.y = bYaw;
-      group.add(board, post);
+        const post = new THREE.Mesh(boardPostGeo, poleMat);
+        post.position.set(bx, s.position.y + 0.9, bz);
+        post.rotation.y = bYaw;
+        group.add(board, post);
+      }
 
       if (dist <= 100) {
         // Subtle tarmac edge braking gate line for PRO mode visual reference
@@ -1279,8 +1293,10 @@ function addTracksideFurniture(group, track) {
     const innerSide = apexSample.curvature >= 0 ? 1 : -1;
     for (const dApex of [-6, 0, 6]) {
       const bs = sampleTrackAtS(track, apexS + dApex);
-      const innerRunoff = innerSide < 0 ? bs.runoffLeft : bs.runoffRight;
-      const bollardOff = innerSide * (bs.width * 0.5 + 1.4 + innerRunoff + 0.55);
+      if (bs.surface === "tunnel") continue;
+      const bBounds = classifyLateralSurface(bs, 0);
+      const wallHalf = innerSide < 0 ? bBounds.wallHalfLeft : bBounds.wallHalfRight;
+      const bollardOff = innerSide * (wallHalf + 0.25);
       apexBollardTransforms.push({
         x: bs.position.x + bs.right.x * bollardOff,
         y: bs.position.y + 0.52,
