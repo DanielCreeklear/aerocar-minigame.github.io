@@ -1375,7 +1375,7 @@ export function createCircuitMesh(track, quality = {}) {
   addTracksideFurniture(group, track);
   addTrackAds(group, track);
 
-  mergeStaticMeshesByMaterial(group);
+  mergeStaticMeshesByMaterial(group, { spatialGridSize: 220 });
   freezeStaticTransforms(group);
 
   return { group, startLights };

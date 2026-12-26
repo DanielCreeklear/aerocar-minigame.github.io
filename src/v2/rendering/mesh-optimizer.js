@@ -22,11 +22,15 @@ function normalizeGeometryForMerge(geometry) {
   return geo;
 }
 
+const _chunkCenter = new THREE.Vector3();
+
 /**
  * Merges static child meshes sharing the same Material inside `group` into one Mesh per material,
  * drastically reducing WebGL draw calls while preserving transforms and `castShadow`.
+ * When `spatialGridSize > 0`, smaller meshes are bucketed by world-space XZ cell so Three.js
+ * can frustum-cull off-screen scenery instead of rendering the whole circuit every frame.
  */
-export function mergeStaticMeshesByMaterial(group, { exclude = null } = {}) {
+export function mergeStaticMeshesByMaterial(group, { exclude = null, spatialGridSize = 0 } = {}) {
   group.updateMatrixWorld(true);
   _invRoot.copy(group.matrixWorld).invert();
 
@@ -48,15 +52,29 @@ export function mergeStaticMeshesByMaterial(group, { exclude = null } = {}) {
     if (isExcluded(obj)) return;
     if (Array.isArray(obj.material)) return;
 
-    let bucket = buckets.get(obj.material);
-    if (!bucket) {
-      bucket = { material: obj.material, geos: [], castShadow: false, receiveShadow: false };
-      buckets.set(obj.material, bucket);
-    }
-
     const normalized = normalizeGeometryForMerge(obj.geometry);
     _relMatrix.multiplyMatrices(_invRoot, obj.matrixWorld);
     normalized.applyMatrix4(_relMatrix);
+
+    let cellKey = "global";
+    if (spatialGridSize > 0) {
+      normalized.computeBoundingSphere();
+      const sphere = normalized.boundingSphere;
+      if (sphere && sphere.radius < spatialGridSize * 0.75) {
+        _chunkCenter.copy(sphere.center);
+        const cx = Math.floor(_chunkCenter.x / spatialGridSize);
+        const cz = Math.floor(_chunkCenter.z / spatialGridSize);
+        cellKey = `${cx},${cz}`;
+      }
+    }
+
+    const bucketKey = `${obj.material.uuid}:${cellKey}`;
+    let bucket = buckets.get(bucketKey);
+    if (!bucket) {
+      bucket = { material: obj.material, geos: [], castShadow: false, receiveShadow: false };
+      buckets.set(bucketKey, bucket);
+    }
+
     bucket.geos.push(normalized);
     if (obj.castShadow) bucket.castShadow = true;
     if (obj.receiveShadow) bucket.receiveShadow = true;
@@ -77,9 +95,11 @@ export function mergeStaticMeshesByMaterial(group, { exclude = null } = {}) {
       for (const g of bucket.geos) g.dispose();
     }
     if (!merged) continue;
+    merged.computeBoundingSphere();
     const mergedMesh = new THREE.Mesh(merged, bucket.material);
     mergedMesh.castShadow = bucket.castShadow;
     mergedMesh.receiveShadow = bucket.receiveShadow;
+    mergedMesh.frustumCulled = true;
     group.add(mergedMesh);
   }
 }

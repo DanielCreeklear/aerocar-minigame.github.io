@@ -90,7 +90,44 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   renderer.toneMappingExposure = 1.08;
 
   const scene = new THREE.Scene();
-  let envRT = bakeSunsetEnvironment(renderer, track?.id);
+  const envCache = new Map();
+  const circuitCache = new Map();
+  let currentTrackId = track?.id ?? "";
+
+  function disposeCircuitGroup(group) {
+    if (!group) return;
+    const disposed = new Set();
+    group.traverse((node) => {
+      if (node.isMesh) {
+        node.geometry?.dispose?.();
+        const mats = Array.isArray(node.material) ? node.material : [node.material];
+        for (const mat of mats) {
+          if (!mat || disposed.has(mat)) continue;
+          disposed.add(mat);
+          for (const key of ["map", "normalMap", "roughnessMap", "aoMap", "emissiveMap"]) {
+            const tex = mat[key];
+            if (tex && (tex.isCanvasTexture || tex.isDataTexture) && !disposed.has(tex)) {
+              disposed.add(tex);
+              tex.dispose();
+            }
+          }
+          mat.dispose?.();
+        }
+      }
+    });
+  }
+
+  function getOrBakeEnvironment(trackId) {
+    const key = trackId || "default";
+    let cached = envCache.get(key);
+    if (!cached) {
+      cached = bakeSunsetEnvironment(renderer, trackId);
+      envCache.set(key, cached);
+    }
+    return cached;
+  }
+
+  let envRT = getOrBakeEnvironment(currentTrackId);
   scene.environment = envRT.texture;
   scene.environmentIntensity = quality.environmentIntensity;
 
@@ -128,42 +165,36 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     }
   }
   let { group: circuitGroup, startLights } = createCircuitMesh(track, quality);
+  circuitCache.set(currentTrackId, { group: circuitGroup, startLights });
   scene.add(circuitGroup);
 
   function setTrack(nextTrack) {
-    if (!nextTrack) return;
+    if (!nextTrack || nextTrack.id === currentTrackId) return;
+    currentTrackId = nextTrack.id;
     lightTheme = getTrackTheme(nextTrack.id);
     tunnelShade = 0;
     applyTheme(nextTrack.id, renderer);
-    const nextEnv = bakeSunsetEnvironment(renderer, nextTrack.id);
-    scene.environment = nextEnv.texture;
-    envRT.dispose();
-    envRT = nextEnv;
+    envRT = getOrBakeEnvironment(nextTrack.id);
+    scene.environment = envRT.texture;
     if (circuitGroup) {
-      const disposed = new Set();
       scene.remove(circuitGroup);
-      circuitGroup.traverse((node) => {
-        if (node.isMesh) {
-          node.geometry?.dispose?.();
-          const mats = Array.isArray(node.material) ? node.material : [node.material];
-          for (const mat of mats) {
-            if (!mat || disposed.has(mat)) continue;
-            disposed.add(mat);
-            for (const key of ["map", "normalMap", "roughnessMap", "aoMap", "emissiveMap"]) {
-              const tex = mat[key];
-              if (tex && (tex.isCanvasTexture || tex.isDataTexture) && !disposed.has(tex)) {
-                disposed.add(tex);
-                tex.dispose();
-              }
-            }
-            mat.dispose?.();
-          }
-        }
-      });
     }
-    const rebuilt = createCircuitMesh(nextTrack, quality);
-    circuitGroup = rebuilt.group;
-    startLights = rebuilt.startLights;
+    let entry = circuitCache.get(nextTrack.id);
+    if (!entry) {
+      // Keep GPU memory bounded on mobile by keeping up to 3 circuits cached
+      if (circuitCache.size >= 3) {
+        const oldestKey = circuitCache.keys().next().value;
+        const oldest = circuitCache.get(oldestKey);
+        if (oldest && oldestKey !== nextTrack.id) {
+          circuitCache.delete(oldestKey);
+          disposeCircuitGroup(oldest.group);
+        }
+      }
+      entry = createCircuitMesh(nextTrack, quality);
+      circuitCache.set(nextTrack.id, entry);
+    }
+    circuitGroup = entry.group;
+    startLights = entry.startLights;
     scene.add(circuitGroup);
     forceShadowRefresh = true;
     lastStartLightsKey = "";
@@ -377,7 +408,14 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     tutorialLine.dispose();
     wingWake.dispose();
     fleet.dispose();
-    envRT.dispose();
+    for (const entry of circuitCache.values()) {
+      disposeCircuitGroup(entry.group);
+    }
+    circuitCache.clear();
+    for (const rt of envCache.values()) {
+      rt.dispose();
+    }
+    envCache.clear();
     renderer.dispose();
   }
 
