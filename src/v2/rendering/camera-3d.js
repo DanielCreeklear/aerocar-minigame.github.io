@@ -2,49 +2,52 @@ import * as THREE from "three";
 import { clamp, wrapAngle } from "../../utils/math.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
-// Pre-race TV broadcast coverage: grid overview -> trackside sweep -> close-up detail
+// Real pre-race TV broadcast coverage: cameras are placed along the grid,
+// grandstand/pit-wall, trackside straight, and horizon — NOT orbiting the player car.
 const PRE_RACE_SHOTS = [
   {
     code: "CAM 01",
     label: "GRID",
-    seconds: 6.0,
-    fov: 46,
-    angle: Math.PI + 0.34,
-    pan: -0.26,
-    height: 0.32,
-    lift: -0.04,
-    zoom: 1.24,
-    push: -0.08,
-    lookAhead: 2.2,
-    lookLift: 0.65,
+    seconds: 6.5,
+    fov: 44,
+    // Ahead of the pack, high front-three-quarter sweeping laterally across all 6 cars
+    posStart: { fwd: 34, right: -11, up: 8.5 },
+    posEnd: { fwd: 28, right: 8, up: 7.2 },
+    lookStart: { fwd: 10, right: -1.5, up: 1.4 },
+    lookEnd: { fwd: 14, right: 1.5, up: 1.2 },
   },
   {
     code: "CAM 02",
     label: "PISTA",
-    seconds: 5.0,
-    fov: 40,
-    angle: -0.52,
-    pan: -0.44,
-    height: 0.16,
-    lift: 0.04,
-    zoom: 1.12,
-    push: -0.1,
-    lookAhead: 0.8,
-    lookLift: 0.55,
+    seconds: 5.5,
+    fov: 46,
+    // Wide elevated crane / helicopter sweep showing the straight, grandstands, pit lane & horizon
+    posStart: { fwd: -16, right: -28, up: 16.0 },
+    posEnd: { fwd: 26, right: -26, up: 13.5 },
+    lookStart: { fwd: 14, right: 2.0, up: 1.0 },
+    lookEnd: { fwd: 28, right: 0.0, up: 1.2 },
   },
   {
     code: "CAM 03",
+    label: "RETA",
+    seconds: 5.0,
+    fov: 36,
+    // Low telephoto trackside dolly behind the grid looking down the straight toward Turn 1
+    posStart: { fwd: -11, right: 6.8, up: 2.1 },
+    posEnd: { fwd: -5, right: 5.6, up: 1.85 },
+    lookStart: { fwd: 28, right: -1.0, up: 1.1 },
+    lookEnd: { fwd: 34, right: 0.0, up: 1.0 },
+  },
+  {
+    code: "CAM 04",
     label: "DETALHE",
     seconds: 4.5,
-    fov: 32,
-    angle: 3.68,
-    pan: -0.38,
-    height: 0.14,
-    lift: 0.03,
-    zoom: 0.86,
-    push: -0.05,
-    lookAhead: 0.25,
-    lookLift: 0.48,
+    fov: 40,
+    // Low track-level glide past the player car looking forward through the staggered grid
+    posStart: { fwd: -3.2, right: -3.6, up: 1.55 },
+    posEnd: { fwd: 2.8, right: -3.9, up: 1.35 },
+    lookStart: { fwd: 12, right: 0.2, up: 0.9 },
+    lookEnd: { fwd: 22, right: 0.0, up: 1.0 },
   },
 ];
 const SHOWCASE_PERIOD_SECONDS = PRE_RACE_SHOTS.reduce((sum, shot) => sum + shot.seconds, 0);
@@ -110,6 +113,14 @@ export function toggleCameraMode(camRig) {
   return camRig.mode;
 }
 
+function lerpBroadcastOffset(start, end, t) {
+  return {
+    fwd: THREE.MathUtils.lerp(start.fwd, end.fwd, t),
+    right: THREE.MathUtils.lerp(start.right, end.right, t),
+    up: THREE.MathUtils.lerp(start.up, end.up, t),
+  };
+}
+
 function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   const { camera } = camRig;
   const reduce = camRig.reducedMotion?.matches;
@@ -128,34 +139,32 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   camRig.showcaseShot = shot;
 
   const t = time / shot.seconds;
-  const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  const fov = shot.fov;
-  let distance = 7.8;
-  const hasShowcase =
-    showcaseRect?.width > 0 && showcaseRect.height > 0 && showcaseRect.vw > 0 && showcaseRect.vh > 0;
-  if (hasShowcase) {
-    const frustumHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
-    distance = Math.max(
-      6.4,
-      (5.6 * showcaseRect.vh) / (frustumHeight * showcaseRect.width),
-      (2.6 * showcaseRect.vh) / (frustumHeight * showcaseRect.height),
-    );
-  }
-  distance *= shot.zoom + ease * shot.push;
-  const height = distance * (shot.height + ease * shot.lift);
-  const orbitYaw = playerCar.yaw + shot.angle + ease * shot.pan;
+  // Linear/gentle broadcast dolly speed so shots feel live right from frame 0
+  const ease = 0.25 * t + 0.75 * (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+  const posOff = lerpBroadcastOffset(shot.posStart, shot.posEnd, ease);
+  const lookOff = lerpBroadcastOffset(shot.lookStart, shot.lookEnd, ease);
+
   const fwdX = Math.sin(playerCar.yaw);
   const fwdZ = -Math.cos(playerCar.yaw);
-  const lookAhead = shot.lookAhead || 0;
+  const rightX = Math.cos(playerCar.yaw);
+  const rightZ = Math.sin(playerCar.yaw);
+
+  // Pull slightly wider only on very narrow viewports so the full grid stays framed
+  const hasShowcase =
+    showcaseRect?.width > 0 && showcaseRect.height > 0 && showcaseRect.vw > 0 && showcaseRect.vh > 0;
+  const aspectScale = hasShowcase
+    ? clamp(1.15 / Math.max(0.55, showcaseRect.width / showcaseRect.height), 0.95, 1.35)
+    : 1;
+
   camera.position.set(
-    playerCar.x + Math.sin(orbitYaw) * distance,
-    playerCar.y + Math.max(0.85, height),
-    playerCar.z - Math.cos(orbitYaw) * distance,
+    playerCar.x + fwdX * (posOff.fwd * aspectScale) + rightX * (posOff.right * aspectScale),
+    playerCar.y + posOff.up * aspectScale,
+    playerCar.z + fwdZ * (posOff.fwd * aspectScale) + rightZ * (posOff.right * aspectScale),
   );
   camera.lookAt(
-    playerCar.x + fwdX * lookAhead,
-    playerCar.y + (shot.lookLift ?? 0.55),
-    playerCar.z + fwdZ * lookAhead,
+    playerCar.x + fwdX * lookOff.fwd + rightX * lookOff.right,
+    playerCar.y + lookOff.up,
+    playerCar.z + fwdZ * lookOff.fwd + rightZ * lookOff.right,
   );
 
   if (hasShowcase) {
@@ -172,6 +181,7 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   } else {
     camera.clearViewOffset();
   }
+  const fov = shot.fov;
   if (camera.fov !== fov) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
