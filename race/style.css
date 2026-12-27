@@ -4736,8 +4736,15 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 #menu-main .menu-secondary .rrt4-btn {
   height: auto;
   min-height: 40px;
-  background: #2e2a25;
+  border-color: rgba(32, 29, 24, 0.4);
+  background: transparent;
+  color: var(--rrt4-ink);
+  box-shadow: none;
   font-size: 17px;
+}
+
+#menu-main .menu-secondary .rrt4-btn:is(:hover, .kbd-focus) {
+  background: rgba(32, 29, 24, 0.1);
 }
 
 .menu-secondary .rrt4-btn-label {
@@ -5023,15 +5030,60 @@ body[data-graphics-state="unavailable"] .tm-fallback {
 }
 
 #menu-medals {
-  line-height: 1.2;
+  color: var(--rrt4-gold);
 }
 
-#menu-medals strong {
-  min-block-size: 1lh;
+#menu-medal-targets {
+  color: var(--rrt4-ivory);
+  font: 700 11px/1.3 var(--font-mono);
 }
 
-#menu-medals small {
-  min-block-size: 2lh;
+.menu-disclosure > summary {
+  cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
+  padding-block: 6px;
+  font-weight: 700;
+  touch-action: manipulation;
+}
+
+.menu-disclosure > summary:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+#settings-advanced > summary {
+  margin-inline: 14px;
+}
+
+#settings-keyboard > summary {
+  color: var(--rrt4-ink);
+}
+
+#rank-track-select {
+  max-width: 100%;
+  width: fit-content;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--rrt4-ink);
+  background: #2f2c28;
+  color: var(--rrt4-ivory);
+  font: 700 16px var(--font-display);
+  cursor: pointer;
+}
+
+#rank-track-details {
+  margin-top: 8px;
+}
+
+#team-ai-profile {
+  flex: 1 0 100%;
+}
+
+.tm-profile-note {
+  margin: 4px 0 10px;
+  font-size: 14px;
+  color: var(--rrt4-ivory);
 }
 
 @media (max-width: 420px) {
@@ -5050,6 +5102,20 @@ body[data-graphics-state="unavailable"] .tm-fallback {
 }
 
 @media (pointer: coarse) {
+  #settings-keyboard {
+    display: none;
+  }
+
+  .menu-disclosure > summary {
+    min-height: 44px;
+    min-width: 44px;
+    align-content: center;
+  }
+
+  #rank-track-select {
+    min-height: 44px;
+  }
+
   .rrt4-frame {
     overflow-y: auto;
     touch-action: pan-y;

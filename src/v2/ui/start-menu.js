@@ -5,7 +5,7 @@ import { TEAMS } from "../config/palette.js";
 import { t } from "../i18n/index.js";
 import { createTrack, listTrackDefinitions } from "../tracks/index.js";
 import { createTrackMinimap } from "./minimap.js";
-import { renderMedalProgress } from "./medals.js";
+import { getMedalProgress } from "./medals.js";
 
 const DISPLAY_TEAMS = [...TEAMS].sort(
   (first, second) => Number(first.number) - Number(second.number),
@@ -84,25 +84,19 @@ export function createStartMenu({
   const mainButtons = [
     btnCorrer,
     btnTrial,
+    btnDaily,
     btnEquipe,
     btnRanking,
     btnAjustes,
     btnTraining,
-    btnDaily,
     btnCycleTrack,
     soundBtn,
   ];
   const tutorialBtn = document.getElementById("btn-start-tutorial");
-  const modes = new Map([
-    [
-      document.getElementById("btn-start-practice"),
-      { summary: "menu.practiceSummary", start: onStartPractice },
-    ],
-  ]);
-  const raceButtons = [...modes.keys(), tutorialBtn, btnRaceBack, btnCycleTrack].filter(Boolean);
+  const practiceBtn = document.getElementById("btn-start-practice");
+  const raceButtons = [practiceBtn, tutorialBtn, btnRaceBack, btnCycleTrack];
   let menuButtons = mainButtons;
   let menuExit = null;
-  let raceSummary = "menu.trackSummary";
 
   let mobileExpanded = false;
 
@@ -125,6 +119,14 @@ export function createStartMenu({
     if (className) el.className = className;
     if (text !== undefined) el.textContent = text;
     return el;
+  }
+
+  function disclosure(id, label, ...content) {
+    const details = makeEl("details", "menu-disclosure");
+    details.id = id;
+    details.open = subBodyEl.querySelector(`#${id}`)?.open ?? false;
+    details.append(makeEl("summary", "", label), ...content);
+    return details;
   }
 
   function sanitizePilot(raw) {
@@ -204,26 +206,21 @@ export function createStartMenu({
     const def = trackList.find((tDef) => tDef.id === activeTrackId) ?? trackList[0];
     trackNameEl.textContent = def.name;
     btnCycleTrack.setAttribute("aria-label", t("menu.track.change", { name: def.name }));
-    syncRaceSummary();
-    document.getElementById("menu-track-profile").textContent = def.profile;
+    trackSubEl.textContent = `${currentTrackLengthKm} km · ${def.profile}`;
+    medalEl.open = false;
     syncMedals();
   }
 
   function syncMedals() {
-    renderMedalProgress(
-      medalEl,
+    const progress = getMedalProgress(
       activeTrackId,
       recordsRepo.getContextBestLap(activeTrackId, "time_trial"),
-      "Contra o relógio · ",
     );
-  }
-
-  function syncRaceSummary() {
-    trackSubEl.textContent = t(raceSummary, {
-      cars: 6,
-      laps: 3,
-      km: currentTrackLengthKm,
-    });
+    medalEl.hidden = !progress;
+    if (!progress) return;
+    medalEl.querySelector("summary").textContent =
+      progress.goal === "Primeira meta · Bronze" ? "Metas da pista" : progress.goal;
+    document.getElementById("menu-medal-targets").textContent = progress.targets;
   }
 
   function setRaceMenuOpen(open, animate = false) {
@@ -236,9 +233,8 @@ export function createStartMenu({
     raceNav.classList.toggle("hidden", !open);
     btnTraining.setAttribute("aria-expanded", String(open));
     menuFocusIdx = 0;
-    raceSummary = "menu.trackSummary";
     syncMainFocus();
-    if (visible) menuButtons[0].focus({ preventScroll: true });
+    if (visible) menuButtons[menuFocusIdx].focus({ preventScroll: true });
   }
 
   async function transitionRaceMenu(open) {
@@ -290,9 +286,6 @@ export function createStartMenu({
     if (menuButtons[menuFocusIdx]?.disabled) {
       menuFocusIdx = menuButtons.findIndex((button) => !button.disabled);
     }
-    const mode = modes.get(menuButtons[menuFocusIdx]);
-    if (mode) raceSummary = mode.summary;
-    syncRaceSummary();
     menuButtons.forEach((btn, idx) => {
       btn.classList.toggle("kbd-focus", idx === menuFocusIdx);
     });
@@ -395,16 +388,7 @@ export function createStartMenu({
       "tm-spec-title",
       `#${activeTeam.number} ${activeTeam.name.toUpperCase()}`,
     );
-    const stratLine = makeEl("div", "tm-spec-sub", `Rival de IA · ${t(styleKey)} · ${t(stratKey)}`);
-    infoLeft.append(
-      teamTitle,
-      stratLine,
-      makeEl(
-        "p",
-        "tm-spec-sub",
-        "A equipe muda a pintura e o perfil do rival. A física do carro do jogador é a mesma.",
-      ),
-    );
+    infoLeft.append(teamTitle);
 
     const stats = makeEl("div", "tm-stats");
     stats.append(
@@ -412,7 +396,14 @@ export function createStartMenu({
       buildSegmentedBar(t("team.stat.brake"), brakeRatio, accentHex),
       buildSegmentedBar(t("team.stat.aggression"), aggRatio, accentHex),
     );
-    infoBar.append(infoLeft, stats);
+    const profile = disclosure(
+      "team-ai-profile",
+      "Perfil do rival",
+      makeEl("p", "tm-spec-sub", `${t(styleKey)} · ${t(stratKey)}`),
+      makeEl("p", "tm-profile-note", "Atributos da IA. A pilotagem é igual em todas as equipes."),
+      stats,
+    );
+    infoBar.append(infoLeft, profile);
     stage.append(showcase, infoBar);
 
     grid.append(list, stage);
@@ -430,22 +421,21 @@ export function createStartMenu({
     const dailyGuess = getDailyChallenge();
     const selectedTrackId = dailyScope ? dailyGuess.trackId : rankingTrackId;
     const scope = rankingScope;
-    const records = recordsRepo.load().data;
     const activeTrackDef = trackList.find((item) => item.id === selectedTrackId) ?? trackList[0];
     const trackObj = createTrack(activeTrackDef.id);
 
     const bar = makeEl("div", "rk-bar");
-    const trackTabs = makeEl("div", "rk-tabs");
-    for (const def of dailyScope ? [] : trackList) {
-      const shortName = def.name.replace(/^Circuito\s+/i, "").toUpperCase();
-      const key = makeEl(
-        "button",
-        `rk-key${def.id === rankingTrackId ? " active" : ""}`,
-        shortName,
-      );
-      key.type = "button";
-      key.dataset.rankTrack = def.id;
-      trackTabs.append(key);
+    if (!dailyScope) {
+      const trackSelect = makeEl("select", "rk-track-select");
+      trackSelect.id = "rank-track-select";
+      trackSelect.setAttribute("aria-label", "Pista do ranking");
+      for (const def of trackList) {
+        const option = makeEl("option", "", def.name);
+        option.value = def.id;
+        option.selected = def.id === rankingTrackId;
+        trackSelect.append(option);
+      }
+      bar.append(trackSelect);
     }
 
     const scopeTabs = makeEl("div", "rk-tabs");
@@ -461,13 +451,8 @@ export function createStartMenu({
     }
     const modeTag = makeEl("span", "rk-mode-tag", "...");
     const context = makeEl("div", "rk-context");
-    context.append(makeEl("p", "rk-rules", "Contra o relógio · sem assistências"), modeTag);
-    if (!dailyScope) bar.append(trackTabs);
+    context.append(makeEl("p", "rk-rules", "Sem assistências"), modeTag);
     bar.append(scopeTabs, context);
-    if (dailyScope) {
-      bar.append(makeEl("p", "rk-rules", "Desafio diário · troca de pista à meia-noite UTC"));
-    }
-
     const grid = makeEl("div", "rk-grid");
 
     const sheet = makeEl("div", "rk-sheet");
@@ -551,18 +536,20 @@ export function createStartMenu({
     const gapVal = makeEl("span", "", "—");
 
     const kv = makeEl("div", "rk-kv");
-    const addKv = (k, valNode) => {
+    const addKv = (parent, k, valNode) => {
       const r = makeEl("div", "rk-kv-row");
       r.append(makeEl("span", "", k), valNode);
-      kv.append(r);
+      parent.append(r);
     };
-    addKv("Seu recorde local nesta pista", pbVal);
+    addKv(kv, "Seu recorde local", pbVal);
+
+    const splitTimes = makeEl("div", "rk-kv");
     addKv(
+      splitTimes,
       dailyScope ? "Líder de hoje" : scope === "weekly" ? "Líder da semana" : "Líder geral",
       leaderVal,
     );
-    if (!dailyScope) addKv("Diferença para o líder", gapVal);
-    addKv(t("rank.races"), makeEl("span", "", String(records.racesCompleted).padStart(2, "0")));
+    if (!dailyScope) addKv(splitTimes, "Diferença para o líder", gapVal);
 
     const launchBtn = makeEl("button", "rk-launch");
     launchBtn.type = "button";
@@ -593,7 +580,13 @@ export function createStartMenu({
     }
     const dailyNotice = makeEl("p", "rk-daily-notice");
     dailyNotice.hidden = true;
-    specBody.append(specTitle, specMeta, kv, launchBtn, dailyNotice, copyBtn);
+    const details = disclosure("rank-track-details", "Detalhes da pista", splitTimes);
+    if (dailyScope) {
+      details.append(makeEl("p", "rk-daily-notice", "Nova pista à meia-noite UTC."));
+    } else {
+      details.append(copyBtn);
+    }
+    specBody.append(specTitle, specMeta, kv, launchBtn, dailyNotice, details);
     spec.append(mapWrap, specBody);
 
     grid.append(sheet, spec);
@@ -621,15 +614,14 @@ export function createStartMenu({
         : "CORRER VOLTA LOCAL";
       if (!dailyAvailable) {
         dailyNotice.hidden = false;
-        dailyNotice.textContent =
-          "O tempo fica no aparelho enquanto o placar diário estiver indisponível.";
+        dailyNotice.textContent = "O tempo fica no aparelho.";
       }
       pbSeconds = updateSpec(daily.trackId === trackObj.id ? trackObj : createTrack(daily.trackId));
       syncGraphicsActions();
     }
 
     if (!boardAvailable || (dailyScope && !dailyAvailable)) {
-      modeTag.textContent = dailyScope ? "VOLTA LOCAL" : "INDISPONÍVEL";
+      modeTag.textContent = "INDISPONÍVEL";
       renderSheetRows(
         [],
         dailyScope ? "Placar diário indisponível." : "Ranking online indisponível.",
@@ -709,13 +701,14 @@ export function createStartMenu({
       }),
       buildHardwareOptionRow({
         id: "sub-toggle-difficulty",
-        label: t("settings.difficulty"),
+        label: "ASSISTÊNCIA DE CORRIDA",
         value: diffLabel,
         isAccent: diffMode === "pro",
       }),
     );
 
-    stack.append(
+    const advanced = disclosure("settings-advanced", "Mais ajustes");
+    advanced.append(
       buildHardwareOptionRow({
         id: "sub-toggle-debug",
         label: "MOSTRAR FPS",
@@ -724,11 +717,11 @@ export function createStartMenu({
       }),
     );
     if (canDisableAutoPublish?.()) {
-      stack.append(
+      advanced.append(
         buildHardwareOptionRow({
           id: "sub-disable-auto-publish",
-          label: "PUBLICAR RECORDES NO RANKING",
-          value: "Desativar",
+          label: "PUBLICAÇÃO AUTOMÁTICA",
+          value: "DESATIVAR",
         }),
       );
     }
@@ -770,24 +763,12 @@ export function createStartMenu({
             }),
           );
         }
-        options.append(makeEl("p", "cfg-manual-tip", t("settings.steerHelp." + steeringMode)));
+        if (steeringMode === "tilt") {
+          options.append(makeEl("p", "cfg-manual-tip", "Toque no indicador para recentrar."));
+        }
       }
     }
-    stack.append(mobile, options);
-    stack.append(
-      makeEl(
-        "p",
-        "cfg-manual-tip",
-        "A assistência vale para Corrida e Treino. Contra o relógio e Desafio diário usam as mesmas regras sem assistência.",
-      ),
-    );
-    if (onStartTutorial) {
-      const tutorial = makeEl("button", "hw-row hw-action", "INICIAR TUTORIAL DE PILOTAGEM");
-      tutorial.id = "sub-tutorial";
-      tutorial.type = "button";
-      tutorial.dataset.raceStart = "";
-      stack.append(tutorial);
-    }
+    stack.append(mobile, options, advanced);
 
     const classicLink = makeEl("a", "cfg-classic");
     classicLink.href = "../play/";
@@ -808,7 +789,7 @@ export function createStartMenu({
 
     // Right: dry PS1 manual key chart (zero paragraphs / zero AI blurbs)
     const manual = makeEl("aside", "cfg-manual");
-    manual.append(makeEl("div", "cfg-manual-title", t("settings.controlsTitle")));
+
     const keyRows = [
       ["A / D · ← / →", t("settings.ctrl.steer")],
       ["S / ↓", t("settings.ctrl.brake")],
@@ -826,7 +807,8 @@ export function createStartMenu({
       manual.append(r);
     }
     const reference = makeEl("div", "cfg-reference");
-    reference.append(manual, classicLink);
+    reference.append(disclosure("settings-keyboard", "Teclado", manual));
+    advanced.append(classicLink);
     split.append(stack, reference);
     subBodyEl.replaceChildren(split);
     syncGraphicsActions();
@@ -868,6 +850,7 @@ export function createStartMenu({
       return;
     }
     if (activeSubpanel) {
+      if (document.activeElement?.matches("select") && e.code !== "Escape") return;
       if (e.code === "Escape") {
         e.preventDefault();
         onMenuSound?.("back");
@@ -889,8 +872,9 @@ export function createStartMenu({
       }
       if (e.code === "ArrowDown" || e.code === "ArrowUp") {
         const opts = Array.from(
-          subBodyEl?.querySelectorAll("button:not(:disabled), a:not([hidden])") ?? [],
-        );
+          subBodyEl?.querySelectorAll("button:not(:disabled), a:not([hidden]), summary, select") ??
+            [],
+        ).filter((control) => control.getClientRects().length);
         if (opts.length === 0) return;
         e.preventDefault();
         onMenuSound?.("move");
@@ -955,13 +939,6 @@ export function createStartMenu({
   ]);
 
   function onSubBodyClick(e) {
-    const trackChip = e.target.closest("[data-rank-track]");
-    if (trackChip) {
-      rankingTrackId = trackChip.dataset.rankTrack;
-      onMenuSound?.("tab");
-      renderRankingSubpanel();
-      return;
-    }
     const scopeBtn = e.target.closest("[data-rank-scope]");
     if (scopeBtn) {
       rankingScope = scopeBtn.dataset.rankScope;
@@ -1027,11 +1004,6 @@ export function createStartMenu({
       subBodyEl.querySelector(".tm-item.selected")?.focus({ preventScroll: true });
       return;
     }
-    if (e.target.closest("#sub-tutorial")) {
-      closeSubpanel();
-      onStartTutorial();
-      return;
-    }
     if (e.target.closest("#sub-mobile")) {
       mobileExpanded = !mobileExpanded;
       onMenuSound?.("tab");
@@ -1046,6 +1018,14 @@ export function createStartMenu({
       onMenuSound?.("confirm");
       renderSettingsSubpanel();
     }
+  }
+
+  function onRankingTrackChange(event) {
+    if (!event.target.matches("#rank-track-select")) return;
+    rankingTrackId = event.target.value;
+    onMenuSound?.("tab");
+    void renderRankingSubpanel();
+    document.getElementById("rank-track-select")?.focus({ preventScroll: true });
   }
 
   const onCorrer = () => {
@@ -1077,10 +1057,9 @@ export function createStartMenu({
       onStartTutorial?.();
       return;
     }
-    const mode = modes.get(e.target.closest("button"));
-    if (!mode || e.detail > 1) return;
+    if (e.target.closest("button") !== practiceBtn || e.detail > 1) return;
     onMenuSound?.("start");
-    mode.start();
+    onStartPractice();
   };
   const onEquipe = () => {
     onMenuSound?.("confirm");
@@ -1163,6 +1142,7 @@ export function createStartMenu({
   btnCycleTrack?.addEventListener("click", cycleTrack);
   backBtn?.addEventListener("click", onBackClick);
   subBodyEl?.addEventListener("click", onSubBodyClick);
+  subBodyEl?.addEventListener("change", onRankingTrackChange);
   for (const el of subTabEls) el.addEventListener("click", onSubTabClick);
   rootEl?.addEventListener("focusin", onMainFocus);
   globalThis.window?.addEventListener("keydown", onMenuKeyDown);
@@ -1231,6 +1211,7 @@ export function createStartMenu({
     btnCycleTrack?.removeEventListener("click", cycleTrack);
     backBtn?.removeEventListener("click", onBackClick);
     subBodyEl?.removeEventListener("click", onSubBodyClick);
+    subBodyEl?.removeEventListener("change", onRankingTrackChange);
     for (const el of subTabEls) el.removeEventListener("click", onSubTabClick);
     rootEl?.removeEventListener("focusin", onMainFocus);
     globalThis.window?.removeEventListener("keydown", onMenuKeyDown);

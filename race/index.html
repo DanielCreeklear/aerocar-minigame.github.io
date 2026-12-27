@@ -297,6 +297,9 @@
                 ><span class="rrt4-btn-dot"></span
               ></span>
             </button>
+            <button id="btn-menu-daily" class="rrt4-btn" type="button">
+              <span class="rrt4-btn-label">Desafio diário</span>
+            </button>
             <div class="menu-secondary">
               <button id="btn-menu-team" class="rrt4-btn" type="button">
                 <span class="rrt4-btn-label">
@@ -321,9 +324,6 @@
                 aria-expanded="false"
               >
                 <span class="rrt4-btn-label">Treinar</span>
-              </button>
-              <button id="btn-menu-daily" class="rrt4-btn" type="button">
-                <span class="rrt4-btn-label">Desafio diário</span>
               </button>
             </div>
           </nav>
@@ -375,9 +375,11 @@
                   </button>
                 </div>
                 <div id="menu-challenge-status" class="rrt4-info-sub" role="status" hidden></div>
-                <div id="menu-track-profile" class="rrt4-info-sub"></div>
-                <div id="menu-track-sub" class="rrt4-info-sub">6 pilotos · 3 voltas · 1.95 km</div>
-                <div id="menu-medals" class="medal-progress" hidden></div>
+                <div id="menu-track-sub" class="rrt4-info-sub">1.93 km · Mista</div>
+                <details id="menu-medals" class="menu-disclosure" hidden>
+                  <summary id="menu-medal-goal">Metas da pista</summary>
+                  <p id="menu-medal-targets"></p>
+                </details>
               </div>
               <canvas id="menu-minimap" class="rrt4-info-map" width="120" height="84"></canvas>
             </div>
