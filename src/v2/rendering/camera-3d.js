@@ -25,8 +25,6 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     currentPitchDip: 0,
     initialized: false,
     menuAngle: 0.55,
-    studioTime: 0,
-    reducedMotion: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches,
     lastPhase: "menu",
     launchKickTimer: 0,
     shiftKickTimer: 0,
@@ -63,118 +61,34 @@ export function toggleCameraMode(camRig) {
   return camRig.mode;
 }
 
-// Pre-race TV broadcast cuts framing the player car and the full 6-car staggered grid pack ahead
-const SHOWROOM = [
-  {
-    code: "CAM 01",
-    label: "GRID",
-    seconds: 6.5,
-    fov: 46,
-    angle: Math.PI + 0.34,
-    pan: -0.24,
-    height: 0.3,
-    lift: -0.04,
-    zoom: 1.16,
-    push: -0.08,
-    lookAhead: 1.2,
-    lookLift: 0.65,
-  },
-  {
-    code: "CAM 02",
-    label: "PIT WALL",
-    seconds: 5.0,
-    fov: 40,
-    angle: -0.52,
-    pan: -0.42,
-    height: 0.17,
-    lift: 0.05,
-    zoom: 1.04,
-    push: -0.08,
-    lookAhead: 0.15,
-    lookLift: 0.52,
-  },
-  {
-    code: "CAM 03",
-    label: "HELI",
-    seconds: 5.5,
-    fov: 46,
-    angle: Math.PI - 0.55,
-    pan: 0.48,
-    height: 0.56,
-    lift: -0.1,
-    zoom: 1.28,
-    push: -0.1,
-    lookAhead: 1.6,
-    lookLift: 0.72,
-  },
-  {
-    code: "CAM 04",
-    label: "DETAIL",
-    seconds: 4.5,
-    fov: 32,
-    angle: 3.68,
-    pan: -0.42,
-    height: 0.13,
-    lift: 0.03,
-    zoom: 0.88,
-    push: -0.06,
-    lookAhead: 0.25,
-    lookLift: 0.48,
-  },
-];
-const REEL_LENGTH = SHOWROOM.reduce((sum, shot) => sum + shot.seconds, 0);
-
-function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
+function updateMenuShowcaseCamera(camRig, playerCar, showcaseRect) {
   const { camera } = camRig;
-  if (!camRig.reducedMotion) camRig.studioTime = (camRig.studioTime + dt) % REEL_LENGTH;
-  let time = camRig.studioTime;
-  let shot = SHOWROOM[0];
-  for (const candidate of SHOWROOM) {
-    if (time < candidate.seconds) {
-      shot = candidate;
-      break;
-    }
-    time -= candidate.seconds;
-  }
-  camRig.showcaseShot = shot;
-
-  const t = time / shot.seconds;
-  const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
-  const baseFov = shot.fov;
-  const tanHalfV = Math.tan(THREE.MathUtils.degToRad(baseFov * 0.5));
-  let radius = 7.6;
-  if (showcaseRect && showcaseRect.vh > 0) {
-    const horizSpanPerMeter = 2 * tanHalfV * (showcaseRect.width / showcaseRect.vh);
-    const vertSpanPerMeter = 2 * tanHalfV * (showcaseRect.height / showcaseRect.vh);
-    radius = Math.max(
-      6.8,
-      5.8 / Math.max(0.18, horizSpanPerMeter),
-      2.6 / Math.max(0.18, vertSpanPerMeter),
+  const fov = 42;
+  let distance = 7.8;
+  const hasShowcase =
+    showcaseRect?.width > 0 && showcaseRect.height > 0 && showcaseRect.vw > 0 && showcaseRect.vh > 0;
+  if (hasShowcase) {
+    // Fit the car to the visible window, which can be much smaller than the WebGL canvas.
+    const frustumHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
+    distance = Math.max(
+      6.3,
+      (5.45 * showcaseRect.vh) / (frustumHeight * showcaseRect.width),
+      (2.56 * showcaseRect.vh) / (frustumHeight * showcaseRect.height),
     );
   }
-  radius *= shot.zoom + ease * shot.push;
-  const height = radius * (shot.height + ease * shot.lift);
-  const orbitYaw = playerCar.yaw + shot.angle + ease * shot.pan;
-  const fwdX = Math.sin(playerCar.yaw);
-  const fwdZ = -Math.cos(playerCar.yaw);
-  // Keep look target tightly anchored to the car so setViewOffset always centers it cleanly
-  const lookX = playerCar.x + fwdX * (shot.lookAhead || 0);
-  const lookY = playerCar.y + (shot.lookLift ?? 0.55);
-  const lookZ = playerCar.z + fwdZ * (shot.lookAhead || 0);
-
+  const orbitYaw = playerCar.yaw + Math.PI + 0.82;
   camera.position.set(
-    playerCar.x + Math.sin(orbitYaw) * radius,
-    playerCar.y + Math.max(0.9, height),
-    playerCar.z - Math.cos(orbitYaw) * radius,
+    playerCar.x + Math.sin(orbitYaw) * distance,
+    playerCar.y + 0.55 + 0.18 * distance,
+    playerCar.z - Math.cos(orbitYaw) * distance,
   );
-  camera.lookAt(lookX, lookY, lookZ);
+  camera.lookAt(
+    playerCar.x + Math.sin(playerCar.yaw) * 0.13,
+    playerCar.y + 0.55,
+    playerCar.z - Math.cos(playerCar.yaw) * 0.13,
+  );
 
-  if (Math.abs(camera.fov - baseFov) > 0.05) {
-    camera.fov = baseFov;
-    camera.updateProjectionMatrix();
-  }
-
-  if (showcaseRect && showcaseRect.vw > 0 && showcaseRect.vh > 0) {
+  if (hasShowcase) {
     const cx = showcaseRect.left + showcaseRect.width * 0.5;
     const cy = showcaseRect.top + showcaseRect.height * 0.5;
     camera.setViewOffset(
@@ -187,6 +101,10 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
     );
   } else {
     camera.clearViewOffset();
+  }
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
   }
 }
 
@@ -466,7 +384,7 @@ export function updateChaseCamera(
   }
   if (phase === "menu") {
     camRig.lastPhase = "menu";
-    updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect);
+    updateMenuShowcaseCamera(camRig, playerCar, showcaseRect);
     camRig.initialized = false;
     camRig.swoopTimer = 0;
     camRig.lastCutBeat = -1;
@@ -533,7 +451,7 @@ export function updateChaseCamera(
     return;
   }
 
-  // Smooth RRT4/GT-style dolly swoop coming out of the rotating menu showcase
+  // Smooth dolly coming out of the menu framing
   if (camRig.lastPhase === "menu") {
     camRig.swoopStartPos.copy(camera.position);
     camRig.swoopStartLookAt.set(playerCar.x, playerCar.y + 0.45, playerCar.z);
@@ -981,7 +899,7 @@ export function updateChaseCamera(
     );
   }
 
-  // Blend cleanly out of the menu showcase orbit instead of a hard cut
+  // Blend cleanly out of the menu framing
   if (camRig.swoopTimer > 0) {
     const raw = 1 - camRig.swoopTimer / 0.68;
     const ease = 1 - Math.pow(1 - raw, 3);
