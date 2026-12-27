@@ -2,7 +2,52 @@ import * as THREE from "three";
 import { clamp, wrapAngle } from "../../utils/math.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
-const SHOWCASE_PERIOD_SECONDS = 14;
+// Pre-race TV broadcast coverage: grid overview -> trackside sweep -> close-up detail
+const PRE_RACE_SHOTS = [
+  {
+    code: "CAM 01",
+    label: "GRID",
+    seconds: 6.0,
+    fov: 46,
+    angle: Math.PI + 0.34,
+    pan: -0.26,
+    height: 0.32,
+    lift: -0.04,
+    zoom: 1.24,
+    push: -0.08,
+    lookAhead: 2.2,
+    lookLift: 0.65,
+  },
+  {
+    code: "CAM 02",
+    label: "PISTA",
+    seconds: 5.0,
+    fov: 40,
+    angle: -0.52,
+    pan: -0.44,
+    height: 0.16,
+    lift: 0.04,
+    zoom: 1.12,
+    push: -0.1,
+    lookAhead: 0.8,
+    lookLift: 0.55,
+  },
+  {
+    code: "CAM 03",
+    label: "DETALHE",
+    seconds: 4.5,
+    fov: 32,
+    angle: 3.68,
+    pan: -0.38,
+    height: 0.14,
+    lift: 0.03,
+    zoom: 0.86,
+    push: -0.05,
+    lookAhead: 0.25,
+    lookLift: 0.48,
+  },
+];
+const SHOWCASE_PERIOD_SECONDS = PRE_RACE_SHOTS.reduce((sum, shot) => sum + shot.seconds, 0);
 const _camTargetPos = new THREE.Vector3();
 const _camTargetLook = new THREE.Vector3();
 
@@ -26,7 +71,8 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     currentPitchDip: 0,
     initialized: false,
     menuAngle: 0.55,
-    showcaseTime: SHOWCASE_PERIOD_SECONDS * 0.85,
+    showcaseTime: 0,
+    showcaseShot: PRE_RACE_SHOTS[0],
     reducedMotion: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"),
     lastPhase: "menu",
     launchKickTimer: 0,
@@ -66,38 +112,50 @@ export function toggleCameraMode(camRig) {
 
 function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   const { camera } = camRig;
-  const fov = 42;
-  let distance = 7.8;
-  const hasShowcase =
-    showcaseRect?.width > 0 && showcaseRect.height > 0 && showcaseRect.vw > 0 && showcaseRect.vh > 0;
-  if (hasShowcase) {
-    // Fit the car to the visible window, which can be much smaller than the WebGL canvas.
-    const frustumHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
-    distance = Math.max(
-      6.3,
-      (5.45 * showcaseRect.vh) / (frustumHeight * showcaseRect.width),
-      (2.56 * showcaseRect.vh) / (frustumHeight * showcaseRect.height),
-    );
-  }
   const reduce = camRig.reducedMotion?.matches;
   if (!reduce) {
     camRig.showcaseTime = (camRig.showcaseTime + clamp(dt, 0, 0.1)) % SHOWCASE_PERIOD_SECONDS;
   }
-  const sweep = reduce ? 0 : Math.sin((camRig.showcaseTime / SHOWCASE_PERIOD_SECONDS) * 2 * Math.PI);
-  // One continuous camera move between a close three-quarter view and a wider grid view.
-  const pullback = (1 - sweep) * 0.5;
-  const orbitYaw = playerCar.yaw + Math.PI + 0.6 + 0.36 * sweep;
-  distance *= 1 + 0.22 * pullback;
-  const lookAhead = 0.13 + 0.78 * pullback;
+  let time = reduce ? 0 : camRig.showcaseTime;
+  let shot = PRE_RACE_SHOTS[0];
+  for (const candidate of PRE_RACE_SHOTS) {
+    if (time < candidate.seconds) {
+      shot = candidate;
+      break;
+    }
+    time -= candidate.seconds;
+  }
+  camRig.showcaseShot = shot;
+
+  const t = time / shot.seconds;
+  const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  const fov = shot.fov;
+  let distance = 7.8;
+  const hasShowcase =
+    showcaseRect?.width > 0 && showcaseRect.height > 0 && showcaseRect.vw > 0 && showcaseRect.vh > 0;
+  if (hasShowcase) {
+    const frustumHeight = 2 * Math.tan(THREE.MathUtils.degToRad(fov * 0.5));
+    distance = Math.max(
+      6.4,
+      (5.6 * showcaseRect.vh) / (frustumHeight * showcaseRect.width),
+      (2.6 * showcaseRect.vh) / (frustumHeight * showcaseRect.height),
+    );
+  }
+  distance *= shot.zoom + ease * shot.push;
+  const height = distance * (shot.height + ease * shot.lift);
+  const orbitYaw = playerCar.yaw + shot.angle + ease * shot.pan;
+  const fwdX = Math.sin(playerCar.yaw);
+  const fwdZ = -Math.cos(playerCar.yaw);
+  const lookAhead = shot.lookAhead || 0;
   camera.position.set(
     playerCar.x + Math.sin(orbitYaw) * distance,
-    playerCar.y + 0.55 + (0.15 + 0.10 * pullback) * distance,
+    playerCar.y + Math.max(0.85, height),
     playerCar.z - Math.cos(orbitYaw) * distance,
   );
   camera.lookAt(
-    playerCar.x + Math.sin(playerCar.yaw) * lookAhead,
-    playerCar.y + 0.55,
-    playerCar.z - Math.cos(playerCar.yaw) * lookAhead,
+    playerCar.x + fwdX * lookAhead,
+    playerCar.y + (shot.lookLift ?? 0.55),
+    playerCar.z + fwdZ * lookAhead,
   );
 
   if (hasShowcase) {

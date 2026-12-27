@@ -952,7 +952,7 @@ test("driver tag prioritizes a visible ghost, expires and resets for a new race"
   assert.equal(label.hidden, true);
 });
 
-test("menu camera sweeps across the grid and loops without a cut", () => {
+test("menu camera runs pre-race broadcast shots (GRID, PISTA, DETALHE) and respects reducedMotion", () => {
   const rig = createChaseCamera();
   const car = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
   const frame = (dt) => {
@@ -960,15 +960,26 @@ test("menu camera sweeps across the grid and loops without a cut", () => {
     return rig.camera.position.clone();
   };
   const initial = frame(0);
-  assert.ok(frame(0.1).distanceTo(initial) > 0.02);
-  rig.showcaseTime = 0;
-  const cycleStart = frame(0);
-  for (let i = 0; i < 70; i++) frame(0.05);
-  assert.ok(frame(0).distanceTo(cycleStart) > 2);
-  for (let i = 0; i < 209; i++) frame(0.05);
-  const beforeWrap = frame(0);
-  const afterWrap = frame(0.06);
-  assert.ok(afterWrap.distanceTo(beforeWrap) < 0.15);
+  assert.equal(rig.showcaseShot.code, "CAM 01");
+  assert.equal(rig.showcaseShot.label, "GRID");
+  let afterMove = initial;
+  for (let i = 0; i < 5; i++) afterMove = frame(0.1);
+  assert.ok(afterMove.distanceTo(initial) > 0.02);
+
+  // Advance into CAM 02 · PISTA (~6s)
+  for (let i = 0; i < 58; i++) frame(0.1);
+  assert.equal(rig.showcaseShot.code, "CAM 02");
+  assert.equal(rig.showcaseShot.label, "PISTA");
+
+  // Advance into CAM 03 · DETALHE (~11s)
+  for (let i = 0; i < 52; i++) frame(0.1);
+  assert.equal(rig.showcaseShot.code, "CAM 03");
+  assert.equal(rig.showcaseShot.label, "DETALHE");
+
+  // Wrap cleanly back to CAM 01 · GRID after 15.5s cycle
+  for (let i = 0; i < 45; i++) frame(0.1);
+  assert.equal(rig.showcaseShot.code, "CAM 01");
+  assert.equal(rig.showcaseShot.label, "GRID");
 
   rig.reducedMotion = { matches: true };
   const still = frame(0);
