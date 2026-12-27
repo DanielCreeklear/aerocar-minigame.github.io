@@ -23,15 +23,15 @@ export const TRACK_THEMES = {
   "aurora-prototype": {
     skyTop: 0x1e3249,
     skyMid: 0x526d80,
-    skyHorizon: 0xc3a17c,
+    skyHorizon: 0xcab192,
     sunDisc: 0.48,
     clouds: 0.35,
     sunDir: [-230, 72, -130],
     fogColor: 0x77828c,
     fogDensity: 0.00068,
     hemiSky: 0xc3d5df,
-    hemiGround: 0x49463f,
-    hemiIntensity: 1.35,
+    hemiGround: 0x6c6960,
+    hemiIntensity: 1.56,
     sunColor: 0xffe0b9,
     sunIntensity: 2.9,
     sunPos: [-230, 72, -130],
@@ -39,11 +39,11 @@ export const TRACK_THEMES = {
     rimIntensity: 0.92,
     seaColor: 0x295260,
     seaRoughness: 0.2,
-    groundTint: 0xffffff,
+    groundTint: 0xc0bead,
     seawallCap: 0x767a88,
     seawall: 0x4b5160,
     glitterOpacity: 0.58,
-    exposure: 1.12,
+    exposure: 1.16,
     props: {
       mountains: true,
       harbor: true,
@@ -57,20 +57,20 @@ export const TRACK_THEMES = {
   "port-meridian": {
     skyTop: 0x1d3138,
     skyMid: 0x465e66,
-    skyHorizon: 0xa8a08e,
+    skyHorizon: 0xb3b5aa,
     sunDisc: 0,
-    clouds: 0.24,
+    clouds: 0.62,
     sunDir: [-0.55, 0.14, -0.82],
-    fogColor: 0x3b535e,
+    fogColor: 0x737f83,
     fogDensity: 0.00054,
     hemiSky: 0xb2d2df,
-    hemiGround: 0x2c404c,
-    hemiIntensity: 1.05,
+    hemiGround: 0x53636a,
+    hemiIntensity: 1.45,
     sunColor: 0xeee2c4,
-    sunIntensity: 3.25,
+    sunIntensity: 2.65,
     sunPos: [-240, 88, -140],
     rimColor: 0x6ec0d6,
-    rimIntensity: 1.2,
+    rimIntensity: 0.88,
     seaColor: 0x0e2a35,
     seaRoughness: 0.24,
     groundTint: 0xc4ccd0,
@@ -83,7 +83,7 @@ export const TRACK_THEMES = {
       harbor: true,
       knolls: false,
       trees: false,
-      bay: true,
+      bay: false,
       mesas: false,
       pylons: false,
     },
@@ -91,20 +91,20 @@ export const TRACK_THEMES = {
   "hyperion-flats": {
     skyTop: 0x18569c,
     skyMid: 0x62a0d8,
-    skyHorizon: 0xf7dfaa,
-    sunDisc: 0.9,
-    clouds: 0.1,
+    skyHorizon: 0xe1cead,
+    sunDisc: 0.46,
+    clouds: 0.08,
     sunDir: [0.35, 0.34, -0.87],
     fogColor: 0xdcc596,
     fogDensity: 0.00034,
     hemiSky: 0xeaf0ff,
     hemiGround: 0x80613c,
-    hemiIntensity: 1.12,
+    hemiIntensity: 1.28,
     sunColor: 0xfff0cc,
-    sunIntensity: 3.65,
-    sunPos: [175, 145, -210],
+    sunIntensity: 3.05,
+    sunPos: [100, 116, -265],
     rimColor: 0xffc878,
-    rimIntensity: 1.0,
+    rimIntensity: 0.77,
     seaColor: 0xa48a65,
     seaRoughness: 1,
     groundTint: 0xebd4a8,
@@ -127,18 +127,18 @@ export const TRACK_THEMES = {
     skyMid: 0x467494,
     skyHorizon: 0xb8c2ae,
     sunDisc: 0.15,
-    clouds: 0.4,
+    clouds: 0.64,
     sunDir: [-0.72, 0.17, 0.67],
-    fogColor: 0x607c87,
-    fogDensity: 0.0005,
+    fogColor: 0x7d8e84,
+    fogDensity: 0.00082,
     hemiSky: 0xd0e6ff,
-    hemiGround: 0x2c4738,
-    hemiIntensity: 1.06,
+    hemiGround: 0x566356,
+    hemiIntensity: 1.42,
     sunColor: 0xebe6d2,
-    sunIntensity: 3.45,
+    sunIntensity: 2.85,
     sunPos: [-260, 112, 220],
     rimColor: 0x86ccb8,
-    rimIntensity: 1.15,
+    rimIntensity: 0.86,
     seaColor: 0x163d47,
     seaRoughness: 0.24,
     groundTint: 0x9ec4a6,
@@ -161,18 +161,18 @@ export const TRACK_THEMES = {
     skyMid: 0x203148,
     skyHorizon: 0x525d76,
     sunDisc: 0,
-    clouds: 0,
+    clouds: 0.12,
     sunDir: [0.42, 0.08, -0.9],
     fogColor: 0x1a1738,
     fogDensity: 0.00048,
     hemiSky: 0x95b8ff,
-    hemiGround: 0x231b45,
-    hemiIntensity: 1.08,
-    sunColor: 0xd4ecff,
-    sunIntensity: 3.35,
+    hemiGround: 0x454959,
+    hemiIntensity: 1.35,
+    sunColor: 0xe5e8eb,
+    sunIntensity: 2.65,
     sunPos: [-180, 150, 160],
     rimColor: 0x9cc4ff,
-    rimIntensity: 1.2,
+    rimIntensity: 0.9,
     seaColor: 0x0b142e,
     seaRoughness: 0.14,
     groundTint: 0x5c6082,
@@ -231,42 +231,26 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.22, h));
         col = mix(col, topColor, smoothstep(0.20, 0.76, h));
 
-        // Crisp twinkling stars automatically visible on dusk/night zenith skies
-        float darkSky = 1.0 - smoothstep(0.14, 0.42, dot(topColor, vec3(0.299, 0.587, 0.114)));
-        if (darkSky > 0.01 && h > 0.08) {
-          vec2 starCell = floor(vec2(atan(dir.z, dir.x) * 42.0, h * 92.0));
-          float rnd = fract(sin(dot(starCell, vec2(127.1, 311.7))) * 43758.5453);
-          if (rnd > 0.968) {
-            float starFade = smoothstep(0.08, 0.34, h) * darkSky;
-            col += vec3(0.95, 0.97, 1.0) * smoothstep(0.968, 0.998, rnd) * 0.75 * starFade;
-          }
-        }
-
-        // Bold sculpted RRT4 horizon cloud bands visible in portrait & landscape skies
-        if (h > 0.015 && h < 0.68) {
-          float planeT = 0.26 / (h + 0.05);
-          vec2 uv = dir.xz * planeT;
-          float waveA = sin(uv.x * 0.72 + uv.y * 0.42 + 1.1) * cos(uv.y * 0.85 - uv.x * 0.25);
-          float waveB = sin(uv.x * 1.65 - uv.y * 0.8 + 0.4) * 0.48;
-          float strata = smoothstep(-0.08, 0.42, waveA + waveB);
-          float bandEnv = smoothstep(0.02, 0.08, h) * (1.0 - smoothstep(0.28, 0.66, h));
-          float sunSide = pow(max(dot(dir, sunDir), 0.0), 1.4);
-          float underLit = 1.0 - smoothstep(0.04, 0.30, h);
-          vec3 cloudShadow = mix(topColor * 0.82, vec3(0.22, 0.25, 0.44), 0.55);
-          vec3 cloudLit = mix(horizonColor * 1.18, vec3(1.0, 0.82, 0.56), 0.45);
-          vec3 cloudCol = mix(cloudShadow, cloudLit, clamp(sunSide * 0.65 + underLit * 0.52, 0.0, 1.0));
-          col = mix(col, cloudCol, strata * bandEnv * clamp(clouds * 1.35 + 0.32, 0.0, 0.82));
-        }
-
+        // Low coastal haze and wind-stretched cloud strata live in the sky shading.
+        // Use the light direction to keep their highlights in the same part of the sky as the sun.
+        float plane = 0.23 / (h + 0.075);
+        vec2 cloudPos = dir.xz * plane;
+        vec2 wind = normalize(sunDir.xz + vec2(0.03, 0.0));
+        vec2 bands = vec2(dot(cloudPos, wind), dot(cloudPos, vec2(-wind.y, wind.x)));
+        float strata = sin(bands.x * 0.82 + bands.y * 2.7);
+        strata += 0.40 * sin(bands.y * 5.2 - bands.x * 2.1 + 0.8);
+        float veil = smoothstep(0.06, 1.15, strata);
+        float heightMask = smoothstep(0.02, 0.11, h) * (1.0 - smoothstep(0.24, 0.61, h));
         float sunAmt = max(dot(dir, sunDir), 0.0);
-        // Dramatic atmospheric solar corona + warm horizon streak + crisp disc
-        col += vec3(0.98, 0.74, 0.38) * pow(sunAmt, 7.0) * 0.34 * sunDisc;
-        col += vec3(1.0, 0.80, 0.46) * pow(sunAmt, 36.0) * 0.85 * sunDisc;
-        float horizAlign = exp(-abs(dir.y - sunDir.y) * 46.0);
-        float azimAlign = pow(sunAmt, 5.0);
-        col += vec3(1.0, 0.78, 0.44) * horizAlign * azimAlign * 0.32 * sunDisc;
-        col += vec3(1.0, 0.96, 0.86) * smoothstep(0.9978, 0.9990, sunAmt) * 1.15 * sunDisc;
+        vec3 litCloud = mix(midColor, horizonColor, 0.35 + 0.35 * sunAmt);
+        col = mix(col, litCloud, veil * heightMask * clouds * 0.65);
+
+        // A restrained aureole preserves the contrast of the track at low sun angles.
+        col += vec3(0.86, 0.66, 0.43) * pow(sunAmt, 12.0) * 0.14 * sunDisc;
+        col += vec3(0.91, 0.75, 0.53) * pow(sunAmt, 64.0) * 0.32 * sunDisc;
+        col += vec3(1.0, 0.93, 0.79) * smoothstep(0.9992, 0.9997, sunAmt) * 0.74 * sunDisc;
         gl_FragColor = vec4(col, 1.0);
+        #include <colorspace_fragment>
       }
     `,
   });
@@ -581,8 +565,8 @@ function createCoastalTrees(isClearOfAllTracks) {
     spots.length,
   );
   const dummy = new THREE.Object3D();
-  const darkPalette = [0x1f4530, 0x284e2e, 0x2c4b39, 0x7c4322, 0x6b4f1d];
-  const litPalette = [0x356e43, 0x47793a, 0x3b694f, 0xc96b27, 0xd99b26];
+  const darkPalette = [0x23443a, 0x304e38, 0x314b3c, 0x455039, 0x394b37];
+  const litPalette = [0x45694d, 0x577451, 0x4d6c57, 0x657250, 0x58684a];
   const tmpColor = new THREE.Color();
 
   for (let i = 0; i < spots.length; i++) {
@@ -612,65 +596,6 @@ function createCoastalTrees(isClearOfAllTracks) {
   const group = new THREE.Group();
   group.add(trunks, lowerCanopies, upperCanopies);
   return group;
-}
-
-function createStylizedClouds() {
-  // Hand-arranged ring of bold puffy low-poly clouds framing both portrait and landscape skies (2 draw calls)
-  const clusters = [
-    { angle: 0.15, r: 820, y: 210, scale: 1.35 },
-    { angle: 0.58, r: 880, y: 255, scale: 1.1 },
-    { angle: 1.05, r: 790, y: 195, scale: 1.45 },
-    { angle: 1.55, r: 860, y: 270, scale: 1.2 },
-    { angle: 2.02, r: 810, y: 205, scale: 1.5 },
-    { angle: 2.48, r: 890, y: 245, scale: 1.15 },
-    { angle: 2.98, r: 800, y: 220, scale: 1.35 },
-    { angle: 3.46, r: 870, y: 265, scale: 1.2 },
-    { angle: 3.92, r: 820, y: 195, scale: 1.4 },
-    { angle: 4.38, r: 900, y: 240, scale: 1.1 },
-    { angle: 4.86, r: 810, y: 215, scale: 1.5 },
-    { angle: 5.36, r: 860, y: 260, scale: 1.2 },
-    { angle: 5.82, r: 830, y: 205, scale: 1.35 },
-  ];
-  const puffOffsets = [
-    { lx: -48, ly: -8, sx: 46, sy: 24, sz: 34 },
-    { lx: -16, ly: 16, sx: 54, sy: 38, sz: 40 },
-    { lx: 24, ly: 8, sx: 48, sy: 32, sz: 36 },
-    { lx: 56, ly: -10, sx: 38, sy: 22, sz: 30 },
-  ];
-  const totalPuffs = clusters.length * puffOffsets.length;
-  const puffGeo = new THREE.IcosahedronGeometry(1, 1);
-  const topMat = new THREE.MeshBasicMaterial({ color: 0xf7dfc2, fog: false });
-  const baseMat = new THREE.MeshBasicMaterial({ color: 0x8b7da8, fog: false });
-  const topMesh = new THREE.InstancedMesh(puffGeo, topMat, totalPuffs);
-  const baseMesh = new THREE.InstancedMesh(puffGeo, baseMat, totalPuffs);
-
-  const dummy = new THREE.Object3D();
-  let idx = 0;
-  for (const c of clusters) {
-    const cx = 150 + Math.cos(c.angle) * c.r;
-    const cz = -35 + Math.sin(c.angle) * c.r;
-    const faceYaw = Math.atan2(150 - cx, -35 - cz);
-    const cosY = Math.cos(faceYaw);
-    const sinY = Math.sin(faceYaw);
-    for (const p of puffOffsets) {
-      const wx = cx + cosY * p.lx * c.scale;
-      const wz = cz - sinY * p.lx * c.scale;
-      dummy.rotation.set(0, faceYaw, 0);
-      dummy.position.set(wx, c.y + p.ly * c.scale, wz);
-      dummy.scale.set(p.sx * c.scale, p.sy * c.scale, p.sz * c.scale);
-      dummy.updateMatrix();
-      topMesh.setMatrixAt(idx, dummy.matrix);
-
-      dummy.position.set(wx, c.y + (p.ly - 13) * c.scale, wz);
-      dummy.scale.set(p.sx * c.scale * 1.04, p.sy * c.scale * 0.72, p.sz * c.scale * 1.04);
-      dummy.updateMatrix();
-      baseMesh.setMatrixAt(idx, dummy.matrix);
-      idx += 1;
-    }
-  }
-  const group = new THREE.Group();
-  group.add(baseMesh, topMesh);
-  return { group, topMat, baseMat };
 }
 
 function buildOrganicIslandGeometry(cx, cz, segs = 72) {
@@ -774,30 +699,7 @@ function createBayLandmarks(isClearOfAllTracks) {
     lantern.position.y = 33.5;
     const roof = new THREE.Mesh(new THREE.ConeGeometry(3.0, 4.5, 10), redMat);
     roof.position.y = 37.5;
-    // Soft golden sunset beacon beam pointing out across the bay
-    const beamMat = new THREE.MeshBasicMaterial({
-      color: 0xffd275,
-      transparent: true,
-      opacity: 0.06,
-      vertexColors: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-    });
-    const beamGeometry = new THREE.ConeGeometry(16, 130, 24, 8, true);
-    const vertices = beamGeometry.getAttribute("position");
-    const colors = new Float32Array(vertices.count * 4);
-    for (let i = 0; i < vertices.count; i++) {
-      const strength = (vertices.getY(i) + 65) / 130;
-      colors.set([1, 1, 1, strength * strength], i * 4);
-    }
-    beamGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 4));
-    const beam = new THREE.Mesh(beamGeometry, beamMat);
-    beam.name = "BayLighthouseBeam";
-    beam.rotation.z = -Math.PI / 2;
-    beam.rotation.y = 0.45;
-    beam.position.set(-58, 33.5, 28);
-    lh.add(rock, lower, stripe, lantern, roof, beam);
+    lh.add(rock, lower, stripe, lantern, roof);
     group.add(lh);
   }
 
@@ -925,8 +827,8 @@ export function createEnvironment(scene, quality = null) {
       [610, 620, 130, 128],
       [-460, 560, 88, 96],
       [-720, -120, 110, 134],
-      [-112, -835, 92, 79],
-      [62, -895, 46, 53],
+      [-180, -1045, 125, 47],
+      [126, -1140, 84, 37],
       [-120, 740, 125, 86],
     ];
     const strata = [
@@ -984,8 +886,7 @@ export function createEnvironment(scene, quality = null) {
       roughness: 0.48,
       metalness: 0.72,
     });
-    const cyanMat = new THREE.MeshBasicMaterial({ color: 0x46e6ff, toneMapped: false });
-    const magentaMat = new THREE.MeshBasicMaterial({ color: 0xff5ac4, toneMapped: false });
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0xe3e9df, toneMapped: false });
     const count = 14;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2;
@@ -995,10 +896,7 @@ export function createEnvironment(scene, quality = null) {
       const h = 86 + (i % 3) * 28;
       const pylon = new THREE.Mesh(new THREE.BoxGeometry(10, h, 10), steelMat);
       pylon.position.set(x, h * 0.5 - 2, z);
-      const bar = new THREE.Mesh(
-        new THREE.BoxGeometry(36, 5, 6),
-        i % 2 === 0 ? cyanMat : magentaMat,
-      );
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(33, 3.3, 5), lampMat);
       bar.position.set(x, h - 4, z);
       bar.lookAt(140, h - 4, 0);
       group.add(pylon, bar);
@@ -1011,7 +909,6 @@ export function createEnvironment(scene, quality = null) {
   const harborGroup = createHarborSilhouette(isClearOfAllTracks);
   const knollsGroup = createInfieldTerrainKnolls(isClearOfAllTracks);
   const treesGroup = createCoastalTrees(isClearOfAllTracks);
-  const stylizedClouds = createStylizedClouds();
   const bayGroup = createBayLandmarks(isClearOfAllTracks);
   const mesasGroup = createDesertMesas();
   const pylonsGroup = createStadiumPylons();
@@ -1019,7 +916,6 @@ export function createEnvironment(scene, quality = null) {
   const staticEnv = new THREE.Group();
   staticEnv.add(
     sea,
-    sunGlitter,
     ground,
     seawallCap,
     seawall,
@@ -1027,15 +923,12 @@ export function createEnvironment(scene, quality = null) {
     harborGroup,
     knollsGroup,
     treesGroup,
-    stylizedClouds.group,
     bayGroup,
     mesasGroup,
     pylonsGroup,
   );
   freezeStaticTransforms(staticEnv);
-  scene.add(staticEnv);
-
-  const lighthouseBeam = bayGroup.getObjectByName("BayLighthouseBeam");
+  scene.add(staticEnv, sunGlitter);
 
   function applyTheme(trackId, rendererInstance = null) {
     const isPoente = trackId === "aurora-prototype";
@@ -1047,24 +940,6 @@ export function createEnvironment(scene, quality = null) {
     u.sunDir.value.set(...t.sunDir).normalize();
     u.sunDisc.value = t.sunDisc;
     u.clouds.value = t.clouds;
-    // Tint sculpted 3D clouds smoothly between crisp daylight white, warm sunset peach, and night slate
-    const topTint = new THREE.Color(t.skyHorizon).lerp(new THREE.Color(0xffffff), 0.45);
-    const baseTint = new THREE.Color(t.skyMid).lerp(new THREE.Color(t.skyTop), 0.42);
-    if (trackId === "helios-arena") {
-      topTint.setHex(0x525878);
-      baseTint.setHex(0x282c42);
-    } else if (trackId === "hyperion-flats") {
-      topTint.setHex(0xfff6e8);
-      baseTint.setHex(0xc4d4e8);
-    } else if (trackId === "port-meridian") {
-      topTint.setHex(0xd4dce0);
-      baseTint.setHex(0x6b7c88);
-    } else if (trackId === "serra-apice") {
-      topTint.setHex(0xffe6cc);
-      baseTint.setHex(0x6c7394);
-    }
-    stylizedClouds.topMat.color.copy(topTint);
-    stylizedClouds.baseMat.color.copy(baseTint);
     scene.fog.color.setHex(t.fogColor);
     scene.fog.density = t.fogDensity;
     hemi.color.setHex(t.hemiSky);
@@ -1085,7 +960,6 @@ export function createEnvironment(scene, quality = null) {
     sunGlitterMat.opacity = t.glitterOpacity;
     sunGlitter.position.set(isPoente ? -480 : 360, -2.14, isPoente ? -270 : -460);
     sunGlitter.rotation.y = isPoente ? Math.atan2(-t.sunPos[0], -t.sunPos[2]) : -0.58;
-    if (lighthouseBeam) lighthouseBeam.visible = !isPoente;
     const p = t.props;
     mountainGroup.visible = Boolean(p.mountains);
     harborGroup.visible = Boolean(p.harbor);

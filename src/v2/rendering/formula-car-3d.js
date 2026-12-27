@@ -261,17 +261,17 @@ function createCarMaterials(team, ghostMode, quality = {}) {
   const paintMat = useClearcoat
     ? new THREE.MeshPhysicalMaterial({
         color: team.primary,
-        roughness: 0.26,
-        metalness: 0.24,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.14,
-        envMapIntensity: 1.35,
+        roughness: 0.34,
+        metalness: 0.12,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.23,
+        envMapIntensity: 1.1,
       })
     : new THREE.MeshStandardMaterial({
         color: team.primary,
-        roughness: 0.24,
-        metalness: 0.26,
-        envMapIntensity: 1.3,
+        roughness: 0.32,
+        metalness: 0.13,
+        envMapIntensity: 1.06,
       });
 
   const helmetMat = useClearcoat

@@ -6,7 +6,7 @@ import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { buildNormalMapFromHeight, makeSeededRandom } from "./procedural-maps.js";
 
-function createAsphaltMaps(isPoente) {
+function createAsphaltMaps() {
   const size = 512;
   const albedo = document.createElement("canvas");
   albedo.width = size;
@@ -69,14 +69,12 @@ function createAsphaltMaps(isPoente) {
   ctx.fillRect(0, 322, size, 1);
   ctx.fillRect(0, 450, size, 1);
 
-  if (isPoente) {
-    // Sparse aggregate patches visible at driving height, between the paving passes.
-    for (let i = 0; i < 2800; i++) {
-      const x = rand() * size;
-      const y = rand() * size;
-      ctx.fillStyle = i % 4 === 0 ? "rgba(150, 138, 117, 0.11)" : "rgba(11, 12, 13, 0.18)";
-      ctx.fillRect(x, y, 1.5 + rand() * 3.5, 1 + rand() * 1.5);
-    }
+  // Sparse aggregate patches visible at driving height, between the paving passes.
+  for (let i = 0; i < 2800; i++) {
+    const x = rand() * size;
+    const y = rand() * size;
+    ctx.fillStyle = i % 4 === 0 ? "rgba(150, 138, 117, 0.11)" : "rgba(11, 12, 13, 0.18)";
+    ctx.fillRect(x, y, 1.5 + rand() * 3.5, 1 + rand() * 1.5);
   }
 
   // Subtle side drainage shoulder shading (keeps track center completely clean)
@@ -374,35 +372,6 @@ function createBarrierTexture(art) {
   ctx.fillStyle = art.wall;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Continuous championship sponsor panels wrapped cleanly along the barrier face (0 extra draw calls)
-  const sponsors = [
-    { bg: "#1b2130", fg: "#f3eedc", accent: "#ffb900", label: "SECTOR 26" },
-    { bg: "#e52222", fg: "#ffffff", accent: "#ffb900", label: "RUBRA" },
-    { bg: "#ffb900", fg: "#181920", accent: "#e52222", label: "SOLARE" },
-    { bg: "#1e4fa3", fg: "#f3eedc", accent: "#4fd8ff", label: "VECTOR" },
-    { bg: "#f0ece0", fg: "#1b2130", accent: "#e52222", label: "LINHA PRATA" },
-    { bg: "#126e65", fg: "#f3eedc", accent: "#ffb900", label: "KAIRO" },
-    { bg: "#262832", fg: "#ffb900", accent: "#f3eedc", label: "APEX X" },
-    { bg: "#f26b1d", fg: "#181920", accent: "#ffffff", label: "TURBO" },
-  ];
-  const count = sponsors.length;
-  const bandW = canvas.width / count;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  for (let i = 0; i < count; i++) {
-    const sp = sponsors[i];
-    const x = i * bandW;
-    ctx.fillStyle = sp.bg;
-    ctx.fillRect(x, 8, bandW, 44);
-    // Crisp left accent chevron stripe for racing speed rhythm
-    ctx.fillStyle = sp.accent;
-    ctx.fillRect(x, 8, 7, 44);
-    ctx.fillRect(x, 47, bandW, 5);
-    ctx.fillStyle = sp.fg;
-    ctx.font = "italic 700 22px Barlow Condensed, sans-serif";
-    ctx.fillText(sp.label, x + bandW * 0.52, 29, bandW - 18);
-  }
-
   ctx.fillStyle = art.rail;
   ctx.fillRect(0, 0, canvas.width, 8);
   ctx.fillRect(0, 52, canvas.width, 12);
@@ -517,20 +486,19 @@ function buildRibbonGeometry(
 
 // A single transparent strip for both tire paths. Bend toward the apex,
 // blending curvature over the entry and exit so short kinks don't zigzag.
-function createRubberLine(samples, isPoente) {
+function createRubberLine(samples) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 1;
   const ctx = canvas.getContext("2d");
-  if (isPoente) {
-    const worn = ctx.createLinearGradient(0, 0, 128, 0);
-    worn.addColorStop(0, "transparent");
-    worn.addColorStop(0.32, "rgba(18, 15, 12, 0.11)");
-    worn.addColorStop(0.68, "rgba(18, 15, 12, 0.11)");
-    worn.addColorStop(1, "transparent");
-    ctx.fillStyle = worn;
-    ctx.fillRect(0, 0, 128, 1);
-  }
+  const worn = ctx.createLinearGradient(0, 0, 128, 0);
+  worn.addColorStop(0, "transparent");
+  worn.addColorStop(0.32, "rgba(18, 15, 12, 0.11)");
+  worn.addColorStop(0.68, "rgba(18, 15, 12, 0.11)");
+  worn.addColorStop(1, "transparent");
+  ctx.fillStyle = worn;
+  ctx.fillRect(0, 0, 128, 1);
+
   for (const center of [34, 94]) {
     const gradient = ctx.createLinearGradient(center - 32, 0, center + 32, 0);
     gradient.addColorStop(0, "transparent");
@@ -644,16 +612,15 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const useEnvNormals = Boolean(quality.envNormalMaps);
   const aniso = quality.anisotropy ?? 4;
   const art = getCircuitArt(track.id);
-  const isPoente = track.id === "aurora-prototype";
-  const asphaltMaps = createAsphaltMaps(isPoente);
+  const asphaltMaps = createAsphaltMaps();
   asphaltMaps.map.anisotropy = aniso;
   asphaltMaps.roughnessMap.anisotropy = aniso;
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
     color: art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
-    roughness: isPoente ? 0.98 : 0.8,
-    metalness: isPoente ? 0.02 : 0.14,
+    roughness: 0.99,
+    metalness: 0.01,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -667,7 +634,7 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     asphaltMat,
   );
   asphalt.receiveShadow = true;
-  group.add(asphalt, createRubberLine(track.samples, isPoente));
+  group.add(asphalt, createRubberLine(track.samples));
 
   const kerbMaps = createKerbTexture(art.kerb);
   kerbMaps.map.anisotropy = aniso;
@@ -695,7 +662,7 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const runoffMaps = createRunoffTexture(art);
   const runoffMat = new THREE.MeshStandardMaterial({
     map: runoffMaps.map,
-    ...(isPoente && useEnvNormals
+    ...(useEnvNormals
       ? { normalMap: runoffMaps.normalMap, normalScale: new THREE.Vector2(0.14, 0.14) }
       : {}),
     roughness: 0.9,
@@ -732,8 +699,8 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     ...(useEnvNormals
       ? { normalMap: barrierMaps.normalMap, normalScale: new THREE.Vector2(0.65, 0.65) }
       : {}),
-    roughness: isPoente ? 0.81 : 0.44,
-    metalness: isPoente ? 0.05 : 0.22,
+    roughness: 0.82,
+    metalness: 0.045,
     side: THREE.DoubleSide,
   });
   group.add(

@@ -22,6 +22,7 @@ function addBox(group, material, width, height, length, x, y, z, structural = fa
   mesh.castShadow = structural;
   mesh.receiveShadow = true;
   group.add(mesh);
+  return mesh;
 }
 
 function signMaterial(text, width, height, { stripe = true, font = 64 } = {}) {
@@ -152,7 +153,7 @@ function addRoadSign(group, track, mats, distance, text) {
   group.add(sign);
 }
 
-export function addPoenteArchitecture(group, track) {
+function addPoenteArchitecture(group, track) {
   const mat = (color, roughness, metalness = 0) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness });
   const mats = {
@@ -183,4 +184,124 @@ export function addPoenteArchitecture(group, track) {
   addRoadSign(group, track, mats, 245, "BAÍA DO POENTE");
   addBayOverlook(group, track, mats);
   addRoadSign(group, track, mats, track.length * 0.351, "PONTE DO POENTE");
+}
+
+export function addStartArchitecture(group, track) {
+  if (track.id === "aurora-prototype") {
+    addPoenteArchitecture(group, track);
+    return;
+  }
+  const material = (color, roughness = 0.84) =>
+    new THREE.MeshStandardMaterial({ color, roughness });
+  const footing = material(0x8a877f);
+
+  if (track.id === "port-meridian") {
+    const depot = placeAt(track, 8, 8.6);
+    const teal = material(0x384e50);
+    const rib = material(0x5b6661);
+    const oxide = material(0x895849);
+    const safety = material(0xbb965f);
+    addBox(depot, footing, 11, 0.3, 54, 0, -0.08, 0);
+    addBox(depot, teal, 9.6, 4.8, 50, 0, 2.4, 0, true);
+    addBox(depot, rib, 10, 0.46, 51, 0, 4.9, 0, true);
+    addBox(depot, oxide, 4, 2.5, 16, 2.1, 6.27, -12, true);
+    addBox(depot, teal, 4, 2.5, 16, 2.1, 6.27, 6, true);
+    for (const z of [-20, -10, 0, 10, 20]) {
+      addBox(depot, rib, 0.16, 3.18, 7.2, -4.85, 1.72, z);
+      for (const column of [-2.6, -1.3, 0, 1.3, 2.6]) {
+        addBox(depot, teal, 0.14, 2.9, 0.16, -4.97, 1.72, z + column);
+      }
+    }
+    for (const z of [-28, 28]) {
+      addBox(depot, teal, 0.84, 8.9, 0.9, -4.8, 4.4, z, true);
+      addBox(depot, safety, 0.9, 0.7, 0.98, -4.8, 0.45, z);
+    }
+    addBox(depot, safety, 0.95, 0.75, 57, -4.8, 8.6, 0, true);
+    addSign(
+      depot,
+      signMaterial("TERMINAL DO CAIS", 512, 96),
+      9.5,
+      1.25,
+      -4.84,
+      4.1,
+      0,
+      -Math.PI / 2,
+    );
+    group.add(depot);
+    return;
+  }
+
+  if (track.id === "hyperion-flats") {
+    const shelters = placeAt(track, 9, 7.8);
+    const shade = material(0xd1b993);
+    const steel = material(0x62655f);
+    const solar = material(0x3c5260, 0.58);
+    for (const z of [-18, 0, 18]) {
+      addBox(shelters, footing, 9.2, 0.28, 14.6, 0, -0.1, z);
+      addBox(shelters, shade, 5.8, 0.2, 13.9, 0.1, 3.5, z, true).rotation.z = 0.14;
+      addBox(shelters, solar, 3.9, 0.12, 11.9, 0.35, 3.65, z).rotation.z = 0.14;
+      addBox(shelters, shade, 0.3, 2.4, 13.2, 2.72, 1.33, z);
+      for (const leg of [-6.3, 6.3]) {
+        addBox(shelters, steel, 0.22, 3.08, 0.25, -2.63, 1.54, z + leg, true);
+      }
+    }
+    addSign(shelters, signMaterial("SALINAS", 512, 112), 5.2, 0.88, -2.86, 3.26, 0, -Math.PI / 2);
+    group.add(shelters);
+    return;
+  }
+
+  if (track.id === "serra-apice") {
+    const station = placeAt(track, 10, 8.8);
+    const stone = material(0x84877a);
+    const zinc = material(0x4d5a53);
+    const shutters = material(0x3f4d48);
+    addBox(station, footing, 12, 0.4, 39.5, 0.5, -0.16, 0);
+    addBox(station, stone, 9.5, 3.15, 36, 0, 1.58, 0, true);
+    for (const side of [-1, 1]) {
+      addBox(station, zinc, 6.15, 0.25, 38.3, side * 2.8, 4.02, 0, true).rotation.z = -side * 0.32;
+    }
+    for (const z of [-13.2, -4.4, 4.4, 13.2]) {
+      addBox(station, shutters, 0.12, 2.2, 6.6, -4.8, 1.24, z);
+      addBox(station, footing, 0.22, 0.28, 6.9, -4.82, 2.41, z);
+    }
+    addBox(station, stone, 0.57, 6.2, 0.65, 2.8, 3.1, -13.5, true);
+    addSign(
+      station,
+      signMaterial("ESTAÇÃO DA AGULHA", 512, 96),
+      8.2,
+      0.86,
+      -4.86,
+      2.96,
+      0,
+      -Math.PI / 2,
+    );
+    group.add(station);
+    return;
+  }
+
+  const control = placeAt(track, 11, 9.1);
+  const enamel = material(0x405366);
+  const alloy = material(0x818d94, 0.59);
+  const glass = material(0x354b53, 0.36);
+  addBox(control, footing, 11.4, 0.35, 57, -0.35, -0.14, 0);
+  addBox(control, enamel, 9, 3.55, 54, 0, 1.78, 0, true);
+  addBox(control, alloy, 10.0, 0.32, 55, -0.22, 3.6, 0, true);
+  addBox(control, enamel, 7.1, 2.35, 42, 0.62, 4.85, 0, true);
+  addBox(control, glass, 0.14, 1.23, 39, -2.99, 5.01, 0);
+  addBox(control, alloy, 9.2, 0.32, 44, 0.2, 6.13, 0, true);
+  for (let z = -24; z <= 24; z += 6) {
+    addBox(control, alloy, 0.27, 3.15, 0.28, -4.55, 1.56, z, true);
+    if (Math.abs(z) <= 18) addBox(control, alloy, 0.14, 1.25, 0.15, -3.08, 5.01, z);
+  }
+  addSign(
+    control,
+    signMaterial("CONTROLE DE PROVA", 512, 96),
+    9.2,
+    0.9,
+    -4.55,
+    2.9,
+    0,
+    -Math.PI / 2,
+  );
+  group.add(control);
 }

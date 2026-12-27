@@ -5,7 +5,7 @@ import { RRT4_PALETTE } from "../config/palette.js";
 import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
 import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 import { addTrackSurfaceRibbons } from "./track-ribbons.js";
-import { addPoenteArchitecture } from "./poente-architecture.js";
+import { addStartArchitecture } from "./start-architecture.js";
 import { addTrackLandmark } from "./track-landmark.js";
 import { createArchitecturalNormalMap, createTunnelMaps } from "./procedural-maps.js";
 
@@ -139,86 +139,6 @@ function createArchitecturalPanelTexture(baseHex, accentHex = "#ffb900", repeatX
   return tex;
 }
 
-function createGarageDoorTexture() {
-  const w = 128;
-  const h = 128;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-
-  // Warm illuminated interior glow spilling inside open RRT4 pit bay
-  const bayGrad = ctx.createLinearGradient(0, 0, 0, h);
-  bayGrad.addColorStop(0, "#191c26");
-  bayGrad.addColorStop(0.28, "#252936");
-  bayGrad.addColorStop(0.45, "#4d3524");
-  bayGrad.addColorStop(0.82, "#d88a3e");
-  bayGrad.addColorStop(1, "#ffbe68");
-  ctx.fillStyle = bayGrad;
-  ctx.fillRect(0, 0, w, h);
-
-  // Horizontal roll-up shutter slats across top half
-  for (let y = 0; y < 58; y += 6) {
-    ctx.fillStyle = "rgba(10, 12, 18, 0.55)";
-    ctx.fillRect(0, y, w, 2);
-  }
-  // Overhead pit bay light strip
-  ctx.fillStyle = "#ffe6a8";
-  ctx.fillRect(16, 60, w - 32, 6);
-
-  // Dark frame jambs & contact AO
-  ctx.fillStyle = "#14161e";
-  ctx.fillRect(0, 0, 8, h);
-  ctx.fillRect(w - 8, 0, 8, h);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
-function createControlTowerTexture() {
-  const w = 128;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-
-  ctx.fillStyle = "#2b303e";
-  ctx.fillRect(0, 0, w, h);
-
-  // Structural concrete ribs
-  for (let y = 0; y < h; y += 32) {
-    ctx.fillStyle = "rgba(10, 12, 18, 0.42)";
-    ctx.fillRect(0, y, w, 3);
-    ctx.fillStyle = "rgba(255, 255, 255, 0.06)";
-    ctx.fillRect(0, y + 3, w, 2);
-  }
-  // Vertical amber/red motorsport stripe + slit windows
-  ctx.fillStyle = "#ffb900";
-  ctx.fillRect(14, 0, 8, h);
-  for (let y = 24; y < h - 24; y += 44) {
-    ctx.fillStyle = "#e8a85a";
-    ctx.fillRect(42, y, 64, 10);
-    ctx.fillStyle = "rgba(18, 22, 32, 0.55)";
-    ctx.fillRect(62, y, 3, 10);
-    ctx.fillRect(84, y, 3, 10);
-  }
-
-  // Base contact AO
-  const ao = ctx.createLinearGradient(0, h, 0, h - 56);
-  ao.addColorStop(0, "rgba(8, 10, 16, 0.72)");
-  ao.addColorStop(1, "rgba(8, 10, 16, 0)");
-  ctx.fillStyle = ao;
-  ctx.fillRect(0, h - 56, w, 56);
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function addStartGantryAndGrandstand(group, track, quality = {}) {
   const useEnvNormals = Boolean(quality.envNormalMaps);
   const isPoente = track.id === "aurora-prototype";
@@ -229,7 +149,8 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   gantry.rotation.y = -yaw;
 
   const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.6 });
-  const gantryArt = getCircuitArt(track.id).gantry;
+  const art = getCircuitArt(track.id);
+  const gantryArt = art.gantry;
   const gantryHex = `#${gantryArt.frame.toString(16).padStart(6, "0")}`;
   const trimHex = `#${gantryArt.trim.toString(16).padStart(6, "0")}`;
   const archNormalMap = useEnvNormals ? createArchitecturalNormalMap(64, 2, 1) : null;
@@ -257,31 +178,43 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   );
   beam.position.set(0, 5.4, 0);
   beam.castShadow = true;
-  const gantryShadowStrip = new THREE.Mesh(
-    new THREE.PlaneGeometry(fullSpan, gantryArt.depth + 3.2),
-    new THREE.MeshBasicMaterial({
-      color: 0x060810,
-      transparent: true,
-      opacity: 0.24,
-      depthWrite: false,
-    }),
-  );
-  gantryShadowStrip.rotation.x = -Math.PI / 2;
-  gantryShadowStrip.position.set(0, 0.036, 0);
-  gantry.add(gantryShadowStrip);
+  if (!quality.shadows) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4;
+    canvas.height = 64;
+    const ctx = canvas.getContext("2d");
+    const shadow = ctx.createLinearGradient(0, 0, 0, 64);
+    shadow.addColorStop(0, "rgba(9, 12, 14, 0)");
+    shadow.addColorStop(0.46, "rgba(9, 12, 14, 0.32)");
+    shadow.addColorStop(0.62, "rgba(9, 12, 14, 0.28)");
+    shadow.addColorStop(1, "rgba(9, 12, 14, 0)");
+    ctx.fillStyle = shadow;
+    ctx.fillRect(0, 0, 4, 64);
+    const strip = new THREE.Mesh(
+      new THREE.PlaneGeometry(fullSpan, gantryArt.depth + 4.4),
+      new THREE.MeshBasicMaterial({
+        map: new THREE.CanvasTexture(canvas),
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    strip.rotation.x = -Math.PI / 2;
+    strip.position.set(0, 0.036, 0);
+    gantry.add(strip);
+  }
   const trim = new THREE.Mesh(
     new THREE.BoxGeometry(fullSpan + 1.2, 0.16, gantryArt.depth + 0.1),
     trimMat,
   );
   trim.position.set(0, 6.02, 0);
-  const bannerText = `SECTOR 26 · ${(track.name || "AURORA").toUpperCase()}`;
+  const bannerText = isPoente ? "AUTÓDROMO DO POENTE" : track.name.toUpperCase();
   const banner = new THREE.Mesh(
     new THREE.PlaneGeometry(Math.min(11.5, fullSpan * 0.48), 1.1),
     new THREE.MeshBasicMaterial({
       map: createCanvasLabelTexture(
-        isPoente ? "AUTÓDROMO DO POENTE" : bannerText,
-        isPoente ? "#f3eedc" : "#ffb808",
-        isPoente ? trimHex : "#e52222",
+        bannerText,
+        "#f3eedc",
+        trimHex,
         34,
         512,
       ),
@@ -363,20 +296,23 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
   // Sloped stadium grandstands with crowd texture, press glass box, and truss roof ribs
   const standMat = new THREE.MeshStandardMaterial({
-    map: createArchitecturalPanelTexture("#2e3340", "#ffb900", 6),
+    map: createArchitecturalPanelTexture(art.rail, trimHex, 6),
     ...(archNormalMap ? { normalMap: archNormalMap, normalScale: new THREE.Vector2(0.5, 0.5) } : {}),
     roughness: 0.72,
   });
   const crowdMat = new THREE.MeshStandardMaterial({ map: createCrowdTexture(), roughness: 0.82 });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: 0x628ec4,
-    roughness: 0.15,
-    metalness: 0.7,
+    color: gantryArt.frame,
+    roughness: 0.41,
+    metalness: 0.33,
   });
-  const roofMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.45 });
+  const roofMat = new THREE.MeshStandardMaterial({
+    color: art.standRoof.color,
+    roughness: 0.79,
+  });
   const fasciaMat = new THREE.MeshBasicMaterial({
     map: createCanvasLabelTexture(
-      `${(track.name || "AURORA").toUpperCase()} · GRANDSTAND`,
+      `${track.name.toUpperCase()} · ARQUIBANCADA`,
       "#f3eedc",
       "#ffb808",
       24,
@@ -409,28 +345,29 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
     const pressBox = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 48), glassMat);
     pressBox.position.set(-3.4, 6.0, 0);
     pressBox.castShadow = true;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.28, 54), roofMat);
-    roof.position.set(0.9, 7.65, 0);
-    roof.rotation.z = -0.14;
+    const { depth, pitch, height } = art.standRoof;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(depth, 0.28, 54), roofMat);
+    roof.position.set((depth - 9.8) / 2, height, 0);
+    roof.rotation.z = pitch;
     roof.castShadow = true;
     const fascia = new THREE.Mesh(new THREE.PlaneGeometry(52, 0.85), fasciaMat);
     fascia.rotation.y = Math.PI / 2;
-    fascia.position.set(6.45, 6.82, 0);
+    fascia.position.set(5.25, 6.0, 0);
 
     stand.add(baseWall, slopedBowl, pressBox, roof, fascia);
     for (const pz of [-24, -8, 8, 24]) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(11.2, 0.22, 0.35), darkMat);
-      rib.position.set(0.8, 7.42, pz);
-      rib.rotation.z = -0.14;
-      const rearCol = new THREE.Mesh(new THREE.BoxGeometry(0.42, 7.4, 0.42), darkMat);
-      rearCol.position.set(-4.3, 3.7, pz);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(depth - 0.28, 0.22, 0.35), darkMat);
+      rib.position.set(roof.position.x, height - 0.22, pz);
+      rib.rotation.z = pitch;
+      const columnHeight = height + Math.tan(pitch) * (-4.3 - roof.position.x) - 0.22;
+      const rearCol = new THREE.Mesh(new THREE.BoxGeometry(0.42, columnHeight, 0.42), darkMat);
+      rearCol.position.set(-4.3, columnHeight / 2, pz);
       stand.add(rib, rearCol);
     }
     group.add(stand);
   }
 
-  if (isPoente) addPoenteArchitecture(group, track);
-  else addStandardPitArchitecture(group, track, roofMat, glassMat, trimMat, archNormalMap);
+  addStartArchitecture(group, track);
 
   // Trackside LED Jumbotron billboard past the grandstand (strictly outside barrier wall)
   const jbS = sampleTrackAtS(track, 195);
@@ -468,121 +405,6 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   group.add(jumbotron);
 
   return startLights;
-}
-
-function addStandardPitArchitecture(group, track, roofMat, glassMat, trimMat, archNormalMap) {
-  // Opposite-side Pit Lane Garages + Race Control Tower for authentic circuit symmetry
-  const pitMat = new THREE.MeshStandardMaterial({
-    map: createArchitecturalPanelTexture("#363b4a", "#e52222", 6),
-    ...(archNormalMap ? { normalMap: archNormalMap, normalScale: new THREE.Vector2(0.55, 0.55) } : {}),
-    roughness: 0.68,
-    metalness: 0.14,
-  });
-  const doorTex = createGarageDoorTexture();
-  const doorMat = new THREE.MeshStandardMaterial({
-    map: doorTex,
-    emissiveMap: doorTex,
-    emissive: 0xffa852,
-    emissiveIntensity: 0.48,
-    roughness: 0.55,
-  });
-  const canopyGlowMat = new THREE.MeshBasicMaterial({ color: 0xffdca0 });
-  const pitFascia = new THREE.MeshBasicMaterial({
-    map: createCanvasLabelTexture("PIT COMPLEX · SECTOR 26", "#ffb808", "#e52222", 26, 512),
-  });
-  for (const pitS of [-32, 32]) {
-    const ps = sampleTrackAtS(track, pitS);
-    const pBounds = classifyLateralSurface(ps, 0);
-    const pitDist = pBounds.wallHalfRight + 7.2;
-    const pyaw = Math.atan2(ps.tangent.x, -ps.tangent.z);
-    const pit = new THREE.Group();
-    pit.position.set(
-      ps.position.x + ps.right.x * pitDist,
-      ps.position.y,
-      ps.position.z + ps.right.z * pitDist,
-    );
-    pit.rotation.y = -pyaw;
-
-    const mainHall = new THREE.Mesh(new THREE.BoxGeometry(8.5, 4.6, 52), pitMat);
-    mainHall.position.set(0, 2.3, 0);
-    mainHall.castShadow = true;
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 52), roofMat);
-    canopy.position.set(-4.4, 4.2, 0);
-    canopy.castShadow = true;
-    const ledStrip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 49), canopyGlowMat);
-    ledStrip.position.set(-5.4, 4.04, 0);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(50, 0.8), pitFascia);
-    sign.rotation.y = -Math.PI / 2;
-    sign.position.set(-6.52, 4.2, 0);
-    pit.add(mainHall, canopy, ledStrip, sign);
-
-    for (let bay = -20; bay <= 20; bay += 10) {
-      const door = new THREE.Mesh(new THREE.BoxGeometry(0.15, 2.9, 6.4), doorMat);
-      door.position.set(-4.3, 1.45, bay);
-      pit.add(door);
-    }
-    group.add(pit);
-  }
-
-  // RRT4 paddock/grid parasols lined along the pit wall (strictly outside barrier envelope)
-  const poleMat = new THREE.MeshStandardMaterial({ color: 0x262933, roughness: 0.55, metalness: 0.45 });
-  const parasolColors = [0xe52222, 0xffb900, 0xf2eee4];
-  const parasolMats = parasolColors.map(
-    (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.65, side: THREE.DoubleSide }),
-  );
-  const poleGeo = new THREE.CylinderGeometry(0.06, 0.075, 2.9, 6);
-  const coneGeo = new THREE.ConeGeometry(2.15, 0.65, 8);
-  for (let i = 0; i < 6; i++) {
-    const pS = -48 + i * 18;
-    const ps = sampleTrackAtS(track, pS);
-    const pBounds = classifyLateralSurface(ps, 0);
-    const offset = pBounds.wallHalfRight + 2.6;
-    const px = ps.position.x + ps.right.x * offset;
-    const py = ps.position.y;
-    const pz = ps.position.z + ps.right.z * offset;
-
-    const pole = new THREE.Mesh(poleGeo, poleMat);
-    pole.position.set(px, py + 1.45, pz);
-    pole.castShadow = true;
-
-    const canopy = new THREE.Mesh(coneGeo, parasolMats[i % parasolMats.length]);
-    canopy.position.set(px, py + 2.95, pz);
-    canopy.castShadow = true;
-    group.add(pole, canopy);
-  }
-
-  const tcS = sampleTrackAtS(track, 6);
-  const tcBounds = classifyLateralSurface(tcS, 0);
-  const tcDist = tcBounds.wallHalfRight + 6.5;
-  const tcYaw = Math.atan2(tcS.tangent.x, -tcS.tangent.z);
-  const tower = new THREE.Group();
-  tower.position.set(
-    tcS.position.x + tcS.right.x * tcDist,
-    tcS.position.y,
-    tcS.position.z + tcS.right.z * tcDist,
-  );
-  tower.rotation.y = -tcYaw;
-  const towerTex = createControlTowerTexture();
-  const towerMat = new THREE.MeshStandardMaterial({
-    map: towerTex,
-    ...(archNormalMap ? { normalMap: archNormalMap, normalScale: new THREE.Vector2(0.45, 0.45) } : {}),
-    emissiveMap: towerTex,
-    emissive: 0xffaa4d,
-    emissiveIntensity: 0.24,
-    roughness: 0.65,
-    metalness: 0.16,
-  });
-  const shaft = new THREE.Mesh(new THREE.BoxGeometry(3.4, 13.5, 3.4), towerMat);
-  shaft.position.set(0, 6.75, 0);
-  shaft.castShadow = true;
-  const pod = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.4, 5.6), glassMat);
-  pod.position.set(0, 12.2, 0);
-  pod.castShadow = true;
-  const podCap = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.4, 6.0), trimMat);
-  podCap.position.set(0, 13.6, 0);
-  podCap.castShadow = true;
-  tower.add(shaft, pod, podCap);
-  group.add(tower);
 }
 
 function createJumbotronTexture(trackName) {
@@ -1656,7 +1478,7 @@ function addSectorLandmarks(group, track) {
     }
 
     // Sector 3 Harbor: stacked shipping containers and crane silhouettes off-track
-    if (s.sector === 3 && s.surface !== "tunnel" && i % 24 === 8) {
+    if (track.id === "port-meridian" && s.sector === 3 && s.surface !== "tunnel" && i % 24 === 8) {
       const outer = i % 48 === 8 ? 1 : -1;
       const baseOff = outer * (s.width * 0.5 + s.runoffRight + 10.5);
       const bx = s.position.x + s.right.x * baseOff;
