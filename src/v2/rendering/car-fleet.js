@@ -63,8 +63,7 @@ export function createCarFleet(scene, { compactRivals = false, quality = {} } = 
     for (const car of race.cars) {
       const rig = active.get(car.id);
       if (!rig) continue;
-      rig.root.visible = !isMenu || car.isPlayer;
-      if (!rig.root.visible) continue;
+      rig.root.visible = true;
       const pose = fillInterpolatedPose(car, blend, rig.pose);
       if (car.isPlayer) interpolatedPlayer = pose;
       const sample = sampleTrackAtS(race.track, pose.s);
