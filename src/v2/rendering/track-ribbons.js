@@ -363,6 +363,36 @@ function createBarrierTexture(art) {
 
   ctx.fillStyle = art.wall;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  // Continuous championship sponsor panels wrapped cleanly along the barrier face (0 extra draw calls)
+  const sponsors = [
+    { bg: "#1b2130", fg: "#f3eedc", accent: "#ffb900", label: "SECTOR 26" },
+    { bg: "#e52222", fg: "#ffffff", accent: "#ffb900", label: "RUBRA" },
+    { bg: "#ffb900", fg: "#181920", accent: "#e52222", label: "SOLARE" },
+    { bg: "#1e4fa3", fg: "#f3eedc", accent: "#4fd8ff", label: "VECTOR" },
+    { bg: "#f0ece0", fg: "#1b2130", accent: "#e52222", label: "LINHA PRATA" },
+    { bg: "#126e65", fg: "#f3eedc", accent: "#ffb900", label: "KAIRO" },
+    { bg: "#262832", fg: "#ffb900", accent: "#f3eedc", label: "APEX X" },
+    { bg: "#f26b1d", fg: "#181920", accent: "#ffffff", label: "TURBO" },
+  ];
+  const count = sponsors.length;
+  const bandW = canvas.width / count;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < count; i++) {
+    const sp = sponsors[i];
+    const x = i * bandW;
+    ctx.fillStyle = sp.bg;
+    ctx.fillRect(x, 8, bandW, 44);
+    // Crisp left accent chevron stripe for racing speed rhythm
+    ctx.fillStyle = sp.accent;
+    ctx.fillRect(x, 8, 7, 44);
+    ctx.fillRect(x, 47, bandW, 5);
+    ctx.fillStyle = sp.fg;
+    ctx.font = "italic 700 22px Barlow Condensed, sans-serif";
+    ctx.fillText(sp.label, x + bandW * 0.52, 29, bandW - 18);
+  }
+
   ctx.fillStyle = art.rail;
   ctx.fillRect(0, 0, canvas.width, 8);
   ctx.fillRect(0, 52, canvas.width, 12);
@@ -371,28 +401,25 @@ function createBarrierTexture(art) {
     const x = i * panelWidth;
     ctx.fillStyle = "rgba(19, 22, 24, .48)";
     ctx.fillRect(x, 8, 3, 44);
-    ctx.fillStyle = "rgba(255, 255, 255, .08)";
+    ctx.fillStyle = "rgba(255, 255, 255, .14)";
     ctx.fillRect(x + 3, 8, 2, 44);
-    ctx.fillStyle = "rgba(19, 22, 24, .52)";
-    ctx.fillRect(x + 8, 40, 3, 3);
-    ctx.fillRect(x + panelWidth - 11, 40, 3, 3);
     ctx.fillStyle = art.reflector;
     ctx.fillRect(x + panelWidth / 2 - 7, 8, 14, 5);
   }
 
   // Baked Ambient Occlusion at barrier base (ground contact) and subtle lip under top rail
-  const baseAo = ctx.createLinearGradient(0, 64, 0, 36);
+  const baseAo = ctx.createLinearGradient(0, 64, 0, 38);
   baseAo.addColorStop(0, "rgba(8, 10, 14, 0.72)");
-  baseAo.addColorStop(0.5, "rgba(8, 10, 14, 0.28)");
+  baseAo.addColorStop(0.55, "rgba(8, 10, 14, 0.24)");
   baseAo.addColorStop(1, "rgba(8, 10, 14, 0)");
   ctx.fillStyle = baseAo;
-  ctx.fillRect(0, 36, canvas.width, 28);
+  ctx.fillRect(0, 38, canvas.width, 26);
 
-  const topAo = ctx.createLinearGradient(0, 8, 0, 18);
-  topAo.addColorStop(0, "rgba(8, 10, 14, 0.45)");
+  const topAo = ctx.createLinearGradient(0, 8, 0, 16);
+  topAo.addColorStop(0, "rgba(8, 10, 14, 0.42)");
   topAo.addColorStop(1, "rgba(8, 10, 14, 0)");
   ctx.fillStyle = topAo;
-  ctx.fillRect(0, 8, canvas.width, 10);
+  ctx.fillRect(0, 8, canvas.width, 8);
 
   const map = new THREE.CanvasTexture(canvas);
   map.wrapS = THREE.RepeatWrapping;

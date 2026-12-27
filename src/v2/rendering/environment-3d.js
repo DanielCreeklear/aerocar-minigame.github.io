@@ -228,33 +228,44 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
       void main() {
         vec3 dir = normalize(vWorldDir);
         float h = clamp(dir.y, 0.0, 1.0);
-        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.18, h));
-        col = mix(col, topColor, smoothstep(0.18, 0.72, h));
+        vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.22, h));
+        col = mix(col, topColor, smoothstep(0.20, 0.76, h));
 
-        // Sculpted RRT4 dusk cloud strata framed cleanly across portrait & landscape skies
-        if (h > 0.02 && h < 0.66) {
-          float planeT = 0.28 / (h + 0.055);
+        // Crisp twinkling stars automatically visible on dusk/night zenith skies
+        float darkSky = 1.0 - smoothstep(0.14, 0.42, dot(topColor, vec3(0.299, 0.587, 0.114)));
+        if (darkSky > 0.01 && h > 0.08) {
+          vec2 starCell = floor(vec2(atan(dir.z, dir.x) * 42.0, h * 92.0));
+          float rnd = fract(sin(dot(starCell, vec2(127.1, 311.7))) * 43758.5453);
+          if (rnd > 0.968) {
+            float starFade = smoothstep(0.08, 0.34, h) * darkSky;
+            col += vec3(0.95, 0.97, 1.0) * smoothstep(0.968, 0.998, rnd) * 0.75 * starFade;
+          }
+        }
+
+        // Bold sculpted RRT4 horizon cloud bands visible in portrait & landscape skies
+        if (h > 0.015 && h < 0.68) {
+          float planeT = 0.26 / (h + 0.05);
           vec2 uv = dir.xz * planeT;
-          float waveA = sin(uv.x * 0.65 + uv.y * 0.35 + 1.1) * cos(uv.y * 0.9 - uv.x * 0.22);
-          float waveB = sin(uv.x * 1.45 - uv.y * 0.72 + 0.4) * 0.55;
-          float strata = smoothstep(-0.12, 0.52, waveA + waveB);
-          float bandEnv = smoothstep(0.025, 0.09, h) * (1.0 - smoothstep(0.32, 0.64, h));
-          float sunSide = pow(max(dot(dir, sunDir), 0.0), 1.6);
-          float underLit = 1.0 - smoothstep(0.04, 0.32, h);
-          vec3 cloudTop = vec3(0.24, 0.28, 0.5);
-          vec3 cloudAmber = vec3(0.98, 0.68, 0.38);
-          vec3 cloudCol = mix(cloudTop, cloudAmber, clamp(sunSide * 0.68 + underLit * 0.48, 0.0, 1.0));
-          col = mix(col, cloudCol, strata * bandEnv * max(clouds, 0.28));
+          float waveA = sin(uv.x * 0.72 + uv.y * 0.42 + 1.1) * cos(uv.y * 0.85 - uv.x * 0.25);
+          float waveB = sin(uv.x * 1.65 - uv.y * 0.8 + 0.4) * 0.48;
+          float strata = smoothstep(-0.08, 0.42, waveA + waveB);
+          float bandEnv = smoothstep(0.02, 0.08, h) * (1.0 - smoothstep(0.28, 0.66, h));
+          float sunSide = pow(max(dot(dir, sunDir), 0.0), 1.4);
+          float underLit = 1.0 - smoothstep(0.04, 0.30, h);
+          vec3 cloudShadow = mix(topColor * 0.82, vec3(0.22, 0.25, 0.44), 0.55);
+          vec3 cloudLit = mix(horizonColor * 1.18, vec3(1.0, 0.82, 0.56), 0.45);
+          vec3 cloudCol = mix(cloudShadow, cloudLit, clamp(sunSide * 0.65 + underLit * 0.52, 0.0, 1.0));
+          col = mix(col, cloudCol, strata * bandEnv * clamp(clouds * 1.35 + 0.32, 0.0, 0.82));
         }
 
         float sunAmt = max(dot(dir, sunDir), 0.0);
-        // Subtle RRT4 atmospheric solar corona + restrained horizontal anamorphic streak
-        col += vec3(0.96, 0.72, 0.36) * pow(sunAmt, 10.0) * 0.26 * sunDisc;
-        col += vec3(0.95, 0.76, 0.42) * pow(sunAmt, 48.0) * 0.72 * sunDisc;
-        float horizAlign = exp(-abs(dir.y - sunDir.y) * 58.0);
-        float azimAlign = pow(sunAmt, 6.0);
-        col += vec3(1.0, 0.76, 0.42) * horizAlign * azimAlign * 0.26 * sunDisc;
-        col += vec3(1.0, 0.94, 0.80) * smoothstep(0.9990, 0.9996, sunAmt) * sunDisc;
+        // Dramatic atmospheric solar corona + warm horizon streak + crisp disc
+        col += vec3(0.98, 0.74, 0.38) * pow(sunAmt, 7.0) * 0.34 * sunDisc;
+        col += vec3(1.0, 0.80, 0.46) * pow(sunAmt, 36.0) * 0.85 * sunDisc;
+        float horizAlign = exp(-abs(dir.y - sunDir.y) * 46.0);
+        float azimAlign = pow(sunAmt, 5.0);
+        col += vec3(1.0, 0.78, 0.44) * horizAlign * azimAlign * 0.32 * sunDisc;
+        col += vec3(1.0, 0.96, 0.86) * smoothstep(0.9978, 0.9990, sunAmt) * 1.15 * sunDisc;
         gl_FragColor = vec4(col, 1.0);
       }
     `,
@@ -553,56 +564,113 @@ function createCoastalTrees(isClearOfAllTracks) {
   }
 
   const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b312d, roughness: 0.92 });
-  const darkCanopyMat = new THREE.MeshStandardMaterial({
-    color: 0x1e4234,
-    roughness: 0.84,
-    flatShading: true,
-  });
-  const litCanopyMat = new THREE.MeshStandardMaterial({
-    color: 0x2c5942,
-    roughness: 0.78,
-    flatShading: true,
-  });
 
   const trunks = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.2, 0.42, 4.8, 5),
+    new THREE.CylinderGeometry(0.24, 0.48, 4.8, 6),
     trunkMat,
     spots.length,
   );
   const lowerCanopies = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(2.7, 5.0, 7),
-    darkCanopyMat,
+    new THREE.IcosahedronGeometry(2.85, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86, flatShading: true }),
     spots.length,
   );
   const upperCanopies = new THREE.InstancedMesh(
-    new THREE.ConeGeometry(1.9, 4.1, 7),
-    litCanopyMat,
+    new THREE.IcosahedronGeometry(2.15, 0),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, flatShading: true }),
     spots.length,
   );
   const dummy = new THREE.Object3D();
+  const darkPalette = [0x1f4530, 0x284e2e, 0x2c4b39, 0x7c4322, 0x6b4f1d];
+  const litPalette = [0x356e43, 0x47793a, 0x3b694f, 0xc96b27, 0xd99b26];
+  const tmpColor = new THREE.Color();
 
   for (let i = 0; i < spots.length; i++) {
     const sp = spots[i];
+    const pIdx = i % 5 === 0 ? 3 : i % 7 === 0 ? 4 : i % 3;
     dummy.rotation.set(sp.lean, sp.yaw, sp.lean * 0.7);
     dummy.position.set(sp.x, 2.0 * sp.s, sp.z);
     dummy.scale.set(sp.s, sp.s, sp.s);
     dummy.updateMatrix();
     trunks.setMatrixAt(i, dummy.matrix);
 
-    dummy.position.set(sp.x, 5.1 * sp.s, sp.z);
-    dummy.scale.set(sp.s, sp.s, sp.s);
+    dummy.position.set(sp.x, 5.0 * sp.s, sp.z);
+    dummy.scale.set(sp.s * 1.15, sp.s * 0.92, sp.s * 1.15);
     dummy.updateMatrix();
     lowerCanopies.setMatrixAt(i, dummy.matrix);
+    lowerCanopies.setColorAt(i, tmpColor.setHex(darkPalette[pIdx]));
 
-    dummy.rotation.set(sp.lean, sp.yaw + 0.65, sp.lean * 0.7);
-    dummy.position.set(sp.x, 7.6 * sp.s, sp.z);
-    dummy.scale.set(sp.s, sp.s, sp.s);
+    dummy.rotation.set(sp.lean + 0.15, sp.yaw + 0.85, sp.lean * 0.7);
+    dummy.position.set(sp.x + Math.cos(sp.yaw) * 0.8 * sp.s, 7.0 * sp.s, sp.z + Math.sin(sp.yaw) * 0.8 * sp.s);
+    dummy.scale.set(sp.s * 0.95, sp.s * 0.88, sp.s * 0.95);
     dummy.updateMatrix();
     upperCanopies.setMatrixAt(i, dummy.matrix);
+    upperCanopies.setColorAt(i, tmpColor.setHex(litPalette[pIdx]));
   }
+  if (lowerCanopies.instanceColor) lowerCanopies.instanceColor.needsUpdate = true;
+  if (upperCanopies.instanceColor) upperCanopies.instanceColor.needsUpdate = true;
   const group = new THREE.Group();
   group.add(trunks, lowerCanopies, upperCanopies);
   return group;
+}
+
+function createStylizedClouds() {
+  // Hand-arranged ring of bold puffy low-poly clouds framing both portrait and landscape skies (2 draw calls)
+  const clusters = [
+    { angle: 0.15, r: 820, y: 210, scale: 1.35 },
+    { angle: 0.58, r: 880, y: 255, scale: 1.1 },
+    { angle: 1.05, r: 790, y: 195, scale: 1.45 },
+    { angle: 1.55, r: 860, y: 270, scale: 1.2 },
+    { angle: 2.02, r: 810, y: 205, scale: 1.5 },
+    { angle: 2.48, r: 890, y: 245, scale: 1.15 },
+    { angle: 2.98, r: 800, y: 220, scale: 1.35 },
+    { angle: 3.46, r: 870, y: 265, scale: 1.2 },
+    { angle: 3.92, r: 820, y: 195, scale: 1.4 },
+    { angle: 4.38, r: 900, y: 240, scale: 1.1 },
+    { angle: 4.86, r: 810, y: 215, scale: 1.5 },
+    { angle: 5.36, r: 860, y: 260, scale: 1.2 },
+    { angle: 5.82, r: 830, y: 205, scale: 1.35 },
+  ];
+  const puffOffsets = [
+    { lx: -48, ly: -8, sx: 46, sy: 24, sz: 34 },
+    { lx: -16, ly: 16, sx: 54, sy: 38, sz: 40 },
+    { lx: 24, ly: 8, sx: 48, sy: 32, sz: 36 },
+    { lx: 56, ly: -10, sx: 38, sy: 22, sz: 30 },
+  ];
+  const totalPuffs = clusters.length * puffOffsets.length;
+  const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+  const topMat = new THREE.MeshBasicMaterial({ color: 0xf7dfc2, fog: false });
+  const baseMat = new THREE.MeshBasicMaterial({ color: 0x8b7da8, fog: false });
+  const topMesh = new THREE.InstancedMesh(puffGeo, topMat, totalPuffs);
+  const baseMesh = new THREE.InstancedMesh(puffGeo, baseMat, totalPuffs);
+
+  const dummy = new THREE.Object3D();
+  let idx = 0;
+  for (const c of clusters) {
+    const cx = 150 + Math.cos(c.angle) * c.r;
+    const cz = -35 + Math.sin(c.angle) * c.r;
+    const faceYaw = Math.atan2(150 - cx, -35 - cz);
+    const cosY = Math.cos(faceYaw);
+    const sinY = Math.sin(faceYaw);
+    for (const p of puffOffsets) {
+      const wx = cx + cosY * p.lx * c.scale;
+      const wz = cz - sinY * p.lx * c.scale;
+      dummy.rotation.set(0, faceYaw, 0);
+      dummy.position.set(wx, c.y + p.ly * c.scale, wz);
+      dummy.scale.set(p.sx * c.scale, p.sy * c.scale, p.sz * c.scale);
+      dummy.updateMatrix();
+      topMesh.setMatrixAt(idx, dummy.matrix);
+
+      dummy.position.set(wx, c.y + (p.ly - 13) * c.scale, wz);
+      dummy.scale.set(p.sx * c.scale * 1.04, p.sy * c.scale * 0.72, p.sz * c.scale * 1.04);
+      dummy.updateMatrix();
+      baseMesh.setMatrixAt(idx, dummy.matrix);
+      idx += 1;
+    }
+  }
+  const group = new THREE.Group();
+  group.add(baseMesh, topMesh);
+  return { group, topMat, baseMat };
 }
 
 function buildOrganicIslandGeometry(cx, cz, segs = 72) {
@@ -942,6 +1010,7 @@ export function createEnvironment(scene, quality = null) {
   const harborGroup = createHarborSilhouette(isClearOfAllTracks);
   const knollsGroup = createInfieldTerrainKnolls(isClearOfAllTracks);
   const treesGroup = createCoastalTrees(isClearOfAllTracks);
+  const stylizedClouds = createStylizedClouds();
   const bayGroup = createBayLandmarks(isClearOfAllTracks);
   const mesasGroup = createDesertMesas();
   const pylonsGroup = createStadiumPylons();
@@ -957,6 +1026,7 @@ export function createEnvironment(scene, quality = null) {
     harborGroup,
     knollsGroup,
     treesGroup,
+    stylizedClouds.group,
     bayGroup,
     mesasGroup,
     pylonsGroup,
@@ -973,6 +1043,24 @@ export function createEnvironment(scene, quality = null) {
     u.sunDir.value.set(...t.sunDir).normalize();
     u.sunDisc.value = t.sunDisc;
     u.clouds.value = t.clouds;
+    // Tint sculpted 3D clouds smoothly between crisp daylight white, warm sunset peach, and night slate
+    const topTint = new THREE.Color(t.skyHorizon).lerp(new THREE.Color(0xffffff), 0.45);
+    const baseTint = new THREE.Color(t.skyMid).lerp(new THREE.Color(t.skyTop), 0.42);
+    if (trackId === "helios-arena") {
+      topTint.setHex(0x525878);
+      baseTint.setHex(0x282c42);
+    } else if (trackId === "hyperion-flats") {
+      topTint.setHex(0xfff6e8);
+      baseTint.setHex(0xc4d4e8);
+    } else if (trackId === "port-meridian") {
+      topTint.setHex(0xd4dce0);
+      baseTint.setHex(0x6b7c88);
+    } else if (trackId === "serra-apice") {
+      topTint.setHex(0xffe6cc);
+      baseTint.setHex(0x6c7394);
+    }
+    stylizedClouds.topMat.color.copy(topTint);
+    stylizedClouds.baseMat.color.copy(baseTint);
     scene.fog.color.setHex(t.fogColor);
     scene.fog.density = t.fogDensity;
     hemi.color.setHex(t.hemiSky);

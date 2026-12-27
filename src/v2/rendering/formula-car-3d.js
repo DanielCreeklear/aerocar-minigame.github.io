@@ -1164,21 +1164,21 @@ export function createFormulaCarMesh(
 
   if (!ghostMode) {
     if (!sharedBlobTex)
-      sharedBlobTex = createRadialTexture("rgba(6, 7, 14, 0.72)", "rgba(6, 7, 14, 0)", 64, 128);
+      sharedBlobTex = createRadialTexture("rgba(4, 5, 10, 0.86)", "rgba(4, 5, 10, 0)", 64, 128);
     if (!sharedCoreAoTex)
-      sharedCoreAoTex = createRadialTexture("rgba(4, 5, 10, 0.9)", "rgba(4, 5, 10, 0)", 64, 128);
+      sharedCoreAoTex = createRadialTexture("rgba(2, 3, 6, 0.96)", "rgba(2, 3, 6, 0)", 64, 128);
     const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.7, 5.55),
+      new THREE.PlaneGeometry(3.05, 5.95),
       new THREE.MeshBasicMaterial({ map: sharedBlobTex, transparent: true, depthWrite: false }),
     );
     shadowPlane.rotation.x = -Math.PI / 2;
-    shadowPlane.position.y = 0.022;
+    shadowPlane.position.y = 0.036;
     const coreAoPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.9, 4.35),
+      new THREE.PlaneGeometry(2.15, 4.65),
       new THREE.MeshBasicMaterial({ map: sharedCoreAoTex, transparent: true, depthWrite: false }),
     );
     coreAoPlane.rotation.x = -Math.PI / 2;
-    coreAoPlane.position.y = 0.026;
+    coreAoPlane.position.y = 0.044;
     root.add(shadowPlane, coreAoPlane);
   }
 
