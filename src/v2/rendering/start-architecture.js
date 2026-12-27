@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
-import { POENTE_MATERIALS } from "./circuit-art.js";
+import { POENTE_MATERIALS, POENTE_TERRACES } from "./circuit-art.js";
 
 function placeAt(track, distance, clearance, side = 1) {
   const sample = sampleTrackAtS(track, distance);
@@ -153,6 +153,141 @@ function addRoadSign(group, track, mats, distance, text) {
   group.add(sign);
 }
 
+function buildTerraceCanopy(span) {
+  const profile = new THREE.Shape();
+  profile.moveTo(-6.7, 7.25);
+  profile.lineTo(-2.7, 7.92);
+  profile.lineTo(4.7, 6.6);
+  profile.lineTo(4.68, 6.87);
+  profile.lineTo(-2.72, 8.38);
+  profile.lineTo(-6.7, 7.71);
+  profile.closePath();
+  const geometry = new THREE.ExtrudeGeometry(profile, { depth: span, bevelEnabled: false });
+  geometry.translate(0, 0, -span / 2);
+  return geometry;
+}
+
+function addPoenteTerraces(group, track, mats) {
+  const tread = new THREE.MeshStandardMaterial({ color: 0xc8bda4, roughness: 0.94 });
+  const seats = new THREE.MeshStandardMaterial({ color: 0xa95539, roughness: 0.79 });
+  const aisle = new THREE.MeshStandardMaterial({ color: 0xe3d1aa, roughness: 0.86 });
+  for (const { distance, span, bay } of POENTE_TERRACES) {
+    const stand = placeAt(track, distance, 7.6, -1);
+    stand.name = `PoenteTerrace${bay}`;
+    for (let row = 0; row < 7; row++) {
+      const height = 0.64 + row * 0.48;
+      const x = 5.2 - row * 1.35;
+      addBox(stand, tread, 1.37, height, span, x, height / 2, 0, true);
+      for (const side of [-1, 1]) {
+        const length = span / 2 - 3.5;
+        addBox(stand, seats, 0.31, 0.22, length, x - 0.4, height + 0.11, side * (length / 2 + 2));
+      }
+      addBox(stand, aisle, 0.24, 0.024, 2.9, x + 0.53, height + 0.012, 0);
+    }
+    const canopy = new THREE.Mesh(buildTerraceCanopy(span + 1.4), mats.oxide);
+    canopy.castShadow = true;
+    canopy.receiveShadow = true;
+    stand.add(canopy);
+    for (const z of [-span / 2 + 1, -span / 6, span / 6, span / 2 - 1]) {
+      addBox(stand, mats.concrete, 0.48, 7.48, 0.61, -6.05, 3.74, z, true);
+      const strut = addBox(stand, mats.steel, 0.22, 3.42, 0.23, -4.86, 6.49, z);
+      strut.rotation.z = -0.64;
+    }
+    addBox(stand, mats.steel, 0.11, 0.09, span, 5.79, 1.5, 0);
+    for (let z = -span / 2 + 1; z < span / 2; z += 5) {
+      addBox(stand, mats.steel, 0.1, 0.86, 0.1, 5.79, 1.07, z);
+    }
+    addSign(
+      stand,
+      signMaterial(`ORLA · ${bay}`, 256, 112),
+      2.35,
+      0.8,
+      5.92,
+      1.2,
+      span / 2 - 5,
+      Math.PI / 2,
+    );
+    group.add(stand);
+  }
+}
+
+function addPoenteHeadland(group, track) {
+  // Two exposed rock shelves recede as the road curves around the headland.
+  const contour = [
+    [416, 20, 0.3, 22],
+    [428, 14, 5.8, 27],
+    [447, 11, 12.8, 33],
+    [466, 14, 17.9, 36],
+    [483, 12, 16.3, 36],
+    [502, 14, 11.2, 30],
+    [522, 20, 5.6, 23],
+    [540, 26, 0.2, 17],
+  ];
+  const layers = [
+    [0, 0, 0x6c6856],
+    [0.14, 0.16, 0x857565],
+    [0.1, 0.4, 0xa0856c],
+    [0.26, 0.44, 0x8f755d],
+    [0.29, 0.75, 0xb29a7e],
+    [0.49, 0.86, 0x907d67],
+    [0.56, 1, 0x706f53],
+    [1, 0.85, 0x687351],
+    [1.12, 0, 0x647355],
+  ];
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const width = layers.length;
+  for (const [distance, clearance, height, depth] of contour) {
+    const s = sampleTrackAtS(track, distance);
+    const wall = classifyLateralSurface(s, 0).wallHalfLeft;
+    for (const [index, [recession, elevation]] of layers.entries()) {
+      const offset = wall + clearance + recession * depth;
+      positions.push(
+        s.position.x - s.right.x * offset,
+        s.position.y + elevation * height - 0.48,
+        s.position.z - s.right.z * offset,
+      );
+      uvs.push((distance - 416) / 124, (index + 0.5) / width);
+    }
+  }
+  for (let i = 0; i < contour.length - 1; i++) {
+    for (let j = 0; j < width - 1; j++) {
+      const a = i * width + j;
+      indices.push(a, a + width, a + 1, a + 1, a + width, a + width + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext("2d");
+  for (const [index, [, , tint]] of layers.entries()) {
+    ctx.fillStyle = "#" + tint.toString(16).padStart(6, "0");
+    ctx.fillRect(0, Math.floor((index * 128) / width), 128, Math.ceil(128 / width));
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.flipY = false;
+  const cliff = new THREE.Mesh(
+    geometry,
+    new THREE.MeshStandardMaterial({
+      map,
+      flatShading: true,
+      roughness: 0.98,
+      side: THREE.DoubleSide,
+    }),
+  );
+  cliff.name = "PoenteHeadland";
+  cliff.receiveShadow = true;
+  group.add(cliff);
+}
+
 function addPoenteArchitecture(group, track) {
   const mat = (color, roughness, metalness = 0) =>
     new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -181,6 +316,8 @@ function addPoenteArchitecture(group, track) {
   addSign(gate, signMaterial("SAÍDA DOS BOXES", 512, 96), 4.9, 0.78, 0, 3.7, 0.24);
   group.add(west, east, tower, gate);
 
+  addPoenteTerraces(group, track, mats);
+  addPoenteHeadland(group, track);
   addRoadSign(group, track, mats, 245, "BAÍA DO POENTE");
   addBayOverlook(group, track, mats);
   addRoadSign(group, track, mats, track.length * 0.351, "PONTE DO POENTE");

@@ -20,6 +20,7 @@ let sharedHaloTex = null;
 let sharedCarbonTex = null;
 let sharedCarbonNormalTex = null;
 let sharedTireNormalTex = null;
+let sharedPaintRoughness = null;
 const REAR_FLAP_CORNER_ANGLE = -0.64;
 const REAR_FLAP_STRAIGHT_ANGLE = -0.08;
 const _trackNormal = new THREE.Vector3();
@@ -197,6 +198,105 @@ function createNoseNumberTexture(text, fgHex) {
   return tex;
 }
 
+function createPaintRoughness() {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  const pixels = ctx.createImageData(64, 64);
+  let seed = 2607;
+  for (let i = 0; i < pixels.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const shade = 206 + (seed >>> 27);
+    pixels.data[i] = shade;
+    pixels.data[i + 1] = shade;
+    pixels.data[i + 2] = shade;
+    pixels.data[i + 3] = 255;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 5);
+  return texture;
+}
+
+function createChassisLivery(team, bodyColor) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 256;
+  canvas.height = 512;
+  const ctx = canvas.getContext("2d");
+  const hex = (color) => "#" + color.toString(16).padStart(6, "0");
+  ctx.fillStyle = hex(bodyColor);
+  ctx.fillRect(0, 0, 256, 512);
+
+  // U wraps both shoulders. V runs from the nose to the gearbox.
+  ctx.fillStyle = hex(team.secondary);
+  ctx.beginPath();
+  ctx.moveTo(54, 0);
+  ctx.lineTo(78, 0);
+  ctx.lineTo(76, 204);
+  ctx.lineTo(100, 331);
+  ctx.lineTo(81, 433);
+  ctx.lineTo(74, 512);
+  ctx.lineTo(61, 512);
+  ctx.lineTo(63, 417);
+  ctx.lineTo(35, 304);
+  ctx.lineTo(52, 211);
+  ctx.closePath();
+  ctx.fill();
+
+  // Fine seam lines follow the moulded engine cover and its removable tail panel.
+  ctx.fillStyle = "rgba(18, 22, 23, .25)";
+  ctx.fillRect(0, 266, 256, 2);
+  ctx.fillRect(0, 453, 256, 2);
+  ctx.fillStyle = "rgba(251, 241, 218, .13)";
+  ctx.fillRect(0, 268, 256, 1);
+  ctx.fillRect(0, 455, 256, 1);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function createSidepodPaint(team, bodyColor) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 128;
+  canvas.height = 256;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#" + bodyColor.toString(16).padStart(6, "0");
+  ctx.fillRect(0, 0, 128, 256);
+  ctx.fillStyle = "#303336";
+  ctx.beginPath();
+  ctx.moveTo(0, 29);
+  ctx.lineTo(33, 156);
+  ctx.lineTo(54, 256);
+  ctx.lineTo(128, 256);
+  ctx.lineTo(128, 0);
+  ctx.lineTo(64, 0);
+  ctx.lineTo(64, 80);
+  ctx.lineTo(45, 231);
+  ctx.lineTo(0, 119);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#" + team.secondary.toString(16).padStart(6, "0");
+  for (const [edge, direction] of [[3, 1], [61, -1]]) {
+    ctx.beginPath();
+    ctx.moveTo(edge, 13);
+    ctx.lineTo(edge + 10 * direction, 13);
+    ctx.lineTo(edge + 24 * direction, 175);
+    ctx.lineTo(edge + 19 * direction, 195);
+    ctx.closePath();
+    ctx.fill();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.flipY = false;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 function createRearFlapTexture(team) {
   const canvas = document.createElement("canvas");
   canvas.width = 512;
@@ -207,11 +307,17 @@ function createRearFlapTexture(team) {
   ctx.fillStyle = "#24262b";
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = accent;
-  ctx.fillRect(0, 0, width, 14);
-  ctx.fillRect(0, 0, 22, height);
-  ctx.fillRect(width - 22, 0, 22, height);
+  ctx.beginPath();
+  ctx.moveTo(19, height);
+  ctx.lineTo(53, 0);
+  ctx.lineTo(67, 0);
+  ctx.lineTo(33, height);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#c6c0ad";
+  ctx.fillRect(0, 0, width, 4);
   ctx.fillStyle = "#e9e1cb";
-  ctx.font = "bold 69px 'Barlow Condensed', sans-serif";
+  ctx.font = "bold 58px 'Barlow Condensed', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(team.name.toUpperCase(), width / 2, height * 0.54, width - 90);
@@ -237,6 +343,8 @@ function createCarMaterials(team, ghostMode, quality = {}) {
     });
     return {
       paint: ghostMat,
+      chassis: ghostMat,
+      pod: ghostMat,
       secondary: ghostDark,
       accent: ghostMat,
       carbon: ghostDark,
@@ -258,20 +366,25 @@ function createCarMaterials(team, ghostMode, quality = {}) {
   if (useCarNormals && !sharedCarbonNormalTex) sharedCarbonNormalTex = createCarbonNormalMap(64);
   if (useCarNormals && !sharedTireNormalTex) sharedTireNormalTex = createTireNormalMap(64);
 
+  if (useCarNormals && !sharedPaintRoughness) sharedPaintRoughness = createPaintRoughness();
+  const paintRoughness = useCarNormals ? sharedPaintRoughness : null;
+  const bodyColor = team.id === "apex" ? 0xb1302e : team.primary;
   const paintMat = useClearcoat
     ? new THREE.MeshPhysicalMaterial({
-        color: team.primary,
-        roughness: 0.34,
+        color: bodyColor,
+        roughness: paintRoughness ? 0.45 : 0.39,
+        roughnessMap: paintRoughness,
         metalness: 0.12,
         clearcoat: 0.72,
         clearcoatRoughness: 0.23,
-        envMapIntensity: 1.1,
+        envMapIntensity: 1.0,
       })
     : new THREE.MeshStandardMaterial({
-        color: team.primary,
-        roughness: 0.32,
+        color: bodyColor,
+        roughness: paintRoughness ? 0.44 : 0.38,
+        roughnessMap: paintRoughness,
         metalness: 0.13,
-        envMapIntensity: 1.06,
+        envMapIntensity: 0.98,
       });
 
   const helmetMat = useClearcoat
@@ -290,8 +403,16 @@ function createCarMaterials(team, ghostMode, quality = {}) {
         envMapIntensity: 1.35,
       });
 
+  const chassisMat = paintMat.clone();
+  chassisMat.color.set(0xffffff);
+  chassisMat.map = createChassisLivery(team, bodyColor);
+  const podMat = paintMat.clone();
+  podMat.color.set(0xffffff);
+  podMat.map = createSidepodPaint(team, bodyColor);
   return {
     paint: paintMat,
+    chassis: chassisMat,
+    pod: podMat,
     secondary: new THREE.MeshStandardMaterial({
       color: team.secondary,
       roughness: 0.32,
@@ -311,15 +432,15 @@ function createCarMaterials(team, ghostMode, quality = {}) {
       ...(useCarNormals
         ? { normalMap: sharedCarbonNormalTex, normalScale: new THREE.Vector2(0.55, 0.55) }
         : {}),
-      roughness: 0.4,
-      metalness: 0.34,
+      roughness: 0.55,
+      metalness: 0.22,
     }),
     helmet: helmetMat,
     visor: new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.06, metalness: 0.96 }),
     tire: new THREE.MeshStandardMaterial({
-      color: 0x1a1b20,
+      color: 0x242327,
       ...(useCarNormals
-        ? { normalMap: sharedTireNormalTex, normalScale: new THREE.Vector2(0.45, 0.45) }
+        ? { normalMap: sharedTireNormalTex, normalScale: new THREE.Vector2(0.62, 0.62) }
         : {}),
       roughness: 0.82,
       metalness: 0.08,
@@ -494,28 +615,16 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
       { z: -1.38, halfW: 0.225, topY: 0.43, chineY: 0.3, bottomY: 0.145, crownExp: 0.72 },
       { z: -0.68, halfW: 0.295, topY: 0.54, chineY: 0.35, bottomY: 0.13, crownExp: 0.7 },
       { z: -0.08, halfW: 0.33, topY: 0.52, chineY: 0.34, bottomY: 0.125, crownExp: 0.7 },
-      { z: 0.38, halfW: 0.29, topY: 0.93, chineY: 0.45, bottomY: 0.125, crownExp: 0.52 },
-      { z: 0.94, halfW: 0.22, topY: 0.76, chineY: 0.39, bottomY: 0.128, crownExp: 0.56 },
-      { z: 1.5, halfW: 0.15, topY: 0.54, chineY: 0.29, bottomY: 0.14, crownExp: 0.62 },
+      { z: 0.38, halfW: 0.29, topY: 0.90, chineY: 0.45, bottomY: 0.125, crownExp: 0.52 },
+      { z: 0.91, halfW: 0.215, topY: 0.71, chineY: 0.39, bottomY: 0.128, crownExp: 0.68 },
+      { z: 1.49, halfW: 0.137, topY: 0.45, chineY: 0.29, bottomY: 0.14, crownExp: 0.73 },
       { z: 2.04, halfW: 0.092, topY: 0.33, chineY: 0.24, bottomY: 0.17, crownExp: 0.68 },
     ],
     3,
   );
-  const hull = new THREE.Mesh(createLoftedHullGeometry(hullStations, 18), mats.paint);
+  const hull = new THREE.Mesh(createLoftedHullGeometry(hullStations, 20), mats.chassis);
   hull.castShadow = !ghostMode;
   body.add(hull);
-
-  // Smooth nose livery crest seated cleanly proud over the solid forward nosecone
-  const noseStripeStations = subdivideHullStations(
-    [
-      { z: -2.4, halfW: 0.044, topY: 0.232, chineY: 0.212, bottomY: 0.192 },
-      { z: -1.96, halfW: 0.095, topY: 0.324, chineY: 0.28, bottomY: 0.235 },
-      { z: -1.35, halfW: 0.135, topY: 0.448, chineY: 0.39, bottomY: 0.32 },
-      { z: -0.78, halfW: 0.15, topY: 0.548, chineY: 0.485, bottomY: 0.4 },
-    ],
-    3,
-  );
-  body.add(new THREE.Mesh(createLoftedHullGeometry(noseStripeStations, 14), mats.secondary));
 
   if (!ghostMode) {
     const noseBadge = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.18), mats.numberMat);
@@ -537,7 +646,7 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
       ],
       3,
     );
-    const pod = new THREE.Mesh(createLoftedHullGeometry(podStations, 16), mats.paint);
+    const pod = new THREE.Mesh(createLoftedHullGeometry(podStations, 16), mats.pod);
     pod.castShadow = !ghostMode;
     body.add(pod);
 
@@ -589,46 +698,6 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
     vane.position.set(side * 0.675, 0.255, -0.53);
     vane.rotation.y = -side * 0.14;
     body.add(vane);
-
-    // Closed lofted sidepod livery stripe hugging flush along the outer curved flank
-    const stripeStations = subdivideHullStations(
-      [
-        {
-          z: -0.28,
-          halfW: 0.011,
-          topY: 0.405,
-          chineY: 0.39,
-          bottomY: 0.375,
-          offsetX: side * 0.655,
-        },
-        {
-          z: 0.12,
-          halfW: 0.022,
-          topY: 0.425,
-          chineY: 0.398,
-          bottomY: 0.372,
-          offsetX: side * 0.77,
-        },
-        {
-          z: 0.68,
-          halfW: 0.02,
-          topY: 0.392,
-          chineY: 0.368,
-          bottomY: 0.344,
-          offsetX: side * 0.708,
-        },
-        {
-          z: 1.22,
-          halfW: 0.016,
-          topY: 0.328,
-          chineY: 0.306,
-          bottomY: 0.286,
-          offsetX: side * 0.545,
-        },
-      ],
-      3,
-    );
-    body.add(new THREE.Mesh(createLoftedHullGeometry(stripeStations, 10), mats.accent));
 
     // Curved upturned outer Venturi floor edge wing
     const edgeWing = createStrutMesh(
@@ -698,20 +767,21 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   cockpitCollar.position.set(0, 0.512, -0.02);
   body.add(cockpitCollar);
 
-  // Sleek tapered dorsal fin crowning the engine cover spine from airbox (z=0.44) to tail (z=1.42)
+  // Thin removable spine panel, dropping away to expose the exhaust and gearbox.
   const finGeo = createExtrudedProfile(
     [
-      [-0.5, 0.14],
-      [0.5, -0.02],
-      [0.5, -0.22],
-      [-0.5, -0.14],
+      [-0.50, 0.22],
+      [-0.25, 0.15],
+      [0.43, -0.04],
+      [0.51, -0.15],
+      [-0.5, -0.15],
     ],
-    0.02,
-    0.004,
+    0.018,
+    0.005,
   );
   finGeo.rotateY(-Math.PI / 2);
-  const fin = new THREE.Mesh(finGeo, mats.secondary);
-  fin.position.set(0, 0.79, 0.94);
+  const fin = new THREE.Mesh(finGeo, mats.carbon);
+  fin.position.set(0, 0.688, 0.98);
   body.add(fin);
 
   // T-Cam mounted directly into airbox roll-hoop with zero air gap or protruding notch
@@ -834,22 +904,36 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   haloBaseFairing.rotation.x = 0.25;
   body.add(new THREE.Mesh(haloGeo, mats.carbon), haloPillar, haloBaseFairing);
 
-  // The floor rises toward the tail, leaving open channels between the strakes.
-  const ramp = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.026, 0.52), mats.carbon);
-  ramp.rotation.x = -0.24;
-  ramp.position.set(0, 0.134, 1.89);
-  body.add(ramp);
+  // Exposed gearbox and open diffuser channels under the removable rear bodywork.
+  const gearbox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.185, 0.16, 0.46),
+    mats.carbon,
+  );
+  gearbox.position.set(0, 0.259, 1.86);
+  gearbox.rotation.x = -0.16;
+  const ramp = new THREE.Mesh(
+    createLoftedWingGeometry([
+      { x: -0.482, y: 0.14, z: 1.91, chord: 0.60, thickness: 0.023, camber: 0.018 },
+      { x: 0, y: 0.187, z: 1.94, chord: 0.66, thickness: 0.023, camber: 0.027 },
+      { x: 0.482, y: 0.14, z: 1.91, chord: 0.60, thickness: 0.023, camber: 0.018 },
+    ]),
+    mats.carbon,
+  );
+  ramp.geometry.translate(0, 0, -1.94);
+  ramp.rotation.x = -0.12;
+  ramp.position.z = 1.94;
+  body.add(gearbox, ramp);
 
-  for (const x of [-0.49, -0.32, -0.14, 0.14, 0.32, 0.49]) {
-    const fin = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.115, 0.29), mats.carbon);
-    fin.position.set(x, 0.105, 2.01);
-    fin.rotation.x = -0.12;
-    fin.rotation.y = x * 0.16;
-    body.add(fin);
+  for (const x of [-0.47, -0.32, -0.153, 0.153, 0.32, 0.47]) {
+    const strake = new THREE.Mesh(
+      createExtrudedProfile([[-0.21, -0.032], [0.24, -0.031], [0.30, 0.033], [0.18, 0.102], [-0.21, 0.018]], 0.012, 0.003),
+      mats.carbon,
+    );
+    strake.rotation.y = -Math.PI / 2 + x * 0.17;
+    strake.position.set(x, 0.089, 1.92);
+    body.add(strake);
   }
 
-  const diffuserLip = new THREE.Mesh(new THREE.BoxGeometry(0.94, 0.024, 0.045), mats.accent);
-  diffuserLip.position.set(0, 0.195, 2.135);
   const exhaustRing = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.054, 0.16, 14), mats.rim);
   exhaustRing.rotation.x = Math.PI / 2;
   exhaustRing.position.set(0, 0.32, 1.98);
@@ -859,7 +943,7 @@ function buildBodyAssembly(mats, isPlayer, ghostMode) {
   );
   exhaustBore.rotation.x = Math.PI / 2;
   exhaustBore.position.set(0, 0.32, 1.985);
-  body.add(diffuserLip, exhaustRing, exhaustBore);
+  body.add(exhaustRing, exhaustBore);
 
   const exhaustMat = new THREE.MeshBasicMaterial({
     color: 0xff8a24,
@@ -1008,7 +1092,7 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     { x: 0.0, y: 0.875, z: 2.05, chord: 0.32, thickness: 0.036, camber: 0.034 },
     { x: 0.59, y: 0.85, z: 2.02, chord: 0.28, thickness: 0.032, camber: 0.028 },
   ]);
-  const rwMain = new THREE.Mesh(rwMainGeo, mats.paint);
+  const rwMain = new THREE.Mesh(rwMainGeo, mats.secondary);
   rwMain.castShadow = !ghostMode;
 
   const rwFlap = new THREE.Group();
@@ -1029,15 +1113,15 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   // Cutaway under the trailing edge exposes the separate beam wing.
   const rwEndGeo = createExtrudedProfile(
     [
-      [-0.02, -0.37],
-      [0.22, -0.37],
-      [0.29, -0.12],
-      [0.31, 0.2],
-      [0.2, 0.34],
-      [-0.13, 0.32],
-      [-0.27, 0.24],
-      [-0.25, -0.05],
-      [-0.02, -0.12],
+      [0.09, -0.31],
+      [0.22, -0.31],
+      [0.26, -0.1],
+      [0.29, 0.14],
+      [0.15, 0.31],
+      [-0.08, 0.32],
+      [-0.26, 0.24],
+      [-0.24, 0.09],
+      [-0.11, -0.035],
     ],
     0.026,
     0.01,
@@ -1054,12 +1138,10 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     );
     const endplate = new THREE.Mesh(rwEndGeo, mats.paint);
     endplate.position.set(side * 0.59, 0.72, 2.0);
-    const trimBand = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.038, 0.34), mats.accent);
-    trimBand.position.set(side * 0.592, 0.86, 2.02);
     const hinge = new THREE.Mesh(hingeGeo.clone(), mats.carbon);
     hinge.position.copy(rwFlap.position);
     hinge.position.x = side * 0.58;
-    rearWing.add(pylon, endplate, trimBand, hinge);
+    rearWing.add(pylon, endplate, hinge);
     if (!ghostMode) {
       const raceNumber = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), mats.numberMat);
       raceNumber.rotation.y = (side * Math.PI) / 2;
@@ -1252,6 +1334,8 @@ export function createFormulaCarMesh(
     accentMat: mats.accent,
     surfaceMaterials: [
       mats.paint,
+      mats.chassis,
+      mats.pod,
       mats.secondary,
       mats.carbon,
       mats.helmet,

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { getCircuitArt, POENTE_MATERIALS } from "./circuit-art.js";
+import { getCircuitArt, POENTE_MATERIALS, POENTE_TERRACES } from "./circuit-art.js";
 import { addTrackAds, isNearTrackAd } from "./track-ads.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { classifyLateralSurface, sampleTrackAtS } from "../tracks/geometry.js";
@@ -294,6 +294,51 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   gantry.add(trussBar, beaconL, beaconR);
   group.add(gantry);
 
+  addStartArchitecture(group, track);
+  if (isPoente) return startLights;
+
+  addStandardGrandstands(group, track, art, darkMat, archNormalMap);
+  // Trackside LED Jumbotron billboard past the grandstand (strictly outside barrier wall).
+  const jbS = sampleTrackAtS(track, 195);
+  const jbYaw = Math.atan2(jbS.tangent.x, -jbS.tangent.z);
+  const jbOff = -(jbS.width * 0.5 + 1.4 + jbS.runoffLeft + 10.2);
+  const jumbotron = new THREE.Group();
+  jumbotron.position.set(
+    jbS.position.x + jbS.right.x * jbOff,
+    jbS.position.y,
+    jbS.position.z + jbS.right.z * jbOff,
+  );
+  jumbotron.rotation.y = -jbYaw + 0.36;
+
+  const jbLegL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.2, 0.65), darkMat);
+  jbLegL.position.set(-5.2, 4.1, 0);
+  const jbLegR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.2, 0.65), darkMat);
+  jbLegR.position.set(5.2, 4.1, 0);
+  const jbFrame = new THREE.Mesh(new THREE.BoxGeometry(15.2, 6.6, 0.85), darkMat);
+  jbFrame.position.set(0, 10.6, 0);
+  const jbTrim = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.45, 0.95), trimMat);
+  jbTrim.position.set(0, 14.05, 0);
+  const jbTex = createJumbotronTexture(track.name || "AURORA");
+  const jbScreen = new THREE.Mesh(
+    new THREE.PlaneGeometry(14.2, 5.7),
+    new THREE.MeshBasicMaterial({ map: jbTex }),
+  );
+  jbScreen.position.set(0, 10.6, 0.45);
+  const jbScreenBack = new THREE.Mesh(
+    new THREE.PlaneGeometry(14.2, 5.7),
+    new THREE.MeshBasicMaterial({ map: jbTex }),
+  );
+  jbScreenBack.rotation.y = Math.PI;
+  jbScreenBack.position.set(0, 10.6, -0.45);
+  jumbotron.add(jbLegL, jbLegR, jbFrame, jbTrim, jbScreen, jbScreenBack);
+  group.add(jumbotron);
+
+  return startLights;
+}
+
+function addStandardGrandstands(group, track, art, darkMat, archNormalMap) {
+  const { frame, trim } = art.gantry;
+  const trimHex = `#${trim.toString(16).padStart(6, "0")}`;
   // Sloped stadium grandstands with crowd texture, press glass box, and truss roof ribs
   const standMat = new THREE.MeshStandardMaterial({
     map: createArchitecturalPanelTexture(art.rail, trimHex, 6),
@@ -302,7 +347,7 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   });
   const crowdMat = new THREE.MeshStandardMaterial({ map: createCrowdTexture(), roughness: 0.82 });
   const glassMat = new THREE.MeshStandardMaterial({
-    color: gantryArt.frame,
+    color: frame,
     roughness: 0.41,
     metalness: 0.33,
   });
@@ -366,45 +411,6 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
     }
     group.add(stand);
   }
-
-  addStartArchitecture(group, track);
-
-  // Trackside LED Jumbotron billboard past the grandstand (strictly outside barrier wall)
-  const jbS = sampleTrackAtS(track, 195);
-  const jbYaw = Math.atan2(jbS.tangent.x, -jbS.tangent.z);
-  const jbOff = -(jbS.width * 0.5 + 1.4 + jbS.runoffLeft + 10.2);
-  const jumbotron = new THREE.Group();
-  jumbotron.position.set(
-    jbS.position.x + jbS.right.x * jbOff,
-    jbS.position.y,
-    jbS.position.z + jbS.right.z * jbOff,
-  );
-  jumbotron.rotation.y = -jbYaw + 0.36;
-
-  const jbLegL = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.2, 0.65), darkMat);
-  jbLegL.position.set(-5.2, 4.1, 0);
-  const jbLegR = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.2, 0.65), darkMat);
-  jbLegR.position.set(5.2, 4.1, 0);
-  const jbFrame = new THREE.Mesh(new THREE.BoxGeometry(15.2, 6.6, 0.85), darkMat);
-  jbFrame.position.set(0, 10.6, 0);
-  const jbTrim = new THREE.Mesh(new THREE.BoxGeometry(15.4, 0.45, 0.95), trimMat);
-  jbTrim.position.set(0, 14.05, 0);
-  const jbTex = createJumbotronTexture(track.name || "AURORA");
-  const jbScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(14.2, 5.7),
-    new THREE.MeshBasicMaterial({ map: jbTex }),
-  );
-  jbScreen.position.set(0, 10.6, 0.45);
-  const jbScreenBack = new THREE.Mesh(
-    new THREE.PlaneGeometry(14.2, 5.7),
-    new THREE.MeshBasicMaterial({ map: jbTex }),
-  );
-  jbScreenBack.rotation.y = Math.PI;
-  jbScreenBack.position.set(0, 10.6, -0.45);
-  jumbotron.add(jbLegL, jbLegR, jbFrame, jbTrim, jbScreen, jbScreenBack);
-  group.add(jumbotron);
-
-  return startLights;
 }
 
 function createJumbotronTexture(trackName) {
@@ -1921,17 +1927,18 @@ const _crowdColor = new THREE.Color();
 function createJumpingCrowd(track) {
   const palette = [0xe52222, 0xffb808, 0xf3eedc, 0x2d68d8, 0x18a86b, 0xff7a22];
   const entries = [];
-  const standOffsets = [-45, 35];
+  const isPoente = track.id === "aurora-prototype";
+  const stands = isPoente ? POENTE_TERRACES : [{ distance: -45 }, { distance: 35 }];
   let seed = 9187;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
-  for (const offsetS of standOffsets) {
-    const s = sampleTrackAtS(track, offsetS);
+  for (const { distance, span = 52 } of stands) {
+    const s = sampleTrackAtS(track, distance);
     const sBounds = classifyLateralSurface(s, 0);
-    const standDist = sBounds.wallHalfLeft + 6.5;
+    const standDist = sBounds.wallHalfLeft + (isPoente ? 7.6 : 6.5);
     const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
     const cosY = Math.cos(-syaw);
     const sinY = Math.sin(-syaw);
@@ -1940,10 +1947,11 @@ function createJumpingCrowd(track) {
     const baseZ = s.position.z - s.right.z * standDist;
 
     for (let row = 0; row < 5; row++) {
-      const localX = 3.2 - row * 1.45;
-      const localY = 1.65 + row * 0.92;
-      for (let z = -23; z <= 23; z += 1.75) {
-        if (rand() < 0.08) continue;
+      const localX = isPoente ? 4.78 - row * 1.35 : 3.2 - row * 1.45;
+      const localY = isPoente ? 1.30 + row * 0.48 : 1.65 + row * 0.92;
+      const extent = Math.min(23, span / 2 - 2.5);
+      for (let z = -extent; z <= extent; z += 1.75) {
+        if ((isPoente && Math.abs(z) < 1.7) || rand() < (isPoente ? 0.55 : 0.08)) continue;
         const jz = z + (rand() - 0.5) * 0.45;
         const wx = baseX + localX * cosY + jz * sinY;
         const wz = baseZ - localX * sinY + jz * cosY;

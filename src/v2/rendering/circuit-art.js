@@ -1,13 +1,17 @@
 // The same rendering pieces take their cues from the place each circuit represents.
 export const POENTE_MATERIALS = {
-  concrete: 0xb6ad98,
-  oxide: 0x904b36,
-  steel: 0x324748,
+  concrete: 0xc4b69b,
+  oxide: 0x9e5038,
+  steel: 0x345c59,
 };
+
+export const POENTE_TERRACES = [
+  { distance: -20, span: 62, bay: "A" },
+  { distance: 110, span: 40, bay: "B" },
+];
 
 const CIRCUIT_ART = {
   "aurora-prototype": {
-    standRoof: { color: 0xb3aa95, depth: 10.6, pitch: -0.14, height: 7.6 },
     gantry: {
       frame: POENTE_MATERIALS.steel,
       trim: POENTE_MATERIALS.oxide,
@@ -18,8 +22,8 @@ const CIRCUIT_ART = {
     apron: "#a49c87",
     apronPattern: "slabs",
     kerb: "#a42729",
-    wall: "#a19a88",
-    rail: "#3d4a48",
+    wall: "#ad9a7b",
+    rail: "#3d5750",
     reflector: "#efd699",
     panels: 8,
     lamp: { interval: 32, height: 3.6, arm: 0.9, width: 0.22, side: -1, color: 0x354551 },
