@@ -372,6 +372,33 @@ function createBarrierTexture(art) {
   ctx.fillStyle = art.wall;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // Continuous championship sponsor panels wrapped cleanly along the barrier face (0 extra draw calls)
+  const sponsors = [
+    { bg: "#1b2130", fg: "#f3eedc", accent: "#ffb900", label: "SECTOR 26" },
+    { bg: "#e52222", fg: "#ffffff", accent: "#ffb900", label: "RUBRA" },
+    { bg: "#ffb900", fg: "#181920", accent: "#e52222", label: "SOLARE" },
+    { bg: "#1e4fa3", fg: "#f3eedc", accent: "#4fd8ff", label: "VECTOR" },
+    { bg: "#f0ece0", fg: "#1b2130", accent: "#e52222", label: "LINHA PRATA" },
+    { bg: "#126e65", fg: "#f3eedc", accent: "#ffb900", label: "KAIRO" },
+    { bg: "#262832", fg: "#ffb900", accent: "#f3eedc", label: "APEX X" },
+    { bg: "#f26b1d", fg: "#181920", accent: "#ffffff", label: "TURBO" },
+  ];
+  const bandW = canvas.width / sponsors.length;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  for (let i = 0; i < sponsors.length; i++) {
+    const sp = sponsors[i];
+    const x = i * bandW;
+    ctx.fillStyle = sp.bg;
+    ctx.fillRect(x, 8, bandW, 44);
+    ctx.fillStyle = sp.accent;
+    ctx.fillRect(x, 8, 7, 44);
+    ctx.fillRect(x, 47, bandW, 5);
+    ctx.fillStyle = sp.fg;
+    ctx.font = "italic 700 22px Barlow Condensed, sans-serif";
+    ctx.fillText(sp.label, x + bandW * 0.52, 29, bandW - 18);
+  }
+
   ctx.fillStyle = art.rail;
   ctx.fillRect(0, 0, canvas.width, 8);
   ctx.fillRect(0, 52, canvas.width, 12);

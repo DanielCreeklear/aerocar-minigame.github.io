@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { TRACK_CATALOG } from "../tracks/index.js";
-import { freezeStaticTransforms } from "./mesh-optimizer.js";
+import { freezeStaticTransforms, mergeStaticMeshesByMaterial } from "./mesh-optimizer.js";
 
 function buildTrackClearanceTester() {
   const allTracks = TRACK_CATALOG.map((def) => def.create());
@@ -231,24 +231,35 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.22, h));
         col = mix(col, topColor, smoothstep(0.20, 0.76, h));
 
-        // Low coastal haze and wind-stretched cloud strata live in the sky shading.
-        // Use the light direction to keep their highlights in the same part of the sky as the sun.
-        float plane = 0.23 / (h + 0.075);
+        // Crisp twinkling stars automatically visible on dusk/night zenith skies
+        float darkSky = 1.0 - smoothstep(0.14, 0.42, dot(topColor, vec3(0.299, 0.587, 0.114)));
+        if (darkSky > 0.01 && h > 0.08) {
+          vec2 starCell = floor(vec2(atan(dir.z, dir.x) * 42.0, h * 92.0));
+          float rnd = fract(sin(dot(starCell, vec2(127.1, 311.7))) * 43758.5453);
+          if (rnd > 0.968) {
+            float starFade = smoothstep(0.08, 0.34, h) * darkSky;
+            col += vec3(0.95, 0.97, 1.0) * smoothstep(0.968, 0.998, rnd) * 0.75 * starFade;
+          }
+        }
+
+        // Bold sculpted RRT4 horizon cloud strata visible in portrait & landscape skies
+        float plane = 0.24 / (h + 0.06);
         vec2 cloudPos = dir.xz * plane;
         vec2 wind = normalize(sunDir.xz + vec2(0.03, 0.0));
         vec2 bands = vec2(dot(cloudPos, wind), dot(cloudPos, vec2(-wind.y, wind.x)));
-        float strata = sin(bands.x * 0.82 + bands.y * 2.7);
-        strata += 0.40 * sin(bands.y * 5.2 - bands.x * 2.1 + 0.8);
-        float veil = smoothstep(0.06, 1.15, strata);
-        float heightMask = smoothstep(0.02, 0.11, h) * (1.0 - smoothstep(0.24, 0.61, h));
+        float strata = sin(bands.x * 0.78 + bands.y * 2.4) + 0.45 * sin(bands.y * 4.8 - bands.x * 1.9 + 0.8);
+        float veil = smoothstep(-0.04, 0.82, strata);
+        float heightMask = smoothstep(0.02, 0.09, h) * (1.0 - smoothstep(0.28, 0.66, h));
         float sunAmt = max(dot(dir, sunDir), 0.0);
-        vec3 litCloud = mix(midColor, horizonColor, 0.35 + 0.35 * sunAmt);
-        col = mix(col, litCloud, veil * heightMask * clouds * 0.65);
+        vec3 cloudShadow = mix(topColor * 0.85, vec3(0.24, 0.27, 0.46), 0.5);
+        vec3 cloudLit = mix(horizonColor * 1.15, vec3(1.0, 0.84, 0.58), 0.45);
+        vec3 litCloud = mix(cloudShadow, cloudLit, clamp(0.28 + 0.72 * sunAmt, 0.0, 1.0));
+        col = mix(col, litCloud, veil * heightMask * clamp(clouds * 1.3 + 0.28, 0.0, 0.78));
 
-        // A restrained aureole preserves the contrast of the track at low sun angles.
-        col += vec3(0.86, 0.66, 0.43) * pow(sunAmt, 12.0) * 0.14 * sunDisc;
-        col += vec3(0.91, 0.75, 0.53) * pow(sunAmt, 64.0) * 0.32 * sunDisc;
-        col += vec3(1.0, 0.93, 0.79) * smoothstep(0.9992, 0.9997, sunAmt) * 0.74 * sunDisc;
+        // Dramatic solar corona + crisp glowing disc
+        col += vec3(0.96, 0.72, 0.38) * pow(sunAmt, 8.0) * 0.28 * sunDisc;
+        col += vec3(1.0, 0.80, 0.46) * pow(sunAmt, 42.0) * 0.72 * sunDisc;
+        col += vec3(1.0, 0.95, 0.84) * smoothstep(0.9980, 0.9992, sunAmt) * 1.05 * sunDisc;
         gl_FragColor = vec4(col, 1.0);
         #include <colorspace_fragment>
       }
@@ -904,14 +915,78 @@ export function createEnvironment(scene, quality = null) {
     return group;
   }
 
+  function createStylizedClouds() {
+    const clusters = [
+      { angle: 0.15, r: 820, y: 205, scale: 1.35 },
+      { angle: 0.62, r: 880, y: 250, scale: 1.15 },
+      { angle: 1.08, r: 790, y: 195, scale: 1.45 },
+      { angle: 1.56, r: 860, y: 265, scale: 1.2 },
+      { angle: 2.02, r: 810, y: 205, scale: 1.5 },
+      { angle: 2.48, r: 890, y: 245, scale: 1.15 },
+      { angle: 2.98, r: 800, y: 215, scale: 1.35 },
+      { angle: 3.46, r: 870, y: 260, scale: 1.2 },
+      { angle: 3.92, r: 820, y: 195, scale: 1.4 },
+      { angle: 4.38, r: 900, y: 240, scale: 1.1 },
+      { angle: 4.86, r: 810, y: 215, scale: 1.5 },
+      { angle: 5.36, r: 860, y: 255, scale: 1.2 },
+      { angle: 5.82, r: 830, y: 205, scale: 1.35 },
+    ];
+    const puffOffsets = [
+      { lx: -48, ly: -8, sx: 46, sy: 24, sz: 34 },
+      { lx: -16, ly: 16, sx: 54, sy: 38, sz: 40 },
+      { lx: 24, ly: 8, sx: 48, sy: 32, sz: 36 },
+      { lx: 56, ly: -10, sx: 38, sy: 22, sz: 30 },
+    ];
+    const totalPuffs = clusters.length * puffOffsets.length;
+    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
+    const topMat = new THREE.MeshBasicMaterial({ color: 0xf7dfc2, fog: false });
+    const baseMat = new THREE.MeshBasicMaterial({ color: 0x8b7da8, fog: false });
+    const topMesh = new THREE.InstancedMesh(puffGeo, topMat, totalPuffs);
+    const baseMesh = new THREE.InstancedMesh(puffGeo, baseMat, totalPuffs);
+    const dummy = new THREE.Object3D();
+    let idx = 0;
+    for (const c of clusters) {
+      const cx = 150 + Math.cos(c.angle) * c.r;
+      const cz = -35 + Math.sin(c.angle) * c.r;
+      const faceYaw = Math.atan2(150 - cx, -35 - cz);
+      const cosY = Math.cos(faceYaw);
+      const sinY = Math.sin(faceYaw);
+      for (const p of puffOffsets) {
+        const wx = cx + cosY * p.lx * c.scale;
+        const wz = cz - sinY * p.lx * c.scale;
+        dummy.rotation.set(0, faceYaw, 0);
+        dummy.position.set(wx, c.y + p.ly * c.scale, wz);
+        dummy.scale.set(p.sx * c.scale, p.sy * c.scale, p.sz * c.scale);
+        dummy.updateMatrix();
+        topMesh.setMatrixAt(idx, dummy.matrix);
+
+        dummy.position.set(wx, c.y + (p.ly - 13) * c.scale, wz);
+        dummy.scale.set(p.sx * c.scale * 1.04, p.sy * c.scale * 0.72, p.sz * c.scale * 1.04);
+        dummy.updateMatrix();
+        baseMesh.setMatrixAt(idx, dummy.matrix);
+        idx += 1;
+      }
+    }
+    const group = new THREE.Group();
+    group.add(baseMesh, topMesh);
+    return { group, topMat, baseMat };
+  }
+
   const isClearOfAllTracks = buildTrackClearanceTester();
   const mountainGroup = createCoastalMountainRange();
   const harborGroup = createHarborSilhouette(isClearOfAllTracks);
   const knollsGroup = createInfieldTerrainKnolls(isClearOfAllTracks);
   const treesGroup = createCoastalTrees(isClearOfAllTracks);
+  const stylizedClouds = createStylizedClouds();
   const bayGroup = createBayLandmarks(isClearOfAllTracks);
   const mesasGroup = createDesertMesas();
   const pylonsGroup = createStadiumPylons();
+
+  // Merge static sub-groups by material to slash environment draw calls
+  mergeStaticMeshesByMaterial(harborGroup);
+  mergeStaticMeshesByMaterial(bayGroup);
+  mergeStaticMeshesByMaterial(mesasGroup);
+  mergeStaticMeshesByMaterial(pylonsGroup);
 
   const staticEnv = new THREE.Group();
   staticEnv.add(
@@ -923,6 +998,7 @@ export function createEnvironment(scene, quality = null) {
     harborGroup,
     knollsGroup,
     treesGroup,
+    stylizedClouds.group,
     bayGroup,
     mesasGroup,
     pylonsGroup,
@@ -940,6 +1016,23 @@ export function createEnvironment(scene, quality = null) {
     u.sunDir.value.set(...t.sunDir).normalize();
     u.sunDisc.value = t.sunDisc;
     u.clouds.value = t.clouds;
+    const topTint = new THREE.Color(t.skyHorizon).lerp(new THREE.Color(0xffffff), 0.45);
+    const baseTint = new THREE.Color(t.skyMid).lerp(new THREE.Color(t.skyTop), 0.42);
+    if (trackId === "helios-arena") {
+      topTint.setHex(0x525878);
+      baseTint.setHex(0x282c42);
+    } else if (trackId === "hyperion-flats") {
+      topTint.setHex(0xfff6e8);
+      baseTint.setHex(0xc4d4e8);
+    } else if (trackId === "port-meridian") {
+      topTint.setHex(0xd4dce0);
+      baseTint.setHex(0x6b7c88);
+    } else if (trackId === "serra-apice") {
+      topTint.setHex(0xffe6cc);
+      baseTint.setHex(0x6c7394);
+    }
+    stylizedClouds.topMat.color.copy(topTint);
+    stylizedClouds.baseMat.color.copy(baseTint);
     scene.fog.color.setHex(t.fogColor);
     scene.fog.density = t.fogDensity;
     hemi.color.setHex(t.hemiSky);

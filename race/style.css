@@ -642,11 +642,16 @@ a,
 }
 
 .debug-pill {
-  background: rgba(26, 26, 30, 0.9);
-  padding: 2px 8px;
-  font-size: 12px;
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  right: 12px;
+  z-index: 5;
+  background: rgba(26, 26, 30, 0.88);
+  padding: 2px 7px;
+  font-size: 11px;
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
+  pointer-events: none;
 }
 
 .proximity-ring {

@@ -208,19 +208,20 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   );
   trim.position.set(0, 6.02, 0);
   const bannerText = isPoente ? "AUTÓDROMO DO POENTE" : track.name.toUpperCase();
+  const bannerWidth = fullSpan + 0.6;
   const banner = new THREE.Mesh(
-    new THREE.PlaneGeometry(Math.min(11.5, fullSpan * 0.48), 1.1),
+    new THREE.PlaneGeometry(bannerWidth, 1.02),
     new THREE.MeshBasicMaterial({
       map: createCanvasLabelTexture(
         bannerText,
         "#f3eedc",
         trimHex,
-        34,
-        512,
+        36,
+        1024,
       ),
     }),
   );
-  banner.position.set(0, 5.55, gantryArt.depth * 0.5 + 0.06);
+  banner.position.set(0, 5.45, gantryArt.depth * 0.5 + 0.06);
   gantry.add(pillarL, pillarR, beam, trim, banner);
   if (gantryArt.braced) {
     for (const side of [-1, 1]) {
@@ -2023,7 +2024,7 @@ export function createCircuitMesh(track, quality = {}) {
   addTracksideFurniture(group, track);
   addTrackAds(group, track);
 
-  mergeStaticMeshesByMaterial(group, { spatialGridSize: 220 });
+  mergeStaticMeshesByMaterial(group, { spatialGridSize: 420 });
   freezeStaticTransforms(group);
 
   // Add animated jumping crowd AFTER static merge so it stays dynamic and can hide during racing
