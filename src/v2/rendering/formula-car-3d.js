@@ -20,6 +20,8 @@ let sharedHaloTex = null;
 let sharedCarbonTex = null;
 let sharedCarbonNormalTex = null;
 let sharedTireNormalTex = null;
+const REAR_FLAP_CORNER_ANGLE = -0.64;
+const REAR_FLAP_STRAIGHT_ANGLE = -0.08;
 const _trackNormal = new THREE.Vector3();
 const _carForward = new THREE.Vector3();
 const _carRight = new THREE.Vector3();
@@ -195,19 +197,28 @@ function createNoseNumberTexture(text, fgHex) {
   return tex;
 }
 
-function createTextDecalTexture(text, bgHex, fgHex, w = 128, h = 64, fontSize = 32) {
+function createRearFlapTexture(team) {
   const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
+  canvas.width = 512;
+  canvas.height = 128;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = `#${bgHex.toString(16).padStart(6, "0")}`;
-  ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = `#${fgHex.toString(16).padStart(6, "0")}`;
-  ctx.font = `italic 700 ${fontSize}px 'Barlow Condensed', sans-serif`;
+  const { width, height } = canvas;
+  const accent = "#" + team.accent.toString(16).padStart(6, "0");
+  ctx.fillStyle = "#24262b";
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = accent;
+  ctx.fillRect(0, 0, width, 14);
+  ctx.fillRect(0, 0, 22, height);
+  ctx.fillRect(width - 22, 0, 22, height);
+  ctx.fillStyle = "#e9e1cb";
+  ctx.font = "bold 69px 'Barlow Condensed', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(text, w / 2, h / 2 + 2);
-  return new THREE.CanvasTexture(canvas);
+  ctx.fillText(team.name.toUpperCase(), width / 2, height * 0.54, width - 90);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
 }
 
 function createCarMaterials(team, ghostMode, quality = {}) {
@@ -235,7 +246,7 @@ function createCarMaterials(team, ghostMode, quality = {}) {
       rim: ghostMat,
       brakeDisc: ghostMat,
       numberMat: ghostMat,
-      wingBrandMat: ghostMat,
+      rearFlap: ghostMat,
       sidepodDecalMat: ghostMat,
       sidewallMat: ghostMat,
     };
@@ -250,17 +261,17 @@ function createCarMaterials(team, ghostMode, quality = {}) {
   const paintMat = useClearcoat
     ? new THREE.MeshPhysicalMaterial({
         color: team.primary,
-        roughness: 0.26,
-        metalness: 0.24,
-        clearcoat: 1.0,
-        clearcoatRoughness: 0.14,
-        envMapIntensity: 1.35,
+        roughness: 0.34,
+        metalness: 0.12,
+        clearcoat: 0.72,
+        clearcoatRoughness: 0.23,
+        envMapIntensity: 1.1,
       })
     : new THREE.MeshStandardMaterial({
         color: team.primary,
-        roughness: 0.24,
-        metalness: 0.26,
-        envMapIntensity: 1.3,
+        roughness: 0.32,
+        metalness: 0.13,
+        envMapIntensity: 1.06,
       });
 
   const helmetMat = useClearcoat
@@ -331,19 +342,10 @@ function createCarMaterials(team, ghostMode, quality = {}) {
       alphaTest: 0.08,
       depthWrite: false,
     }),
-    wingBrandMat: new THREE.MeshBasicMaterial({
-      map: (() => {
-        const tex = createTextDecalTexture(
-          team.name.toUpperCase(),
-          0x1d1e24,
-          team.accent === 0x25252b ? team.primary : team.accent,
-          512,
-          128,
-          86,
-        );
-        tex.anisotropy = 8;
-        return tex;
-      })(),
+    rearFlap: new THREE.MeshStandardMaterial({
+      map: createRearFlapTexture(team),
+      roughness: 0.52,
+      metalness: 0.14,
     }),
     sidepodDecalMat: new THREE.MeshBasicMaterial({
       map: createSidepodDecalTexture(team),
@@ -1010,25 +1012,19 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
   rwMain.castShadow = !ghostMode;
 
   const rwFlap = new THREE.Group();
-  rwFlap.position.set(0, 0.945, 2.09);
+  rwFlap.name = "RearWingFlap";
+  rwFlap.position.set(0, 0.934, 2.035);
+  rwFlap.rotation.x = REAR_FLAP_CORNER_ANGLE;
   const rwFlapGeo = createLoftedWingGeometry([
-    { x: -0.585, y: 0.005, z: -0.01, chord: 0.2, thickness: 0.02, camber: 0.014 },
-    { x: 0.0, y: 0.012, z: 0.01, chord: 0.22, thickness: 0.022, camber: 0.016 },
-    { x: 0.585, y: 0.005, z: -0.01, chord: 0.2, thickness: 0.02, camber: 0.014 },
+    { x: -0.575, y: 0, z: 0.099, chord: 0.198, thickness: 0.016, camber: 0.012 },
+    { x: 0.0, y: 0, z: 0.115, chord: 0.23, thickness: 0.022, camber: 0.016 },
+    { x: 0.575, y: 0, z: 0.099, chord: 0.198, thickness: 0.016, camber: 0.012 },
   ]);
-  const rwFlapMesh = new THREE.Mesh(rwFlapGeo, mats.accent);
-  rwFlapMesh.rotation.x = -0.56;
+  const rwFlapMesh = new THREE.Mesh(rwFlapGeo, mats.rearFlap);
+  rwFlapMesh.castShadow = !ghostMode;
   rwFlap.add(rwFlapMesh);
-  if (!ghostMode) {
-    // Sit cleanly behind the DRS flap plane with matching angle so zero slivers pierce the decal
-    const rwBrandBacking = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.15, 0.018), mats.carbon);
-    rwBrandBacking.position.set(0, 0.052, 0.095);
-    rwBrandBacking.rotation.x = -0.32;
-    const rwBrand = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.14), mats.wingBrandMat);
-    rwBrand.position.set(0, 0, 0.011);
-    rwBrandBacking.add(rwBrand);
-    rwFlap.add(rwBrandBacking);
-  }
+  const hingeGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.052, 8);
+  hingeGeo.rotateZ(Math.PI / 2);
 
   // Cutaway under the trailing edge exposes the separate beam wing.
   const rwEndGeo = createExtrudedProfile(
@@ -1036,8 +1032,9 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
       [-0.02, -0.37],
       [0.22, -0.37],
       [0.29, -0.12],
-      [0.32, 0.18],
-      [0.21, 0.24],
+      [0.31, 0.2],
+      [0.2, 0.34],
+      [-0.13, 0.32],
       [-0.27, 0.24],
       [-0.25, -0.05],
       [-0.02, -0.12],
@@ -1059,7 +1056,10 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     endplate.position.set(side * 0.59, 0.72, 2.0);
     const trimBand = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.038, 0.34), mats.accent);
     trimBand.position.set(side * 0.592, 0.86, 2.02);
-    rearWing.add(pylon, endplate, trimBand);
+    const hinge = new THREE.Mesh(hingeGeo.clone(), mats.carbon);
+    hinge.position.copy(rwFlap.position);
+    hinge.position.x = side * 0.58;
+    rearWing.add(pylon, endplate, trimBand, hinge);
     if (!ghostMode) {
       const raceNumber = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.24), mats.numberMat);
       raceNumber.rotation.y = (side * Math.PI) / 2;
@@ -1067,6 +1067,7 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
       rearWing.add(raceNumber);
     }
   }
+  hingeGeo.dispose();
   rearWing.add(rwMain, rwFlap);
 
   // Flattened carbon airfoil double-wishbone A-arms, front pushrods, and rear pull-rods
@@ -1235,7 +1236,9 @@ export function createFormulaCarMesh(
 
   // Group rival parts by paint on small screens. Keep lights and exhaust responsive.
   if (compact) {
-    mergeStaticMeshesByMaterial(root, { exclude: new Set([exhaustGlow, exhaustCore]) });
+    mergeStaticMeshesByMaterial(root, {
+      exclude: new Set([exhaustGlow, exhaustCore, aero.rwFlap]),
+    });
     pruneEmptyGroups(root);
   }
 
@@ -1247,13 +1250,18 @@ export function createFormulaCarMesh(
     fwFlap: aero.fwFlap,
     rwFlap: aero.rwFlap,
     accentMat: mats.accent,
-    surfaceMaterials: [mats.paint, mats.secondary, mats.carbon, mats.helmet, mats.rim].map(
-      (material) => ({
-        material,
-        color: material.color.clone(),
-        envIntensity: material.envMapIntensity ?? 1,
-      }),
-    ),
+    surfaceMaterials: [
+      mats.paint,
+      mats.secondary,
+      mats.carbon,
+      mats.helmet,
+      mats.rim,
+      mats.rearFlap,
+    ].map((material) => ({
+      material,
+      color: material.color.clone(),
+      envIntensity: material.envMapIntensity ?? 1,
+    })),
     shade: 0,
     shadeTime: null,
     brakeDiscMat: mats.brakeDisc,
@@ -1315,8 +1323,10 @@ export function updateFormulaCarVisual(
 
   if (rig.ghostMode) return;
 
-  updateLocalCarLight(rig, sample?.surface, elapsedTime);
+  const dt = updateLocalCarLight(rig, sample?.surface, elapsedTime);
   if (!rig.compact) updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse);
+  const targetAngle = carState.aeroMode === "X" ? REAR_FLAP_STRAIGHT_ANGLE : REAR_FLAP_CORNER_ANGLE;
+  rig.rwFlap.rotation.x += (targetAngle - rig.rwFlap.rotation.x) * (1 - Math.exp(-16 * dt));
   updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse);
 }
 
@@ -1330,6 +1340,7 @@ function updateLocalCarLight(rig, surface, elapsedTime) {
     material.color.copy(color).multiplyScalar(1 - rig.shade * 0.24);
     material.envMapIntensity = envIntensity * (1 - rig.shade * 0.6);
   }
+  return dt;
 }
 
 function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
@@ -1519,10 +1530,8 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
   rig.wheels.rearLeft.spinGroup.rotation.x = rearSpin;
   rig.wheels.rearRight.spinGroup.rotation.x = rearSpin;
 
-  const targetRearFlap = carState.aeroMode === "X" ? 0.56 : 0;
   const targetFrontFlap = carState.aeroMode === "X" ? -0.06 : -0.24;
   const flapResponse = 1 - Math.exp(-16 * sDt);
-  rig.rwFlap.rotation.x += (targetRearFlap - rig.rwFlap.rotation.x) * flapResponse;
   rig.fwFlap.rotation.x += (targetFrontFlap - rig.fwFlap.rotation.x) * flapResponse;
 }
 
