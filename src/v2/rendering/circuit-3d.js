@@ -1323,10 +1323,73 @@ function addTunnelOverbuildings(group, track) {
   }
 }
 
+function addPoenteBridge(group, track) {
+  const concrete = new THREE.MeshStandardMaterial({ color: 0xb6ad98, roughness: 0.88 });
+  const paintedSteel = new THREE.MeshStandardMaterial({
+    color: 0x904b36,
+    roughness: 0.59,
+    metalness: 0.24,
+  });
+  const stays = new THREE.MeshStandardMaterial({ color: 0xd7c8ae, roughness: 0.52 });
+  const vertical = new THREE.Vector3(0, 1, 0);
+  const bridge = new THREE.Group();
+  bridge.name = "PoenteCableStayedBridge";
+
+  function deckPoint(sample, side, margin, height) {
+    const runoff = side < 0 ? sample.runoffLeft : sample.runoffRight;
+    const distance = side * (sample.width / 2 + runoff + margin);
+    return new THREE.Vector3(sample.position.x, sample.position.y, sample.position.z)
+      .addScaledVector(sample.right, distance)
+      .addScaledVector(vertical, height);
+  }
+
+  function member(start, end, material, radiusOrWidth, depth) {
+    const direction = end.clone().sub(start);
+    const length = direction.length();
+    const geometry = depth
+      ? new THREE.BoxGeometry(radiusOrWidth, length, depth)
+      : new THREE.CylinderGeometry(radiusOrWidth, radiusOrWidth, length, 5);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(start).lerp(end, 0.5);
+    mesh.quaternion.setFromUnitVectors(vertical, direction.normalize());
+    bridge.add(mesh);
+  }
+
+  for (const ratio of [0.411, 0.466]) {
+    const tower = sampleTrackAtS(track, track.length * ratio);
+    const crown = [];
+    for (const side of [-1, 1]) {
+      const foot = deckPoint(tower, side, 2.7, -13.2);
+      const shoulder = deckPoint(tower, side, 2.7, -1.3);
+      const top = deckPoint(tower, side, 2.0, 24.5);
+      crown.push(top);
+      member(foot, shoulder, concrete, 2.6, 3.4);
+      member(shoulder, top, concrete, 1.55, 2.45);
+      member(shoulder, deckPoint(tower, side, 0.3, -1.9), paintedSteel, 1.4, 1.7);
+
+      for (const direction of [-1, 1]) {
+        for (let stay = 0; stay < 5; stay++) {
+          const anchor = sampleTrackAtS(track, tower.s + direction * (8 + stay * 8));
+          const socket = deckPoint(anchor, side, 1.65, 0.36);
+          const collar = deckPoint(tower, side, 2.0, 13.1 + stay * 2.3);
+          member(collar, socket, stays, 0.1);
+          member(socket, socket.clone().addScaledVector(vertical, -0.86), paintedSteel, 0.4, 0.5);
+        }
+      }
+    }
+    // The open portal frames the bay. A single crossbeam leaves a clear skyline between towers.
+    const beam = crown.map((point) => point.clone().addScaledVector(vertical, -3.2));
+    member(beam[0], beam[1], paintedSteel, 1.15, 1.4);
+  }
+
+  group.add(bridge);
+}
+
 function addBridgeAndTunnelStructures(group, track) {
   const pierTransforms = [];
   const pylonTopTransforms = [];
   const capTransforms = [];
+  const isPoente = track.id === "aurora-prototype";
   const archTransforms = [];
   const cableTransforms = [];
   const stripTransforms = [];
@@ -1368,7 +1431,7 @@ function addBridgeAndTunnelStructures(group, track) {
           z: s.position.z,
           ry: -syaw,
         });
-        if (i % 32 === 0) {
+        if (!isPoente && i % 32 === 0) {
           pylonTopTransforms.push(
             {
               x: s.position.x - s.right.x * pierOffL,
@@ -1512,6 +1575,7 @@ function addBridgeAndTunnelStructures(group, track) {
     cableMat,
     cableTransforms,
   );
+  if (isPoente) addPoenteBridge(group, track);
   const tunnelShellGeo = buildContinuousTunnelShell(track.samples);
   if (tunnelShellGeo) {
     group.add(new THREE.Mesh(tunnelShellGeo, tunnelMat));
@@ -1567,8 +1631,8 @@ function addSectorLandmarks(group, track) {
     const s = track.samples[i];
     const syaw = Math.atan2(s.tangent.x, -s.tangent.z);
 
-    // Sector 2 Bridge: tall suspension beacon towers strictly OUTSIDE barrier walls
-    if (s.surface === "bridge" && i % 42 === 14) {
+    // Poente has its own towers and deck-mounted lamps.
+    if (track.id !== "aurora-prototype" && s.surface === "bridge" && i % 42 === 14) {
       for (const side of [-1, 1]) {
         const wallOff = s.width * 0.5 + 1.4 + (side < 0 ? s.runoffLeft : s.runoffRight) + 1.1;
         const bx = s.position.x + s.right.x * (side * wallOff);
