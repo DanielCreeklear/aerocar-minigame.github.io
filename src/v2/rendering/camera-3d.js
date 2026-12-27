@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { clamp, wrapAngle } from "../../utils/math.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
+const SHOWCASE_PERIOD_SECONDS = 14;
 const _camTargetPos = new THREE.Vector3();
 const _camTargetLook = new THREE.Vector3();
 
@@ -25,6 +26,8 @@ export function createChaseCamera(aspect = 16 / 9, initialMode = "chase") {
     currentPitchDip: 0,
     initialized: false,
     menuAngle: 0.55,
+    showcaseTime: SHOWCASE_PERIOD_SECONDS * 0.85,
+    reducedMotion: globalThis.matchMedia?.("(prefers-reduced-motion: reduce)"),
     lastPhase: "menu",
     launchKickTimer: 0,
     shiftKickTimer: 0,
@@ -61,7 +64,7 @@ export function toggleCameraMode(camRig) {
   return camRig.mode;
 }
 
-function updateMenuShowcaseCamera(camRig, playerCar, showcaseRect) {
+function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
   const { camera } = camRig;
   const fov = 42;
   let distance = 7.8;
@@ -76,16 +79,25 @@ function updateMenuShowcaseCamera(camRig, playerCar, showcaseRect) {
       (2.56 * showcaseRect.vh) / (frustumHeight * showcaseRect.height),
     );
   }
-  const orbitYaw = playerCar.yaw + Math.PI + 0.82;
+  const reduce = camRig.reducedMotion?.matches;
+  if (!reduce) {
+    camRig.showcaseTime = (camRig.showcaseTime + clamp(dt, 0, 0.1)) % SHOWCASE_PERIOD_SECONDS;
+  }
+  const sweep = reduce ? 0 : Math.sin((camRig.showcaseTime / SHOWCASE_PERIOD_SECONDS) * 2 * Math.PI);
+  // One continuous camera move between a close three-quarter view and a wider grid view.
+  const pullback = (1 - sweep) * 0.5;
+  const orbitYaw = playerCar.yaw + Math.PI + 0.6 + 0.36 * sweep;
+  distance *= 1 + 0.22 * pullback;
+  const lookAhead = 0.13 + 0.78 * pullback;
   camera.position.set(
     playerCar.x + Math.sin(orbitYaw) * distance,
-    playerCar.y + 0.55 + 0.18 * distance,
+    playerCar.y + 0.55 + (0.15 + 0.10 * pullback) * distance,
     playerCar.z - Math.cos(orbitYaw) * distance,
   );
   camera.lookAt(
-    playerCar.x + Math.sin(playerCar.yaw) * 0.13,
+    playerCar.x + Math.sin(playerCar.yaw) * lookAhead,
     playerCar.y + 0.55,
-    playerCar.z - Math.cos(playerCar.yaw) * 0.13,
+    playerCar.z - Math.cos(playerCar.yaw) * lookAhead,
   );
 
   if (hasShowcase) {
@@ -384,7 +396,7 @@ export function updateChaseCamera(
   }
   if (phase === "menu") {
     camRig.lastPhase = "menu";
-    updateMenuShowcaseCamera(camRig, playerCar, showcaseRect);
+    updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect);
     camRig.initialized = false;
     camRig.swoopTimer = 0;
     camRig.lastCutBeat = -1;

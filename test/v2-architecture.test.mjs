@@ -2,6 +2,7 @@ import { createDriverTag } from "../src/v2/ui/driver-tag.js";
 import { createRaceRadio } from "../src/v2/ui/race-radio.js";
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createChaseCamera, updateChaseCamera } from "../src/v2/rendering/camera-3d.js";
 import { createGameLoop } from "../src/v2/game/game-loop.js";
 import { createRaceSession } from "../src/v2/game/session.js";
 import { createTrack, listTrackDefinitions } from "../src/v2/tracks/index.js";
@@ -949,4 +950,28 @@ test("driver tag prioritizes a visible ghost, expires and resets for a new race"
   assert.equal(label.textContent, "VS  Ana");
   tag.update(challenge, "paused");
   assert.equal(label.hidden, true);
+});
+
+test("menu camera sweeps across the grid and loops without a cut", () => {
+  const rig = createChaseCamera();
+  const car = { x: 0, y: 0, z: 0, yaw: 0, speed: 0 };
+  const frame = (dt) => {
+    updateChaseCamera(rig, car, null, dt, 0, "menu");
+    return rig.camera.position.clone();
+  };
+  const initial = frame(0);
+  assert.ok(frame(0.1).distanceTo(initial) > 0.02);
+  rig.showcaseTime = 0;
+  const cycleStart = frame(0);
+  for (let i = 0; i < 70; i++) frame(0.05);
+  assert.ok(frame(0).distanceTo(cycleStart) > 2);
+  for (let i = 0; i < 209; i++) frame(0.05);
+  const beforeWrap = frame(0);
+  const afterWrap = frame(0.06);
+  assert.ok(afterWrap.distanceTo(beforeWrap) < 0.15);
+
+  rig.reducedMotion = { matches: true };
+  const still = frame(0);
+  assert.deepEqual(frame(0.1), still);
+  assert.deepEqual(frame(0.1), still);
 });
