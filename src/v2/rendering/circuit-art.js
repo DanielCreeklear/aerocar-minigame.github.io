@@ -1,9 +1,15 @@
 // The same rendering pieces take their cues from the place each circuit represents.
+export const POENTE_MATERIALS = {
+  concrete: 0xb6ad98,
+  oxide: 0x904b36,
+  steel: 0x324748,
+};
+
 const CIRCUIT_ART = {
   "aurora-prototype": {
-    gantry: { frame: 0x9a9a8a, trim: 0xa64636, depth: 1.15, braced: false },
-    asphalt: 0xd4d9e1, apron: "#aeb3ab", apronPattern: "slabs", kerb: "#a42729",
-    wall: "#c5bfae", rail: "#373b43", reflector: "#efd699", panels: 8,
+    gantry: { frame: POENTE_MATERIALS.steel, trim: POENTE_MATERIALS.oxide, depth: 1.15, braced: true },
+    asphalt: 0xb8b3a7, apron: "#a49c87", apronPattern: "slabs", kerb: "#a42729",
+    wall: "#a19a88", rail: "#3d4a48", reflector: "#efd699", panels: 8,
     lamp: { interval: 32, height: 3.6, arm: 0.9, width: 0.22, side: -1, color: 0x354551 },
   },
   "port-meridian": {

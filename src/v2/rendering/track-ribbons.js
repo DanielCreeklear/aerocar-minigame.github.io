@@ -6,7 +6,7 @@ import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { buildNormalMapFromHeight, makeSeededRandom } from "./procedural-maps.js";
 
-function createAsphaltMaps() {
+function createAsphaltMaps(isPoente) {
   const size = 512;
   const albedo = document.createElement("canvas");
   albedo.width = size;
@@ -68,6 +68,16 @@ function createAsphaltMaps() {
   ctx.fillRect(0, 194, size, 1);
   ctx.fillRect(0, 322, size, 1);
   ctx.fillRect(0, 450, size, 1);
+
+  if (isPoente) {
+    // Sparse aggregate patches visible at driving height, between the paving passes.
+    for (let i = 0; i < 2800; i++) {
+      const x = rand() * size;
+      const y = rand() * size;
+      ctx.fillStyle = i % 4 === 0 ? "rgba(150, 138, 117, 0.11)" : "rgba(11, 12, 13, 0.18)";
+      ctx.fillRect(x, y, 1.5 + rand() * 3.5, 1 + rand() * 1.5);
+    }
+  }
 
   // Subtle side drainage shoulder shading (keeps track center completely clean)
   const edgeShadeL = ctx.createLinearGradient(0, 0, 72, 0);
@@ -507,11 +517,20 @@ function buildRibbonGeometry(
 
 // A single transparent strip for both tire paths. Bend toward the apex,
 // blending curvature over the entry and exit so short kinks don't zigzag.
-function createRubberLine(samples) {
+function createRubberLine(samples, isPoente) {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 1;
   const ctx = canvas.getContext("2d");
+  if (isPoente) {
+    const worn = ctx.createLinearGradient(0, 0, 128, 0);
+    worn.addColorStop(0, "transparent");
+    worn.addColorStop(0.32, "rgba(18, 15, 12, 0.11)");
+    worn.addColorStop(0.68, "rgba(18, 15, 12, 0.11)");
+    worn.addColorStop(1, "transparent");
+    ctx.fillStyle = worn;
+    ctx.fillRect(0, 0, 128, 1);
+  }
   for (const center of [34, 94]) {
     const gradient = ctx.createLinearGradient(center - 32, 0, center + 32, 0);
     gradient.addColorStop(0, "transparent");
@@ -625,15 +644,16 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const useEnvNormals = Boolean(quality.envNormalMaps);
   const aniso = quality.anisotropy ?? 4;
   const art = getCircuitArt(track.id);
-  const asphaltMaps = createAsphaltMaps();
+  const isPoente = track.id === "aurora-prototype";
+  const asphaltMaps = createAsphaltMaps(isPoente);
   asphaltMaps.map.anisotropy = aniso;
   asphaltMaps.roughnessMap.anisotropy = aniso;
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
     color: art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
-    roughness: 0.8,
-    metalness: 0.14,
+    roughness: isPoente ? 0.98 : 0.8,
+    metalness: isPoente ? 0.02 : 0.14,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -647,7 +667,7 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     asphaltMat,
   );
   asphalt.receiveShadow = true;
-  group.add(asphalt, createRubberLine(track.samples));
+  group.add(asphalt, createRubberLine(track.samples, isPoente));
 
   const kerbMaps = createKerbTexture(art.kerb);
   kerbMaps.map.anisotropy = aniso;
@@ -675,6 +695,9 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const runoffMaps = createRunoffTexture(art);
   const runoffMat = new THREE.MeshStandardMaterial({
     map: runoffMaps.map,
+    ...(isPoente && useEnvNormals
+      ? { normalMap: runoffMaps.normalMap, normalScale: new THREE.Vector2(0.14, 0.14) }
+      : {}),
     roughness: 0.9,
   });
   const runoffL = new THREE.Mesh(
@@ -709,8 +732,8 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     ...(useEnvNormals
       ? { normalMap: barrierMaps.normalMap, normalScale: new THREE.Vector2(0.65, 0.65) }
       : {}),
-    roughness: 0.44,
-    metalness: 0.22,
+    roughness: isPoente ? 0.81 : 0.44,
+    metalness: isPoente ? 0.05 : 0.22,
     side: THREE.DoubleSide,
   });
   group.add(

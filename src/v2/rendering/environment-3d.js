@@ -21,29 +21,29 @@ function buildTrackClearanceTester() {
 
 export const TRACK_THEMES = {
   "aurora-prototype": {
-    skyTop: 0x102854,
-    skyMid: 0x2c5c9e,
-    skyHorizon: 0xe3a857,
-    sunDisc: 0.68,
-    clouds: 0.45,
-    sunDir: [0.62, 0.11, -0.78],
-    fogColor: 0x4b6a94,
-    fogDensity: 0.00038,
-    hemiSky: 0xb6d4ff,
-    hemiGround: 0x334466,
-    hemiIntensity: 1.08,
-    sunColor: 0xffe2b2,
-    sunIntensity: 3.55,
-    sunPos: [-235, 98, 195],
-    rimColor: 0x7cb8ff,
-    rimIntensity: 1.25,
-    seaColor: 0x10325e,
+    skyTop: 0x1e3249,
+    skyMid: 0x526d80,
+    skyHorizon: 0xc3a17c,
+    sunDisc: 0.48,
+    clouds: 0.35,
+    sunDir: [-230, 72, -130],
+    fogColor: 0x77828c,
+    fogDensity: 0.00068,
+    hemiSky: 0xc3d5df,
+    hemiGround: 0x49463f,
+    hemiIntensity: 1.35,
+    sunColor: 0xffe0b9,
+    sunIntensity: 2.9,
+    sunPos: [-230, 72, -130],
+    rimColor: 0xabc8d8,
+    rimIntensity: 0.92,
+    seaColor: 0x295260,
     seaRoughness: 0.2,
     groundTint: 0xffffff,
     seawallCap: 0x767a88,
     seawall: 0x4b5160,
-    glitterOpacity: 1.0,
-    exposure: 1.1,
+    glitterOpacity: 0.58,
+    exposure: 1.12,
     props: {
       mountains: true,
       harbor: true,
@@ -793,6 +793,7 @@ function createBayLandmarks(isClearOfAllTracks) {
     }
     beamGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 4));
     const beam = new THREE.Mesh(beamGeometry, beamMat);
+    beam.name = "BayLighthouseBeam";
     beam.rotation.z = -Math.PI / 2;
     beam.rotation.y = 0.45;
     beam.position.set(-58, 33.5, 28);
@@ -1034,7 +1035,10 @@ export function createEnvironment(scene, quality = null) {
   freezeStaticTransforms(staticEnv);
   scene.add(staticEnv);
 
+  const lighthouseBeam = bayGroup.getObjectByName("BayLighthouseBeam");
+
   function applyTheme(trackId, rendererInstance = null) {
+    const isPoente = trackId === "aurora-prototype";
     const t = getTrackTheme(trackId);
     const u = sky.material.uniforms;
     u.topColor.value.setHex(t.skyTop);
@@ -1079,6 +1083,9 @@ export function createEnvironment(scene, quality = null) {
     seawallCapMat.color.setHex(t.seawallCap);
     seawallMat.color.setHex(t.seawall);
     sunGlitterMat.opacity = t.glitterOpacity;
+    sunGlitter.position.set(isPoente ? -480 : 360, -2.14, isPoente ? -270 : -460);
+    sunGlitter.rotation.y = isPoente ? Math.atan2(-t.sunPos[0], -t.sunPos[2]) : -0.58;
+    if (lighthouseBeam) lighthouseBeam.visible = !isPoente;
     const p = t.props;
     mountainGroup.visible = Boolean(p.mountains);
     harborGroup.visible = Boolean(p.harbor);
