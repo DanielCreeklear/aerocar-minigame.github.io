@@ -7,6 +7,8 @@ const CHORD_HALF_SPAN = 18;
 const ROLLING_DECEL = 0.35;
 const ARCADE_BRAKE_DECEL = VEHICLE_SPEC.maxBrakeDecel * 0.72;
 const GUIDED_BRAKE_DECEL = VEHICLE_SPEC.maxBrakeDecel * 0.84;
+const ARCADE_GRIP = 1.16;
+const ARCADE_MIN_BRAKE_EXCESS = 6.5;
 const curvatureByTrack = new WeakMap();
 
 /**
@@ -111,32 +113,94 @@ export function getBrakeWarning(
   return plan;
 }
 
-export function getAssistCornerWarning(samples, speed, aeroMode, difficulty = "easy") {
-  if (!Number.isFinite(speed) || speed <= 0 || difficulty === "pro") return null;
-  const isEasy = difficulty === "easy";
-  const decel = isEasy ? ARCADE_BRAKE_DECEL : GUIDED_BRAKE_DECEL;
-  // On wide tracks a player carrying momentum uses a wider arc and forgiving drift knee.
-  const gripScale = isEasy ? 1.12 : 1.08;
-  // First evaluate what the car can safely carry in high-downforce Z mode.
-  // Fast sweeping bends that Z can carry never activate auto-brake.
-  const plan = getBrakeWarning(samples, speed, "Z", isEasy ? 9 : 2, decel, gripScale);
-  if (plan) {
-    // Only engage auto-brake when speed meaningfully exceeds the corner's real Z-mode limit.
-    // Small overshoots on fast sweepers are handled smoothly by closing Aero X -> Z.
-    const requiredDecel = computeRequiredDecel(speed, plan.targetSpeed, plan.distance, "Z");
-    const minSpeedExcess = isEasy ? 5.5 : 3.0;
-    const isGenuineHardZone = plan.speedExcess >= minSpeedExcess;
-    const autoBrake =
-      isEasy && isGenuineHardZone
-        ? 0.94 * Math.tanh(requiredDecel / (VEHICLE_SPEC.maxBrakeDecel * 0.86))
-        : 0;
-    return { ...plan, autoBrake, closeAero: aeroMode === "X" };
+// Full throttle converges toward the speed where engine and drag balance.
+// Squared speed relaxes over distance, keeping the forecast bounded in either wing mode.
+function createArcadeSpeedForecast(speed, aeroMode, boostThrust) {
+  const isX = aeroMode === "X";
+  const drag = getAeroDrag(aeroMode);
+  const engine = isX ? VEHICLE_SPEC.baseAccelX : VEHICLE_SPEC.baseAccelZ;
+  const maxSpeed = isX ? VEHICLE_SPEC.maxSpeedX : VEHICLE_SPEC.maxSpeedZ;
+  const engineSlope = (0.8 * engine) / maxSpeed;
+  const thrust = engine * 1.16 + boostThrust - ROLLING_DECEL;
+  const equilibrium =
+    (2 * thrust) / (Math.sqrt(engineSlope ** 2 + 4 * drag * thrust) + engineSlope);
+  const equilibriumSquared = equilibrium ** 2;
+  const initialDelta = speed ** 2 - equilibriumSquared;
+  return (distance) =>
+    Math.sqrt(equilibriumSquared + initialDelta * Math.exp(-2 * drag * distance));
+}
+
+export function getArcadeAeroPlan(samples, speed, boostThrust = 0, reopening = false) {
+  const predictX = createArcadeSpeedForecast(speed, "X", boostThrust);
+  const horizon = Math.max(14, speed * (reopening ? 0.68 : 0.38));
+  const tolerance = reopening ? 2 : 4.5;
+  let plan = null;
+  for (const { curvature, distance } of samples) {
+    if (!Number.isFinite(curvature) || !(distance >= 0 && distance <= horizon)) continue;
+    const targetSpeed = getCornerSpeed(curvature, "X", 1.08);
+    const speedExcess = predictX(distance) - targetSpeed;
+    if (speedExcess > (plan?.speedExcess ?? tolerance)) {
+      plan = { curvature, distance, targetSpeed, speedExcess, autoBrake: 0, closeAero: true };
+    }
   }
-  if (aeroMode === "X") {
-    const xPlan = getBrakeWarning(samples, speed, "X", 0, decel, 1.05);
-    if (xPlan && xPlan.speedExcess < 5.5) return null;
-    const zSafe = xPlan && getCornerSpeed(xPlan.curvature, "Z", gripScale) >= speed + 1.0;
-    if (xPlan && zSafe) return { ...xPlan, autoBrake: 0, closeAero: true };
+  return plan;
+}
+
+function getArcadeBrakePlan(samples, speed, aeroMode, boostThrust) {
+  const predictZ = createArcadeSpeedForecast(speed, "Z", boostThrust);
+  let plan = null;
+  for (const { curvature, distance } of samples) {
+    if (!Number.isFinite(curvature) || !Number.isFinite(distance) || distance < 0) continue;
+    const targetSpeed = getCornerSpeed(curvature, "Z", ARCADE_GRIP);
+    const speedExcess = predictZ(distance) - targetSpeed;
+    if (speedExcess < ARCADE_MIN_BRAKE_EXCESS) continue;
+    const brakingMargin =
+      distance - computeStoppingDistance(speed, targetSpeed, ARCADE_BRAKE_DECEL, "Z");
+    if (brakingMargin > 0) continue;
+    const decel = computeRequiredDecel(speed, targetSpeed, distance, "Z");
+    const autoBrake = 0.94 * Math.tanh(decel / (VEHICLE_SPEC.maxBrakeDecel * 0.86));
+    if (autoBrake > (plan?.autoBrake ?? 0)) {
+      plan = {
+        curvature,
+        distance,
+        targetSpeed,
+        speedExcess,
+        brakingMargin,
+        autoBrake,
+        closeAero: aeroMode === "X",
+      };
+    }
+  }
+  return plan;
+}
+
+export function getAssistCornerWarning(
+  samples,
+  speed,
+  aeroMode,
+  difficulty = "easy",
+  boostThrust = 0,
+) {
+  if (!Number.isFinite(speed) || speed <= 0 || difficulty === "pro") return null;
+  if (difficulty === "easy") {
+    return (
+      getArcadeBrakePlan(samples, speed, aeroMode, boostThrust) ??
+      (aeroMode === "X" ? getArcadeAeroPlan(samples, speed, boostThrust) : null)
+    );
+  }
+
+  const gripScale = 1.08;
+  const plan = getBrakeWarning(samples, speed, "Z", 2, GUIDED_BRAKE_DECEL, gripScale);
+  if (plan) return { ...plan, autoBrake: 0, closeAero: aeroMode === "X" };
+  if (aeroMode !== "X") return null;
+
+  const xPlan = getBrakeWarning(samples, speed, "X", 0, GUIDED_BRAKE_DECEL, 1.05);
+  if (
+    xPlan &&
+    xPlan.speedExcess >= 5.5 &&
+    getCornerSpeed(xPlan.curvature, "Z", gripScale) >= speed + 1
+  ) {
+    return { ...xPlan, autoBrake: 0, closeAero: true };
   }
   return null;
 }

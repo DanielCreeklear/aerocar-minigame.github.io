@@ -1,8 +1,10 @@
 import {
   applyCornerBrakeAssist,
+  getArcadeAeroPlan,
   getAssistCornerWarning,
   getUpcomingCurveSamples,
 } from "../simulation/curve-warning.js";
+import { F1_2026_RULES } from "../config/rules.js";
 import { applyDrivingAssist } from "../simulation/driving-assist.js";
 import { packInput, unpackInput } from "../simulation/replay.js";
 
@@ -15,6 +17,7 @@ export function createDrivingController({
   onAssistedAero,
 }) {
   let autoClosedAero = false;
+  let safeAeroTime = 0;
   let assistedBrake = 0;
   let lastAeroAction = 0;
 
@@ -43,6 +46,7 @@ export function createDrivingController({
 
     if ((controls.aeroActionCount ?? 0) !== lastAeroAction) {
       autoClosedAero = false;
+      safeAeroTime = 0;
       lastAeroAction = controls.aeroActionCount ?? 0;
     }
     const isAssisted = settings.difficulty === "easy" || settings.difficulty === "guided";
@@ -50,15 +54,23 @@ export function createDrivingController({
       isAssisted && session.getPhase() === "racing"
         ? getUpcomingCurveSamples(track, player.s)
         : null;
+    const boostThrust = controls.boost && player.ersEnergy > 0.02 ? F1_2026_RULES.boostThrust : 0;
     const warning = upcoming
-      ? getAssistCornerWarning(upcoming, player.speed, controls.aeroMode, settings.difficulty)
+      ? getAssistCornerWarning(
+          upcoming,
+          player.speed,
+          controls.aeroMode,
+          settings.difficulty,
+          boostThrust,
+        )
       : null;
+    race.cornerAssistWarning = warning;
     const targetBrake = warning?.autoBrake ?? 0;
-    const response = targetBrake > assistedBrake ? 11 : 8;
+    const response = targetBrake > assistedBrake ? 11 : 16;
     assistedBrake = isAssisted
       ? assistedBrake + (targetBrake - assistedBrake) * (1 - Math.exp(-response * dt))
       : 0;
-    if (assistedBrake < 0.005) assistedBrake = 0;
+    if (assistedBrake < 0.02) assistedBrake = 0;
     const brakeAssistedControls = applyCornerBrakeAssist(
       controls,
       warning || assistedBrake > 0
@@ -72,30 +84,29 @@ export function createDrivingController({
       settings.difficulty,
     );
 
-    // In ARCADE (easy) mode, only close Aero X on genuine tight corners and reopen cleanly on exits.
-    if (settings.difficulty === "easy" && upcoming) {
-      if (warning?.closeAero && !controls.brake) {
-        autoClosedAero = true;
-        input.setAeroMode?.("Z");
-      } else if (
-        autoClosedAero &&
-        !warning &&
-        !controls.brake &&
-        Math.abs(controls.steering) < 0.3 &&
-        player.aeroMode === "Z"
-      ) {
-        let maxCurv = 0;
-        for (const s of upcoming) {
-          if (s.distance <= 74) maxCurv = Math.max(maxCurv, Math.abs(s.curvature || 0));
-        }
-        if (maxCurv < 0.0056) {
-          autoClosedAero = false;
-          input.setAeroMode?.("X");
-          nextControls.aeroMode = "X";
-        }
+    // Require a stable opening before restoring X after an automatic closure.
+    if (settings.difficulty === "easy" && upcoming && warning?.closeAero && !controls.brake) {
+      autoClosedAero = true;
+      safeAeroTime = 0;
+      input.setAeroMode?.("Z");
+    } else if (
+      settings.difficulty === "easy" &&
+      upcoming &&
+      autoClosedAero &&
+      !warning &&
+      !controls.brake &&
+      player.aeroMode === "Z" &&
+      !getArcadeAeroPlan(upcoming, player.speed, boostThrust, true)
+    ) {
+      safeAeroTime += dt;
+      if (safeAeroTime >= 0.2) {
+        autoClosedAero = false;
+        input.setAeroMode?.("X");
+        nextControls.aeroMode = "X";
       }
     } else {
-      autoClosedAero = false;
+      safeAeroTime = 0;
+      if (settings.difficulty !== "easy" || !upcoming) autoClosedAero = false;
     }
 
     if (
@@ -112,6 +123,7 @@ export function createDrivingController({
     autoClosedAero = false;
     assistedBrake = 0;
     lastAeroAction = 0;
+    safeAeroTime = 0;
     input.resetAero();
   }
   return { step, reset };

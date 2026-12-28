@@ -1,6 +1,6 @@
 import { renderResults } from "./race-results.js";
 import { formatTime, wrapDelta } from "../../utils/math.js";
-import { getAssistCornerWarning, getUpcomingCurveSamples } from "../simulation/curve-warning.js";
+import { getUpcomingCurveSamples } from "../simulation/curve-warning.js";
 import { createTrackMinimap } from "./minimap.js";
 
 export function speedCue(car) {
@@ -490,7 +490,7 @@ export function createHud({
     }
   }
 
-  function updateCurveIndicator(samples, p, dt, activeDifficulty = difficulty) {
+  function updateCurveIndicator(warning, dt, activeDifficulty = difficulty) {
     if (!curveWarnEl) return;
     if (activeDifficulty === "pro") {
       curveHoldTimer = 0;
@@ -498,9 +498,8 @@ export function createHud({
       curveWarnEl.classList.remove("visible", "medium", "hard");
       return;
     }
-    const warning = getAssistCornerWarning(samples, p.speed, p.aeroMode, activeDifficulty);
     const SEVERITY_RANK = { mild: 0, medium: 1, hard: 2 };
-    const detected = warning !== null && (activeDifficulty === "guided" || warning.autoBrake > 0);
+    const detected = warning && (activeDifficulty === "guided" || warning.autoBrake > 0);
     const visible = curveShownFor > 0;
     if (detected) {
       const isRight = warning.curvature > 0;
@@ -568,7 +567,7 @@ export function createHud({
     }
     // Contextual aero hint so new players immediately grasp X (straight) vs Z (corner)
     const upcoming =
-      difficulty !== "pro" || p.speed > 32 ? getUpcomingCurveSamples(race.track, p.s) : [];
+      p.speed > 32 && countdown?.phase === "racing" ? getUpcomingCurveSamples(race.track, p.s) : [];
     let nextAeroHint = "";
     if (countdown?.phase === "racing" && p.speed > 32) {
       let maxCurv = 0;
@@ -615,7 +614,7 @@ export function createHud({
     }
 
     const warningDifficulty = race.mode === "time_trial" || race.tutorial ? "pro" : difficulty;
-    updateCurveIndicator(upcoming, p, dt, warningDifficulty);
+    updateCurveIndicator(race.cornerAssistWarning, dt, warningDifficulty);
     if (debugEl) {
       if (cache.debugVisible !== debugVisible) {
         cache.debugVisible = debugVisible;
