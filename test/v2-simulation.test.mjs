@@ -1117,6 +1117,60 @@ test("visualReplay highlight tracker jumps just before peak wheel-to-wheel boost
   assert.ok(hl >= 9.0 && hl <= 10.0, `expected highlight lead-in near 9.4s (before 12s peak), got ${hl}`);
 });
 
+test("replay DIRECTOR freezes shot timer and camera cuts while paused, then resumes cutting on play", async () => {
+  const { createChaseCamera, updateChaseCamera } = await import("../src/v2/rendering/camera-3d.js");
+  const { createPortMeridianTrack } = await import("../src/v2/tracks/port-meridian.js");
+  const track = createPortMeridianTrack();
+  const rig = createChaseCamera(16 / 9);
+  const car = {
+    x: 0,
+    y: 0,
+    z: 0,
+    yaw: 0,
+    roll: 0,
+    s: 120,
+    speed: 68,
+    steerAngle: 0,
+    slipAngle: 0,
+    kerbIntensity: 0,
+    isBoosting: false,
+    isBraking: false,
+    trackSurface: "asphalt",
+  };
+  updateChaseCamera(rig, car, track, 0.016, 10, "replay", null, {
+    replayCamera: "director",
+    replayPaused: false,
+    replayReset: true,
+  });
+  const initialCam = rig.lastReplayCam;
+  const initialAge = rig.replayDirector.age;
+  const frozenX = rig.camera.position.x;
+  const frozenZ = rig.camera.position.z;
+
+  // Simulate 400 paused frames with non-zero dt passed defensively: camera and director timer MUST NOT advance
+  for (let i = 0; i < 400; i++) {
+    updateChaseCamera(rig, car, track, 0.033, 10, "replay", null, {
+      replayCamera: "director",
+      replayPaused: true,
+      replayReset: false,
+    });
+  }
+  assert.equal(rig.lastReplayCam, initialCam);
+  assert.equal(rig.replayDirector.age, initialAge);
+  assert.equal(rig.camera.position.x, frozenX);
+  assert.equal(rig.camera.position.z, frozenZ);
+
+  // Resume playback long enough for a cut to fire
+  for (let i = 0; i < 160; i++) {
+    updateChaseCamera(rig, car, track, 0.033, 10 + i * 0.033, "replay", null, {
+      replayCamera: "director",
+      replayPaused: false,
+      replayReset: false,
+    });
+  }
+  assert.notEqual(rig.lastReplayCam, initialCam);
+});
+
 
 
 

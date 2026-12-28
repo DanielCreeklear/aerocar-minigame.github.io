@@ -13,7 +13,12 @@ import {
 } from "../ranking/validation.js";
 import { createEngineAudio } from "./audio/engine-audio.js";
 import { buildGameLink } from "./config/community.js";
-import { CURRENT_RULES_VERSION, LEGACY_SURFACE_RULES, RACE_DEFAULTS } from "./config/rules.js";
+import {
+  CURRENT_RULES_VERSION,
+  LEGACY_SURFACE_RULES,
+  RACE_DEFAULTS,
+  VEHICLE_SPEC,
+} from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
 import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
@@ -97,6 +102,17 @@ export function mountPrototypeApp(canvas) {
   const replayTimeEl = globalThis.document?.getElementById("replay-time");
   const replayProgressTrackEl = globalThis.document?.getElementById("replay-progress-track");
   const replayProgressFillEl = globalThis.document?.getElementById("replay-progress-fill");
+  const replayHlMarkerEl = globalThis.document?.getElementById("replay-hl-marker");
+  let replayNeedsReset = false;
+  let replayActiveSubCam = "";
+  const REPLAY_SUBCAM_LABELS = {
+    tv: "TV",
+    wheel: "RODA",
+    arm: "ARM",
+    heli: "HELI",
+    chase: "CHASE",
+    onboard: "T-CAM",
+  };
 
   const canRecordReplay =
     typeof globalThis.MediaRecorder !== "undefined" && typeof canvas?.captureStream === "function";
@@ -230,10 +246,25 @@ export function mountPrototypeApp(canvas) {
     if (replayProgressFillEl) replayProgressFillEl.style.width = `${(ratio * 100).toFixed(2)}%`;
     if (replayProgressTrackEl)
       replayProgressTrackEl.setAttribute("aria-valuenow", String(Math.round(ratio * 100)));
+    if (replayHlMarkerEl) {
+      const hlTime = visualReplay.getHighlightTime();
+      if (duration > 3 && hlTime > 0.1) {
+        const hlRatio = Math.min(1, Math.max(0, hlTime / duration));
+        replayHlMarkerEl.style.left = `${(hlRatio * 100).toFixed(2)}%`;
+        replayHlMarkerEl.hidden = false;
+      } else {
+        replayHlMarkerEl.hidden = true;
+      }
+    }
     if (replayTimeEl)
       replayTimeEl.textContent = `${formatReplayClock(replayTime)} / ${formatReplayClock(duration)}`;
     const cam = REPLAY_CAMERAS[replayCamIndex] || REPLAY_CAMERAS[0];
-    if (replayCamLabelEl) replayCamLabelEl.textContent = `${cam.code} · ${cam.label}`;
+    const subLabel =
+      cam.id === "director" && replayActiveSubCam && REPLAY_SUBCAM_LABELS[replayActiveSubCam]
+        ? ` · ${REPLAY_SUBCAM_LABELS[replayActiveSubCam]}`
+        : "";
+    const pauseTag = replayPaused ? " · PAUSA" : "";
+    if (replayCamLabelEl) replayCamLabelEl.textContent = `${cam.code} · ${cam.label}${subLabel}${pauseTag}`;
     if (replayPlayBtnEl) {
       replayPlayBtnEl.textContent = replayPaused ? "▶" : "II";
       replayPlayBtnEl.setAttribute("aria-pressed", String(replayPaused));
@@ -250,6 +281,8 @@ export function mountPrototypeApp(canvas) {
     replayPaused = false;
     replayTime = 0;
     replayCamIndex = 0;
+    replayNeedsReset = true;
+    replayActiveSubCam = "";
     inputController?.releaseAllInputs();
     if (globalThis.document?.body) globalThis.document.body.dataset.replay = "true";
     replayHudEl?.classList.remove("hidden");
@@ -262,6 +295,8 @@ export function mountPrototypeApp(canvas) {
     if (!replayActive) return;
     replayActive = false;
     replayPaused = false;
+    replayNeedsReset = false;
+    replayActiveSubCam = "";
     if (globalThis.document?.body) delete globalThis.document.body.dataset.replay;
     replayHudEl?.classList.add("hidden");
   }
@@ -277,12 +312,14 @@ export function mountPrototypeApp(canvas) {
     replayTime = visualReplay.getHighlightTime();
     replayCamIndex = 0; // CAM 01 · DIRETOR
     replayPaused = false;
+    replayNeedsReset = true;
     updateReplayHud();
   }
 
   function cycleReplayCamera() {
     if (!replayActive) return;
     replayCamIndex = (replayCamIndex + 1) % REPLAY_CAMERAS.length;
+    replayActiveSubCam = "";
     updateReplayHud();
   }
 
@@ -293,6 +330,7 @@ export function mountPrototypeApp(canvas) {
     if (rect.width <= 0) return;
     const ratio = Math.min(1, Math.max(0, (ev.clientX - rect.left) / rect.width));
     replayTime = ratio * visualReplay.getDuration();
+    replayNeedsReset = true;
     updateReplayHud();
   }
   function handleReplayScrubDown(ev) {
@@ -308,6 +346,23 @@ export function mountPrototypeApp(canvas) {
   function handleReplayScrubUp() {
     replayScrubbing = false;
   }
+  function handleReplayKeyDown(ev) {
+    if (!replayActive || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const key = ev.key?.toLowerCase();
+    if (key === " " || key === "k") {
+      ev.preventDefault();
+      toggleReplayPlay();
+    } else if (key === "c") {
+      ev.preventDefault();
+      cycleReplayCamera();
+    } else if (key === "h") {
+      ev.preventDefault();
+      jumpToReplayHighlight();
+    } else if (key === "escape") {
+      ev.preventDefault();
+      exitReplay();
+    }
+  }
 
   watchReplayBtnEl?.addEventListener("click", enterReplay);
   replayExitBtnEl?.addEventListener("click", exitReplay);
@@ -319,6 +374,7 @@ export function mountPrototypeApp(canvas) {
   replayProgressTrackEl?.addEventListener("pointermove", handleReplayScrubMove);
   replayProgressTrackEl?.addEventListener("pointerup", handleReplayScrubUp);
   replayProgressTrackEl?.addEventListener("pointercancel", handleReplayScrubUp);
+  globalThis.window?.addEventListener("keydown", handleReplayKeyDown);
 
   function handleQuickCalibrateTilt(ev) {
     ev?.preventDefault?.();
@@ -1135,7 +1191,7 @@ export function mountPrototypeApp(canvas) {
       const race = session.getRace();
       if (replayActive) {
         const duration = visualReplay.getDuration();
-        const replayDt = rawDt * (REPLAY_SPEEDS[replaySpeedIndex] ?? 1);
+        const replayDt = replayPaused ? 0 : rawDt * (REPLAY_SPEEDS[replaySpeedIndex] ?? 1);
         if (!replayPaused && duration > 0) {
           replayTime += replayDt;
           if (replayTime > duration) {
@@ -1144,26 +1200,39 @@ export function mountPrototypeApp(canvas) {
               stopReplayRecording(true);
             } else {
               replayTime = 0;
+              replayNeedsReset = true;
             }
           }
         }
         visualReplay.applyAt(race, replayTime);
-        if (!replayPaused) {
+        if (!replayPaused && replayDt > 0) {
+          const wheelR = VEHICLE_SPEC.wheelRadius || 0.33;
+          const twoPi = Math.PI * 2;
           for (let i = 0; i < race.cars.length; i++) {
             const c = race.cars[i];
-            c.wheelSpin = (c.wheelSpin || 0) + ((c.speed || 0) / 0.35) * replayDt;
+            c.wheelSpin = ((c.wheelSpin || 0) + ((c.speed || 0) / wheelR) * replayDt) % twoPi;
             c.prevWheelSpin = c.wheelSpin;
           }
         }
         const replayCam = REPLAY_CAMERAS[replayCamIndex] || REPLAY_CAMERAS[0];
+        const shouldReset = replayNeedsReset;
+        replayNeedsReset = false;
         graphics.run("quadro do replay", (renderer) => {
           renderer.render(
             race,
-            rawDt,
-            { phase: "replay", litCount: 0, isGo: true, replayCamera: replayCam.id },
+            replayDt,
+            {
+              phase: "replay",
+              litCount: 0,
+              isGo: true,
+              replayCamera: replayCam.id,
+              replayPaused,
+              replayReset: shouldReset,
+            },
             null,
             1,
           );
+          replayActiveSubCam = renderer.getReplayActiveCamera?.() || "";
         });
         updateReplayHud();
         return;
@@ -1241,6 +1310,7 @@ export function mountPrototypeApp(canvas) {
     replayProgressTrackEl?.removeEventListener("pointermove", handleReplayScrubMove);
     replayProgressTrackEl?.removeEventListener("pointerup", handleReplayScrubUp);
     replayProgressTrackEl?.removeEventListener("pointercancel", handleReplayScrubUp);
+    globalThis.window?.removeEventListener("keydown", handleReplayKeyDown);
     tutorialView.destroy();
     unsubscribeSession();
     ttSubmitBtnEl.removeEventListener("click", handleSubmitTimeTrial);

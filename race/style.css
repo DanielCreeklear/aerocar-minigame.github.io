@@ -5723,6 +5723,17 @@ body[data-replay="true"]::after {
   border: 1px solid #121215;
 }
 
+.replay-hl-marker {
+  position: absolute;
+  top: 2px;
+  width: 3px;
+  height: 10px;
+  margin-left: -1.5px;
+  background: #ff6a2b;
+  border: 1px solid #121215;
+  pointer-events: none;
+}
+
 .replay-controls {
   display: flex;
   align-items: center;

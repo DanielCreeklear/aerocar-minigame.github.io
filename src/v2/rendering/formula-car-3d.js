@@ -1308,10 +1308,18 @@ export function createFormulaCarMesh(
 
   root.add(frontLeft.steerPivot, frontRight.steerPivot, rearLeft.steerPivot, rearRight.steerPivot);
 
-  // Group rival parts by paint on small screens. Keep lights and exhaust responsive.
+  // Group rival static parts by paint on small screens while keeping wheels, wing flap, and exhaust live.
   if (compact) {
     mergeStaticMeshesByMaterial(root, {
-      exclude: new Set([exhaustGlow, exhaustCore, aero.rwFlap]),
+      exclude: new Set([
+        exhaustGlow,
+        exhaustCore,
+        aero.rwFlap,
+        frontLeft.steerPivot,
+        frontRight.steerPivot,
+        rearLeft.steerPivot,
+        rearRight.steerPivot,
+      ]),
     });
     pruneEmptyGroups(root);
   }
@@ -1400,10 +1408,28 @@ export function updateFormulaCarVisual(
   if (rig.ghostMode) return;
 
   const dt = updateLocalCarLight(rig, sample?.surface, elapsedTime);
-  if (!rig.compact) updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse);
+  if (!rig.compact) {
+    updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse);
+  } else {
+    updateCompactWheels(rig, carState);
+  }
   const targetAngle = carState.aeroMode === "X" ? REAR_FLAP_STRAIGHT_ANGLE : REAR_FLAP_CORNER_ANGLE;
   rig.rwFlap.rotation.x += (targetAngle - rig.rwFlap.rotation.x) * (1 - Math.exp(-16 * dt));
   updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse);
+}
+
+function updateCompactWheels(rig, carState) {
+  const steer = carState.steerAngle || 0;
+  const flSteer = steer > 0 ? steer * 1.12 : steer * 0.9;
+  const frSteer = steer > 0 ? steer * 0.9 : steer * 1.12;
+  rig.wheels.frontLeft.steerPivot.rotation.y = -flSteer;
+  rig.wheels.frontRight.steerPivot.rotation.y = -frSteer;
+
+  const baseSpin = -(carState.wheelSpin || 0);
+  rig.wheels.frontLeft.spinGroup.rotation.x = baseSpin;
+  rig.wheels.frontRight.spinGroup.rotation.x = baseSpin;
+  rig.wheels.rearLeft.spinGroup.rotation.x = baseSpin;
+  rig.wheels.rearRight.spinGroup.rotation.x = baseSpin;
 }
 
 function updateLocalCarLight(rig, surface, elapsedTime) {
@@ -1424,7 +1450,12 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
   const susp = rig.susp;
   const rawDt = susp.lastTime === null ? 1 / 60 : elapsedTime - susp.lastTime;
   susp.lastTime = elapsedTime;
-  const sDt = rawDt > 0 && rawDt < 0.12 ? rawDt : 1 / 60;
+  // When paused or scrubbed backwards (rawDt <= 0), keep wheels synced without advancing springs
+  if (rawDt <= 0) {
+    updateCompactWheels(rig, carState);
+    return;
+  }
+  const sDt = rawDt < 0.12 ? rawDt : 1 / 60;
 
   const speedNorm = Math.min(1.15, Math.max(0, carState.speed / 90));
   const isBoosting = Boolean(carState.isBoosting);

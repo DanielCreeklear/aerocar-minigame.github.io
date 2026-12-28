@@ -377,13 +377,16 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     const isMenu = countdownState.phase === "menu";
     const isCountdown = countdownState.phase === "countdown";
     const isPaused = countdownState.phase === "paused";
+    const isReplay = countdownState.phase === "replay";
+    const isReplayPaused = isReplay && Boolean(countdownState.replayPaused);
     const isFinished = countdownState.phase === "finished";
-    const blend = isMenu || isCountdown || isPaused || isFinished ? 1 : alpha;
+    const blend = isMenu || isCountdown || isPaused || isReplay || isFinished ? 1 : alpha;
     const simTime = isMenu || isCountdown ? performance.now() * 0.001 : race.elapsedTime;
+    const effectDt = isReplayPaused ? 0 : dt;
 
     tutorialLine.update(race);
     const interpolatedPlayer = fleet.update(race, countdownState, blend, simTime);
-    updateDrivingLight(interpolatedPlayer, race.track, dt, isMenu);
+    updateDrivingLight(interpolatedPlayer, race.track, effectDt, isMenu);
 
     // Automatically step down pixel ratio gently if device struggles to hold 40+ FPS
     if (!softwareRenderer && dt > 0 && dt < 0.25) {
@@ -417,15 +420,15 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       renderer.toneMappingExposure += Math.min(0.22, cutRatio * 0.24);
     }
 
-    if (!isFinished && !isPaused) {
-      effects.update(isMenu ? [] : race.cars, dt, camRig.camera);
+    if (!isFinished && !isPaused && !isReplayPaused) {
+      effects.update(isMenu ? [] : race.cars, effectDt, camRig.camera);
     }
     updateStartLights(countdownState.litCount, countdownState.isGo, countdownState.beatPulse || 0);
     updateChaseCamera(
       camRig,
       interpolatedPlayer,
       race.track,
-      dt,
+      effectDt,
       race.elapsedTime,
       race.player.finished ? "finished" : countdownState.phase,
       showcaseRect,
@@ -434,16 +437,16 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     const showWingWake =
       !race.player.finished &&
       ((countdownState.phase === "racing" && camRig.mode !== "hood") ||
-        (countdownState.phase === "replay" && camRig.lastReplayCam !== "onboard"));
-    wingWake.update(showWingWake ? interpolatedPlayer : null, dt, camRig.camera.position);
+        (isReplay && camRig.lastReplayCam !== "onboard"));
+    wingWake.update(showWingWake ? interpolatedPlayer : null, effectDt, camRig.camera.position);
     speedWarp.update(
       interpolatedPlayer,
-      dt,
+      effectDt,
       camRig.camera.aspect,
       countdownState.phase === "racing" && !race.player.finished,
     );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
-    updateEnvironment(dt, camRig.camera, isMenu ? null : interpolatedPlayer, tunnelShade);
+    updateEnvironment(effectDt, camRig.camera, isMenu ? null : interpolatedPlayer, tunnelShade);
     renderer.render(scene, camRig.camera);
   }
 
@@ -480,6 +483,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     setWeather,
     toggleCamera: () => toggleCameraMode(camRig),
     getShowcaseShot: () => camRig.showcaseShot || null,
+    getReplayActiveCamera: () => camRig.lastReplayCam || null,
     getDrawCalls: () => renderer.info.render.calls,
     getTriangles: () => renderer.info.render.triangles,
     isSoftwareRenderer: () => softwareRenderer,
