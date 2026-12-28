@@ -497,7 +497,7 @@ export function createHud({
 
   function updateAero(p) {
     const isModeX = p.aeroMode === "X";
-    const nextAero = isModeX ? "X · RETA (+VEL)" : "Z · CURVA (+ADERÊNCIA)";
+    const nextAero = isModeX ? "X · RETA" : "Z · CURVA";
     if (cache.aero !== nextAero) {
       cache.aero = nextAero;
       aeroEl.textContent = nextAero;

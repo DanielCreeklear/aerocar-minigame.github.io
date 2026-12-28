@@ -51,25 +51,34 @@ export function createWingWake(scene) {
       return;
     }
 
-    const boosting = player.isBoosting && player.speed > 40;
-    const aeroWake = player.aeroMode === "X" && player.speed > 64;
-    const draftWake = player.slipstreamActive && player.speed > 54;
-    const targetOpacity = boosting ? 0.46 : aeroWake || draftWake ? 0.26 : 0;
+    const boosting = player.isBoosting && player.speed > 36;
+    const overtaking = boosting && Boolean(player.overtakeReady);
+    const apexFlash = (player.apexXFlashTimer || 0) > 0;
+    const aeroWake = player.aeroMode === "X" && player.speed > 52;
+    const draftWake = player.slipstreamActive && player.speed > 44;
+    const targetOpacity = apexFlash ? 0.85 : boosting ? 0.72 : aeroWake || draftWake ? 0.44 : 0;
     const frameTime = Math.min(dt, 0.05);
     opacity += (targetOpacity - opacity) * (1 - Math.exp(-12 * frameTime));
-    if (opacity < 0.012) {
+    if (opacity < 0.015) {
       mesh.visible = false;
       count = 0;
       timer = 0;
       return;
     }
 
+    // Color-code the aero signature so ERS, Overtake, APEX X and Aero X pop instantly in clips
+    if (apexFlash) material.color.setHex(0xffc933);
+    else if (overtaking) material.color.setHex(0x4be8ff);
+    else if (boosting) material.color.setHex(0xffb838);
+    else material.color.setHex(0xdcf0ff);
+
     const sin = Math.sin(player.yaw);
     const cos = Math.cos(player.yaw);
     const cameraBehindWing =
       (player.x - cameraPosition.x) * sin + (cameraPosition.z - player.z) * cos - WING_REAR_OFFSET;
-    // Keep the wake close to the car even when the chase camera moves forward.
-    const trailLength = Math.min(boosting ? 4.2 : 3.2, Math.max(1, cameraBehindWing * 0.7));
+    // Keep the wake framed cleanly behind the car without clipping the lens
+    const maxLen = apexFlash ? 6.4 : boosting ? 5.6 : 3.9;
+    const trailLength = Math.min(maxLen, Math.max(1.2, cameraBehindWing * 0.82));
     for (let side = 0; side < SIDES.length; side++) {
       const tip = SIDES[side] * 0.56;
       tips[side].set(
@@ -92,8 +101,8 @@ export function createWingWake(scene) {
           ? tips[side]
           : history[side][(head + SAMPLES - Math.min(i, count) + 1) % SAMPLES];
         const age = Math.min(point.distanceTo(tips[side]) / trailLength, 1);
-        const width = 0.013 + age * 0.022;
-        const alpha = i > count ? 0 : opacity * Math.sin(Math.PI * age) * (1 - age * 0.5);
+        const width = (boosting || apexFlash ? 0.032 : 0.022) + age * (boosting || apexFlash ? 0.055 : 0.036);
+        const alpha = i > count ? 0 : opacity * Math.sin(Math.PI * Math.min(age * 1.1, 1)) * (1 - age * 0.42);
         const vertex = (side * SAMPLES + i) * 2;
         positions.setXYZ(vertex, point.x - width * cos, point.y - width * 0.55, point.z - width * sin);
         positions.setXYZ(vertex + 1, point.x + width * cos, point.y + width * 0.55, point.z + width * sin);
