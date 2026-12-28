@@ -149,7 +149,7 @@ function createSidepodDecalTexture(team) {
   ctx.clearRect(0, 0, w, h);
 
   const fg = `#${team.secondary.toString(16).padStart(6, "0")}`;
-  drawTeamMark(ctx, team.id, 3, 9, 46);
+  drawTeamMark(ctx, team.id, 3, 9, 46, fg);
 
   ctx.fillStyle = fg;
   ctx.font = "italic 700 34px 'Barlow Condensed', sans-serif";
@@ -294,24 +294,17 @@ function createRearFlapTexture(team) {
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const { width, height } = canvas;
-  const accent = "#" + team.accent.toString(16).padStart(6, "0");
+  const ink = "#e9e1cb";
   ctx.fillStyle = "#24262b";
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.moveTo(19, height);
-  ctx.lineTo(53, 0);
-  ctx.lineTo(67, 0);
-  ctx.lineTo(33, height);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#c6c0ad";
+  drawTeamMark(ctx, team.id, 28, 20, 88, ink);
+
+  ctx.fillStyle = ink;
   ctx.fillRect(0, 0, width, 4);
-  ctx.fillStyle = "#e9e1cb";
   ctx.font = "bold 58px 'Barlow Condensed', sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(team.name.toUpperCase(), width / 2, height * 0.54, width - 90);
+  ctx.fillText(team.name.toUpperCase(), 304, height * 0.54, 350);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;

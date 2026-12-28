@@ -1,62 +1,51 @@
-// Each team's artwork uses a 64-unit grid so the same mark fits UI and car decals.
+// The same lettering-free silhouettes are used on the team picker and the cars.
 const marks = {
+  // Chave de boca e porca, a partir das ferramentas da oficina.
   apex: {
-    background: "#681d28",
-    foreground: "#fff0e0",
-    accent: "#fc827a",
-    silhouette:
-      "M16 12H41L49 20V32L42 39L51 52H39L29 39H24L19 52H9L21 21H12ZM29 22L26 30H38L40 26L37 22Z",
-    detail: "M12 38H20L17 45H9ZM49 13H55L51 23L47 19Z",
+    ink: "#fbbeb1",
+    outline:
+      "M43 6C46 5 49 6 52 7L44 15L45 21L51 22L59 14C62 22 58 32 50 35C47 36 43 36 40 35L20 56H12L7 51V44L29 23C27 15 33 8 43 6ZM13 43V49L17 51L23 45V40L19 39Z",
   },
+  // Dois tabuleiros e os estais do pórtico da Ponte do Poente.
   strada: {
-    background: "#232d37",
-    foreground: "#e9f1f7",
-    accent: "#94afc3",
-    silhouette: "M24 12H56L49 22H18ZM18 27H50L43 37H12ZM12 42H44L37 52H6Z",
-    detail: "M24 12H30L24 22H18ZM18 27H24L18 37H12ZM12 42H18L12 52H6Z",
+    ink: "#dce7ee",
+    outline:
+      "M5 43H59V48H5ZM10 51H54V55H10ZM26 9H31V43H26ZM36 9H41V43H36ZM26 13V20L9 41H3ZM27 26V32L15 42H8ZM40 13L61 41H55L40 20ZM40 26L56 42H49L40 32Z",
   },
+  // Lança, contrapeso e gancho da grua do cais.
   vector: {
-    background: "#152d67",
-    foreground: "#ecf3ff",
-    accent: "#74baff",
-    silhouette: "M10 17H22L31 36L48 17H58L29 50Z",
-    detail: "M28 17H39L32 26Z",
+    ink: "#a8c8ff",
+    outline:
+      "M6 21L25 8H31L57 21V27H6ZM14 21H24V14ZM30 14V21H47ZM24 27H30V51H36V56H14V51H24ZM49 27H54V38H52C48 38 47 41 49 44C51 46 54 45 55 42L60 44C58 51 50 53 45 48C40 43 42 36 49 34Z",
   },
+  // As divisórias dos tanques de evaporação vistas de cima.
   solare: {
-    background: "#412b13",
-    foreground: "#ffdc63",
-    accent: "#fff1bd",
-    silhouette: "M13 38A19 19 0 0 1 51 38ZM8 43H56V47H8ZM16 51H48V55H16Z",
-    detail: "M30 8H34V15H30ZM12 14L18 20L15 23L9 17ZM52 14L55 17L49 23L46 20Z",
+    ink: "#ffe19a",
+    outline:
+      "M23 9H42L48 18H29ZM12 22H26L33 32H6ZM32 22H50L57 32H39ZM8 36H23L35 54H19ZM29 36H40L52 54H41ZM46 36H59L55 50Z",
   },
+  // Placa de box com os recortes do gabarito de pintura do número 11.
   ardent: {
-    background: "#5b2315",
-    foreground: "#fff2dc",
-    accent: "#ff9a53",
-    silhouette: "M35 8L53 54H42L38 44H23L17 54H6L21 29L25 38H35L29 22Z",
-    detail: "M10 32L20 13L24 23L17 36L16 28Z",
+    ink: "#ffba86",
+    outline:
+      "M9 14H54L60 20V51H10L4 45V20ZM12 19V24H17V19ZM47 41V46H52V41ZM19 28L24 22H30V45H24V30L19 34ZM33 28L38 22H44V45H38V30L33 34Z",
   },
+  // Cotovelo, subida e agulha da Serra da Agulha.
   kairo: {
-    background: "#123d38",
-    foreground: "#e3fff1",
-    accent: "#71d8ae",
-    silhouette: "M14 12H24V28L41 12H55L35 31L55 52H41L24 35V52H14Z",
-    detail: "M5 20L12 14V50L5 44ZM46 27H55L51 31L55 35H46L42 31Z",
+    ink: "#a7e0cb",
+    outline:
+      "M31 6L47 24H38L31 16L19 29H9ZM9 33H42C47 33 47 29 42 29H30L35 23H43C57 23 57 39 43 39H16C9 39 9 47 16 47H56L51 53H16C0 53 0 35 9 33Z",
   },
 };
 
-export function drawTeamMark(ctx, teamId, x, y, size) {
+export function drawTeamMark(ctx, teamId, x, y, size, ink) {
   const mark = marks[teamId];
   if (!mark) return;
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(size / 64, size / 64);
-  ctx.fillStyle = mark.background;
-  ctx.fillRect(0, 0, 64, 64);
-  ctx.fillStyle = mark.foreground;
-  ctx.fill(new Path2D(mark.silhouette), "evenodd");
-  ctx.fillStyle = mark.accent;
-  ctx.fill(new Path2D(mark.detail));
+  ctx.fillStyle = ink ?? mark.ink;
+  ctx.fill(new Path2D(mark.outline), "evenodd");
   ctx.restore();
 }
 
