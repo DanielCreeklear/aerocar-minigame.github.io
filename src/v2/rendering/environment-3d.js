@@ -904,14 +904,20 @@ export function createEnvironment(scene, quality = null) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  // 1-draw-call true 3D camera-relative cylindrical rain shader:
-  // Reconstructs exact world rays per pixel (honors setViewOffset, FOV, aspect & roll),
-  // keeps streaks razor-thin in screen pixels on EVERY lens (from 24° telephoto TV to 75° chase),
-  // swaps to a denser telephoto octave when zoomed in, adds optical sun-glint backlighting,
-  // outer-rim Driveclub/NFS lens rain beads & speed streaks, and rare distant storm cloud glow.
+  // 1-draw-call hybrid rain shader:
+  // - Moving cameras (racing chase, hood, RODA, arm, T-CAM, HELI): true 3D camera-relative
+  //   cylindrical rain converging toward the real velocity vanishing point + outer bokeh lens drops.
+  // - Fixed broadcast cameras (TV tripod, AO VIVO menu, grid countdown): smooth, anti-aliased
+  //   CSS-pixel-calibrated 3-layer diagonal broadcast rain with gentle pan parallax — zero atan
+  //   fence-post sweeping, zero telephoto zoom swimming, zero sub-pixel dashed flicker, zero ground cutoff.
   const rainUniforms = {
     uIntensity: { value: 0 },
     uRainScroll: { value: 0 },
+    uRainTime: { value: 0 },
+    uPanDrift: { value: 0 },
+    uCamRoll: { value: 0 },
+    uDpr: { value: 1 },
+    uBroadcastBlend: { value: 0 },
     uStreakMeters: { value: 0.65 },
     uRelSpeedRatio: { value: 0 },
     uPxAngle: { value: 0.001 },
@@ -950,6 +956,11 @@ export function createEnvironment(scene, quality = null) {
     fragmentShader: /* glsl */ `
       uniform float uIntensity;
       uniform float uRainScroll;
+      uniform float uRainTime;
+      uniform float uPanDrift;
+      uniform float uCamRoll;
+      uniform float uDpr;
+      uniform float uBroadcastBlend;
       uniform float uStreakMeters;
       uniform float uRelSpeedRatio;
       uniform float uPxAngle;
@@ -976,6 +987,51 @@ export function createEnvironment(scene, quality = null) {
         p = fract(p * vec2(123.34, 456.21));
         p += dot(p, p + 45.32);
         return fract(p.x * p.y);
+      }
+
+      float broadcastRainLayer(
+        vec2 px,
+        float cellW,
+        float cellH,
+        float fallSpeedPx,
+        float streakPx,
+        float halfWidthPx,
+        float panMul,
+        float rowKeep,
+        float seed
+      ) {
+        // Gentle depth-scaled pan parallax keeps rain alive in 3D space without sweeping fence posts
+        vec2 q = px + vec2(uPanDrift * panMul, 0.0);
+        // Consistent subtle diagonal storm angle across all fixed broadcast cuts
+        float angle = 0.19 + uCamRoll * 0.45;
+        float ca = cos(angle);
+        float sa = sin(angle);
+        vec2 r = vec2(q.x * ca - q.y * sa, q.x * sa + q.y * ca);
+
+        float colId = floor(r.x / cellW);
+        float colHash = hash21(vec2(colId, seed));
+        float colSpeed = fallSpeedPx * (0.80 + colHash * 0.42);
+        float colPhase = hash21(vec2(colId, seed + 17.3)) * 11.0;
+
+        float yShift = r.y + uRainTime * colSpeed + colPhase * cellH;
+        float rowId = floor(yShift / cellH);
+        float cellHash = hash21(vec2(colId, rowId + seed * 3.7));
+        if (cellHash < rowKeep) return 0.0;
+
+        float fx = fract(r.x / cellW);
+        float fy = fract(yShift / cellH);
+        float dropX = 0.15 + 0.70 * hash21(vec2(colId + 5.1, rowId + seed));
+        float dxPx = abs(fx - dropX) * cellW;
+        // Soft anti-aliased core stays crisp & silky at 30/60 FPS with zero dashed flicker
+        if (dxPx >= halfWidthPx) return 0.0;
+        float core = 1.0 - smoothstep(halfWidthPx * 0.18, halfWidthPx, dxPx);
+
+        float sFrac = clamp((streakPx * (0.68 + cellHash * 0.48)) / cellH, 0.14, 0.76);
+        float startY = 1.0 - sFrac;
+        float yNorm = clamp((fy - startY) / max(0.05, sFrac), 0.0, 1.0);
+        float maskY = smoothstep(0.0, 0.15, yNorm) * (1.0 - smoothstep(0.70, 1.0, yNorm));
+        float taper = mix(1.0, 0.14, yNorm);
+        return core * maskY * taper * (0.42 + 0.58 * cellHash);
       }
 
       float rainCylinder(
@@ -1041,12 +1097,10 @@ export function createEnvironment(scene, quality = null) {
       // Subtle translucent bokeh water beads clinging to the outer lens border,
       // stretching outward into glistening droplets at high forward racing speed.
       vec2 lensDrops(vec2 ndc, float aspect, float timeSec, float flowDist, float speedRatio) {
-        // Keep central 68% of the lens completely unobstructed for cars & apexes
         float edgeR = length(vec2(ndc.x * 0.92, ndc.y * 0.96));
         float rimMask = smoothstep(0.62, 1.06, edgeR);
         if (rimMask <= 0.001) return vec2(0.0);
 
-        // Monotonic outward radial glide integrated on CPU (never jumps backward when braking)
         vec2 p = vec2(ndc.x * aspect, ndc.y) * 6.8;
         vec2 radialDir = normalize(vec2(ndc.x * aspect, ndc.y) + vec2(0.0001, 0.0001));
         vec2 flowUv = p - radialDir * flowDist;
@@ -1066,7 +1120,6 @@ export function createEnvironment(scene, quality = null) {
         float rad = (0.048 + fract(h * 53.7) * 0.048);
         float d = length(vec2(across, along / stretch)) / max(0.02, rad);
 
-        // Soft diffused bokeh bead + delicate crescent glint (no hard oval sticker outline)
         float body = (1.0 - smoothstep(0.15, 1.0, d)) * lifeFade * rimMask;
         float crescent = clamp(local.y / max(0.01, rad) * 0.8 + 0.3, 0.0, 1.0);
         float spec = smoothstep(0.45, 0.82, d) * (1.0 - smoothstep(0.82, 1.05, d)) * crescent * lifeFade * rimMask;
@@ -1078,30 +1131,31 @@ export function createEnvironment(scene, quality = null) {
         float strength = uIntensity * tunnelFade;
         if (strength <= 0.005) discard;
 
-        // Exact 3D world ray for this pixel (honors setViewOffset, FOV, aspect & roll)
         vec3 rayDir = normalize(uRayCenter + vNdc.x * uRayDx + vNdc.y * uRayDy);
 
         float drops = 0.0;
         float nearMix = 0.0;
 
-        // Wide octave (AO VIVO, CHASE, RODA, HELI, T-CAM)
-        if (uTeleBlend < 0.999) {
+        // Fixed broadcast cameras (TV tripod, AO VIVO menu, countdown): crisp CSS-pixel rain sheet
+        if (uBroadcastBlend > 0.001) {
+          vec2 fragPx = gl_FragCoord.xy / max(0.5, uDpr);
+          float bFar  = broadcastRainLayer(fragPx, 12.0,  64.0, 380.0, 34.0, 0.78, 0.22, 0.18,  3.1);
+          float bMid  = broadcastRainLayer(fragPx, 21.0,  94.0, 560.0, 54.0, 0.96, 0.48, 0.25,  9.7);
+          float bNear = broadcastRainLayer(fragPx, 38.0, 140.0, 790.0, 78.0, 1.18, 0.82, 0.44, 19.3);
+          float bSum = bFar * 0.34 + bMid * 0.46 + bNear * 0.48;
+          drops += bSum * uBroadcastBlend;
+          nearMix += bNear * uBroadcastBlend;
+        }
+
+        // Moving cameras (racing chase, RODA, arm, T-CAM, HELI): true 3D radial cylindrical rain
+        float cylWeight = 1.0 - uBroadcastBlend;
+        if (cylWeight > 0.001) {
           float wFar  = rainCylinder(rayDir, 21.0, 220.0, 5.6, 1.12, 1.15, 0.86, 0.08, 0.26, 1.7);
           float wMid  = rainCylinder(rayDir, 10.5, 164.0, 4.4, 1.00, 1.35, 1.00, 0.10, 0.28, 5.3);
           float wNear = rainCylinder(rayDir,  4.8, 108.0, 3.4, 0.88, 1.55, 1.16, 0.16, 0.30, 11.9);
           float wSum = wFar * 0.34 + wMid * 0.48 + wNear * 0.60;
-          drops += wSum * (1.0 - uTeleBlend);
-          nearMix += wNear * (1.0 - uTeleBlend);
-        }
-
-        // Telephoto octave (CAM 02 · TV 24°-38° & narrow broadcast lenses)
-        if (uTeleBlend > 0.001) {
-          float tFar  = rainCylinder(rayDir, 36.0, 420.0, 4.8, 0.72, 1.05, 0.82, 0.06, 0.24, 23.1);
-          float tMid  = rainCylinder(rayDir, 22.0, 310.0, 3.6, 0.66, 1.20, 0.98, 0.08, 0.28, 31.7);
-          float tNear = rainCylinder(rayDir, 13.0, 210.0, 2.8, 0.58, 1.35, 1.12, 0.14, 0.34, 41.3);
-          float tSum = tFar * 0.34 + tMid * 0.46 + tNear * 0.52;
-          drops += tSum * uTeleBlend;
-          nearMix += tNear * uTeleBlend;
+          drops += wSum * cylWeight;
+          nearMix += wNear * cylWeight;
         }
 
         // Optical forward-scatter / backlight glint near the sky light direction
@@ -1110,35 +1164,34 @@ export function createEnvironment(scene, quality = null) {
         float flashBoost = uStormFlash * smoothstep(-0.15, 0.45, rayDir.y);
 
         float offAxis = 1.0 - clamp(dot(rayDir, uCamFwd), 0.0, 1.0);
-        float centerClear = mix(0.76, 1.0, smoothstep(0.010, 0.11, offAxis));
+        float centerClear = mix(0.84, 1.0, smoothstep(0.010, 0.11, offAxis));
         float rainAlpha = clamp(
           drops * centerClear * (0.34 + strength * 0.36 + glint * 0.16 + flashBoost * 0.28),
           0.0,
-          0.46
+          0.44
         );
 
         // Restrained world-horizon storm mist veil + rare distant cloud sheet-flash glow
         float mistH = rayDir.y * 5.8;
-        float mistBand = exp(-(mistH * mistH)) * strength * (0.024 + uRelSpeedRatio * 0.018);
-        float skyFlash = flashBoost * strength * 0.13;
+        float mistBand = exp(-(mistH * mistH)) * strength * (0.022 + uRelSpeedRatio * 0.018);
+        float skyFlash = flashBoost * strength * 0.12;
 
-        // Subtle Driveclub/NFS camera lens droplets along outer rim only (off on TV / AO VIVO / tunnels)
         vec2 lens = vec2(0.0);
         if (uLensFx > 0.01) {
           lens = lensDrops(vNdc, uAspect, uLensTime, uLensFlow, uRelSpeedRatio) * uLensFx * strength;
         }
 
-        vec3 coolRain = mix(vec3(0.74, 0.83, 0.93), vec3(0.92, 0.96, 1.0), clamp(nearMix, 0.0, 1.0));
-        vec3 rainCol = mix(coolRain, vec3(1.0, 0.96, 0.90), glint * 0.38);
+        vec3 coolRain = mix(vec3(0.75, 0.84, 0.94), vec3(0.93, 0.97, 1.0), clamp(nearMix, 0.0, 1.0));
+        vec3 rainCol = mix(coolRain, vec3(1.0, 0.96, 0.90), glint * 0.36);
         rainCol = mix(rainCol, vec3(0.86, 0.94, 1.0), clamp(flashBoost * 2.2, 0.0, 0.7));
         vec3 mistCol = mix(vec3(0.64, 0.72, 0.79), vec3(0.82, 0.90, 1.0), clamp(skyFlash * 4.0, 0.0, 0.75));
         vec3 lensCol = vec3(0.90, 0.96, 1.0);
 
-        float baseAlpha = clamp(rainAlpha + mistBand + skyFlash, 0.0, 0.48);
+        float baseAlpha = clamp(rainAlpha + mistBand + skyFlash, 0.0, 0.46);
         vec3 baseCol = mix(mistCol, rainCol, clamp(rainAlpha / max(0.001, baseAlpha), 0.0, 1.0));
 
-        float lensAlpha = clamp(lens.x + lens.y, 0.0, 0.28);
-        float outAlpha = clamp(baseAlpha + lensAlpha * (1.0 - baseAlpha), 0.0, 0.56);
+        float lensAlpha = clamp(lens.x + lens.y, 0.0, 0.26);
+        float outAlpha = clamp(baseAlpha + lensAlpha * (1.0 - baseAlpha), 0.0, 0.54);
         vec3 outCol = mix(baseCol, lensCol, clamp(lensAlpha / max(0.001, outAlpha), 0.0, 1.0));
         gl_FragColor = vec4(outCol, outAlpha);
       }
@@ -1154,6 +1207,9 @@ export function createEnvironment(scene, quality = null) {
   let shimmerTime = 0;
   let rainIntensity = 0;
   let rainScroll = 0;
+  let rainClock = 0;
+  let panDrift = 0;
+  let prevCamYaw = 0;
   let lensTime = 0;
   let lensFlow = 0;
   let stormTimer = 9.5;
@@ -1171,6 +1227,7 @@ export function createEnvironment(scene, quality = null) {
   const quatDelta = new THREE.Quaternion();
   const camQuat = new THREE.Quaternion();
   const camFwd = new THREE.Vector3(0, 0, -1);
+  const camRight = new THREE.Vector3(1, 0, 0);
   const projInv = new THREE.Matrix4();
   const ndcCenter = new THREE.Vector3();
   const ndcRight = new THREE.Vector3();
@@ -1203,6 +1260,8 @@ export function createEnvironment(scene, quality = null) {
     rainUniforms.uIntensity.value = rainIntensity;
     rainMesh.visible = rainIntensity > 0 && !reducedMotion?.matches;
     rainScroll = 0;
+    rainClock = 0;
+    panDrift = 0;
     lensTime = 0;
     lensFlow = 0;
     stormTimer = 8.5;
@@ -1220,6 +1279,8 @@ export function createEnvironment(scene, quality = null) {
     viewportH = 844,
     cutReset = false,
     allowLensFx = false,
+    isFixedBroadcast = false,
+    pixelRatio = 1,
   ) {
     const step = Math.min(Math.max(dt, 0), 0.05);
     if (step > 0 && seaMat.metalness > 0 && !reducedMotion?.matches) {
@@ -1233,14 +1294,19 @@ export function createEnvironment(scene, quality = null) {
     if (rainMesh.visible && camera) {
       const isCameraObj = Boolean(camera.isCamera && camera.quaternion && camera.projectionMatrix);
       let vertHalfRad = 0.48;
+      let camRoll = 0;
       if (isCameraObj) {
         camera.updateMatrixWorld();
         camera.getWorldQuaternion(camQuat);
         camFwd.set(0, 0, -1).applyQuaternion(camQuat).normalize();
+        camRight.set(1, 0, 0).applyQuaternion(camQuat).normalize();
+        camRoll = Math.max(-0.22, Math.min(0.22, Math.asin(Math.max(-1, Math.min(1, camRight.y)))));
+        const yawNow = Math.atan2(camFwd.x, -camFwd.z);
 
         const pos = camera.position;
         if (cutReset) {
           smoothCamVel.set(0, 0, 0);
+          prevCamYaw = yawNow;
           prevCamPos.copy(pos);
           prevCamValid = true;
         } else if (prevCamValid && step > 0.0005) {
@@ -1249,15 +1315,24 @@ export function createEnvironment(scene, quality = null) {
             camVelRaw.divideScalar(step);
             const blend = 1 - Math.exp(-8.5 * step);
             smoothCamVel.lerp(camVelRaw, blend);
+            // Accumulate gentle pan parallax for fixed TV tripods (ignore large hard-cut yaw jumps)
+            let dYaw = yawNow - prevCamYaw;
+            while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+            while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+            if (Math.abs(dYaw) < 0.35) {
+              panDrift = (panDrift + dYaw * 165) % 4096;
+            }
           } else {
             smoothCamVel.set(0, 0, 0);
           }
+          prevCamYaw = yawNow;
           prevCamPos.copy(pos);
         } else {
           if (!prevCamValid) {
             smoothCamVel.set(0, 0, 0);
             prevCamValid = true;
           }
+          prevCamYaw = yawNow;
           prevCamPos.copy(pos);
         }
 
@@ -1303,6 +1378,7 @@ export function createEnvironment(scene, quality = null) {
       prevE3.copy(targetE3);
 
       rainScroll += step * Math.min(82, relSpeed);
+      rainClock = (rainClock + step) % 1000;
       lensTime += step;
 
       // Rare restrained distant cloud sheet-flash during heavy storms (never strobes; freezes on pause)
@@ -1317,7 +1393,6 @@ export function createEnvironment(scene, quality = null) {
       } else if (step > 0) {
         stormFlash = 0;
       }
-      // Subtle double-pulse curve for authentic distant storm sheet lightning
       const flashPulse =
         stormFlash > 0.55
           ? (stormFlash - 0.55) / 0.3
@@ -1330,11 +1405,16 @@ export function createEnvironment(scene, quality = null) {
       lensFlow = (lensFlow + step * (0.18 + speedRatio * 1.15)) % 1000;
 
       rainUniforms.uRainScroll.value = rainScroll;
+      rainUniforms.uRainTime.value = rainClock;
+      rainUniforms.uPanDrift.value = panDrift;
+      rainUniforms.uCamRoll.value = camRoll;
+      rainUniforms.uDpr.value = Math.max(0.75, Math.min(4, pixelRatio || 1));
+      rainUniforms.uBroadcastBlend.value = isFixedBroadcast ? 1.0 : 0.0;
       rainUniforms.uStreakMeters.value = streakMeters;
       rainUniforms.uRelSpeedRatio.value = speedRatio;
       rainUniforms.uTunnel.value = tunnelShade || 0;
       rainUniforms.uAspect.value = Math.max(0.4, Math.min(3.0, (viewportW || 390) / Math.max(1, viewportH || 844)));
-      rainUniforms.uLensFx.value = allowLensFx ? (1 - smoothTele) : 0;
+      rainUniforms.uLensFx.value = allowLensFx && !isFixedBroadcast ? (1 - smoothTele) : 0;
       rainUniforms.uLensTime.value = lensTime;
       rainUniforms.uLensFlow.value = lensFlow;
       rainUniforms.uStormFlash.value = Math.max(0, Math.min(1, flashPulse));
