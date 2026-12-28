@@ -54,7 +54,12 @@ export function createDrivingController({
       isAssisted && session.getPhase() === "racing"
         ? getUpcomingCurveSamples(track, player.s)
         : null;
-    const boostThrust = controls.boost && player.ersEnergy > 0.02 ? F1_2026_RULES.boostThrust : 0;
+    const overdriveActive = player.overdriveTimer > 0;
+    const boostThrust =
+      (controls.boost || overdriveActive) && player.ersEnergy > 0.02
+        ? F1_2026_RULES.boostThrust *
+          (overdriveActive ? F1_2026_RULES.overdriveThrustMultiplier : 1)
+        : 0;
     const warning = upcoming
       ? getAssistCornerWarning(
           upcoming,
