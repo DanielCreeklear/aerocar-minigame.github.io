@@ -107,7 +107,7 @@ function createParticlePool(scene, count, geometry, material) {
       colorDirty = false;
       return true;
     },
-    spawn(x, y, z, vx, vy, vz, hexColor, scale, maxLife, yaw = 0) {
+    spawn(x, y, z, vx, vy, vz, hexColor, scale, maxLife, yaw = 0, keepColor = false) {
       const idx = cursor;
       cursor = (cursor + 1) % count;
       const p = items[idx];
@@ -124,6 +124,7 @@ function createParticlePool(scene, count, geometry, material) {
       p.scale = scale;
       p.life = maxLife;
       p.maxLife = maxLife;
+      p.keepColor = keepColor;
       mesh.setColorAt(idx, color.setHex(hexColor));
       colorDirty = true;
     },
@@ -411,28 +412,34 @@ export function createEffects3D(scene) {
         }
       }
 
-      // Titanium skid block sparks under rear floor at high downforce load / kerbs
+      // Tiered titanium & telemetry sparks under rear floor (APEX X gold-ivory / Overtake cyan / Mode Z amber)
+      const isApexBurst = (car.apexXFlashTimer || 0) > 0;
+      const isOvertakeBoost = Boolean(car.isBoosting && car.overtakeReady);
       const highLoadSparks =
-        (car.speed > 65 && car.aeroMode === "Z") || (car.kerbIntensity > 0.3 && car.speed > 32);
-      if (highLoadSparks && Math.random() < 0.72) {
-        const sparkBurst = car.isPlayer ? 2 : 1;
+        isApexBurst ||
+        (car.speed > 65 && car.aeroMode === "Z") ||
+        (car.kerbIntensity > 0.3 && car.speed > 32);
+      if (highLoadSparks && Math.random() < (isApexBurst ? 0.92 : 0.72)) {
+        const sparkBurst = isApexBurst ? 3 : car.isPlayer ? 2 : 1;
         for (let s = 0; s < sparkBurst; s++) {
           sparks.spawn(
             car.x - fwdX * 1.9 + (Math.random() - 0.5) * 0.55,
             car.y + 0.14,
             car.z - fwdZ * 1.9 + (Math.random() - 0.5) * 0.55,
-            -fwdX * (6 + Math.random() * 4) + (Math.random() - 0.5) * 4,
-            1.4 + Math.random() * 2.2,
-            -fwdZ * (6 + Math.random() * 4) + (Math.random() - 0.5) * 4,
-            0xffc428,
-            0.82,
-            0.22,
+            -fwdX * (isApexBurst ? 11 + Math.random() * 5 : 6 + Math.random() * 4) +
+              (Math.random() - 0.5) * 4,
+            1.4 + Math.random() * (isApexBurst ? 2.8 : 2.2),
+            -fwdZ * (isApexBurst ? 11 + Math.random() * 5 : 6 + Math.random() * 4) +
+              (Math.random() - 0.5) * 4,
+            isApexBurst ? 0xfff0a0 : 0xffc428,
+            isApexBurst ? 1.15 : 0.85,
+            isApexBurst ? 0.28 : 0.22,
           );
         }
       }
 
-      // Fiery ERS afterburner tailpipe embers
-      if (car.isBoosting && car.speed > 8 && Math.random() < 0.85) {
+      // Fiery ERS / electric-cyan Overtake afterburner tailpipe embers
+      if (car.isBoosting && car.speed > 8 && Math.random() < 0.88) {
         sparks.spawn(
           car.x - fwdX * 2.18 + (Math.random() - 0.5) * 0.12,
           car.y + 0.38,
@@ -440,10 +447,31 @@ export function createEffects3D(scene) {
           -fwdX * (11 + Math.random() * 5) + (Math.random() - 0.5) * 1.8,
           0.35 + (Math.random() - 0.5) * 0.9,
           -fwdZ * (11 + Math.random() * 5) + (Math.random() - 0.5) * 1.8,
-          Math.random() > 0.4 ? 0xff9b26 : 0xfff0a8,
-          0.72,
-          0.16,
+          isOvertakeBoost ? 0x4be8ff : Math.random() > 0.4 ? 0xff9b26 : 0xfff0a8,
+          isOvertakeBoost ? 0.9 : 0.74,
+          0.18,
+          0,
+          isOvertakeBoost,
         );
+      }
+
+      // Electric-cyan slipstream airburst sparks on high-speed near-miss passes
+      if (car.isPlayer && (car.nearMissTimer || 0) > 0.88 && Math.random() < 0.85) {
+        for (const side of [-1, 1]) {
+          sparks.spawn(
+            car.x + rightX * (side * 0.95),
+            car.y + 0.48 + Math.random() * 0.25,
+            car.z + rightZ * (side * 0.95),
+            -fwdX * 9 + rightX * side * (3.5 + Math.random() * 2.5),
+            0.9 + Math.random() * 1.2,
+            -fwdZ * 9 + rightZ * side * (3.5 + Math.random() * 2.5),
+            0x4be8ff,
+            0.95,
+            0.22,
+            0,
+            true,
+          );
+        }
       }
 
       // Discrete one-shot impact burst at exact contact point (sparks + carbon debris + dust puff)
@@ -532,13 +560,15 @@ export function createEffects3D(scene) {
         const length = p.scale * Math.min(2.6, Math.max(0.45, spd * 0.095));
         dummy.scale.set(width, length, 1);
 
-        if (remaining > 0.6) {
-          pool.color.lerpColors(_sparkMid, _sparkHot, (remaining - 0.6) / 0.4);
-        } else {
-          pool.color.lerpColors(_sparkCool, _sparkMid, remaining / 0.6);
+        if (!p.keepColor) {
+          if (remaining > 0.6) {
+            pool.color.lerpColors(_sparkMid, _sparkHot, (remaining - 0.6) / 0.4);
+          } else {
+            pool.color.lerpColors(_sparkCool, _sparkMid, remaining / 0.6);
+          }
+          mesh.setColorAt(i, pool.color);
+          colorsDirty = true;
         }
-        mesh.setColorAt(i, pool.color);
-        colorsDirty = true;
       } else {
         // Organic expanding smoke/dust billboarding with per-particle spin
         const scale = p.scale * (1.85 - 0.9 * remaining);

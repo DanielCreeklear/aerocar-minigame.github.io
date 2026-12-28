@@ -589,6 +589,14 @@ export function createHud({
       delete document.body.dataset.apexFlash;
     }
 
+    if (p.nearMissTimer > 0.25) {
+      if (document.body.dataset.nearMiss !== "true") {
+        document.body.dataset.nearMiss = "true";
+      }
+    } else if (document.body.dataset.nearMiss) {
+      delete document.body.dataset.nearMiss;
+    }
+
     if (countdown?.launchResult && countdown.launchResult !== launchResultHandled) {
       launchResultHandled = countdown.launchResult;
       if (countdown.launchResult === "perfect") {
@@ -850,6 +858,7 @@ export function createHud({
     if (globalThis.document?.body) {
       globalThis.document.body.dataset.broadcast = "false";
       delete globalThis.document.body.dataset.apexFlash;
+      delete globalThis.document.body.dataset.nearMiss;
     }
     cache.minimapTimer = 0.05;
     proxState.left.on = 0;

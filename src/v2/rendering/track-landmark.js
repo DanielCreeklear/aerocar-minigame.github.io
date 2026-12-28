@@ -38,69 +38,135 @@ function part(group, material, dimensions, position) {
   return mesh;
 }
 
-function lighthouse(group, stone, red) {
-  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.2, 18, 10), stone);
-  tower.position.y = 9;
-  group.add(tower);
-  part(group, red, [6, 1, 6], [0, 17.7, 0]);
-  part(group, stone, [3.5, 2.8, 3.5], [0, 19.5, 0]);
-  part(group, red, [4.8, 0.8, 4.8], [0, 21.1, 0]);
-  part(group, stone, [14, 1.1, 10], [-1, 0, 0]);
+function lighthouse(group, stone, red, glow) {
+  // Iconic 36m coastal striped lighthouse on a cliffside terrace
+  part(group, stone, [18, 2.2, 12], [-1, 0.8, 0]);
+  part(group, red, [18.4, 0.45, 12.4], [-1, 2.0, 0]);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.2, 11, 14), stone);
+  base.position.y = 6.5;
+  const band1 = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.2, 8.5, 14), red);
+  band1.position.y = 16.0;
+  const band2 = new THREE.Mesh(new THREE.CylinderGeometry(3.0, 3.6, 9.0, 14), stone);
+  band2.position.y = 24.5;
+  const gallery = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 3.4, 1.4, 14), red);
+  gallery.position.y = 29.6;
+  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 3.8, 12), glow);
+  lantern.position.y = 32.1;
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(3.5, 4.2, 14), red);
+  cap.position.y = 36.0;
+  group.add(base, band1, band2, gallery, lantern, cap);
 }
 
-function dockGantry(group, steel, amber) {
-  for (const x of [-8, 8]) {
-    for (const z of [-3, 3]) part(group, steel, [1.2, 16, 1.2], [x, 8, z]);
-    part(group, steel, [1.2, 1.2, 7.2], [x, 13, 0]);
+function dockGantry(group, steel, amber, glow) {
+  // Colossal 38m ship-to-shore twin-boom port crane
+  for (const x of [-10, 10]) {
+    for (const z of [-4.5, 4.5]) {
+      part(group, steel, [1.8, 32, 1.8], [x, 16, z]);
+      part(group, amber, [2.2, 2.6, 2.2], [x, 1.3, z]);
+    }
+    part(group, steel, [1.6, 1.6, 10.6], [x, 18, 0]);
+    part(group, steel, [1.6, 1.6, 10.6], [x, 29, 0]);
   }
-  part(group, amber, [21, 1.4, 2.3], [0, 16, 0]);
-  part(group, steel, [3, 1.6, 3], [2, 14.6, 0]);
-  part(group, steel, [0.21, 6, 0.21], [2, 11.2, 0]);
-  part(group, amber, [6, 0.8, 2], [2, 8, 0]);
+  part(group, amber, [38, 2.2, 3.4], [0, 31.5, 0]);
+  part(group, steel, [24, 1.4, 1.6], [0, 37.5, 0]);
+  part(group, steel, [1.2, 7.5, 1.2], [-10, 35.0, 0]);
+  part(group, steel, [1.2, 7.5, 1.2], [10, 35.0, 0]);
+  // Hanging shipping container & crane trolley
+  part(group, steel, [4.5, 2.2, 4.2], [5, 29.2, 0]);
+  part(group, steel, [0.35, 11, 0.35], [5, 23, 0]);
+  part(group, amber, [11, 3.2, 3.2], [5, 16.5, 0]);
+  // Aviation beacon lights on top of booms
+  part(group, glow, [1.4, 1.4, 1.4], [-18.5, 33.4, 0]);
+  part(group, glow, [1.4, 1.4, 1.4], [18.5, 33.4, 0]);
 }
 
-function solarArray(group, sand, panels) {
-  for (const x of [-7, 0, 7]) {
-    part(group, sand, [0.7, 3.8, 0.7], [x, 1.9, 0]);
-    for (const z of [-2.4, 2.4]) {
-      const panel = part(group, panels, [6.3, 0.25, 4.6], [x, 3.8 - z * 0.5, z]);
-      panel.rotation.x = 0.45;
+function solarArray(group, sand, panels, glow) {
+  // Dramatic desert Ivanpah-style 42m solar power tower flanked by heliostat mirror wings
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 4.6, 34, 12), sand);
+  tower.position.y = 17;
+  const receiver = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 6.4, 14), glow);
+  receiver.position.y = 37.0;
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.6, 3.2, 12), panels);
+  crown.position.y = 41.6;
+  group.add(tower, receiver, crown);
+  for (const x of [-15, -8.5, 8.5, 15]) {
+    part(group, sand, [0.9, 4.2, 0.9], [x, 2.1, 2]);
+    const panel = part(group, panels, [5.8, 0.32, 6.2], [x, 4.4, 2]);
+    panel.rotation.x = 0.42;
+    panel.rotation.y = x > 0 ? -0.35 : 0.35;
+  }
+}
+
+function mountainShelter(group, stone, roof, glow) {
+  // Alpine summit observatory with stone bastion, sloped chalet roof, and radar/beacon dome
+  part(group, stone, [18, 3.6, 11], [0, 1.8, 0]);
+  part(group, stone, [14, 9.5, 8.5], [-1.5, 8.0, 0]);
+  const chaletRoof = part(group, roof, [16.8, 0.9, 10.6], [-1.5, 13.0, 0]);
+  chaletRoof.rotation.z = 0.14;
+  part(group, glow, [10.5, 2.2, 0.35], [-1.5, 9.4, 4.35]);
+  // Tall summit radar needle tower
+  part(group, stone, [2.6, 22, 2.6], [6.2, 12.5, -1.6]);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(3.6, 14, 10), roof);
+  dome.position.set(6.2, 25.0, -1.6);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 8), glow);
+  beacon.position.set(6.2, 30.8, -1.6);
+  part(group, stone, [0.55, 4.5, 0.55], [6.2, 28.4, -1.6]);
+  group.add(dome, beacon);
+}
+
+function timingTower(group, frame, ivory, glow) {
+  // Illuminated 42m stadium observation wheel + A-frame legs (unmistakable night landmark)
+  const wheelY = 23.0;
+  const ringGeo = new THREE.TorusGeometry(17.5, 0.95, 8, 28);
+  const ring = new THREE.Mesh(ringGeo, glow);
+  ring.position.set(0, wheelY, 0);
+  const innerRing = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.55, 6, 24), ivory);
+  innerRing.position.set(0, wheelY, 0);
+  const hub = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 3.6, 12), frame);
+  hub.rotation.x = Math.PI / 2;
+  hub.position.set(0, wheelY, 0);
+  group.add(ring, innerRing, hub);
+  // Radial spokes + lit gondolas
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const spoke = part(group, frame, [0.42, 17.5, 0.42], [Math.cos(a) * 8.75, wheelY + Math.sin(a) * 8.75, 0]);
+    spoke.rotation.z = a - Math.PI / 2;
+    if (i % 2 === 0) {
+      part(group, ivory, [1.8, 1.5, 1.8], [Math.cos(a) * 17.5, wheelY + Math.sin(a) * 17.5, 0]);
     }
   }
-}
-
-function mountainShelter(group, stone, roof) {
-  part(group, stone, [14, 2, 9], [0, 1, 0]);
-  part(group, stone, [11.5, 5.4, 7], [-0.8, 4.3, 0]);
-  part(group, roof, [13.5, 0.45, 8.8], [-0.8, 7, 0]).rotation.z = 0.1;
-  part(group, roof, [8.6, 1.1, 0.2], [-0.8, 5.1, 3.56]);
-  part(group, stone, [1, 8.4, 1], [3.4, 4.2, -1.7]);
-}
-
-function timingTower(group, frame, ivory) {
-  for (const x of [-3.8, 3.8]) part(group, frame, [1.3, 19, 2.6], [x, 9.5, 0]);
-  for (const y of [7, 12, 17]) part(group, ivory, [9.7, 1, 3.3], [0, y, 0]);
-  part(group, frame, [11, 2.7, 3.3], [0, 19.5, 0]);
-  part(group, ivory, [11, 0.4, 3.5], [0, 21, 0]);
+  // Twin splayed A-frame legs planted firmly to the ground
+  for (const side of [-1, 1]) {
+    const leg = part(group, frame, [1.8, 27, 2.6], [side * 7.2, 11.5, -1.8]);
+    leg.rotation.z = side * 0.28;
+    const legB = part(group, frame, [1.8, 27, 2.6], [side * 7.2, 11.5, 1.8]);
+    legB.rotation.z = side * 0.28;
+  }
 }
 
 const LANDMARKS = {
-  "aurora-prototype": [lighthouse, 0xd8d4bd, 0xa93932],
-  "port-meridian": [dockGantry, 0x435b61, 0xd89338],
-  "hyperion-flats": [solarArray, 0xbf9d74, 0x314c65],
-  "serra-apice": [mountainShelter, 0xa49e88, 0x435148],
-  "helios-arena": [timingTower, 0x424a65, 0xd7dce0],
+  "aurora-prototype": [lighthouse, 0xddd7c2, 0xb8362e, 0xffdc80],
+  "port-meridian": [dockGantry, 0x3b5259, 0xe09628, 0xff6230],
+  "hyperion-flats": [solarArray, 0xc9ab80, 0x28435e, 0xfff0b0],
+  "serra-apice": [mountainShelter, 0x9b9682, 0x3b4942, 0xffcf70],
+  "helios-arena": [timingTower, 0x353c52, 0xe5e8ee, 0xffbe2e],
 };
 
 export function addTrackLandmark(group, track) {
   const pos = findLandmarkPlacement(track);
   if (!pos) return;
-  const [build, color, trim] = LANDMARKS[track.id] ?? LANDMARKS["aurora-prototype"];
+  const [build, color, trim, glowHex] = LANDMARKS[track.id] ?? LANDMARKS["aurora-prototype"];
   const base = new THREE.Group();
   base.name = `landmark-${track.id}`;
   base.position.set(pos.x, pos.y, pos.z);
   const body = new THREE.MeshStandardMaterial({ color, roughness: 0.78 });
-  const accent = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.58 });
-  build(base, body, accent);
+  const accent = new THREE.MeshStandardMaterial({ color: trim, roughness: 0.52 });
+  const glow = new THREE.MeshStandardMaterial({
+    color: glowHex,
+    emissive: glowHex,
+    emissiveIntensity: 1.45,
+    roughness: 0.24,
+  });
+  build(base, body, accent, glow);
   group.add(base);
 }

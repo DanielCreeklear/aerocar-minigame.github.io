@@ -689,6 +689,23 @@ body[data-apex-flash="true"]::after {
   }
 }
 
+body[data-near-miss="true"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 0 0 64px rgba(75, 232, 255, 0.42);
+  animation: apex-edge-pulse 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-near-miss="true"]::after {
+    animation: none;
+    opacity: 0.25;
+  }
+}
+
 .proximity-ring {
   position: fixed;
   inset: 0;
