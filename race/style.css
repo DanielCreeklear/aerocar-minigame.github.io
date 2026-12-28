@@ -643,12 +643,18 @@ a,
 
 .debug-pill {
   position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  top: calc(env(safe-area-inset-top, 0px) + 66px);
   right: 12px;
   z-index: 5;
-  background: rgba(26, 26, 30, 0.88);
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  white-space: nowrap;
+  background: rgba(24, 24, 29, 0.88);
+  border: 1px solid #121215;
+  color: var(--rrt4-ivory);
   padding: 2px 7px;
-  font-size: 11px;
+  font: 700 10px/1.2 var(--font-display);
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
   pointer-events: none;

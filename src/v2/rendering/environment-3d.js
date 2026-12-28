@@ -26,6 +26,7 @@ export const TRACK_THEMES = {
     skyHorizon: 0xe0ba93,
     sunDisc: 0.37,
     clouds: 0.35,
+    stars: 0,
     sunDir: [-210, 89, -145],
     fogColor: 0xa3a6a3,
     fogDensity: 0.00068,
@@ -60,6 +61,7 @@ export const TRACK_THEMES = {
     skyHorizon: 0xb3b5aa,
     sunDisc: 0,
     clouds: 0.62,
+    stars: 0,
     sunDir: [-0.55, 0.14, -0.82],
     fogColor: 0x737f83,
     fogDensity: 0.00054,
@@ -94,6 +96,7 @@ export const TRACK_THEMES = {
     skyHorizon: 0xe1cead,
     sunDisc: 0.46,
     clouds: 0.08,
+    stars: 0,
     sunDir: [0.35, 0.34, -0.87],
     fogColor: 0xdcc596,
     fogDensity: 0.00034,
@@ -128,6 +131,7 @@ export const TRACK_THEMES = {
     skyHorizon: 0xb8c2ae,
     sunDisc: 0.15,
     clouds: 0.64,
+    stars: 0,
     sunDir: [-0.72, 0.17, 0.67],
     fogColor: 0x7d8e84,
     fogDensity: 0.00082,
@@ -162,6 +166,7 @@ export const TRACK_THEMES = {
     skyHorizon: 0x525d76,
     sunDisc: 0,
     clouds: 0.12,
+    stars: 1,
     sunDir: [0.42, 0.08, -0.9],
     fogColor: 0x1a1738,
     fogDensity: 0.00048,
@@ -209,6 +214,7 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
       sunDir: { value: new THREE.Vector3(...theme.sunDir).normalize() },
       sunDisc: { value: theme.sunDisc },
       clouds: { value: theme.clouds },
+      stars: { value: theme.stars ?? 0 },
     },
     vertexShader: `
       varying vec3 vWorldDir;
@@ -224,6 +230,7 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
       uniform vec3 sunDir;
       uniform float sunDisc;
       uniform float clouds;
+      uniform float stars;
       varying vec3 vWorldDir;
       void main() {
         vec3 dir = normalize(vWorldDir);
@@ -231,32 +238,40 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
         vec3 col = mix(horizonColor, midColor, smoothstep(0.0, 0.22, h));
         col = mix(col, topColor, smoothstep(0.20, 0.76, h));
 
-        // Crisp twinkling stars automatically visible on dusk/night zenith skies
-        float darkSky = 1.0 - smoothstep(0.14, 0.42, dot(topColor, vec3(0.299, 0.587, 0.114)));
-        if (darkSky > 0.01 && h > 0.08) {
-          vec2 starCell = floor(vec2(atan(dir.z, dir.x) * 42.0, h * 92.0));
-          float rnd = fract(sin(dot(starCell, vec2(127.1, 311.7))) * 43758.5453);
-          if (rnd > 0.968) {
-            float starFade = smoothstep(0.08, 0.34, h) * darkSky;
-            col += vec3(0.95, 0.97, 1.0) * smoothstep(0.968, 0.998, rnd) * 0.75 * starFade;
+        // Crisp circular pinpoint stars ONLY on explicit night tracks (helios-arena)
+        if (stars > 0.01 && h > 0.08) {
+          vec2 sg = vec2(atan(dir.z, dir.x) * 38.0, asin(h) * 44.0);
+          vec2 cell = floor(sg);
+          vec2 local = fract(sg);
+          float h1 = fract(sin(dot(cell, vec2(127.1, 311.7))) * 43758.5453);
+          if (h1 > 0.90) {
+            vec2 starPos = vec2(
+              0.22 + 0.56 * fract(h1 * 17.3),
+              0.22 + 0.56 * fract(h1 * 31.7)
+            );
+            float d = length(local - starPos);
+            float core = 1.0 - smoothstep(0.012, 0.065, d);
+            float mag = mix(0.45, 1.0, fract(h1 * 53.1));
+            float fade = smoothstep(0.08, 0.30, h) * stars;
+            col += vec3(0.92, 0.96, 1.0) * core * mag * fade * 0.95;
           }
         }
 
-        // Bold sculpted RRT4 horizon cloud strata visible in portrait & landscape skies
+        // Soft painted RRT4 horizon cloud strata visible in portrait & landscape skies
         float plane = 0.24 / (h + 0.06);
         vec2 cloudPos = dir.xz * plane;
         vec2 wind = normalize(sunDir.xz + vec2(0.03, 0.0));
         vec2 bands = vec2(dot(cloudPos, wind), dot(cloudPos, vec2(-wind.y, wind.x)));
         float strata = sin(bands.x * 0.78 + bands.y * 2.4) + 0.45 * sin(bands.y * 4.8 - bands.x * 1.9 + 0.8);
-        float veil = smoothstep(-0.04, 0.82, strata);
+        float veil = smoothstep(-0.08, 0.86, strata);
         float heightMask = smoothstep(0.02, 0.09, h) * (1.0 - smoothstep(0.28, 0.66, h));
         float sunAmt = max(dot(dir, sunDir), 0.0);
-        vec3 cloudShadow = mix(topColor * 0.85, vec3(0.24, 0.27, 0.46), 0.5);
-        vec3 cloudLit = mix(horizonColor * 1.15, vec3(1.0, 0.84, 0.58), 0.45);
-        vec3 litCloud = mix(cloudShadow, cloudLit, clamp(0.28 + 0.72 * sunAmt, 0.0, 1.0));
-        col = mix(col, litCloud, veil * heightMask * clamp(clouds * 1.3 + 0.28, 0.0, 0.78));
+        vec3 cloudShadow = mix(topColor * 0.88, vec3(0.24, 0.27, 0.46), 0.38);
+        vec3 cloudLit = mix(horizonColor * 1.12, vec3(1.0, 0.86, 0.62), 0.35);
+        vec3 litCloud = mix(cloudShadow, cloudLit, clamp(0.32 + 0.68 * sunAmt, 0.0, 1.0));
+        col = mix(col, litCloud, veil * heightMask * clamp(clouds * 1.05 + 0.14, 0.0, 0.62));
 
-        // Dramatic solar corona + crisp glowing disc
+        // Clean solar corona + crisp glowing disc
         col += vec3(0.96, 0.72, 0.38) * pow(sunAmt, 8.0) * 0.28 * sunDisc;
         col += vec3(1.0, 0.80, 0.46) * pow(sunAmt, 42.0) * 0.72 * sunDisc;
         col += vec3(1.0, 0.95, 0.84) * smoothstep(0.9980, 0.9992, sunAmt) * 1.05 * sunDisc;
@@ -339,6 +354,7 @@ function createWindowStripTexture() {
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   return tex;
@@ -464,6 +480,7 @@ function createTerrainTexture(surface) {
   }
 
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(22, 22);
@@ -916,60 +933,60 @@ export function createEnvironment(scene, quality = null) {
   }
 
   function createStylizedClouds() {
+    // Varied distant volumetric cloud banks lit directly by the scene sun + hemisphere sky (1 draw call)
     const clusters = [
-      { angle: 0.15, r: 820, y: 205, scale: 1.35 },
-      { angle: 0.62, r: 880, y: 250, scale: 1.15 },
-      { angle: 1.08, r: 790, y: 195, scale: 1.45 },
-      { angle: 1.56, r: 860, y: 265, scale: 1.2 },
-      { angle: 2.02, r: 810, y: 205, scale: 1.5 },
-      { angle: 2.48, r: 890, y: 245, scale: 1.15 },
-      { angle: 2.98, r: 800, y: 215, scale: 1.35 },
-      { angle: 3.46, r: 870, y: 260, scale: 1.2 },
-      { angle: 3.92, r: 820, y: 195, scale: 1.4 },
-      { angle: 4.38, r: 900, y: 240, scale: 1.1 },
-      { angle: 4.86, r: 810, y: 215, scale: 1.5 },
-      { angle: 5.36, r: 860, y: 255, scale: 1.2 },
-      { angle: 5.82, r: 830, y: 205, scale: 1.35 },
+      { angle: 0.14, r: 940, y: 215, scale: 1.45, puffs: 4 },
+      { angle: 0.62, r: 1020, y: 265, scale: 1.1, puffs: 3 },
+      { angle: 1.12, r: 910, y: 190, scale: 1.55, puffs: 5 },
+      { angle: 1.68, r: 990, y: 250, scale: 1.25, puffs: 4 },
+      { angle: 2.24, r: 930, y: 205, scale: 1.4, puffs: 4 },
+      { angle: 2.78, r: 1040, y: 245, scale: 1.15, puffs: 3 },
+      { angle: 3.35, r: 920, y: 210, scale: 1.5, puffs: 5 },
+      { angle: 3.92, r: 1010, y: 260, scale: 1.2, puffs: 3 },
+      { angle: 4.46, r: 940, y: 198, scale: 1.45, puffs: 4 },
+      { angle: 5.02, r: 1030, y: 240, scale: 1.15, puffs: 3 },
+      { angle: 5.58, r: 960, y: 220, scale: 1.35, puffs: 4 },
     ];
-    const puffOffsets = [
-      { lx: -48, ly: -8, sx: 46, sy: 24, sz: 34 },
-      { lx: -16, ly: 16, sx: 54, sy: 38, sz: 40 },
-      { lx: 24, ly: 8, sx: 48, sy: 32, sz: 36 },
-      { lx: 56, ly: -10, sx: 38, sy: 22, sz: 30 },
-    ];
-    const totalPuffs = clusters.length * puffOffsets.length;
-    const puffGeo = new THREE.IcosahedronGeometry(1, 1);
-    const topMat = new THREE.MeshBasicMaterial({ color: 0xf7dfc2, fog: false });
-    const baseMat = new THREE.MeshBasicMaterial({ color: 0x8b7da8, fog: false });
-    const topMesh = new THREE.InstancedMesh(puffGeo, topMat, totalPuffs);
-    const baseMesh = new THREE.InstancedMesh(puffGeo, baseMat, totalPuffs);
+    const puffGeo = new THREE.SphereGeometry(1, 14, 10);
+    const cloudMat = new THREE.MeshLambertMaterial({
+      color: 0xf4eadc,
+      emissive: 0x3b445e,
+      emissiveIntensity: 0.25,
+      fog: true,
+    });
+    const totalPuffs = clusters.reduce((sum, c) => sum + c.puffs, 0);
+    const mesh = new THREE.InstancedMesh(puffGeo, cloudMat, totalPuffs);
     const dummy = new THREE.Object3D();
     let idx = 0;
+    let seed = 4242;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
     for (const c of clusters) {
       const cx = 150 + Math.cos(c.angle) * c.r;
       const cz = -35 + Math.sin(c.angle) * c.r;
       const faceYaw = Math.atan2(150 - cx, -35 - cz);
       const cosY = Math.cos(faceYaw);
       const sinY = Math.sin(faceYaw);
-      for (const p of puffOffsets) {
-        const wx = cx + cosY * p.lx * c.scale;
-        const wz = cz - sinY * p.lx * c.scale;
+      for (let p = 0; p < c.puffs; p++) {
+        const spread = c.puffs > 1 ? p / (c.puffs - 1) - 0.5 : 0;
+        const lx = spread * 125 * c.scale;
+        const ly = (1 - Math.abs(spread) * 1.65) * 18 * c.scale + (rand() - 0.5) * 8;
+        const sx = (44 + (1 - Math.abs(spread)) * 22 + rand() * 14) * c.scale;
+        const sy = (16 + (1 - Math.abs(spread)) * 12 + rand() * 6) * c.scale;
+        const sz = (30 + rand() * 14) * c.scale;
         dummy.rotation.set(0, faceYaw, 0);
-        dummy.position.set(wx, c.y + p.ly * c.scale, wz);
-        dummy.scale.set(p.sx * c.scale, p.sy * c.scale, p.sz * c.scale);
+        dummy.position.set(cx + cosY * lx, c.y + ly, cz - sinY * lx);
+        dummy.scale.set(sx, sy, sz);
         dummy.updateMatrix();
-        topMesh.setMatrixAt(idx, dummy.matrix);
-
-        dummy.position.set(wx, c.y + (p.ly - 13) * c.scale, wz);
-        dummy.scale.set(p.sx * c.scale * 1.04, p.sy * c.scale * 0.72, p.sz * c.scale * 1.04);
-        dummy.updateMatrix();
-        baseMesh.setMatrixAt(idx, dummy.matrix);
+        mesh.setMatrixAt(idx, dummy.matrix);
         idx += 1;
       }
     }
     const group = new THREE.Group();
-    group.add(baseMesh, topMesh);
-    return { group, topMat, baseMat };
+    group.add(mesh);
+    return { group, cloudMat };
   }
 
   const isClearOfAllTracks = buildTrackClearanceTester();
@@ -1016,23 +1033,22 @@ export function createEnvironment(scene, quality = null) {
     u.sunDir.value.set(...t.sunDir).normalize();
     u.sunDisc.value = t.sunDisc;
     u.clouds.value = t.clouds;
-    const topTint = new THREE.Color(t.skyHorizon).lerp(new THREE.Color(0xffffff), 0.45);
-    const baseTint = new THREE.Color(t.skyMid).lerp(new THREE.Color(t.skyTop), 0.42);
+    u.stars.value = t.stars ?? 0;
+
+    stylizedClouds.group.visible = t.clouds >= 0.14;
     if (trackId === "helios-arena") {
-      topTint.setHex(0x525878);
-      baseTint.setHex(0x282c42);
-    } else if (trackId === "hyperion-flats") {
-      topTint.setHex(0xfff6e8);
-      baseTint.setHex(0xc4d4e8);
+      stylizedClouds.cloudMat.color.setHex(0x3a425e);
+      stylizedClouds.cloudMat.emissive.setHex(0x161a2e);
     } else if (trackId === "port-meridian") {
-      topTint.setHex(0xd4dce0);
-      baseTint.setHex(0x6b7c88);
+      stylizedClouds.cloudMat.color.setHex(0xd4dce0);
+      stylizedClouds.cloudMat.emissive.setHex(0x526269);
     } else if (trackId === "serra-apice") {
-      topTint.setHex(0xffe6cc);
-      baseTint.setHex(0x6c7394);
+      stylizedClouds.cloudMat.color.setHex(0xe8e6dc);
+      stylizedClouds.cloudMat.emissive.setHex(0x5a6875);
+    } else {
+      stylizedClouds.cloudMat.color.setHex(0xf5e8d6);
+      stylizedClouds.cloudMat.emissive.setHex(0x6b7288);
     }
-    stylizedClouds.topMat.color.copy(topTint);
-    stylizedClouds.baseMat.color.copy(baseTint);
     scene.fog.color.setHex(t.fogColor);
     scene.fog.density = t.fogDensity;
     hemi.color.setHex(t.hemiSky);

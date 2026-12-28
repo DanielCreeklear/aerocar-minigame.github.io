@@ -100,6 +100,7 @@ function createAsphaltMaps() {
   rCtx.fillRect(size - 18, 0, 10, size);
 
   const map = new THREE.CanvasTexture(albedo);
+  map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.RepeatWrapping;
   map.anisotropy = 8;
@@ -270,7 +271,8 @@ function createCheckeredTexture() {
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
-  tex.magFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
   return tex;
 }
 
@@ -365,23 +367,23 @@ function createRunoffTexture(art) {
 
 function createBarrierTexture(art) {
   const canvas = document.createElement("canvas");
-  canvas.width = 1024;
+  canvas.width = 2048;
   canvas.height = 64;
   const ctx = canvas.getContext("2d");
 
   ctx.fillStyle = art.wall;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // Continuous championship sponsor panels wrapped cleanly along the barrier face (0 extra draw calls)
+  // 8 crisp championship sponsor panels matched 1:1 to 38.4m wall repeat (256x44 ~= 5.82:1)
   const sponsors = [
-    { bg: "#1b2130", fg: "#f3eedc", accent: "#ffb900", label: "SECTOR 26" },
-    { bg: "#e52222", fg: "#ffffff", accent: "#ffb900", label: "RUBRA" },
-    { bg: "#ffb900", fg: "#181920", accent: "#e52222", label: "SOLARE" },
-    { bg: "#1e4fa3", fg: "#f3eedc", accent: "#4fd8ff", label: "VECTOR" },
-    { bg: "#f0ece0", fg: "#1b2130", accent: "#e52222", label: "LINHA PRATA" },
-    { bg: "#126e65", fg: "#f3eedc", accent: "#ffb900", label: "KAIRO" },
-    { bg: "#262832", fg: "#ffb900", accent: "#f3eedc", label: "APEX X" },
-    { bg: "#f26b1d", fg: "#181920", accent: "#ffffff", label: "TURBO" },
+    { bg: "#1c222e", fg: "#f3eedc", accent: "#e8a825", label: "SECTOR 26" },
+    { bg: "#b52626", fg: "#f7f3ea", accent: "#e8a825", label: "RUBRA" },
+    { bg: "#e2a628", fg: "#1b1c22", accent: "#a82424", label: "SOLARE" },
+    { bg: "#22467c", fg: "#f3eedc", accent: "#6cb8e6", label: "VECTOR" },
+    { bg: "#e8e3d5", fg: "#1c222e", accent: "#b52626", label: "LINHA PRATA" },
+    { bg: "#1b5954", fg: "#f3eedc", accent: "#e2a628", label: "KAIRO" },
+    { bg: "#292c36", fg: "#e8a825", accent: "#f3eedc", label: "APEX X" },
+    { bg: "#c45e28", fg: "#f7f3ea", accent: "#1c222e", label: "TURBO" },
   ];
   const bandW = canvas.width / sponsors.length;
   ctx.textAlign = "center";
@@ -392,45 +394,47 @@ function createBarrierTexture(art) {
     ctx.fillStyle = sp.bg;
     ctx.fillRect(x, 8, bandW, 44);
     ctx.fillStyle = sp.accent;
-    ctx.fillRect(x, 8, 7, 44);
+    ctx.fillRect(x, 8, 10, 44);
     ctx.fillRect(x, 47, bandW, 5);
     ctx.fillStyle = sp.fg;
-    ctx.font = "italic 700 22px Barlow Condensed, sans-serif";
-    ctx.fillText(sp.label, x + bandW * 0.52, 29, bandW - 18);
+    ctx.font = "italic 700 28px Barlow Condensed, sans-serif";
+    ctx.fillText(sp.label, x + bandW * 0.52, 29, bandW - 34);
   }
 
   ctx.fillStyle = art.rail;
   ctx.fillRect(0, 0, canvas.width, 8);
   ctx.fillRect(0, 52, canvas.width, 12);
-  const panelWidth = canvas.width / art.panels;
-  for (let i = 0; i < art.panels; i++) {
+  const panelCount = sponsors.length;
+  const panelWidth = canvas.width / panelCount;
+  for (let i = 0; i < panelCount; i++) {
     const x = i * panelWidth;
-    ctx.fillStyle = "rgba(19, 22, 24, .48)";
-    ctx.fillRect(x, 8, 3, 44);
-    ctx.fillStyle = "rgba(255, 255, 255, .14)";
-    ctx.fillRect(x + 3, 8, 2, 44);
+    ctx.fillStyle = "rgba(15, 18, 22, 0.5)";
+    ctx.fillRect(x, 8, 4, 44);
+    ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
+    ctx.fillRect(x + 4, 8, 2, 44);
     ctx.fillStyle = art.reflector;
-    ctx.fillRect(x + panelWidth / 2 - 7, 8, 14, 5);
+    ctx.fillRect(x + panelWidth / 2 - 9, 8, 18, 5);
   }
 
   // Baked Ambient Occlusion at barrier base (ground contact) and subtle lip under top rail
   const baseAo = ctx.createLinearGradient(0, 64, 0, 38);
-  baseAo.addColorStop(0, "rgba(8, 10, 14, 0.72)");
-  baseAo.addColorStop(0.55, "rgba(8, 10, 14, 0.24)");
+  baseAo.addColorStop(0, "rgba(8, 10, 14, 0.7)");
+  baseAo.addColorStop(0.55, "rgba(8, 10, 14, 0.22)");
   baseAo.addColorStop(1, "rgba(8, 10, 14, 0)");
   ctx.fillStyle = baseAo;
   ctx.fillRect(0, 38, canvas.width, 26);
 
   const topAo = ctx.createLinearGradient(0, 8, 0, 16);
-  topAo.addColorStop(0, "rgba(8, 10, 14, 0.42)");
+  topAo.addColorStop(0, "rgba(8, 10, 14, 0.38)");
   topAo.addColorStop(1, "rgba(8, 10, 14, 0)");
   ctx.fillStyle = topAo;
   ctx.fillRect(0, 8, canvas.width, 8);
 
   const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
-  map.anisotropy = 4;
+  map.anisotropy = 8;
 
   // Compact 128x128 normal map matching rail bevels, vertical panel seams & reflector caps
   const nSize = 128;
@@ -564,34 +568,69 @@ function createRubberLine(samples) {
 
 function buildWallGeometry(samples, sideSign, height = 1.2) {
   const n = samples.length;
+  const ds = samples[1].s - samples[0].s;
+  const WALL_THICKNESS = 0.36;
+  const U_SCALE = 0.026; // 1 repeat ~= 38.46m -> 8 panels ~= 4.81m x 0.82m (matches 256x44)
   const positions = [];
   const uvs = [];
   const indices = [];
 
+  // Emit three separate strip sets (inner, outer, top) so normals stay razor-sharp with no smooth shading bleed
+  const emitFace = (latOffset, uDir, flipWinding) => {
+    const baseVertex = positions.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const s = samples[i % n];
+      const bounds = classifyLateralSurface(s, 0);
+      const wallInner = sideSign < 0 ? -bounds.wallHalfLeft : bounds.wallHalfRight;
+      const offset = wallInner + sideSign * latOffset;
+      const uCoord = uDir * i * ds * U_SCALE;
+      const bx = s.position.x + s.right.x * offset;
+      const by = s.position.y + s.right.y * offset - 0.1;
+      const bz = s.position.z + s.right.z * offset;
+      positions.push(
+        bx,
+        by,
+        bz,
+        bx + s.normal.x * height,
+        by + s.normal.y * height,
+        bz + s.normal.z * height,
+      );
+      uvs.push(uCoord, 0, uCoord, 1);
+      if (i < n) {
+        const b = baseVertex + i * 2;
+        if (!flipWinding) indices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+        else indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+      }
+    }
+  };
+
+  // Inner face (toward track): left wall faces +R (u=+1, +R), right wall faces -R (u=-1, -R)
+  emitFace(0, sideSign < 0 ? 1 : -1, sideSign > 0);
+  // Outer face (away from track): left wall faces -R (u=-1, -R), right wall faces +R (u=+1, +R)
+  emitFace(WALL_THICKNESS, sideSign < 0 ? -1 : 1, sideSign < 0);
+
+  // Solid top rail cap mapped cleanly to the top rail strip (v in [0.9, 0.99])
+  const topBase = positions.length / 3;
   for (let i = 0; i <= n; i++) {
     const s = samples[i % n];
     const bounds = classifyLateralSurface(s, 0);
-    const offset = sideSign < 0 ? -bounds.wallHalfLeft : bounds.wallHalfRight;
-    const uCoord = (sideSign > 0 ? -1 : 1) * i * (samples[1].s - samples[0].s) * 0.015;
-
-    const bx = s.position.x + s.right.x * offset;
-    const by = s.position.y + s.right.y * offset - 0.1;
-    const bz = s.position.z + s.right.z * offset;
-
+    const wallInner = sideSign < 0 ? -bounds.wallHalfLeft : bounds.wallHalfRight;
+    const innerOff = wallInner;
+    const outerOff = wallInner + sideSign * WALL_THICKNESS;
+    const uCoord = i * ds * U_SCALE;
     positions.push(
-      bx,
-      by,
-      bz,
-      bx + s.normal.x * height,
-      by + s.normal.y * height,
-      bz + s.normal.z * height,
+      s.position.x + s.right.x * innerOff + s.normal.x * height,
+      s.position.y + s.right.y * innerOff + s.normal.y * height - 0.1,
+      s.position.z + s.right.z * innerOff + s.normal.z * height,
+      s.position.x + s.right.x * outerOff + s.normal.x * height,
+      s.position.y + s.right.y * outerOff + s.normal.y * height - 0.1,
+      s.position.z + s.right.z * outerOff + s.normal.z * height,
     );
-    uvs.push(uCoord, 0, uCoord, 1);
-
+    uvs.push(uCoord, 0.92, uCoord, 0.98);
     if (i < n) {
-      const base = i * 2;
-      if (sideSign < 0) indices.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
-      else indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
+      const b = topBase + i * 2;
+      if (sideSign < 0) indices.push(b + 1, b, b + 3, b, b + 2, b + 3);
+      else indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
     }
   }
 
@@ -728,7 +767,7 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
       : {}),
     roughness: 0.82,
     metalness: 0.045,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
   group.add(
     new THREE.Mesh(buildWallGeometry(track.samples, -1, 1.2), barrierMat),

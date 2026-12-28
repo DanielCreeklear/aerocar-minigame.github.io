@@ -207,7 +207,7 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
     trimMat,
   );
   trim.position.set(0, 6.02, 0);
-  const bannerText = isPoente ? "AUTÓDROMO DO POENTE" : track.name.toUpperCase();
+  const bannerText = isPoente ? "PONTE DO POENTE" : track.name.toUpperCase();
   const bannerWidth = fullSpan + 0.6;
   const banner = new THREE.Mesh(
     new THREE.PlaneGeometry(bannerWidth, 1.02),
@@ -221,7 +221,7 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
       ),
     }),
   );
-  banner.position.set(0, 5.45, gantryArt.depth * 0.5 + 0.06);
+  banner.position.set(0, 5.56, gantryArt.depth * 0.5 + 0.06);
   gantry.add(pillarL, pillarR, beam, trim, banner);
   if (gantryArt.braced) {
     for (const side of [-1, 1]) {
@@ -234,10 +234,10 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
   const startLights = [];
   const podHousing = new THREE.Mesh(
-    new THREE.BoxGeometry(6.8, 1.48, 0.42),
+    new THREE.BoxGeometry(6.2, 1.24, 0.42),
     new THREE.MeshStandardMaterial({ color: 0x111319, roughness: 0.48, metalness: 0.25 }),
   );
-  podHousing.position.set(0, 4.45, 0.62);
+  podHousing.position.set(0, 4.18, 0.62);
   gantry.add(podHousing);
   const bezelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16);
   bezelGeo.rotateX(Math.PI / 2);
@@ -263,14 +263,14 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
   for (let i = -2; i <= 2; i++) {
     const bezel = new THREE.Mesh(bezelGeo, bezelMat);
-    bezel.position.set(i * 1.25, 4.45, 0.8);
+    bezel.position.set(i * 1.12, 4.18, 0.8);
     const bulbMat = new THREE.MeshStandardMaterial({
       color: RRT4_PALETTE.RACING_RED,
       emissive: 0xe52222,
       emissiveIntensity: 0.2,
     });
     const bulb = new THREE.Mesh(lensGeo, bulbMat);
-    bulb.position.set(i * 1.25, 4.45, 0.83);
+    bulb.position.set(i * 1.12, 4.18, 0.83);
     const haloMat = new THREE.MeshBasicMaterial({
       map: startHaloTex,
       color: 0xff2424,
@@ -280,7 +280,7 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
       depthWrite: false,
     });
     const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.position.set(i * 1.25, 4.45, 0.94);
+    halo.position.set(i * 1.12, 4.18, 0.94);
     bulbMat.userData.haloMat = haloMat;
     gantry.add(bezel, bulb, halo);
     startLights.push(bulbMat);
