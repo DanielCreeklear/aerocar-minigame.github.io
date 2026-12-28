@@ -384,16 +384,26 @@ function createRunoffTexture(art) {
   }
 
   // Baked contact AO where runoff meets the outer barrier wall and inner kerb
-  const aoEdge = ctx.createLinearGradient(0, 0, 56, 0);
-  aoEdge.addColorStop(0, "rgba(10, 12, 16, 0.5)");
+  const aoEdge = ctx.createLinearGradient(0, 0, 74, 0);
+  aoEdge.addColorStop(0, "rgba(6, 8, 12, 0.72)");
+  aoEdge.addColorStop(0.45, "rgba(8, 10, 14, 0.32)");
   aoEdge.addColorStop(1, "rgba(10, 12, 16, 0)");
   ctx.fillStyle = aoEdge;
-  ctx.fillRect(0, 0, 56, 256);
-  const aoEdgeR = ctx.createLinearGradient(256, 0, 200, 0);
-  aoEdgeR.addColorStop(0, "rgba(10, 12, 16, 0.5)");
+  ctx.fillRect(0, 0, 74, 256);
+  const aoEdgeR = ctx.createLinearGradient(256, 0, 182, 0);
+  aoEdgeR.addColorStop(0, "rgba(6, 8, 12, 0.72)");
+  aoEdgeR.addColorStop(0.45, "rgba(8, 10, 14, 0.32)");
   aoEdgeR.addColorStop(1, "rgba(10, 12, 16, 0)");
   ctx.fillStyle = aoEdgeR;
-  ctx.fillRect(200, 0, 56, 256);
+  ctx.fillRect(182, 0, 74, 256);
+  // Subtle longitudinal expansion joint lines & tire marble speckle to break up flat runoff bands
+  ctx.fillStyle = "rgba(16, 18, 22, 0.24)";
+  ctx.fillRect(62, 0, 2, 256);
+  ctx.fillRect(192, 0, 2, 256);
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = i % 3 === 0 ? "rgba(12, 14, 18, 0.22)" : "rgba(230, 222, 206, 0.08)";
+    ctx.fillRect(rand() * 256, rand() * 256, 2 + rand() * 4, 1 + rand() * 2);
+  }
 
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -563,19 +573,19 @@ function createRubberLine(samples) {
   const ctx = canvas.getContext("2d");
   const worn = ctx.createLinearGradient(0, 0, 128, 0);
   worn.addColorStop(0, "transparent");
-  worn.addColorStop(0.32, "rgba(18, 15, 12, 0.11)");
-  worn.addColorStop(0.68, "rgba(18, 15, 12, 0.11)");
+  worn.addColorStop(0.28, "rgba(10, 10, 12, 0.18)");
+  worn.addColorStop(0.72, "rgba(10, 10, 12, 0.18)");
   worn.addColorStop(1, "transparent");
   ctx.fillStyle = worn;
   ctx.fillRect(0, 0, 128, 1);
 
   for (const center of [34, 94]) {
-    const gradient = ctx.createLinearGradient(center - 32, 0, center + 32, 0);
+    const gradient = ctx.createLinearGradient(center - 30, 0, center + 30, 0);
     gradient.addColorStop(0, "transparent");
-    gradient.addColorStop(0.5, "rgba(5, 7, 10, 0.24)");
+    gradient.addColorStop(0.5, "rgba(4, 5, 8, 0.42)");
     gradient.addColorStop(1, "transparent");
     ctx.fillStyle = gradient;
-    ctx.fillRect(center - 32, 0, 64, 1);
+    ctx.fillRect(center - 30, 0, 60, 1);
   }
   const stride = Math.max(1, Math.round(8 / (samples[1].s - samples[0].s)));
   const offsets = samples.map((sample, i) => {

@@ -79,19 +79,25 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
           }
         }
 
-        // Soft painted RRT4 horizon cloud strata visible in portrait & landscape skies
-        float plane = 0.24 / (h + 0.06);
+        // Sculpted two-deck painted RRT4 cloud strata filling portrait & landscape skies with depth
+        float plane = 0.24 / (h + 0.055);
         vec2 cloudPos = dir.xz * plane;
         vec2 wind = normalize(sunDir.xz + vec2(0.03, 0.0));
         vec2 bands = vec2(dot(cloudPos, wind), dot(cloudPos, vec2(-wind.y, wind.x)));
-        float strata = sin(bands.x * 0.78 + bands.y * 2.4) + 0.45 * sin(bands.y * 4.8 - bands.x * 1.9 + 0.8);
-        float veil = smoothstep(-0.08, 0.86, strata);
-        float heightMask = smoothstep(0.02, 0.09, h) * (1.0 - smoothstep(0.28, 0.66, h));
+        float strataA = sin(bands.x * 0.72 + bands.y * 2.15) + 0.48 * sin(bands.y * 4.5 - bands.x * 1.7 + 0.8);
+        float strataB = cos(bands.x * 1.4 - bands.y * 1.2 + 1.4) + 0.4 * sin(bands.x * 3.1 + bands.y * 3.4);
+        float veilA = smoothstep(-0.04, 0.72, strataA);
+        float veilB = smoothstep(0.18, 0.88, strataB);
+        float heightMaskA = smoothstep(0.02, 0.08, h) * (1.0 - smoothstep(0.32, 0.74, h));
+        float heightMaskB = smoothstep(0.10, 0.20, h) * (1.0 - smoothstep(0.42, 0.82, h));
         float sunAmt = max(dot(dir, sunDir), 0.0);
-        vec3 cloudShadow = mix(topColor * 0.88, vec3(0.24, 0.27, 0.46), 0.38);
-        vec3 cloudLit = mix(horizonColor * 1.12, vec3(1.0, 0.86, 0.62), 0.35);
-        vec3 litCloud = mix(cloudShadow, cloudLit, clamp(0.32 + 0.68 * sunAmt, 0.0, 1.0));
-        col = mix(col, litCloud, veil * heightMask * clamp(clouds * 1.05 + 0.14, 0.0, 0.62));
+        vec3 cloudShadow = mix(topColor * 0.72, vec3(0.14, 0.20, 0.36), 0.46);
+        vec3 cloudLit = mix(horizonColor * 1.18, vec3(1.0, 0.84, 0.56), 0.42);
+        vec3 litCloudA = mix(cloudShadow, cloudLit, clamp(0.28 + 0.72 * sunAmt, 0.0, 1.0));
+        vec3 litCloudB = mix(cloudShadow * 1.08, cloudLit, clamp(0.42 + 0.58 * sunAmt, 0.0, 1.0));
+        float cloudWeight = clamp(clouds * 1.18 + 0.16, 0.0, 0.74);
+        col = mix(col, litCloudA, veilA * heightMaskA * cloudWeight * 0.82);
+        col = mix(col, litCloudB, veilB * heightMaskB * cloudWeight * 0.46);
 
         // Clean solar corona + crisp glowing disc + zero-cost volumetric sun shafts
         float rayAngle = atan(dir.y - sunDir.y, dot(dir.xz, vec2(-sunDir.z, sunDir.x)));
@@ -110,33 +116,47 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
 }
 
 function createCoastalMountainRange() {
-  const segs = 88;
+  const segs = 104;
+  // 3 distinct atmospheric depth planes with angular ridge relief (no smooth featureless purple hill)
   const layers = [
     {
-      innerR: 760,
-      outerR: 1120,
+      innerR: 590,
+      outerR: 840,
       baseY: -6,
-      hBase: 46,
-      hAmpA: 34,
-      hAmpB: 22,
-      hAmpC: 16,
-      phase: 0.4,
-      baseHex: 0x5d6784,
-      peakHex: 0x22304e,
-      sunHex: 0x7c5a68,
+      hBase: 36,
+      hAmpA: 26,
+      hAmpB: 18,
+      hAmpC: 14,
+      phase: 2.3,
+      baseHex: 0x3b485d,
+      peakHex: 0x1d2b3e,
+      sunHex: 0x6f514d,
     },
     {
-      innerR: 1140,
-      outerR: 1580,
-      baseY: -10,
-      hBase: 76,
-      hAmpA: 48,
-      hAmpB: 32,
-      hAmpC: 24,
+      innerR: 850,
+      outerR: 1200,
+      baseY: -8,
+      hBase: 64,
+      hAmpA: 42,
+      hAmpB: 28,
+      hAmpC: 20,
+      phase: 0.4,
+      baseHex: 0x56647d,
+      peakHex: 0x263854,
+      sunHex: 0x8d635d,
+    },
+    {
+      innerR: 1230,
+      outerR: 1680,
+      baseY: -12,
+      hBase: 98,
+      hAmpA: 56,
+      hAmpB: 38,
+      hAmpC: 26,
       phase: 1.9,
-      baseHex: 0x808aa6,
-      peakHex: 0x455678,
-      sunHex: 0x9b7a80,
+      baseHex: 0x7e8da6,
+      peakHex: 0x4b5f7f,
+      sunHex: 0xa68077,
     },
   ];
   const positions = [];
@@ -156,19 +176,23 @@ function createCoastalMountainRange() {
       const angle = (i / segs) * Math.PI * 2;
       const cos = Math.cos(angle);
       const sin = Math.sin(angle);
+      const crag =
+        Math.abs(Math.sin(angle * 15.0 + layer.phase * 1.3)) * 12 +
+        Math.cos(angle * 23.0 - layer.phase) * 5;
       const ridge =
         layer.hBase +
         Math.sin(angle * 3.0 + layer.phase) * layer.hAmpA +
         Math.cos(angle * 7.0 - 1.1 + layer.phase * 0.6) * layer.hAmpB +
-        Math.abs(Math.sin(angle * 11.0 + 1.8 - layer.phase * 0.4)) * layer.hAmpC;
-      const bayMask = Math.max(0.18, 1.0 - Math.max(0, cos) * 0.78);
+        Math.abs(Math.sin(angle * 11.0 + 1.8 - layer.phase * 0.4)) * layer.hAmpC +
+        crag;
+      const bayMask = Math.max(0.22, 1.0 - Math.max(0, cos) * 0.74);
       const height = Math.max(12, ridge * bayMask);
 
       positions.push(150 + cos * layer.innerR, layer.baseY, -35 + sin * layer.innerR);
       colors.push(baseCol.r, baseCol.g, baseCol.b);
 
-      const sunKiss = Math.max(0, -sin * 0.6 + cos * 0.5) * Math.min(1, height / 90);
-      tmpCol.copy(peakCol).lerp(sunPeakCol, sunKiss * 0.48);
+      const sunKiss = Math.max(0, -sin * 0.6 + cos * 0.5) * Math.min(1, height / 95);
+      tmpCol.copy(peakCol).lerp(sunPeakCol, sunKiss * 0.56);
       positions.push(150 + cos * layer.outerR, height, -35 + sin * layer.outerR);
       colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
 
@@ -179,17 +203,19 @@ function createCoastalMountainRange() {
     }
   }
 
-  const geo = new THREE.BufferGeometry();
+  let geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
+  geo = geo.toNonIndexed();
   geo.computeVertexNormals();
 
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    roughness: 0.9,
-    metalness: 0.03,
+    roughness: 0.94,
+    metalness: 0.02,
+    flatShading: true,
     side: THREE.DoubleSide,
   });
   return new THREE.Mesh(geo, mat);

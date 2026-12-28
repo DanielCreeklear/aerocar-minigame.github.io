@@ -1223,11 +1223,11 @@ export function createFormulaCarMesh(
 
   if (!ghostMode) {
     if (!sharedBlobTex)
-      sharedBlobTex = createRadialTexture("rgba(2, 3, 7, 0.92)", "rgba(2, 3, 7, 0)", 64, 128);
+      sharedBlobTex = createRadialTexture("rgba(1, 2, 5, 0.96)", "rgba(1, 2, 5, 0)", 64, 128);
     if (!sharedCoreAoTex)
-      sharedCoreAoTex = createRadialTexture("rgba(0, 0, 2, 0.98)", "rgba(0, 0, 2, 0)", 64, 128);
+      sharedCoreAoTex = createRadialTexture("rgba(0, 0, 2, 1.0)", "rgba(0, 0, 2, 0)", 64, 128);
     const shadowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(3.25, 6.2),
+      new THREE.PlaneGeometry(3.65, 6.75),
       new THREE.MeshBasicMaterial({
         map: sharedBlobTex,
         transparent: true,
@@ -1241,7 +1241,7 @@ export function createFormulaCarMesh(
     shadowPlane.position.y = 0.044;
     shadowPlane.renderOrder = 2;
     const coreAoPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.35, 4.95),
+      new THREE.PlaneGeometry(2.68, 5.25),
       new THREE.MeshBasicMaterial({
         map: sharedCoreAoTex,
         transparent: true,
@@ -1254,6 +1254,29 @@ export function createFormulaCarMesh(
     coreAoPlane.rotation.x = -Math.PI / 2;
     coreAoPlane.position.y = 0.052;
     coreAoPlane.renderOrder = 3;
+    const tireShadowMat = new THREE.MeshBasicMaterial({
+      map: sharedCoreAoTex,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    });
+    const tireShadowGeo = new THREE.PlaneGeometry(0.95, 1.38);
+    const tireSpots = [
+      [-0.86, -1.62],
+      [0.86, -1.62],
+      [-0.92, 1.54],
+      [0.92, 1.54],
+    ];
+    for (const [tx, tz] of tireSpots) {
+      const ts = new THREE.Mesh(tireShadowGeo, tireShadowMat);
+      ts.rotation.x = -Math.PI / 2;
+      ts.position.set(tx, 0.056, tz);
+      ts.renderOrder = 4;
+      root.add(ts);
+    }
     root.add(shadowPlane, coreAoPlane);
   }
 

@@ -808,8 +808,8 @@ export function updateChaseCamera(
   const speedRush = Math.pow(clamp(speedRatio, 0, 1.15), 1.38);
   const inTunnel = playerCar.trackSurface === "tunnel";
   const aspect = camera.aspect || 16 / 9;
-  const portraitPullBack = aspect < 0.9 ? clamp((0.9 - aspect) * 5.8, 0, 2.55) : 0;
-  const portraitHeightBoost = aspect < 0.9 ? clamp((0.9 - aspect) * 2.1, 0, 0.92) : 0;
+  const portraitPullBack = aspect < 0.9 ? clamp((0.9 - aspect) * 5.2, 0, 2.25) : 0;
+  const portraitHeightBoost = aspect < 0.9 ? clamp((0.9 - aspect) * 1.45, 0, 0.62) : 0;
   const portraitFovBoost = aspect < 0.9 ? clamp((0.9 - aspect) * 60, 0, 26) : 0;
   const fwdX = Math.sin(playerCar.yaw);
   const fwdZ = -Math.cos(playerCar.yaw);
@@ -1107,7 +1107,7 @@ export function updateChaseCamera(
     // Gentle corner focus squeeze (never crowds high-speed bends)
     const cornerDistDelta = -camRig.smoothCornerLoad * 0.14 + driftIntensity * 0.18;
     const goalDist =
-      5.38 +
+      5.1 +
       portraitPullBack +
       kickOffset +
       apexPull +
@@ -1121,9 +1121,9 @@ export function updateChaseCamera(
       (playerCar.isBoosting ? 0.52 : 0);
     // Low bumper-hugging Action Cam height brings asphalt racing straight under the lens
     const goalHeight =
-      1.92 +
+      1.7 +
       portraitHeightBoost -
-      speedRush * 0.48 -
+      speedRush * 0.44 -
       (playerCar.isBoosting ? 0.14 : 0) -
       camRig.smoothCornerLoad * 0.06 -
       (inTunnel ? 0.2 : 0) +
@@ -1149,10 +1149,10 @@ export function updateChaseCamera(
       playerCar.y + camRig.smoothHeight,
       playerCar.z - cz * camRig.smoothDist + camRightZ * camRig.smoothLatOffset,
     );
-    const lookDist = 15 + speedRush * 4.8 + camRig.smoothCornerLoad * 2.0;
+    const lookDist = 16.5 + speedRush * 4.8 + camRig.smoothCornerLoad * 2.0;
     targetLookAt.set(
       playerCar.x + lx * lookDist,
-      playerCar.y + 0.84 - speedRush * 0.14 - (playerCar.isBraking ? 0.1 : 0),
+      playerCar.y + 0.72 - speedRush * 0.12 - (playerCar.isBraking ? 0.1 : 0),
       playerCar.z + lz * lookDist,
     );
   }

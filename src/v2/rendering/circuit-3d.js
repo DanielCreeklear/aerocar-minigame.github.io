@@ -1004,6 +1004,84 @@ function addBridgeAndTunnelStructures(group, track) {
     new THREE.MeshStandardMaterial({ color: 0x3b414f, roughness: 0.52, metalness: 0.45 }),
     fencePostTransforms,
   );
+  // Continuous translucent FIA catch-fence mesh ribbon linking the stanchions (no isolated bare sticks)
+  const fenceCanvas = document.createElement("canvas");
+  fenceCanvas.width = 64;
+  fenceCanvas.height = 64;
+  const fCtx = fenceCanvas.getContext("2d");
+  fCtx.clearRect(0, 0, 64, 64);
+  fCtx.strokeStyle = "rgba(44, 52, 64, 0.55)";
+  fCtx.lineWidth = 1.5;
+  for (let d = -64; d <= 128; d += 12) {
+    fCtx.beginPath();
+    fCtx.moveTo(d, 0);
+    fCtx.lineTo(d + 64, 64);
+    fCtx.stroke();
+    fCtx.beginPath();
+    fCtx.moveTo(d + 64, 0);
+    fCtx.lineTo(d, 64);
+    fCtx.stroke();
+  }
+  // 3 horizontal tension cables + top rail
+  fCtx.fillStyle = "rgba(32, 38, 48, 0.85)";
+  fCtx.fillRect(0, 0, 64, 4);
+  fCtx.fillRect(0, 20, 64, 2);
+  fCtx.fillRect(0, 42, 64, 2);
+  fCtx.fillRect(0, 61, 64, 3);
+  const fenceTex = new THREE.CanvasTexture(fenceCanvas);
+  fenceTex.wrapS = THREE.RepeatWrapping;
+  fenceTex.wrapT = THREE.ClampToEdgeWrapping;
+  fenceTex.anisotropy = 2;
+  const fenceMat = new THREE.MeshBasicMaterial({
+    map: fenceTex,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const fencePos = [];
+  const fenceUvs = [];
+  const fenceIdx = [];
+  const emitFenceSide = (side) => {
+    let runStart = -1;
+    const flush = (a, b) => {
+      if (b - a < 2) return;
+      const base = fencePos.length / 3;
+      for (let k = a; k <= b; k++) {
+        const sk = track.samples[k];
+        const bk = classifyLateralSurface(sk, 0);
+        const off = side < 0 ? -(bk.wallHalfLeft + 0.12) : bk.wallHalfRight + 0.12;
+        const bx = sk.position.x + sk.right.x * off;
+        const bz = sk.position.z + sk.right.z * off;
+        const u = sk.s * 0.25;
+        fencePos.push(bx, sk.position.y + 1.15, bz, bx, sk.position.y + 2.98, bz);
+        fenceUvs.push(u, 0, u, 1);
+      }
+      for (let j = 0; j < b - a; j++) {
+        const r = base + j * 2;
+        fenceIdx.push(r, r + 1, r + 2, r + 1, r + 3, r + 2);
+      }
+    };
+    for (let i = 0; i < track.samples.length; i++) {
+      const open = track.samples[i].surface !== "tunnel" && track.samples[i].surface !== "bridge";
+      if (open && runStart < 0) runStart = i;
+      else if (!open && runStart >= 0) {
+        flush(runStart, i - 1);
+        runStart = -1;
+      }
+    }
+    if (runStart >= 0) flush(runStart, track.samples.length - 1);
+  };
+  emitFenceSide(-1);
+  emitFenceSide(1);
+  if (fencePos.length > 0) {
+    const fGeo = new THREE.BufferGeometry();
+    fGeo.setAttribute("position", new THREE.Float32BufferAttribute(fencePos, 3));
+    fGeo.setAttribute("uv", new THREE.Float32BufferAttribute(fenceUvs, 2));
+    fGeo.setIndex(fenceIdx);
+    fGeo.computeVertexNormals();
+    group.add(new THREE.Mesh(fGeo, fenceMat));
+  }
 }
 
 function findBrakingApexes(samples) {
@@ -1136,13 +1214,18 @@ function addSectorPortals(group, track) {
   const darkMat = new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.GRAPHITE, roughness: 0.55 });
   const names = track.sectorNames || {};
   const sectorGates = [
+    { ratio: 0.075, label: "SECTOR 26", bar: "#ffb808" },
     { sector: 2, label: names[2] || "SETOR 2", bar: "#ffb808" },
+    { ratio: 0.52, label: "APEX ZONE", bar: "#f3eedc" },
     { sector: 3, label: names[3] || "SETOR 3", bar: "#e52222" },
   ];
 
   for (const gate of sectorGates) {
-    const sample = track.samples.find((s) => s.sector === gate.sector && s.surface !== "tunnel");
-    if (!sample) continue;
+    const sample =
+      gate.ratio !== undefined
+        ? sampleTrackAtS(track, track.length * gate.ratio)
+        : track.samples.find((s) => s.sector === gate.sector && s.surface !== "tunnel");
+    if (!sample || sample.surface === "tunnel") continue;
     const yaw = Math.atan2(sample.tangent.x, -sample.tangent.z);
     const portal = new THREE.Group();
     portal.position.set(sample.position.x, sample.position.y, sample.position.z);
@@ -1401,12 +1484,15 @@ function addTracksideFurniture(group, track) {
 
   addInstancedCollection(
     group,
-    new THREE.PlaneGeometry(0.28, 3.6),
+    new THREE.PlaneGeometry(0.32, 3.8),
     new THREE.MeshBasicMaterial({
-      color: 0x121318,
+      color: 0x0a0c10,
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.58,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
     skidTransforms,
   );
@@ -1452,9 +1538,10 @@ function addTracksideFurniture(group, track) {
     chevronPostTransforms,
   );
 
-  // Red & ivory Tecpro impact barrier blocks reinforcing tight outer corners cleanly along barrier
+  // Red & ivory Tecpro impact barrier blocks + black rubber tire stacks reinforcing tight outer corners
   const tecproRed = [];
   const tecproIvory = [];
+  const tireStacks = [];
   const tecproWidth = 0.86;
   let tpIdx = 0;
   for (let i = 0; i < track.samples.length; i += 2) {
@@ -1472,6 +1559,14 @@ function addTracksideFurniture(group, track) {
     };
     if (tpIdx % 2 === 0) tecproRed.push(item);
     else tecproIvory.push(item);
+    if (tpIdx % 3 === 0) {
+      const tireOff = outer * (wall + tecproWidth + 0.68);
+      const tx = s.position.x + s.right.x * tireOff;
+      const tz = s.position.z + s.right.z * tireOff;
+      for (const ty of [0.34, 0.92, 1.48]) {
+        tireStacks.push({ x: tx, y: s.position.y + ty, z: tz, ry: tpIdx * 0.5 });
+      }
+    }
     tpIdx += 1;
   }
   const tecproGeo = new THREE.BoxGeometry(tecproWidth, 1.24, 2.35);
@@ -1486,6 +1581,12 @@ function addTracksideFurniture(group, track) {
     tecproGeo,
     new THREE.MeshStandardMaterial({ color: RRT4_PALETTE.IVORY, roughness: 0.62 }),
     tecproIvory,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.CylinderGeometry(0.46, 0.46, 0.52, 8),
+    new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.92 }),
+    tireStacks,
   );
 }
 

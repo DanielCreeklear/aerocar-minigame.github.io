@@ -11,26 +11,6 @@ const LANDMARK_APPROACHES = {
   "helios-arena": [0.14, 0.22, 0.08, 0.46],
 };
 
-function createGlowHaloMaterial(innerRgba, outerRgba) {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
-  g.addColorStop(0, innerRgba);
-  g.addColorStop(0.4, outerRgba.replace(/,\s*0\)$/, ", 0.28)"));
-  g.addColorStop(1, outerRgba);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 64, 64);
-  return new THREE.MeshBasicMaterial({
-    map: new THREE.CanvasTexture(canvas),
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-}
-
 // One distant silhouette per circuit. Keep it clear of every part of the course,
 // including nearby parallel sections, rather than relying only on the local wall.
 export function findLandmarkPlacement(track) {
@@ -73,24 +53,38 @@ function lighthouse(group, stone, red, glow) {
   band2.position.y = 25.8;
   const gallery = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 3.4, 1.3, 14), red);
   gallery.position.y = 30.8;
-  const lantern = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 2.8, 3.8, 12), glow);
+  const lantern = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.65, 2.65, 3.6, 14),
+    new THREE.MeshStandardMaterial({
+      color: 0xffe4a8,
+      emissive: 0xffb84d,
+      emissiveIntensity: 1.45,
+      roughness: 0.14,
+      metalness: 0.35,
+    }),
+  );
   lantern.position.y = 33.2;
+  const lanternFrame = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.85, 2.85, 0.32, 14),
+    new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.5, metalness: 0.6 }),
+  );
+  lanternFrame.position.y = 35.1;
   const cap = new THREE.Mesh(new THREE.ConeGeometry(3.6, 4.4, 14), red);
   cap.position.y = 37.2;
-
-  const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(20, 20),
-    createGlowHaloMaterial("rgba(255, 224, 130, 0.45)", "rgba(255, 180, 60, 0)"),
+  const finial = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.24, 3.4, 6),
+    new THREE.MeshStandardMaterial({ color: 0x2b313c, roughness: 0.45, metalness: 0.7 }),
   );
-  halo.position.set(0, 33.2, 3.2);
+  finial.position.y = 40.8;
+
   const beamCanvas = document.createElement("canvas");
   beamCanvas.width = 16;
   beamCanvas.height = 64;
   const bCtx = beamCanvas.getContext("2d");
   const bGrad = bCtx.createLinearGradient(0, 0, 0, 64);
-  bGrad.addColorStop(0, "rgba(255, 232, 164, 0.16)");
-  bGrad.addColorStop(0.5, "rgba(255, 220, 140, 0.05)");
-  bGrad.addColorStop(1, "rgba(255, 210, 120, 0)");
+  bGrad.addColorStop(0, "rgba(255, 224, 148, 0.085)");
+  bGrad.addColorStop(0.45, "rgba(255, 210, 128, 0.025)");
+  bGrad.addColorStop(1, "rgba(255, 200, 110, 0)");
   bCtx.fillStyle = bGrad;
   bCtx.fillRect(0, 0, 16, 64);
   const beamMat = new THREE.MeshBasicMaterial({
@@ -100,14 +94,14 @@ function lighthouse(group, stone, red, glow) {
     blending: THREE.AdditiveBlending,
     side: THREE.FrontSide,
   });
-  const beamGeo = new THREE.ConeGeometry(9.5, 52, 12, 1, true);
+  const beamGeo = new THREE.ConeGeometry(5.6, 46, 12, 1, true);
   beamGeo.rotateZ(Math.PI / 2);
   const beamL = new THREE.Mesh(beamGeo, beamMat);
-  beamL.position.set(28, 33.2, 0);
+  beamL.position.set(25, 33.2, 0);
   const beamR = new THREE.Mesh(beamGeo, beamMat);
-  beamR.position.set(-28, 33.2, 0);
+  beamR.position.set(-25, 33.2, 0);
   beamR.rotation.y = Math.PI;
-  group.add(base, band1, band2, gallery, lantern, cap, halo, beamL, beamR);
+  group.add(base, band1, band2, gallery, lantern, lanternFrame, cap, finial, beamL, beamR);
 }
 
 function dockGantry(group, steel, amber, glow) {
@@ -174,14 +168,7 @@ function solarArray(group, sand, panels, glow) {
   receiver.position.y = 37.0;
   const crown = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 3.6, 3.2, 12), panels);
   crown.position.y = 41.6;
-  const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(36, 36),
-    createGlowHaloMaterial("rgba(255, 244, 190, 0.85)", "rgba(255, 196, 80, 0)"),
-  );
-  halo.position.set(0, 37.0, 4.2);
-  const haloBack = halo.clone();
-  haloBack.position.set(0, 37.0, -4.2);
-  group.add(pad, tower, receiver, crown, halo, haloBack);
+  group.add(pad, tower, receiver, crown);
 
   for (const x of [-16, -9.5, 9.5, 16]) {
     part(group, sand, [2.0, 0.9, 2.0], [x, 0.5, 2.4]);
@@ -213,19 +200,14 @@ function mountainShelter(group, stone, roof, glow) {
   part(group, stone, [2.6, 22, 2.6], [6.2, 12.5, -1.6]);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(3.8, 14, 10), roof);
   dome.position.set(6.2, 25.0, -1.6);
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 8), glow);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.9, 8, 8), glow);
   beacon.position.set(6.2, 30.8, -1.6);
-  const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(14, 14),
-    createGlowHaloMaterial("rgba(255, 210, 120, 0.65)", "rgba(255, 150, 40, 0)"),
-  );
-  halo.position.set(6.2, 30.8, -0.1);
   part(group, stone, [0.55, 4.5, 0.55], [6.2, 28.4, -1.6]);
-  group.add(dome, beacon, halo);
+  group.add(dome, beacon);
 }
 
 function timingTower(group, frame, ivory, glow) {
-  // Illuminated 44m Night GP observation Ferris wheel on concrete plaza with glowing hub, 12 gondolas & halo
+  // Illuminated 44m Night GP observation Ferris wheel on concrete plaza with glowing hub & 12 gondolas
   const wheelY = 24.0;
   part(group, frame, [24, 2.4, 11], [0, 0.8, 0]);
   part(group, ivory, [24.4, 0.35, 11.4], [0, 2.1, 0]);
@@ -242,12 +224,7 @@ function timingTower(group, frame, ivory, glow) {
   const hubGlow = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 4.5, 12), glow);
   hubGlow.rotation.x = Math.PI / 2;
   hubGlow.position.set(0, wheelY, 0);
-  const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(52, 52),
-    createGlowHaloMaterial("rgba(255, 200, 72, 0.42)", "rgba(255, 140, 40, 0)"),
-  );
-  halo.position.set(0, wheelY, 2.6);
-  group.add(ring, outerTrim, innerRing, hub, hubGlow, halo);
+  group.add(ring, outerTrim, innerRing, hub, hubGlow);
 
   // 12 radial spokes + all 12 lit observation gondolas
   for (let i = 0; i < 12; i++) {
