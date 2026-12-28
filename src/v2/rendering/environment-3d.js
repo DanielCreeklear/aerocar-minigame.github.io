@@ -904,14 +904,18 @@ export function createEnvironment(scene, quality = null) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  // 1-draw-call full-screen clip-space GLSL rain shader: 100% viewport coverage on mobile & desktop,
-  // anti-aliased tapered streaks, 3 parallax layers, forward speed perspective, and smooth tunnel cutoff.
+  // 1-draw-call full-screen clip-space GLSL rain shader driven by REAL 3D camera motion:
+  // calm parallel falling drops when camera is stopped/TV, world-locked pan/roll drift,
+  // pitch-sensitive foreshortening, radial forward-rush streaks at racing speed, and tunnel cutoff.
   const rainUniforms = {
     uTime: { value: 0 },
     uIntensity: { value: 0 },
-    uSpeed: { value: 0 },
+    uFwdSpeed: { value: 0 },
+    uLatVel: { value: 0 },
+    uCamPitch: { value: 0 },
+    uCamRoll: { value: 0 },
+    uPanOffset: { value: 0 },
     uAspect: { value: 1 },
-    uSteer: { value: 0 },
     uTunnel: { value: 0 },
   };
   const rainGeo = new THREE.PlaneGeometry(2, 2);
@@ -931,9 +935,12 @@ export function createEnvironment(scene, quality = null) {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uIntensity;
-      uniform float uSpeed;
+      uniform float uFwdSpeed;
+      uniform float uLatVel;
+      uniform float uCamPitch;
+      uniform float uCamRoll;
+      uniform float uPanOffset;
       uniform float uAspect;
-      uniform float uSteer;
       uniform float uTunnel;
       varying vec2 vUv;
 
@@ -943,19 +950,36 @@ export function createEnvironment(scene, quality = null) {
         return fract(p.x * p.y);
       }
 
-      float rainLayer(float densityX, float densityY, float fallSpeed, float streakLen, float widthPx, float seed, float speedTilt) {
-        // Stable perspective converging softly toward the ahead vanishing point (never inverts on portrait mobile)
-        vec2 rel = vec2((vUv.x - 0.5 - uSteer * 0.08) * uAspect, vUv.y - 0.58);
-        float persp = max(0.38, 1.0 + rel.y * (0.28 + speedTilt * 0.48));
-        vec2 q = vec2((rel.x / persp + rel.y * 0.14) * densityX, vUv.y);
+      float rainLayer(float densityX, float densityY, float fallSpeed, float streakLen, float widthPx, float seed, float layerDepth) {
+        float fwd = clamp(uFwdSpeed, 0.0, 1.35);
+        // Calm vertical rain when camera is stationary; radial tunnel-rush only when camera flies forward
+        float rush = smoothstep(0.08, 0.92, fwd);
+        float vpY = clamp(0.56 - uCamPitch * 0.42, 0.25, 0.85);
+        vec2 rel = vec2((vUv.x - 0.5) * uAspect, vUv.y - vpY);
+
+        // Rotate subtly with camera roll so banking corners leans the rain with the horizon
+        float cr = cos(uCamRoll);
+        float sr = sin(uCamRoll);
+        rel = vec2(rel.x * cr - rel.y * sr, rel.x * sr + rel.y * cr);
+
+        // Perspective spread ramps up smoothly from flat (1.0) when stopped to radial fan at high speed
+        float persp = max(0.42, 1.0 + rel.y * rush * (0.28 + layerDepth * 0.48));
+        // Gentle constant coastal breeze + opposite lateral camera velocity slant
+        float slant = (0.045 - uLatVel * (0.14 + layerDepth * 0.22));
+        // Pan offset shifts each depth layer differently for real 3D parallax during camera turns
+        float pan = uPanOffset * (0.35 + layerDepth * 0.85);
+        vec2 q = vec2((rel.x / persp + rel.y * slant + pan) * densityX, vUv.y);
+
         float colId = floor(q.x);
         float colHash = hash21(vec2(colId, seed));
-        // Skip a fraction of columns for natural storm density without a curtain grid
         if (colHash < 0.24) return 0.0;
 
-        float colSpeed = fallSpeed * (0.82 + colHash * 0.44);
+        float speedScale = mix(0.62, 1.0 + fwd * 0.72, rush);
+        float colSpeed = fallSpeed * speedScale * (0.82 + colHash * 0.42);
         float rowPhase = hash21(vec2(colId, seed + 17.3));
-        q.y = q.y * densityY + uTime * colSpeed + rowPhase * 9.0;
+        // Looking downward foreshortens vertical speed slightly; racing forward lengthens streaks
+        float pitchScale = clamp(1.0 + uCamPitch * 0.28, 0.78, 1.24);
+        q.y = (q.y * densityY * pitchScale) + uTime * colSpeed + rowPhase * 9.0;
         float rowId = floor(q.y);
         float cellHash = hash21(vec2(colId, rowId + seed * 3.7));
         if (cellHash < 0.46) return 0.0;
@@ -965,10 +989,11 @@ export function createEnvironment(scene, quality = null) {
         float dx = abs(f.x - dropX);
         float core = 1.0 - smoothstep(0.0, widthPx / persp, dx);
 
-        // Tapered raindrop streak: dim fading tail (top) to crisp bright head (bottom)
-        float tailStart = 1.0 - streakLen * (0.62 + cellHash * 0.38);
+        // Short calm droplets when camera is stopped -> sleek elongated streaks when speeding forward
+        float dynLen = streakLen * mix(0.68, 1.18, rush) * (0.62 + cellHash * 0.38);
+        float tailStart = 1.0 - clamp(dynLen, 0.18, 0.82);
         float yNorm = clamp((f.y - tailStart) / max(0.1, 1.0 - tailStart), 0.0, 1.0);
-        float headFade = smoothstep(0.0, 0.14, yNorm) * (1.0 - smoothstep(0.75, 1.0, yNorm));
+        float headFade = smoothstep(0.0, 0.15, yNorm) * (1.0 - smoothstep(0.74, 1.0, yNorm));
         float taper = mix(0.22, 1.0, 1.0 - yNorm);
         return core * headFade * taper * (0.5 + 0.5 * cellHash);
       }
@@ -978,20 +1003,22 @@ export function createEnvironment(scene, quality = null) {
         float strength = uIntensity * tunnelFade;
         if (strength <= 0.005) discard;
 
-        float spd = clamp(uSpeed, 0.0, 1.15);
-
-        float far = rainLayer(58.0, 5.2, 3.4 + spd * 2.0, 0.36, 0.056, 1.7, spd * 0.5);
-        float mid = rainLayer(34.0, 3.6, 4.4 + spd * 2.6, 0.42, 0.044, 5.3, spd * 0.85);
-        float near = rainLayer(18.0, 2.4, 5.6 + spd * 3.2, 0.46, 0.035, 11.9, spd * 1.25);
+        float far = rainLayer(60.0, 5.4, 2.5, 0.34, 0.056, 1.7, 0.25);
+        float mid = rainLayer(35.0, 3.8, 3.4, 0.42, 0.044, 5.3, 0.62);
+        float near = rainLayer(19.0, 2.6, 4.5, 0.48, 0.036, 11.9, 1.0);
 
         float drops = far * 0.28 + mid * 0.44 + near * 0.54;
-        // Full-screen coverage with slight clarity around the car's apex sightline
-        float centerClear = mix(0.74, 1.0, smoothstep(0.08, 0.48, length((vUv - vec2(0.5, 0.36)) * vec2(uAspect, 1.0))));
-        float alpha = clamp(drops * centerClear * (0.34 + strength * 0.36), 0.0, 0.36);
+        float centerClear = mix(0.76, 1.0, smoothstep(0.08, 0.48, length((vUv - vec2(0.5, 0.36)) * vec2(uAspect, 1.0))));
+        float rainAlpha = clamp(drops * centerClear * (0.32 + strength * 0.36), 0.0, 0.36);
 
-        // Cool slate-silver mist tone (natural and restrained)
+        // Ultra-subtle low horizon storm mist veil (safe quadratic, zero undefined pow(neg, 2.0))
+        float mistH = (vUv.y - 0.36) * 3.8;
+        float mistBand = exp(-(mistH * mistH)) * strength * 0.055;
         vec3 rainCol = mix(vec3(0.72, 0.82, 0.92), vec3(0.88, 0.93, 0.98), clamp(near, 0.0, 1.0));
-        gl_FragColor = vec4(rainCol, alpha);
+        vec3 mistCol = vec3(0.64, 0.72, 0.78);
+        float outAlpha = clamp(rainAlpha + mistBand, 0.0, 0.4);
+        vec3 outCol = mix(mistCol, rainCol, clamp(rainAlpha / max(0.001, outAlpha), 0.0, 1.0));
+        gl_FragColor = vec4(outCol, outAlpha);
       }
     `,
   });
@@ -1005,6 +1032,15 @@ export function createEnvironment(scene, quality = null) {
   let shimmerTime = 0;
   let rainIntensity = 0;
   let rainTime = 0;
+  let prevCamValid = false;
+  const prevCamPos = new THREE.Vector3();
+  const camVelRaw = new THREE.Vector3();
+  const camForward = new THREE.Vector3();
+  const camRight = new THREE.Vector3();
+  let smoothFwdSpeed = 0;
+  let smoothLatVel = 0;
+  let prevCamYaw = 0;
+  let panOffset = 0;
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 
   function applyThemeWithOcean(trackId, rendererInstance = null, weatherOverride = null) {
@@ -1031,7 +1067,7 @@ export function createEnvironment(scene, quality = null) {
     rainMesh.visible = rainIntensity > 0 && !reducedMotion?.matches;
   }
 
-  function updateEnvironment(dt, cameraPos = null, carState = null, tunnelShade = 0, aspect = 1) {
+  function updateEnvironment(dt, camera = null, carState = null, tunnelShade = 0, aspect = 1) {
     const step = Math.min(Math.max(dt, 0), 0.05);
     if (step > 0 && seaMat.metalness > 0 && !reducedMotion?.matches) {
       waterNormal.offset.x = (waterNormal.offset.x + step * 0.014) % 1;
@@ -1041,12 +1077,58 @@ export function createEnvironment(scene, quality = null) {
       shimmerTime += step;
       sunGlitterMat.opacity = baseGlitterOpacity * (0.9 + Math.sin(shimmerTime * 1.6) * 0.1);
     }
-    if (rainMesh.visible) {
+    if (rainMesh.visible && camera) {
       rainTime += step;
+      const isCameraObj = Boolean(camera.isCamera && camera.quaternion);
+      if (isCameraObj) {
+        camera.updateMatrixWorld();
+        camForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+        camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+
+        const pos = camera.position;
+        if (prevCamValid && step > 0.0005) {
+          camVelRaw.subVectors(pos, prevCamPos);
+          // Ignore hard TV/menu camera cuts so rain never flashes sideways
+          if (camVelRaw.lengthSq() < 225) {
+            camVelRaw.divideScalar(step);
+            const rawFwd = camVelRaw.dot(camForward) / 72;
+            const rawLat = camVelRaw.dot(camRight) / 44;
+            smoothFwdSpeed += (Math.max(-0.2, Math.min(1.35, rawFwd)) - smoothFwdSpeed) * (1 - Math.exp(-8 * step));
+            smoothLatVel += (Math.max(-1.2, Math.min(1.2, rawLat)) - smoothLatVel) * (1 - Math.exp(-8 * step));
+
+            const yawNow = Math.atan2(camForward.x, -camForward.z);
+            let dYaw = yawNow - prevCamYaw;
+            while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+            while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+            if (Math.abs(dYaw) < 0.45) {
+              panOffset = (panOffset + dYaw * 0.42) % 1000;
+            }
+            prevCamYaw = yawNow;
+          } else {
+            smoothFwdSpeed *= 0.25;
+            smoothLatVel *= 0.25;
+            prevCamYaw = Math.atan2(camForward.x, -camForward.z);
+          }
+        } else {
+          prevCamYaw = Math.atan2(camForward.x, -camForward.z);
+          prevCamValid = true;
+        }
+        prevCamPos.copy(pos);
+
+        // Extract subtle roll from camera right vector's vertical component
+        const camRoll = Math.max(-0.22, Math.min(0.22, Math.asin(Math.max(-1, Math.min(1, camRight.y)))));
+        rainUniforms.uCamPitch.value = Math.max(-0.7, Math.min(0.7, camForward.y));
+        rainUniforms.uCamRoll.value = camRoll;
+      } else {
+        smoothFwdSpeed = carState ? Math.min(1.15, (carState.speed || 0) / 80) : 0;
+        smoothLatVel = carState?.steerInput ? -carState.steerInput * 0.35 : 0;
+      }
+
       rainUniforms.uTime.value = rainTime;
-      rainUniforms.uSpeed.value = carState ? Math.min(1.15, (carState.speed || 0) / 80) : 0.15;
+      rainUniforms.uFwdSpeed.value = smoothFwdSpeed;
+      rainUniforms.uLatVel.value = smoothLatVel;
+      rainUniforms.uPanOffset.value = panOffset;
       rainUniforms.uAspect.value = Math.max(0.4, Math.min(3.0, aspect || 1));
-      rainUniforms.uSteer.value = carState?.steerInput || 0;
       rainUniforms.uTunnel.value = tunnelShade || 0;
     }
   }

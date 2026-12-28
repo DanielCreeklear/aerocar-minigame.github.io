@@ -66,15 +66,15 @@ export function createSpeedWarp(scene) {
       }
 
       void main() {
-        float active = max(smoothstep(0.68, 1.05, uSpeed), uBoost * 0.92);
-        if (active <= 0.005) discard;
+        float warpAmt = max(smoothstep(0.68, 1.05, uSpeed), uBoost * 0.92);
+        if (warpAmt <= 0.005) discard;
 
         // Polar coordinates centered near the car's forward vanishing point
         vec2 vp = vec2(0.5 + uSteer * 0.06, 0.44);
         vec2 d = (vUv - vp) * vec2(uAspect, 1.0);
         // Normalized elliptical distance ensures symmetric edge framing on 390x844 portrait & 16:9 desktop
         float r = length((vUv - vp) * 2.0);
-        float angle = atan(d.y, d.x);
+        float angle = atan(d.y, abs(d.x) < 1e-5 && abs(d.y) < 1e-5 ? 1e-5 : d.x);
 
         // Strictly peripheral ring: center sightline stays 100% crisp and clear
         float edgeMask = smoothstep(0.56 - uBoost * 0.1 - uSurge * 0.08, 1.24, r);
@@ -86,7 +86,7 @@ export function createSpeedWarp(scene) {
 
         // Subtle NFS tunnel-vision peripheral vignette darkening
         float vigMask = smoothstep(0.72, 1.38, r);
-        float vigAlpha = vigMask * (0.14 * active + 0.12 * uBoost + 0.08 * uSurge);
+        float vigAlpha = vigMask * (0.14 * warpAmt + 0.12 * uBoost + 0.08 * uSurge);
 
         // Color signature: cool silver wind -> warm amber ERS -> electric cyan Overtake NOS
         vec3 baseTint = vec3(0.84, 0.9, 0.97);
@@ -96,7 +96,7 @@ export function createSpeedWarp(scene) {
         vec3 streakCol = mix(baseTint, boostTint, clamp(uBoost * 0.9 + uSurge * 0.3, 0.0, 1.0));
 
         float streakAlpha = clamp(
-          streaks * (0.14 * active + 0.18 * uBoost + 0.12 * uSurge),
+          streaks * (0.14 * warpAmt + 0.18 * uBoost + 0.12 * uSurge),
           0.0,
           0.32
         );

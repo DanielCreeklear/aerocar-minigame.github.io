@@ -70,8 +70,11 @@ export function createRenderer3D(
     antialias: true,
     powerPreference: "high-performance",
   });
-  renderer.debug.onShaderError = (gl, program) => {
-    throw new Error(gl.getProgramInfoLog(program) || "Shader WebGL inválido.");
+  renderer.debug.onShaderError = (gl, program, glVertexShader, glFragmentShader) => {
+    const pLog = gl.getProgramInfoLog(program) || "";
+    const vLog = glVertexShader ? gl.getShaderInfoLog(glVertexShader) || "" : "";
+    const fLog = glFragmentShader ? gl.getShaderInfoLog(glFragmentShader) || "" : "";
+    throw new Error([pLog, vLog, fLog].filter(Boolean).join(" | ") || "Shader WebGL inválido.");
   };
   try {
     return createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeError);
@@ -444,7 +447,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
     updateEnvironment(
       dt,
-      camRig.camera.position,
+      camRig.camera,
       isMenu ? null : interpolatedPlayer,
       tunnelShade,
       camRig.camera.aspect,
