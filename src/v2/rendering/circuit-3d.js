@@ -1105,6 +1105,9 @@ function addSectorLandmarks(group, track) {
   const containerTeal = [];
   const containerRed = [];
   const containerGraphite = [];
+  const pierSlabs = [];
+  const pierCurbs = [];
+  const bollards = [];
   const craneMasts = [];
   const craneBooms = [];
 
@@ -1123,14 +1126,43 @@ function addSectorLandmarks(group, track) {
       }
     }
 
-    // Sector 3 Harbor: stacked shipping containers and crane silhouettes off-track
+    // Sector 3 Harbor: stacked shipping containers and cranes anchored on concrete quay piers
     if (track.id === "port-meridian" && s.sector === 3 && s.surface !== "tunnel" && i % 24 === 8) {
       const outer = i % 48 === 8 ? 1 : -1;
       const baseOff = outer * (s.width * 0.5 + s.runoffRight + 10.5);
       const bx = s.position.x + s.right.x * baseOff;
       const bz = s.position.z + s.right.z * baseOff;
-      const lower = { x: bx, y: s.position.y + 1.5, z: bz, ry: -syaw };
-      const upper = { x: bx, y: s.position.y + 4.5, z: bz, ry: -syaw };
+      const hasCrane = i % 48 === 8;
+      // Solid quay slab reaching down into harbor seabed so containers NEVER float on water
+      const pierTop = s.position.y + 0.04;
+      const pierBot = Math.min(-2.8, s.position.y - 4.2);
+      const pierH = pierTop - pierBot;
+      const pierCenterOff = hasCrane ? outer * 2.1 : 0;
+      const px = bx + s.right.x * pierCenterOff;
+      const pz = bz + s.right.z * pierCenterOff;
+      const pierW = hasCrane ? 13.8 : 9.4;
+      const pierL = 16.5;
+      pierSlabs.push({ x: px, y: pierBot + pierH * 0.5, z: pz, ry: -syaw, sx: pierW, sy: pierH, sz: pierL });
+      pierCurbs.push({
+        x: px + s.right.x * (outer * (pierW * 0.5 - 0.35)),
+        y: pierTop + 0.18,
+        z: pz + s.right.z * (outer * (pierW * 0.5 - 0.35)),
+        ry: -syaw,
+        sx: 0.72,
+        sy: 0.36,
+        sz: pierL + 0.1,
+      });
+      for (const zOff of [-5.8, 5.8]) {
+        bollards.push({
+          x: px + s.right.x * (outer * (pierW * 0.5 - 0.9)) + s.tangent.x * zOff,
+          y: pierTop + 0.62,
+          z: pz + s.right.z * (outer * (pierW * 0.5 - 0.9)) + s.tangent.z * zOff,
+          ry: -syaw,
+        });
+      }
+
+      const lower = { x: bx, y: s.position.y + 1.54, z: bz, ry: -syaw };
+      const upper = { x: bx, y: s.position.y + 4.54, z: bz, ry: -syaw };
       const stackIdx = (i / 24) % 3;
       if (stackIdx < 1) {
         containerTeal.push(lower);
@@ -1142,16 +1174,16 @@ function addSectorLandmarks(group, track) {
         containerRed.push(lower);
         containerGraphite.push(upper);
       }
-      if (i % 48 === 8) {
+      if (hasCrane) {
         craneMasts.push({
           x: bx + s.right.x * (outer * 4.5),
-          y: s.position.y + 12,
+          y: s.position.y + 12.04,
           z: bz + s.right.z * (outer * 4.5),
           ry: -syaw,
         });
         craneBooms.push({
           x: bx + s.right.x * (outer * 1.2),
-          y: s.position.y + 23.6,
+          y: s.position.y + 23.64,
           z: bz + s.right.z * (outer * 1.2),
           ry: -syaw,
         });
@@ -1171,6 +1203,26 @@ function addSectorLandmarks(group, track) {
   });
   addInstancedCollection(group, new THREE.BoxGeometry(1.1, 23, 1.1), towerMat, towerTransforms);
   addInstancedCollection(group, new THREE.BoxGeometry(1.4, 0.9, 1.4), beaconMat, beaconTransforms);
+
+  const unitBox = new THREE.BoxGeometry(1, 1, 1);
+  addInstancedCollection(
+    group,
+    unitBox,
+    new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.9 }),
+    pierSlabs,
+  );
+  addInstancedCollection(
+    group,
+    unitBox,
+    new THREE.MeshStandardMaterial({ color: 0xc99624, roughness: 0.65 }),
+    pierCurbs,
+  );
+  addInstancedCollection(
+    group,
+    new THREE.CylinderGeometry(0.32, 0.38, 0.72, 8),
+    new THREE.MeshStandardMaterial({ color: 0x20252d, roughness: 0.52, metalness: 0.6 }),
+    bollards,
+  );
 
   const containerSteel = createCorrugatedSteelMaps(128);
   const cSteelProps = {
@@ -1396,6 +1448,39 @@ function addTracksideFurniture(group, track) {
     armTransforms,
   );
   addInstancedCollection(group, new THREE.BoxGeometry(0.62, 0.1, 0.34), lampMat, lampTransforms);
+  if ((track.id === "helios-arena" || track.id === "port-meridian") && lampTransforms.length > 0) {
+    const poolCanvas = document.createElement("canvas");
+    poolCanvas.width = 64;
+    poolCanvas.height = 64;
+    const pCtx = poolCanvas.getContext("2d");
+    const isNight = track.id === "helios-arena";
+    const grad = pCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    grad.addColorStop(0, isNight ? "rgba(186, 214, 255, 0.24)" : "rgba(255, 206, 132, 0.18)");
+    grad.addColorStop(0.55, isNight ? "rgba(130, 170, 240, 0.08)" : "rgba(255, 182, 92, 0.06)");
+    grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+    pCtx.fillStyle = grad;
+    pCtx.fillRect(0, 0, 64, 64);
+    const poolMat = new THREE.MeshBasicMaterial({
+      map: new THREE.CanvasTexture(poolCanvas),
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const poolTransforms = lampTransforms.map((t) => ({
+      x: t.x,
+      y: Math.max(0.032, t.y - lightStyle.height + 0.135),
+      z: t.z,
+      rx: -Math.PI / 2,
+      ry: t.ry,
+      sx: isNight ? 11.5 : 8.5,
+      sy: isNight ? 18.0 : 12.5,
+      sz: 1,
+    }));
+    addInstancedCollection(group, new THREE.PlaneGeometry(1, 1), poolMat, poolTransforms);
+  }
 
   const boardGeo = new THREE.BoxGeometry(2.0, 1.0, 0.15);
   const boardMats = {};

@@ -9,12 +9,12 @@ const PRE_RACE_SHOTS = [
     code: "CAM 01",
     label: "GRID",
     seconds: 6.5,
-    fov: 50,
-    // Ahead of the pack, high front-three-quarter sweeping laterally across all 6 cars without cropping
-    posStart: { fwd: 42, right: -12, up: 11.2 },
-    posEnd: { fwd: 35, right: 10, up: 9.4 },
-    lookStart: { fwd: 14, right: -0.5, up: 1.2 },
-    lookEnd: { fwd: 18, right: 0.5, up: 1.2 },
+    fov: 52,
+    // Low front-right broadcast sweep looking across all 6 cars toward start gantry, grandstand & landmark
+    posStart: { fwd: 50, right: 11.5, up: 7.4 },
+    posEnd: { fwd: 44, right: 8.5, up: 5.8 },
+    lookStart: { fwd: 8, right: -1.8, up: 2.3 },
+    lookEnd: { fwd: 10, right: -2.2, up: 2.0 },
   },
   {
     code: "CAM 02",

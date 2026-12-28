@@ -1162,6 +1162,7 @@ export function mountPrototypeApp(canvas) {
     document.getElementById("driver-tag"),
     (car) => graphics.renderer?.projectDriver(car),
     () => ttNameInputEl?.value,
+    document.getElementById("duel-target-pin"),
   );
   function isClosePhotoFinish(race) {
     if (!race || session.getMode() !== "race" || session.getPhase() !== "racing") return false;

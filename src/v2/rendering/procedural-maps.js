@@ -410,17 +410,17 @@ export function createAsphaltMicroNormalMap(size = 128) {
   const height = new Float32Array(size * size);
   const rand = makeSeededRandom(6143);
   for (let y = 0; y < size; y++) {
-    const seamY = y % 32 === 0 ? -0.14 : 0;
+    const seamY = y % 64 === 0 ? -0.05 : 0;
     for (let x = 0; x < size; x++) {
-      height[y * size + x] = 0.5 + seamY + (rand() - 0.5) * 0.28;
+      height[y * size + x] = 0.5 + seamY + (rand() - 0.5) * 0.1;
     }
   }
   return buildNormalMapFromHeight(height, size, {
-    strength: 1.05,
+    strength: 0.36,
     wrapX: true,
     wrapY: true,
-    repeatX: 2,
-    repeatY: 3,
+    repeatX: 4,
+    repeatY: 6,
     anisotropy: 4,
   });
 }

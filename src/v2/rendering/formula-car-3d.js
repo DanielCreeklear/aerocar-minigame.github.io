@@ -403,23 +403,23 @@ function createCarMaterials(team, ghostMode, quality = {}) {
       metalness: 0.22,
     }),
     carbon: new THREE.MeshStandardMaterial({
-      color: 0xffffff,
+      color: 0x5c626e,
       map: sharedCarbonTex,
       ...(useCarNormals
         ? { normalMap: sharedCarbonNormalTex, normalScale: new THREE.Vector2(0.55, 0.55) }
         : {}),
-      roughness: 0.55,
-      metalness: 0.22,
+      roughness: 0.42,
+      metalness: 0.34,
     }),
     helmet: helmetMat,
     visor: new THREE.MeshStandardMaterial({ color: 0x0b0e14, roughness: 0.06, metalness: 0.96 }),
     tire: new THREE.MeshStandardMaterial({
-      color: 0x242327,
+      color: 0x32343d,
       ...(useCarNormals
-        ? { normalMap: sharedTireNormalTex, normalScale: new THREE.Vector2(0.62, 0.62) }
+        ? { normalMap: sharedTireNormalTex, normalScale: new THREE.Vector2(0.52, 0.52) }
         : {}),
-      roughness: 0.82,
-      metalness: 0.08,
+      roughness: 0.66,
+      metalness: 0.14,
     }),
     rim: new THREE.MeshStandardMaterial({
       color: team.id === "apex" ? 0xc19444 : 0x888d92,
@@ -1068,7 +1068,7 @@ function buildWingsAndSuspension(mats, isPlayer, ghostMode) {
     { x: 0.0, y: 0.875, z: 2.05, chord: 0.32, thickness: 0.036, camber: 0.034 },
     { x: 0.59, y: 0.85, z: 2.02, chord: 0.28, thickness: 0.032, camber: 0.028 },
   ]);
-  const rwMain = new THREE.Mesh(rwMainGeo, mats.secondary);
+  const rwMain = new THREE.Mesh(rwMainGeo, mats.carbon);
   rwMain.castShadow = !ghostMode;
 
   const rwFlap = new THREE.Group();

@@ -7,7 +7,7 @@ const RIVAL_HOLD_DURATION = 3.2;
 
 // Clean single-focus identification pill: ghost always has priority, closest rival shows
 // clearly up to 95m with gentle distance fade and refreshes naturally during battles.
-export function createDriverTag(element, project, getPlayerName) {
+export function createDriverTag(element, project, getPlayerName, duelPinEl = null) {
   const viewport = element.ownerDocument.defaultView;
   let previousRace;
   let subject;
@@ -16,6 +16,31 @@ export function createDriverTag(element, project, getPlayerName) {
   let ghostSeen = false;
   let lastRivalId = null;
   let lastRivalAt = -99;
+
+  function updateDuelPin(race, phase) {
+    if (!duelPinEl) return;
+    const duelId =
+      phase === "racing" && !race.tutorial && !race.player?.finished
+        ? race.player?.duelTargetId
+        : null;
+    if (!duelId) {
+      duelPinEl.hidden = true;
+      return;
+    }
+    const target = race.cars.find((c) => c.id === duelId && !c.finished);
+    const point = target && project(target);
+    if (!point || Math.abs(point.x) > 0.88 || point.y > 0.72 || point.y < -0.45) {
+      duelPinEl.hidden = true;
+      return;
+    }
+    const x = ((1 + point.x) * viewport.innerWidth) / 2;
+    const y = ((1 - point.y) * viewport.innerHeight) / 2 + 12;
+    const drafting = (race.player?.duelDraftCharge || 0) > 0.35;
+    duelPinEl.classList.toggle("is-draft", drafting);
+    duelPinEl.hidden = false;
+    duelPinEl.style.transform =
+      "translate3d(" + Math.round(x) + "px," + Math.round(y) + "px,0) translate(-50%,-100%)";
+  }
 
   function update(race, phase) {
     const now = race.elapsedTime;
@@ -27,6 +52,7 @@ export function createDriverTag(element, project, getPlayerName) {
       lastRivalId = null;
       lastRivalAt = -99;
     }
+    updateDuelPin(race, phase);
     if (phase !== "racing" || race.tutorial) {
       element.hidden = true;
       return;
@@ -89,7 +115,7 @@ export function createDriverTag(element, project, getPlayerName) {
     element.hidden = false;
     element.style.opacity = distAlpha.toFixed(2);
     const x = ((1 + point.x) * viewport.innerWidth) / 2;
-    const y = ((1 - point.y) * viewport.innerHeight) / 2;
+    const y = ((1 - point.y) * viewport.innerHeight) / 2 - 4;
     element.style.transform =
       "translate3d(" + Math.round(x) + "px," + Math.round(y) + "px,0) translate(-50%,-100%)";
   }

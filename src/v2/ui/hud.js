@@ -592,22 +592,13 @@ export function createHud({
 
     if (firstDriveHintActive && countdown?.phase === "racing") {
       const elapsed = race.elapsedTime;
-      const controls = getControlMode?.();
-      firstHintEl.hidden = elapsed > 6;
-      if (elapsed <= 2.5) {
-        const steering = controls?.touch
-          ? controls.tilt
-            ? "incline para virar"
-            : "use as setas para virar"
-          : "use ← → para virar";
-        setText(firstHintEl, "firstHint", `O carro acelera sozinho · ${steering}`);
-      } else if (elapsed <= 6) {
-        setText(
-          firstHintEl,
-          "firstHint",
-          controls?.touch ? "Toque em AERO na reta" : "Use X na reta",
-        );
-      } else {
+      if (firstHintEl) firstHintEl.hidden = true;
+      if (elapsed > 2.0 && elapsed <= 6.0 && p.aeroMode !== "X") {
+        aeroPanelEl?.classList.add("hint-to-x");
+        aeroBtnEl?.classList.add("hint-to-x");
+      } else if (elapsed > 6.0 || p.aeroMode === "X") {
+        aeroPanelEl?.classList.remove("hint-to-x");
+        aeroBtnEl?.classList.remove("hint-to-x");
         firstDriveHintActive = false;
         onFirstDriveHint?.();
       }

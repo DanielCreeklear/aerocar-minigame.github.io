@@ -818,7 +818,7 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     color: isWet ? new THREE.Color(art.asphalt).multiplyScalar(0.84) : art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
     normalMap: asphaltMicroNormal,
-    normalScale: new THREE.Vector2(isWet ? 0.16 : 0.3, isWet ? 0.16 : 0.3),
+    normalScale: new THREE.Vector2(isWet ? 0.045 : 0.075, isWet ? 0.045 : 0.075),
     roughness: isWet ? 0.92 : 0.99,
     metalness: isWet ? 0.16 : 0.01,
     envMapIntensity: isWet ? 1.25 : 1.0,
