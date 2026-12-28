@@ -96,7 +96,7 @@ function buildSweptProfile(run, profileFn, options = {}) {
     closeCaps = true,
     flatShading = false,
     useVertexColors = false,
-    capCenterFn = null,
+    capReturnFn = null,
     subStart = 0,
     subEnd = 1,
   } = options;
@@ -153,41 +153,43 @@ function buildSweptProfile(run, profileFn, options = {}) {
   }
 
   if (closeCaps) {
-    const addCap = (ringIdx, item, flip) => {
+    const addCap = (ringIdx, item, isExit) => {
       const base = ringIdx * ringPts;
-      let cx = 0;
-      let cy = 0;
-      let cz = 0;
-      if (capCenterFn) {
-        const cp = capCenterFn(item);
-        [cx, cy, cz] = cp.world ? cp.world : toWorldPoint(item, cp.lat, cp.up, Boolean(cp.worldY));
-      } else {
-        // Use midpoint of first & last points (grounded bottom) for concave arches/roofs
-        const i0 = base * 3;
-        const i1 = (base + ringPts - 1) * 3;
-        cx = (positions[i0] + positions[i1]) * 0.5;
-        cy = (positions[i0 + 1] + positions[i1 + 1]) * 0.5;
-        cz = (positions[i0 + 2] + positions[i1 + 2]) * 0.5;
+      const outline = [];
+      const capVertices = [];
+      const addPoint = (point, color) => {
+        const { position, right, normal } = item.s;
+        const x = point[0] - position.x;
+        const y = point[1] - position.y;
+        const z = point[2] - position.z;
+        const lateral = x * right.x + y * right.y + z * right.z;
+        const height = x * normal.x + y * normal.y + z * normal.z;
+        outline.push(new THREE.Vector2(lateral, height));
+        capVertices.push(positions.length / 3);
+        positions.push(...point);
+        uvs.push(lateral * uScale, height * uScale);
+        if (colors) colors.push(...color);
+      };
+
+      for (let p = 0; p < ringPts; p++) {
+        const i = (base + p) * 3;
+        addPoint(positions.slice(i, i + 3), colors?.slice(i, i + 3));
       }
-      const centerIdx = positions.length / 3;
-      positions.push(cx, cy, cz);
-      uvs.push(item.dist * uScale, 0);
-      if (colors) {
-        const i0 = base * 3;
-        colors.push(colors[i0], colors[i0 + 1], colors[i0 + 2]);
+      const centerColor = (base + Math.floor(ringPts / 2)) * 3;
+      const capColor = colors?.slice(centerColor, centerColor + 3);
+      for (const pt of capReturnFn?.(item) ?? []) {
+        addPoint(toWorldPoint(item, pt.lat, pt.up, Boolean(pt.worldY)), capColor);
       }
-      for (let p = 0; p < ringPts - 1; p++) {
-        const a = base + p;
-        const b = base + p + 1;
-        if (flip) {
-          indices.push(centerIdx, b, a);
-        } else {
-          indices.push(centerIdx, a, b);
-        }
+
+      // A center fan crosses the notch of a concave profile and closes the opening.
+      // Ear clipping follows the outline; duplicate cap vertices keep hard end faces.
+      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(outline, [])) {
+        if (isExit) indices.push(capVertices[c], capVertices[b], capVertices[a]);
+        else indices.push(capVertices[a], capVertices[b], capVertices[c]);
       }
     };
-    addCap(0, sub[0], true);
-    addCap(ringCount - 1, sub[ringCount - 1], false);
+    addCap(0, sub[0], false);
+    addCap(ringCount - 1, sub[ringCount - 1], true);
   }
 
   let geo = new THREE.BufferGeometry();
@@ -229,6 +231,19 @@ function sampleRunBySpacing(run, spacingM, marginStart = 0, marginEnd = 0) {
  */
 function groundAnchorY(item, depth = 2.0) {
   return Math.min(-depth, item.s.position.y - 3.6);
+}
+
+// Return underneath the landscape while leaving a notch around the tunnel shell.
+function rockPortalReturn(item) {
+  const half = item.halfSpan + WALL_OUTER_CLEARANCE;
+  const bottom = groundAnchorY(item, 2.4);
+  const roof = item.s.position.y + TUNNEL_CROWN_CLEARANCE + 0.25;
+  return [
+    { lat: half, up: bottom, worldY: true },
+    { lat: half, up: roof, worldY: true },
+    { lat: -half, up: roof, worldY: true },
+    { lat: -half, up: bottom, worldY: true },
+  ];
 }
 
 /**
@@ -1024,7 +1039,7 @@ function buildDesertMesaTunnel(group, runs) {
         closeCaps: true,
         flatShading: true,
         useVertexColors: true,
-        capCenterFn: () => ({ lat: 0, up: TUNNEL_CROWN_CLEARANCE + 0.5 }),
+        capReturnFn: rockPortalReturn,
       },
     );
     if (mesaGeo) {
@@ -1230,7 +1245,7 @@ function buildMountainRidgeTunnel(group, runs) {
         closeCaps: true,
         flatShading: true,
         useVertexColors: true,
-        capCenterFn: () => ({ lat: 0, up: TUNNEL_CROWN_CLEARANCE + 0.8 }),
+        capReturnFn: rockPortalReturn,
       },
     );
     if (cliffGeo) group.add(new THREE.Mesh(cliffGeo, cliffMat));
@@ -1409,7 +1424,6 @@ function buildArenaGrandstandTunnel(group, runs) {
       {
         uScale: 0.08,
         closeCaps: true,
-        capCenterFn: () => ({ lat: 0, up: deckTop + 13.0 }),
       },
     );
     if (roofGeo) group.add(new THREE.Mesh(roofGeo, canopyMat));

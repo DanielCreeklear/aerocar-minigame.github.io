@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import { createChaseCamera, updateChaseCamera } from "../src/v2/rendering/camera-3d.js";
 import { createGameLoop } from "../src/v2/game/game-loop.js";
 import { createRaceSession } from "../src/v2/game/session.js";
+import { Group, Raycaster, Vector3, DoubleSide } from "three";
+import { addTunnelOverbuildings } from "../src/v2/rendering/tunnel-structures.js";
+import { sampleTrackAtS } from "../src/v2/tracks/geometry.js";
 import { createTrack, listTrackDefinitions } from "../src/v2/tracks/index.js";
 import {
   createRecordsRepository,
@@ -53,6 +56,59 @@ test("practice radio follows selected controls for each new race", () => {
   assert.match(reachErsLesson(), /à direita/);
   mode = { touch: false, tilt: false };
   assert.match(reachErsLesson(), /↑/);
+});
+
+test("tunnel façades leave the full lane open at both portals on every circuit", () => {
+  const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
+  const context = {
+    fillRect() {},
+    strokeRect() {},
+    createLinearGradient: () => ({ addColorStop() {} }),
+  };
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { createElement: () => ({ getContext: () => context }) },
+  });
+
+  try {
+    for (const { id } of listTrackDefinitions()) {
+      const track = createTrack(id);
+      const tunnel = track.samples.filter((sample) => sample.surface === "tunnel");
+      assert.ok(tunnel.length >= 2);
+      const structures = new Group();
+      addTunnelOverbuildings(structures, track);
+      assert.ok(structures.children.length > 0);
+      structures.updateMatrixWorld(true);
+      structures.traverse((mesh) => {
+        if (mesh.isMesh) mesh.material.side = DoubleSide;
+      });
+
+      function point(distance, lateral, height) {
+        const frame = sampleTrackAtS(track, distance);
+        return new Vector3()
+          .copy(frame.position)
+          .addScaledVector(frame.right, frame.width * lateral)
+          .addScaledVector(frame.normal, height);
+      }
+
+      for (const edge of [tunnel[0], tunnel.at(-1)]) {
+        for (const lateral of [-0.43, 0, 0.43]) {
+          for (const height of [1, 2.5, 3.3]) {
+            const start = point(edge.s - 3, lateral, height);
+            const delta = point(edge.s + 3, lateral, height).sub(start);
+            const ray = new Raycaster(start, delta.clone().normalize(), 0, delta.length());
+            assert.equal(
+              ray.intersectObject(structures, true).length,
+              0,
+              `${id}: blocked portal at ${edge.s.toFixed(1)} m, lateral ${lateral}, height ${height}`,
+            );
+          }
+        }
+      }
+    }
+  } finally {
+    restoreGlobalProperty("document", previousDocument);
+  }
 });
 
 function createMemoryStorage(shouldThrowWrite = false) {

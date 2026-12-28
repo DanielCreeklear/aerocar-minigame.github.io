@@ -5,6 +5,7 @@ import { createDrivingController } from "../src/v2/game/driving-controller.js";
 import { createTrack } from "../src/v2/tracks/index.js";
 import {
   applyCornerBrakeAssist,
+  getArcadeAeroPlan,
   getAssistCornerWarning,
   getBrakeWarning,
   getUpcomingCurveSamples,
@@ -61,7 +62,7 @@ test("aero assist announces actual automatic changes, not manual braking or Time
     const samples = getUpcomingCurveSamples(track, s);
     if (
       !getAssistCornerWarning(samples, speed, "Z", "easy") &&
-      samples.every((sample) => sample.distance > 74 || Math.abs(sample.curvature || 0) < 0.0056)
+      !getArcadeAeroPlan(samples, speed, 0, true)
     ) {
       straight = s;
       break;
@@ -70,6 +71,8 @@ test("aero assist announces actual automatic changes, not manual braking or Time
   assert.notEqual(straight, null, "the test needs a straight for automatic reopening");
   player.s = straight;
   controller.step(DT);
+  assert.deepEqual(notices, ["Z"], "X must not reopen on a single safe frame");
+  for (let i = 0; i < 13; i++) controller.step(DT);
   assert.deepEqual(notices, ["Z", "X"], "automatic reopening is announced");
 
   player.s = corner;
@@ -197,4 +200,22 @@ test("fast sweepers can stay flat out at speeds supported by available grip", ()
   const fastSweep = [{ curvature: 0.0055, distance: 12 }];
   assert.equal(getAssistCornerWarning(fastSweep, 86, "X"), null);
   assert.equal(getAssistCornerWarning(fastSweep, 86, "Z"), null);
+});
+
+test("Arcade leaves fast mode alone when the same bend is entered slower", () => {
+  const bend = [{ curvature: 0.01, distance: 8 }];
+  assert.equal(getAssistCornerWarning(bend, 52, "X"), null);
+  assert.equal(getAssistCornerWarning(bend, 63, "X")?.closeAero, true);
+  assert.equal(getAssistCornerWarning(bend, 63, "X")?.autoBrake, 0);
+});
+
+test("Arcade spends Z-mode drag before applying the pedal in a medium bend", () => {
+  const bend = [{ curvature: 0.013, distance: 22 }];
+  const passive = getAssistCornerWarning(bend, 68, "X");
+  assert.equal(passive?.closeAero, true);
+  assert.equal(passive?.autoBrake, 0);
+  assert.equal(getAssistCornerWarning(bend, 68, "Z"), null);
+
+  const atEntry = [{ ...bend[0], distance: 3 }];
+  assert.ok(getAssistCornerWarning(atEntry, 68, "Z")?.autoBrake > 0);
 });

@@ -334,11 +334,12 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
   const prevPlayerLap = race.player.lap;
   let playerLapCompleted = false;
 
-  for (const car of race.cars) {
-    const input = car.isPlayer
-      ? playerInput
-      : computeRivalInput(car, race.cars, race.track, race.rng, race);
-
+  // Plan against one frame of traffic before any car's position is advanced.
+  const inputs = race.cars.map((car) =>
+    car.isPlayer ? playerInput : computeRivalInput(car, race.cars, race.track, race.rng, race),
+  );
+  for (const [index, car] of race.cars.entries()) {
+    const input = inputs[index];
     const { lapCompleted, wallImpact } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
     if (wallImpact) {
       if (car.isPlayer) car.lastWallContactTime = race.elapsedTime;

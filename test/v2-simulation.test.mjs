@@ -1,3 +1,4 @@
+import { planRivalTraffic } from "../src/v2/ai/traffic.js";
 import { createRaceSession } from "../src/v2/game/session.js";
 import { createTutorial } from "../src/v2/game/tutorial.js";
 import { sampleCurvatureAtS } from "../src/v2/tracks/geometry.js";
@@ -287,6 +288,55 @@ test("beginner driving assist guides runoff recovery and keeps PRO controls unch
   assert.notEqual(assisted.steering, controls.steering);
   assert.equal(assisted.collisionAssist, 0.32);
   assert.equal(applyDrivingAssist(controls, car, track, "pro"), controls);
+});
+
+test("Arcade anticipates a lane departure and preserves an inward manual correction", () => {
+  const sample = sampleTrackAtS(track, 0);
+  const car = createVehicleState({
+    id: "player",
+    track,
+    startS: 0,
+    startD: sample.width * 0.5 - 0.4,
+  });
+  car.speed = 48;
+  car.vx = sample.tangent.x * car.speed + sample.right.x * 5;
+  car.vz = sample.tangent.z * car.speed + sample.right.z * 5;
+  assert.equal(car.surfaceType, "asphalt");
+
+  const controls = { steering: 0, brake: 0, throttle: 1, boost: false, aeroMode: "Z" };
+  const arcade = applyDrivingAssist(controls, car, track, "easy");
+  const guided = applyDrivingAssist(controls, car, track, "guided");
+  assert.ok(arcade.steering < -0.08);
+  assert.ok(guided.steering > arcade.steering);
+  assert.equal(arcade.throttle, 1);
+  const manual = { ...controls, steering: -0.9 };
+  assert.equal(applyDrivingAssist(manual, car, track, "easy").steering, manual.steering);
+});
+
+test("rival follows a blocker when both lanes are occupied and commits to a clear pass", () => {
+  // Put the blocker ahead across the start line, and a faster car approaching from behind.
+  const rival = { id: "rival", s: 990, d: 0, speed: 50 };
+  const front = { id: "front", s: 7, d: 0, speed: 36 };
+  const left = { id: "left", s: 976, d: -3.2, speed: 68 };
+  const right = { id: "right", s: 4, d: 3.2, speed: 40 };
+  const cars = [rival, front, left, right];
+  const blocked = planRivalTraffic(rival, cars, 1000, 5, 0, 0);
+  assert.equal(blocked.mode, "follow");
+  assert.equal(blocked.lane, 0);
+  assert.ok(blocked.speedLimit < rival.speed);
+
+  left.s = 930;
+  const pass = planRivalTraffic(rival, cars, 1000, 5, 0.004, 0);
+  assert.equal(pass.mode, "attack");
+  assert.ok(pass.lane < -2.65);
+  assert.equal(rival.aiPass.targetId, front.id);
+
+  rival.s = 9;
+  rival.d = pass.lane;
+  assert.equal(planRivalTraffic(rival, cars, 1000, 5, 0.004, 1).lane, pass.lane);
+  rival.s = 18;
+  planRivalTraffic(rival, cars, 1000, 5, 0, 0);
+  assert.equal(rival.aiPass, null);
 });
 
 test("beginner collision protection softens player impacts without changing rival collisions", () => {
