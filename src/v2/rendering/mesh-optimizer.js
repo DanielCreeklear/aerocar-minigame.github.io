@@ -51,6 +51,7 @@ export function mergeStaticMeshesByMaterial(group, { exclude = null, spatialGrid
     if (!obj.isMesh || obj.isInstancedMesh || obj === group) return;
     if (isExcluded(obj)) return;
     if (Array.isArray(obj.material)) return;
+    if (obj.material?.vertexColors || obj.geometry?.getAttribute?.("color")) return;
 
     const normalized = normalizeGeometryForMerge(obj.geometry);
     _relMatrix.multiplyMatrices(_invRoot, obj.matrixWorld);

@@ -488,3 +488,216 @@ export function createStratifiedRockMaps(size = 128) {
   return { map, normalMap, roughnessMap };
 }
 
+/**
+ * Tileable Mediterranean / Art-Deco resort hotel facade PBR set
+ * (warm lit windows, recessed mullions, limestone spandrels, balcony floor AO).
+ */
+export function createHotelFacadeMaps(size = 256) {
+  const albedo = document.createElement("canvas");
+  albedo.width = size;
+  albedo.height = size;
+  const ctx = albedo.getContext("2d");
+
+  const emissive = document.createElement("canvas");
+  emissive.width = size;
+  emissive.height = size;
+  const eCtx = emissive.getContext("2d");
+
+  const rough = document.createElement("canvas");
+  rough.width = size;
+  rough.height = size;
+  const rCtx = rough.getContext("2d");
+
+  const height = new Float32Array(size * size);
+  const rand = makeSeededRandom(5519);
+
+  // Warm limestone stucco base
+  ctx.fillStyle = "#e8dfd0";
+  ctx.fillRect(0, 0, size, size);
+  eCtx.fillStyle = "#000000";
+  eCtx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = "#cfcfcf";
+  rCtx.fillRect(0, 0, size, size);
+  height.fill(0.76);
+
+  const floors = 2;
+  const bays = 8;
+  const floorH = size / floors;
+  const bayW = size / bays;
+
+  for (let f = 0; f < floors; f++) {
+    const fy = f * floorH;
+    // Slab shadow AO under each floor line
+    const ao = ctx.createLinearGradient(0, fy, 0, fy + 16);
+    ao.addColorStop(0, "rgba(42, 34, 28, 0.34)");
+    ao.addColorStop(1, "rgba(42, 34, 28, 0)");
+    ctx.fillStyle = ao;
+    ctx.fillRect(0, fy, size, 16);
+
+    // Limestone spandrel band along floor base
+    ctx.fillStyle = "#ded3c0";
+    ctx.fillRect(0, fy + floorH - 22, size, 22);
+    ctx.fillStyle = "#b8aa95";
+    ctx.fillRect(0, fy + floorH - 24, size, 3);
+
+    for (let b = 0; b < bays; b++) {
+      const bx = b * bayW;
+      const wx = bx + 5;
+      const wy = fy + 24;
+      const ww = bayW - 10;
+      const wh = floorH - 52;
+
+      // Dark recessed glass window cavity
+      const lit = rand() > 0.42;
+      const warm = lit ? 0.55 + rand() * 0.45 : 0;
+      const grad = ctx.createLinearGradient(0, wy, 0, wy + wh);
+      if (lit) {
+        grad.addColorStop(0, `rgb(${Math.round(84 + warm * 90)},${Math.round(78 + warm * 68)},${Math.round(68 + warm * 38)})`);
+        grad.addColorStop(1, `rgb(${Math.round(145 + warm * 82)},${Math.round(115 + warm * 64)},${Math.round(76 + warm * 32)})`);
+      } else {
+        grad.addColorStop(0, "#243447");
+        grad.addColorStop(1, "#3b536b");
+      }
+      ctx.fillStyle = grad;
+      ctx.fillRect(wx, wy, ww, wh);
+
+      // Curtain / interior depth divider
+      if (lit) {
+        ctx.fillStyle = "rgba(40, 32, 24, 0.25)";
+        ctx.fillRect(wx, wy, 4, wh);
+        ctx.fillRect(wx + ww - 4, wy, 4, wh);
+        const eg = eCtx.createLinearGradient(0, wy, 0, wy + wh);
+        eg.addColorStop(0, `rgba(255, 198, 120, ${(0.22 * warm).toFixed(2)})`);
+        eg.addColorStop(1, `rgba(255, 178, 92, ${(0.55 * warm).toFixed(2)})`);
+        eCtx.fillStyle = eg;
+        eCtx.fillRect(wx + 2, wy + 2, ww - 4, wh - 4);
+      }
+
+      // Glossy window roughness & recessed height
+      rCtx.fillStyle = "#3c3c3c";
+      rCtx.fillRect(wx, wy, ww, wh);
+      for (let py = Math.floor(wy); py < Math.min(size, Math.ceil(wy + wh)); py++) {
+        for (let px = Math.floor(wx); px < Math.min(size, Math.ceil(wx + ww)); px++) {
+          height[py * size + px] = 0.22;
+        }
+      }
+
+      // Dark bronze frame + vertical center mullion
+      ctx.strokeStyle = "#3f3831";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wx, wy, ww, wh);
+      ctx.fillStyle = "#3f3831";
+      ctx.fillRect(wx + ww * 0.5 - 1, wy, 2, wh);
+      ctx.fillRect(wx, wy + wh * 0.34, ww, 2);
+      for (let py = Math.floor(wy); py < Math.min(size, Math.ceil(wy + wh)); py++) {
+        const mx = Math.floor(wx + ww * 0.5);
+        height[py * size + mx] = 0.45;
+      }
+    }
+  }
+
+  // Subtle plaster micro-variation
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = rand() > 0.5 ? "rgba(255,250,240,0.06)" : "rgba(60,48,36,0.06)";
+    ctx.fillRect(rand() * size, rand() * size, 2, 2);
+  }
+
+  const map = new THREE.CanvasTexture(albedo);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+
+  const emissiveMap = new THREE.CanvasTexture(emissive);
+  emissiveMap.colorSpace = THREE.SRGBColorSpace;
+  emissiveMap.wrapS = THREE.RepeatWrapping;
+  emissiveMap.wrapT = THREE.RepeatWrapping;
+
+  const roughnessMap = new THREE.CanvasTexture(rough);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+
+  const normalMap = buildNormalMapFromHeight(height, size, {
+    strength: 1.5,
+    wrapX: true,
+    wrapY: true,
+    anisotropy: 4,
+  });
+
+  return { map, emissiveMap, normalMap, roughnessMap };
+}
+
+/**
+ * Tileable motorsport stadium grandstand seating texture (tiered rows, aisles, and subtle crowd color accents).
+ */
+export function createStadiumSeatingMap(size = 256) {
+  const albedo = document.createElement("canvas");
+  albedo.width = size;
+  albedo.height = size;
+  const ctx = albedo.getContext("2d");
+
+  const rough = document.createElement("canvas");
+  rough.width = size;
+  rough.height = size;
+  const rCtx = rough.getContext("2d");
+
+  const rand = makeSeededRandom(9203);
+
+  ctx.fillStyle = "#2b303b";
+  ctx.fillRect(0, 0, size, size);
+  rCtx.fillStyle = "#d8d8d8";
+  rCtx.fillRect(0, 0, size, size);
+
+  const rows = 16;
+  const rowH = size / rows;
+  const seatColors = ["#c8322c", "#d8d2c5", "#353c4a", "#e6a622", "#a82925", "#f0ece0"];
+
+  for (let r = 0; r < rows; r++) {
+    const ry = r * rowH;
+    // Concrete riser shadow
+    ctx.fillStyle = "#1f232c";
+    ctx.fillRect(0, ry, size, 4);
+
+    // Subtle graphic band across stadium tiers (like real F1 grandstand seat patterns)
+    const bandColor = r < 4 ? "#a82c27" : r < 8 ? "#d7d0c0" : r < 12 ? "#2f3848" : "#c48d1f";
+    ctx.fillStyle = bandColor;
+    ctx.fillRect(0, ry + 4, size, rowH - 5);
+
+    // Individual seat / spectator speckle
+    for (let sx = 0; sx < size; sx += 4) {
+      const occ = rand();
+      if (occ > 0.36) {
+        ctx.fillStyle = seatColors[Math.floor(rand() * seatColors.length)];
+        ctx.fillRect(sx, ry + 5, 3, rowH - 7);
+      } else {
+        ctx.fillStyle = "rgba(18, 22, 28, 0.45)";
+        ctx.fillRect(sx, ry + 5, 3, rowH - 7);
+      }
+    }
+    // Thin dark aisle line separating risers
+    ctx.fillStyle = "rgba(12, 14, 18, 0.48)";
+    ctx.fillRect(0, ry + rowH - 1, size, 1);
+  }
+
+  // Vertical concrete stair aisles with yellow safety edge ticks
+  for (let ax = 0; ax < size; ax += 64) {
+    ctx.fillStyle = "#626772";
+    ctx.fillRect(ax + 2, 0, 8, size);
+    ctx.fillStyle = "#d9b44a";
+    for (let r = 0; r < rows; r++) {
+      ctx.fillRect(ax + 3, r * rowH + 4, 6, 2);
+    }
+  }
+
+  const map = new THREE.CanvasTexture(albedo);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 4;
+
+  const roughnessMap = new THREE.CanvasTexture(rough);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+
+  return { map, roughnessMap };
+}
