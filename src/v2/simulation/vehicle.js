@@ -74,6 +74,7 @@ export function createVehicleState({
     isBoosting: false,
     isHarvesting: false,
     isDrifting: false,
+    driftCharge: 0,
     overtakeReady: false,
     mgukLoad: 0,
     brakeRamp: 0,
@@ -169,8 +170,9 @@ function decayTransientTimers(car, dt) {
 function updateSteeringAngle(car, rawSteer, speed, dt) {
   const target = clamp(rawSteer || 0, -1, 1);
   const reversing = car.steerInput * target < 0;
-  const turnInRate = speed > 55 ? 3.8 : 4.8;
-  const rate = target === 0 || reversing ? 9.0 : turnInRate;
+  const legacy = Boolean(car.legacySurfacePhysics);
+  const turnInRate = legacy ? (speed > 55 ? 3.8 : 4.8) : speed > 55 ? 5.4 : 6.6;
+  const rate = target === 0 || reversing ? (legacy ? 9.0 : 11.2) : turnInRate;
   const delta = clamp(target - car.steerInput, -rate * dt, rate * dt);
   car.steerInput += delta;
 
@@ -322,15 +324,18 @@ function stepChassisDynamics(
   // Trailing AI gets a proportional corner-exit acceleration lift (never affects player or replays)
   const aiAccelScale = !car.isPlayer && paceScale > 1.0 ? 1 + (paceScale - 1) * 0.9 : 1.0;
   const baseAccel = (isModeX ? VEHICLE_SPEC.baseAccelX : VEHICLE_SPEC.baseAccelZ) * aiAccelScale;
-  const baseDrag =
-    (isModeX ? VEHICLE_SPEC.dragX : VEHICLE_SPEC.dragZ) *
-    (car.slipstreamActive ? F1_2026_RULES.slipstreamGainFactor : 1.0);
+  const legacy = Boolean(car.legacySurfacePhysics);
+  const slipFactor = legacy
+    ? F1_2026_RULES.slipstreamGainFactor
+    : F1_2026_RULES.slipstreamArcadeFactor;
+  const baseDrag = (isModeX ? VEHICLE_SPEC.dragX : VEHICLE_SPEC.dragZ) * (car.slipstreamActive ? slipFactor : 1.0);
   const downforceCoeff = isModeX ? VEHICLE_SPEC.downforceX : VEHICLE_SPEC.downforceZ;
 
-  const baseGrip = car.surfaceType === "runoff" ? 0.54 : car.surfaceType === "kerb" ? 0.94 : 1.0;
-  const kerbLoad = car.legacySurfacePhysics ? 0 : car.kerbLoad;
-  const surfaceGrip = baseGrip * (1 - kerbLoad * 0.22);
-  const surfaceDrag = (car.surfaceType === "runoff" ? 1.1 : 0) + kerbLoad * 0.55;
+  const baseGrip =
+    car.surfaceType === "runoff" ? 0.54 : car.surfaceType === "kerb" ? (legacy ? 0.94 : 0.96) : 1.0;
+  const kerbLoad = legacy ? 0 : car.kerbLoad;
+  const surfaceGrip = baseGrip * (1 - kerbLoad * 0.12);
+  const surfaceDrag = (car.surfaceType === "runoff" ? 1.1 : 0) + kerbLoad * 0.22;
 
   let longAccel = 0;
   if (car.isBraking) {
@@ -338,14 +343,19 @@ function stepChassisDynamics(
       -VEHICLE_SPEC.maxBrakeDecel * brakeInput * car.brakeRamp * (0.7 + 0.3 * surfaceGrip);
   } else {
     const speedRatio = clamp(forwardSpeed / maxSpeed, 0, 1.15);
-    const engineThrust = throttleInput * baseAccel * clamp(1.12 - speedRatio * 0.85, 0.08, 1.12);
+    const engineThrust = legacy
+      ? throttleInput * baseAccel * clamp(1.12 - speedRatio * 0.85, 0.08, 1.12)
+      : throttleInput * baseAccel * clamp(1.16 - speedRatio * 0.8, 0.14, 1.16);
     const runoffPenalty = car.surfaceType === "runoff" ? 0.4 : 1.0;
     longAccel = (engineThrust + powertrain.ersThrust) * runoffPenalty;
   }
 
   const aeroDragDecel = baseDrag * forwardSpeed * Math.abs(forwardSpeed);
+  // Reward clean Mode Z / trail-brake slides with lower scrub; keep flat-out no-brake sliding scrubby
+  const cleanSlide = !legacy && (!isModeX || car.brakeHeat > 0.06);
+  const driftScrubFactor = cleanSlide ? 0.16 : 0.25;
   const driftScrubDecel =
-    car.isDrifting && !car.isBraking ? Math.abs(car.slipAngle) * forwardSpeed * 0.25 : 0;
+    car.isDrifting && !car.isBraking ? Math.abs(car.slipAngle) * forwardSpeed * driftScrubFactor : 0;
   const rollingDecel = (0.35 + surfaceDrag) * Math.sign(forwardSpeed);
   let nextForward = Math.max(
     0,
@@ -424,7 +434,41 @@ function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynami
   car.slipAngle = clamp(wrapAngle(car.yaw - moveYaw), -0.5, 0.5);
   car.isDrifting = Math.abs(car.slipAngle) > 0.13 && car.speed > 24 && car.surfaceType !== "runoff";
   if (car.isDrifting && !car.isBoosting && !car.isBraking) {
-    car.ersEnergy = Math.min(1, car.ersEnergy + 0.03 * dt);
+    car.ersEnergy = Math.min(1, car.ersEnergy + (car.legacySurfacePhysics ? 0.03 : 0.075) * dt);
+  }
+  if (!car.legacySurfacePhysics) {
+    const cleanSlide = car.isDrifting && (car.aeroMode === "Z" || car.brakeHeat > 0.06);
+    if (cleanSlide && !car.isBraking && car.throttleInput > 0.35 && car.surfaceType !== "runoff") {
+      car.driftCharge = Math.min(1.2, (car.driftCharge || 0) + dt);
+    } else if (car.surfaceType === "runoff" || car.isBraking) {
+      car.driftCharge = 0;
+    } else if ((car.driftCharge || 0) >= F1_2026_RULES.driftMiniTurboMinSec) {
+      if (Math.abs(car.steerInput) < 0.25 && Math.abs(car.slipAngle) < 0.14 && car.throttleInput > 0.35) {
+        const isDeep = car.driftCharge >= F1_2026_RULES.driftMiniTurboDeepSec;
+        const impulse = isDeep
+          ? F1_2026_RULES.driftMiniTurboDeepImpulse
+          : F1_2026_RULES.driftMiniTurboImpulse;
+        const ersBonus = isDeep
+          ? F1_2026_RULES.driftMiniTurboDeepErs
+          : F1_2026_RULES.driftMiniTurboErs;
+        car.ersEnergy = Math.min(1, car.ersEnergy + ersBonus);
+        car.apexXFlashTimer = Math.max(car.apexXFlashTimer || 0, isDeep ? 0.85 : 0.55);
+        bumpFlow(car);
+        const surgeCeiling = VEHICLE_SPEC.maxSpeedX + dynamics.boostCeiling;
+        const nextSpeed = Math.min(surgeCeiling, car.speed + impulse);
+        if (nextSpeed > car.speed) {
+          const boostDelta = nextSpeed - car.speed;
+          car.vx += Math.sin(car.yaw) * boostDelta;
+          car.vz += -Math.cos(car.yaw) * boostDelta;
+          car.speed = nextSpeed;
+        }
+        car.driftCharge = 0;
+      } else {
+        car.driftCharge = Math.max(0, car.driftCharge - dt * 0.45);
+      }
+    } else {
+      car.driftCharge = Math.max(0, (car.driftCharge || 0) - dt * 0.6);
+    }
   }
 
   const targetPitch = clamp(-dynamics.longAccel / 45, -0.045, 0.045);
@@ -496,10 +540,12 @@ export function stepVehicle(car, input, track, dt, raceTime) {
   const brakeInput = clamp(input.brake || 0, 0, 1);
   const throttleInput = brakeInput > 0.1 ? 0 : clamp(input.throttle ?? 1, 0, 1);
   car.isBraking = brakeInput > 0.05 && forwardSpeed > 1.5;
+  const brakeStart = car.legacySurfacePhysics ? 0.45 : 0.60;
+  const brakeRate = car.legacySurfacePhysics ? 6.5 : 8.0;
   car.brakeRamp = car.isBraking
     ? car.brakeRamp === 0
-      ? 0.45
-      : clamp(car.brakeRamp + dt * 6.5, 0.45, 1.0)
+      ? brakeStart
+      : clamp(car.brakeRamp + dt * brakeRate, brakeStart, 1.0)
     : 0;
 
   car.throttleInput = throttleInput;

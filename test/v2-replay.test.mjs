@@ -115,6 +115,7 @@ function createMockD1() {
             seed: r.seed,
             lapMs: r.lap_ms,
             replayRle: r.replay_rle,
+            rulesVersion: r.rules_version,
           };
         }
         return null;

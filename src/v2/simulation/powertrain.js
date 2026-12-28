@@ -43,7 +43,9 @@ export function stepPowertrain(car, forwardSpeed, brakeInput, wantsBoost, dt) {
   if (car.isBoosting) {
     car.ersEnergy = Math.max(0, car.ersEnergy - F1_2026_RULES.boostDrainRate * dt);
   } else if (car.isBraking) {
-    const regen = brakeInput * (0.14 + 0.002 * forwardSpeed) * dt;
+    const baseRegen = car.legacySurfacePhysics ? 0.14 : 0.19;
+    const speedScale = car.legacySurfacePhysics ? 0.002 : 0.0022;
+    const regen = brakeInput * (baseRegen + speedScale * forwardSpeed) * dt;
     car.ersEnergy = Math.min(1, car.ersEnergy + regen);
   } else {
     car.ersEnergy = Math.min(1, car.ersEnergy + F1_2026_RULES.passiveRegenRate * dt);

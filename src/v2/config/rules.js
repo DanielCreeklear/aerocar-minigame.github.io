@@ -46,6 +46,13 @@ export const F1_2026_RULES = {
   launchPerfectImpulse: 9.0,
   launchBogErsPenalty: 0.08,
   slipstreamGainFactor: 0.8,
+  slipstreamArcadeFactor: 0.72,
+  driftMiniTurboMinSec: 0.45,
+  driftMiniTurboDeepSec: 0.85,
+  driftMiniTurboImpulse: 2.4,
+  driftMiniTurboDeepImpulse: 3.4,
+  driftMiniTurboErs: 0.04,
+  driftMiniTurboDeepErs: 0.06,
 };
 
 export const COUNTDOWN_BPM = 152;

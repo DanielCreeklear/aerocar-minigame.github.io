@@ -1171,6 +1171,54 @@ test("replay DIRECTOR freezes shot timer and camera cuts while paused, then resu
   assert.notEqual(rig.lastReplayCam, initialCam);
 });
 
+test("arcade drift-charge fires exit mini-turbo surge + ERS + flow on straighten and stays disabled in legacySurfacePhysics", async () => {
+  const { createPortMeridianTrack } = await import("../src/v2/tracks/port-meridian.js");
+  const track = createPortMeridianTrack();
+
+  const car = createVehicleState({
+    id: "p",
+    name: "Player",
+    number: 7,
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 100,
+    startD: 0,
+  });
+  car.speed = 60;
+  car.vx = Math.sin(car.yaw) * 60;
+  car.vz = -Math.cos(car.yaw) * 60;
+  car.ersEnergy = 0.5;
+  car.driftCharge = 0.9; // deep charged slide
+  car.steerInput = 0.1;
+  const preSpeed = car.speed;
+  const preErs = car.ersEnergy;
+  stepVehicle(car, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 5);
+  assert.ok(car.speed > preSpeed + 2.0, `expected mini-turbo speed surge, got ${preSpeed} -> ${car.speed}`);
+  assert.ok(car.ersEnergy > preErs + 0.04, `expected mini-turbo ERS bonus, got ${preErs} -> ${car.ersEnergy}`);
+  assert.equal(car.driftCharge, 0);
+  assert.ok(car.flowCount >= 1);
+
+  const legacyCar = createVehicleState({
+    id: "l",
+    name: "Legacy",
+    number: 7,
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 100,
+    startD: 0,
+    legacySurfacePhysics: true,
+  });
+  legacyCar.speed = 60;
+  legacyCar.vx = Math.sin(legacyCar.yaw) * 60;
+  legacyCar.vz = -Math.cos(legacyCar.yaw) * 60;
+  legacyCar.driftCharge = 0.9;
+  stepVehicle(legacyCar, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 5);
+  assert.equal(legacyCar.driftCharge, 0.9);
+  assert.equal(legacyCar.flowCount, 0);
+});
+
 
 
 
