@@ -27,18 +27,43 @@ export function updateGearAndRpm(car, speed) {
  * Overtake Mode unlock ceiling, braking regen harvesting, and net ERS energy balance.
  */
 export function stepPowertrain(car, forwardSpeed, brakeInput, wantsBoost, dt) {
-  car.isBoosting = wantsBoost && car.ersEnergy > 0.02;
+  const prevBoost = Boolean(car.wasBoosting);
+  const canOverdrive = !car.legacySurfacePhysics && car.isPlayer;
+
+  if (
+    canOverdrive &&
+    wantsBoost &&
+    !prevBoost &&
+    car.ersEnergy >= F1_2026_RULES.overdriveThreshold &&
+    (car.overdriveTimer || 0) <= 0
+  ) {
+    car.overdriveTimer = F1_2026_RULES.overdriveDurationSec;
+    car.overdrivesUsed = (car.overdrivesUsed || 0) + 1;
+  }
+
+  const overdriveActive =
+    canOverdrive && !car.isBraking && (car.overdriveTimer || 0) > 0 && car.ersEnergy > 0.01;
+  if (overdriveActive) {
+    car.overdriveTimer = Math.max(0, car.overdriveTimer - dt);
+  } else if ((car.overdriveTimer || 0) > 0) {
+    car.overdriveTimer = 0;
+  }
+
+  car.isBoosting = (wantsBoost || overdriveActive) && car.ersEnergy > 0.02;
+  car.wasBoosting = car.isBoosting;
   car.isHarvesting = car.isBraking && car.ersEnergy < 0.99;
 
-  // Standard electric power tapers at high speed unless Overtake Mode (< 1.0s behind rival) is unlocked
-  const electricTaper = car.overtakeReady
-    ? 1.0
-    : clamp(
-        1.0 -
-          Math.max(0, forwardSpeed - F1_2026_RULES.taperStartSpeed) / F1_2026_RULES.taperSpeedSpan,
-        F1_2026_RULES.minElectricTaper,
-        1.0,
-      );
+  // Standard electric power tapers at high speed unless Overtake Mode (< 1.0s behind rival) or Overdrive is active
+  const electricTaper =
+    car.overtakeReady || overdriveActive
+      ? 1.0
+      : clamp(
+          1.0 -
+            Math.max(0, forwardSpeed - F1_2026_RULES.taperStartSpeed) /
+              F1_2026_RULES.taperSpeedSpan,
+          F1_2026_RULES.minElectricTaper,
+          1.0,
+        );
 
   if (car.isBoosting) {
     car.ersEnergy = Math.max(0, car.ersEnergy - F1_2026_RULES.boostDrainRate * dt);
@@ -55,14 +80,20 @@ export function stepPowertrain(car, forwardSpeed, brakeInput, wantsBoost, dt) {
 
   return {
     boostCeiling: car.isBoosting
-      ? car.overtakeReady
-        ? F1_2026_RULES.overtakeBoostCeiling
-        : F1_2026_RULES.standardBoostCeiling * electricTaper
+      ? overdriveActive
+        ? F1_2026_RULES.overdriveBoostCeiling
+        : car.overtakeReady
+          ? F1_2026_RULES.overtakeBoostCeiling
+          : F1_2026_RULES.standardBoostCeiling * electricTaper
       : 0,
     ersThrust: car.isBoosting
       ? F1_2026_RULES.boostThrust *
         electricTaper *
-        (car.overtakeReady ? F1_2026_RULES.overtakeThrustMultiplier : 1.0)
+        (overdriveActive
+          ? F1_2026_RULES.overdriveThrustMultiplier
+          : car.overtakeReady
+            ? F1_2026_RULES.overtakeThrustMultiplier
+            : 1.0)
       : 0,
   };
 }

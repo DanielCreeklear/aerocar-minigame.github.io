@@ -150,6 +150,19 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   let lastStartLightsKey = "";
   const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
   scene.add(tunnelLamp);
+  // Crisp floating chevron marking the single active DUEL target rival ahead (racing only)
+  const duelGeo = new THREE.ConeGeometry(0.42, 0.72, 4);
+  duelGeo.rotateX(Math.PI);
+  const duelMat = new THREE.MeshBasicMaterial({
+    color: 0xffb808,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+  });
+  const duelMarker = new THREE.Mesh(duelGeo, duelMat);
+  duelMarker.visible = false;
+  duelMarker.renderOrder = 25;
+  scene.add(duelMarker);
 
   function syncWeatherScales() {
     if (weatherOverride === "storm") {
@@ -446,6 +459,22 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       countdownState.phase === "racing" && !race.player.finished,
     );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
+    const duelTargetId =
+      !isMenu && !isCountdown && !isReplay && !isFinished && !race.player.finished
+        ? race.player.duelTargetId
+        : null;
+    const duelTargetCar = duelTargetId ? race.cars.find((c) => c.id === duelTargetId) : null;
+    if (duelTargetCar) {
+      const bob = Math.sin(simTime * 5.2) * 0.14;
+      const distScale = Math.max(0.85, Math.min(2.1, 0.7 + (race.player.duelTargetDist || 20) * 0.015));
+      duelMarker.visible = true;
+      duelMarker.position.set(duelTargetCar.x, duelTargetCar.y + 1.65 + bob * 0.6, duelTargetCar.z);
+      duelMarker.rotation.y = simTime * 2.4;
+      duelMarker.scale.setScalar(distScale);
+      duelMat.color.setHex((race.player.duelDraftCharge || 0) > 0.35 ? 0x4be8ff : 0xffb808);
+    } else {
+      duelMarker.visible = false;
+    }
     const isFixedBroadcast =
       isMenu || isCountdown || (isReplay && camRig.lastReplayCam === "tv");
     const allowLensFx =

@@ -119,6 +119,12 @@ export function drawLapPoster(ctx, data, art) {
       mono: true,
     });
   }
+  const highlightStat =
+    data.duelsWon > 0
+      ? `DUELOS ${data.duelsWon}`
+      : data.overdrivesUsed > 0
+        ? `OVERDRIVES ${data.overdrivesUsed}`
+        : "";
   if (data.sectors.length === 3) {
     const splits = data.sectors.map(([label, ms]) => `${label} ${(ms / 1000).toFixed(3)}`);
     text(
@@ -127,17 +133,17 @@ export function drawLapPoster(ctx, data, art) {
       timingY + 447,
       26,
       paper,
-      data.bestFlow >= 2 ? contentWidth - 220 : contentWidth,
+      highlightStat ? contentWidth - 220 : contentWidth,
       { mono: true },
     );
-    if (data.bestFlow >= 2) {
-      text(`FLOW MÁX ×${data.bestFlow}`, rightEdge, timingY + 447, 26, gold, 210, {
+    if (highlightStat) {
+      text(highlightStat, rightEdge, timingY + 447, 26, gold, 210, {
         right: true,
         mono: true,
       });
     }
-  } else if (data.bestFlow >= 2) {
-    text(`FLOW MÁX ×${data.bestFlow}`, gutter, timingY + 447, 28, gold, contentWidth, {
+  } else if (highlightStat) {
+    text(highlightStat, gutter, timingY + 447, 28, gold, contentWidth, {
       mono: true,
     });
   }

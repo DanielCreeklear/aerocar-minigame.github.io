@@ -56,9 +56,15 @@ export function createVehicleState({
     launchFlashTimer: 0,
     clipZoneCooldown: 0,
     clipZoneFlashTimer: 0,
-    flowCount: 0,
-    flowTimer: 0,
-    bestFlow: 0,
+    overdriveTimer: 0,
+    overdrivesUsed: 0,
+    wasBoosting: false,
+    duelTargetId: null,
+    duelTargetDist: 0,
+    duelDraftCharge: 0,
+    duelWinTimer: 0,
+    duelsWon: 0,
+    lastWallContactTime: -10,
     s: spawn.sample.s,
     d: startD,
     trackIndex: spawn.sample.index,
@@ -115,23 +121,6 @@ export function createVehicleState({
   };
 }
 
-/**
- * Extends the player's arcade FLOW combo chain (APEX X, near-miss, overtake, perfect launch).
- * Deterministic and capped cleanly via F1_2026_RULES.
- */
-export function bumpFlow(car) {
-  if (!car || !car.isPlayer || car.finished) return 0;
-  car.flowCount = (car.flowTimer > 0 ? car.flowCount || 0 : 0) + 1;
-  car.flowTimer = F1_2026_RULES.flowWindowSec;
-  if (car.flowCount > (car.bestFlow || 0)) {
-    car.bestFlow = car.flowCount;
-  }
-  if (car.flowCount >= 2) {
-    car.ersEnergy = Math.min(1, car.ersEnergy + F1_2026_RULES.flowErsBonus);
-  }
-  return car.flowCount;
-}
-
 function snapshotPreviousPose(car) {
   car.prevX = car.x;
   car.prevY = car.y;
@@ -161,10 +150,7 @@ function decayTransientTimers(car, dt) {
   car.launchFlashTimer = Math.max(0, (car.launchFlashTimer || 0) - dt);
   car.clipZoneCooldown = Math.max(0, (car.clipZoneCooldown || 0) - dt);
   car.clipZoneFlashTimer = Math.max(0, (car.clipZoneFlashTimer || 0) - dt);
-  if ((car.flowTimer || 0) > 0) {
-    car.flowTimer = Math.max(0, car.flowTimer - dt);
-    if (car.flowTimer <= 0) car.flowCount = 0;
-  }
+  car.duelWinTimer = Math.max(0, (car.duelWinTimer || 0) - dt);
 }
 
 function updateSteeringAngle(car, rawSteer, speed, dt) {
@@ -453,7 +439,6 @@ function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynami
           : F1_2026_RULES.driftMiniTurboErs;
         car.ersEnergy = Math.min(1, car.ersEnergy + ersBonus);
         car.apexXFlashTimer = Math.max(car.apexXFlashTimer || 0, isDeep ? 0.85 : 0.55);
-        bumpFlow(car);
         const surgeCeiling = VEHICLE_SPEC.maxSpeedX + dynamics.boostCeiling;
         const nextSpeed = Math.min(surgeCeiling, car.speed + impulse);
         if (nextSpeed > car.speed) {
@@ -503,7 +488,6 @@ function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynami
     car.apexXFlashTimer = 1.05;
     car.cornerMemoryTimer = 0;
     car.ersEnergy = Math.min(1, car.ersEnergy + F1_2026_RULES.apexXRegenBonus);
-    bumpFlow(car);
     const apexCeiling = VEHICLE_SPEC.maxSpeedX + dynamics.boostCeiling;
     const nextSpeed = Math.min(apexCeiling, car.speed + F1_2026_RULES.apexXSpeedImpulse);
     const fwdX = Math.sin(car.yaw);

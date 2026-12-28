@@ -18,7 +18,7 @@ export function formatShareScorecard({
   timeMs,
   totalCars = 1,
   positionRank = 1,
-  bestFlow = 0,
+  duelsWon = 0,
   sectorBadges = [],
   hasChallenge = false,
   challengeUrl = "",
@@ -27,14 +27,14 @@ export function formatShareScorecard({
   const time = formatTime(lap);
   const trackName = String(track?.name ?? "SECTOR 26").toUpperCase();
   const headline = totalCars > 1 ? `P${positionRank}/${totalCars} · ${time}` : time;
-  const flowPart = bestFlow >= 2 ? ` · FLOW ×${bestFlow}` : "";
+  const duelPart = duelsWon > 0 ? ` · ${duelsWon} ${duelsWon === 1 ? "DUELO" : "DUELOS"}` : "";
   const badges = Array.isArray(sectorBadges) ? sectorBadges.slice(0, 3) : [];
   const row =
     badges.filter(Boolean).length === 3
       ? badges.map((b, i) => `S${i + 1} ${BADGE_EMOJI[b] || "⬜"}`).join("  ")
       : "";
   const cta = hasChallenge ? "Duvido bater meu fantasma:" : "Jogue no navegador:";
-  const lines = [`SECTOR 26 · ${trackName}`, `🏁 ${headline}${flowPart}`];
+  const lines = [`SECTOR 26 · ${trackName}`, `🏁 ${headline}${duelPart}`];
   if (row) lines.push(row);
   if (challengeUrl) lines.push(`${cta} ${challengeUrl}`);
   return lines.join("\n");

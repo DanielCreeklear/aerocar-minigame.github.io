@@ -64,6 +64,9 @@ export function createVisualReplayBuffer() {
         overtakeReady: Boolean(c.overtakeReady),
         apexXFlashTimer: c.apexXFlashTimer || 0,
         nearMissTimer: c.nearMissTimer || 0,
+        overdriveTimer: c.overdriveTimer || 0,
+        duelWinTimer: c.duelWinTimer || 0,
+        driftCharge: c.driftCharge || 0,
         trackSurface: c.trackSurface || "asphalt",
         surfaceType: c.surfaceType || "asphalt",
         positionRank: c.positionRank || i + 1,
@@ -73,11 +76,14 @@ export function createVisualReplayBuffer() {
       if (c.isPlayer) playerSnap = snap;
     }
 
-    // Score viral highlight drama (wheel-to-wheel battles, overtakes, cyan boost, big slides, apex exits)
+    // Score viral highlight drama (duel wins, overdrive bursts, battles, cyan boost, big slides, apex exits)
     if (playerSnap && t > 2.2) {
       let score = playerSnap.speed > 55 ? 0.6 : 0;
-      if (playerSnap.isBoosting && playerSnap.overtakeReady) score += 3.2;
+      if (playerSnap.duelWinTimer > 0.4) score += 4.2;
+      if (playerSnap.overdriveTimer > 0.2) score += 3.0;
+      else if (playerSnap.isBoosting && playerSnap.overtakeReady) score += 3.2;
       else if (playerSnap.isBoosting) score += 1.4;
+      if (playerSnap.driftCharge >= 0.85) score += 2.0;
       if (playerSnap.apexXFlashTimer > 0.2) score += 2.2;
       if (playerSnap.nearMissTimer > 0.2) score += 2.6;
       if (Math.abs(playerSnap.slipAngle) > 0.22 && playerSnap.speed > 34) score += 1.8;
@@ -158,6 +164,9 @@ export function createVisualReplayBuffer() {
       dst.overtakeReady = Boolean(src.overtakeReady);
       dst.apexXFlashTimer = src.apexXFlashTimer || 0;
       dst.nearMissTimer = src.nearMissTimer || 0;
+      dst.overdriveTimer = src.overdriveTimer || 0;
+      dst.duelWinTimer = src.duelWinTimer || 0;
+      dst.driftCharge = src.driftCharge || 0;
       dst.trackSurface = src.trackSurface;
       dst.surfaceType = src.surfaceType;
       dst.positionRank = src.positionRank;

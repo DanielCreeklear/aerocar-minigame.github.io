@@ -763,53 +763,72 @@ body[data-photo-finish="true"]::after {
   }
 }
 
-/* Sharp RRT4 diagonal combo chain badge */
-.flow-badge {
+/* Sharp RRT4 diagonal DUEL target & overtake telemetry badge */
+.duel-badge {
   position: relative;
   display: inline-flex;
   align-items: baseline;
-  gap: 5px;
+  gap: 6px;
   align-self: flex-end;
   padding: 2px 9px 4px;
   background: #1b1b21;
   border-left: 3px solid var(--rrt4-gold);
-  border-top: 1px solid rgba(255, 185, 0, 0.65);
+  border-top: 1px solid rgba(255, 185, 0, 0.55);
   color: var(--rrt4-cream);
-  font: italic 700 13px/1 var(--font-display);
+  font: italic 700 12px/1 var(--font-display);
   letter-spacing: 0.08em;
   overflow: hidden;
   transform: skewX(-10deg);
   font-variant-numeric: tabular-nums;
 }
 
-.flow-badge.hidden {
+.duel-badge.hidden {
   display: none;
 }
 
-.flow-badge.pop {
-  animation: flow-pop 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+.duel-badge.is-draft {
+  border-left-color: #4be8ff;
+  border-top-color: rgba(75, 232, 255, 0.65);
 }
 
-@keyframes flow-pop {
+.duel-badge.is-draft .duel-label {
+  color: #4be8ff;
+}
+
+.duel-badge.is-draft .duel-bar {
+  background: #4be8ff;
+}
+
+.duel-badge.is-won {
+  background: #241e0d;
+  border-left-color: #ffe875;
+  border-top-color: #ffe875;
+}
+
+.duel-badge.pop {
+  animation: duel-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes duel-pop {
   0% {
-    transform: skewX(-10deg) scale(1.26);
+    transform: skewX(-10deg) scale(1.28);
   }
   100% {
     transform: skewX(-10deg) scale(1);
   }
 }
 
-.flow-badge .flow-label {
+.duel-badge .duel-label {
   font-size: 10px;
   color: var(--rrt4-gold);
 }
 
-.flow-badge .flow-count {
-  font-size: 17px;
+.duel-badge .duel-dist {
+  font-size: 14px;
   color: #fff6d6;
 }
 
-.flow-badge .flow-bar {
+.duel-badge .duel-bar {
   position: absolute;
   left: 0;
   bottom: 0;
@@ -817,6 +836,30 @@ body[data-photo-finish="true"]::after {
   width: 100%;
   background: var(--rrt4-gold);
   transform-origin: left center;
+}
+
+/* Overdrive states on existing ERS segments (zero extra bar clutter) */
+.ers-seg.od-ready {
+  background: linear-gradient(180deg, #fff0b3 0%, #ffb808 100%);
+  box-shadow: 0 0 6px rgba(255, 198, 40, 0.55);
+}
+
+.ers-seg.overdrive {
+  background: #fff9e6;
+  box-shadow: 0 0 10px rgba(255, 234, 117, 0.9);
+}
+
+.ers-seg.overdrive-hot {
+  background: #ffb808;
+  box-shadow: 0 0 10px rgba(255, 184, 8, 0.85);
+}
+
+body[data-overdrive="ready"] #hud-ers-tag {
+  color: #ffe875;
+}
+
+body[data-overdrive="active"] #hud-ers-tag {
+  color: #fff9e6;
 }
 
 .proximity-ring {
@@ -5585,7 +5628,7 @@ body[data-replay="true"] .touch-btn,
 body[data-replay="true"] .touch-zone-rails,
 body[data-replay="true"] .tilt-gauge,
 body[data-replay="true"] #results-overlay,
-body[data-replay="true"] #hud-flow,
+body[data-replay="true"] #hud-duel,
 body[data-replay="true"] #hud-debug,
 body[data-replay="true"] #driver-tag,
 body[data-replay="true"] #btn-quick-restart {

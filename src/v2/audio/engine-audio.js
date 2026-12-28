@@ -419,7 +419,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   let lastDownshiftTimer = 0;
   let lastNearMissTimer = 0;
   let lastNearMissChimeAt = -99;
-  let lastFlowCount = 0;
+  let lastOverdriveTimer = 0;
+  let lastDuelWinTimer = 0;
   let lastOvertakeReady = false;
   let lastOvertakeChimeAt = -99;
   let lastLap = 0;
@@ -657,7 +658,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     lastHitBurstSeq = car.hitBurstSeq || 0;
     lastDownshiftTimer = car.downshiftPopTimer || 0;
     lastNearMissTimer = car.nearMissTimer || 0;
-    lastFlowCount = car.flowCount || 0;
+    lastOverdriveTimer = car.overdriveTimer || 0;
+    lastDuelWinTimer = car.duelWinTimer || 0;
     lastOvertakeReady = Boolean(car.overtakeReady);
   }
 
@@ -697,11 +699,17 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     }
     lastNearMissTimer = nearMiss;
 
-    const flow = car.flowCount || 0;
-    if (flow >= 2 && flow > lastFlowCount && car.speed > 15) {
-      sfx.playFlowChime(flow);
+    const odTimer = car.overdriveTimer || 0;
+    if (odTimer > lastOverdriveTimer + 0.5 && car.speed > 10) {
+      sfx.playOverdriveIgnite();
     }
-    lastFlowCount = flow;
+    lastOverdriveTimer = odTimer;
+
+    const dwTimer = car.duelWinTimer || 0;
+    if (dwTimer > lastDuelWinTimer + 0.5 && car.speed > 15) {
+      sfx.playDuelWin();
+    }
+    lastDuelWinTimer = dwTimer;
 
     const burstSeq = car.hitBurstSeq || 0;
     if (burstSeq === 0 && lastHitBurstSeq !== 0) {

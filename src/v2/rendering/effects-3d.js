@@ -484,46 +484,101 @@ export function createEffects3D(scene) {
         }
       }
 
-      // Fiery ERS / electric-cyan Overtake afterburner tailpipe embers
-      if (car.isBoosting && car.speed > 8 && Math.random() < 0.88) {
-        sparks.spawn(
-          car.x - fwdX * 2.18 + (Math.random() - 0.5) * 0.12,
-          car.y + 0.38,
-          car.z - fwdZ * 2.18 + (Math.random() - 0.5) * 0.12,
-          -fwdX * (11 + Math.random() * 5) + (Math.random() - 0.5) * 1.8,
-          0.35 + (Math.random() - 0.5) * 0.9,
-          -fwdZ * (11 + Math.random() * 5) + (Math.random() - 0.5) * 1.8,
-          isOvertakeBoost ? 0x4be8ff : Math.random() > 0.4 ? 0xff9b26 : 0xfff0a8,
-          isOvertakeBoost ? 0.9 : 0.74,
-          0.18,
-          0,
-          isOvertakeBoost,
-        );
+      // Fiery ERS / electric-cyan Overtake / golden-white Overdrive afterburner tailpipe embers
+      const isOverdrive = (car.overdriveTimer || 0) > 0.02;
+      if (car.isBoosting && car.speed > 8 && Math.random() < (isOverdrive ? 0.98 : 0.88)) {
+        const count = isOverdrive ? 2 : 1;
+        for (let b = 0; b < count; b++) {
+          sparks.spawn(
+            car.x - fwdX * 2.18 + (Math.random() - 0.5) * (isOverdrive ? 0.24 : 0.12),
+            car.y + 0.38,
+            car.z - fwdZ * 2.18 + (Math.random() - 0.5) * (isOverdrive ? 0.24 : 0.12),
+            -fwdX * (isOverdrive ? 15 + Math.random() * 6 : 11 + Math.random() * 5) +
+              (Math.random() - 0.5) * 1.8,
+            0.35 + (Math.random() - 0.5) * 0.9,
+            -fwdZ * (isOverdrive ? 15 + Math.random() * 6 : 11 + Math.random() * 5) +
+              (Math.random() - 0.5) * 1.8,
+            isOverdrive
+              ? Math.random() > 0.38
+                ? 0xffea75
+                : 0xffffff
+              : isOvertakeBoost
+                ? 0x4be8ff
+                : Math.random() > 0.4
+                  ? 0xff9b26
+                  : 0xfff0a8,
+            isOverdrive ? 1.18 : isOvertakeBoost ? 0.9 : 0.74,
+            isOverdrive ? 0.24 : 0.18,
+            0,
+            isOvertakeBoost || isOverdrive,
+          );
+        }
       }
 
-      // Expressive APEX X primed sparks on outside rear corner (readable Mario Kart-style charge cue)
-      const isApexPrimed =
-        car.isPlayer &&
-        car.aeroMode === "Z" &&
-        (car.cornerMemoryTimer || 0) > 0.15 &&
-        car.speed > 28 &&
-        Math.abs(car.steerInput || 0) > 0.18;
-      if (isApexPrimed && Math.random() < 0.78) {
-        const outside = car.steerInput > 0 ? -0.92 : 0.92;
-        const chargeColor = (car.cornerMemoryTimer || 0) > 0.45 ? 0xffe875 : 0xff9d1a;
+      // Diegetic drift mini-turbo charge sparks directly off the rear outside tire (cyan -> gold)
+      const driftCharge = car.driftCharge || 0;
+      const isDriftCharging =
+        car.isPlayer && driftCharge >= 0.28 && car.speed > 24 && Math.abs(car.slipAngle || 0) > 0.08;
+      if (isDriftCharging && Math.random() < (driftCharge >= 0.85 ? 0.92 : 0.72)) {
+        const outside = (car.steerInput || car.slipAngle || 1) >= 0 ? -0.92 : 0.92;
+        const chargeColor = driftCharge >= 0.85 ? 0xffae18 : 0x38dcff;
         sparks.spawn(
           car.x - fwdX * 1.55 + rightX * outside,
           car.y + 0.14,
           car.z - fwdZ * 1.55 + rightZ * outside,
-          -fwdX * (8 + Math.random() * 4) + rightX * (outside * 1.6),
-          1.1 + Math.random() * 1.8,
-          -fwdZ * (8 + Math.random() * 4) + rightZ * (outside * 1.6),
+          -fwdX * (8.5 + Math.random() * 4.5) + rightX * (outside * 1.8),
+          1.15 + Math.random() * 1.9,
+          -fwdZ * (8.5 + Math.random() * 4.5) + rightZ * (outside * 1.8),
           chargeColor,
-          0.92,
-          0.22,
+          driftCharge >= 0.85 ? 1.08 : 0.88,
+          0.24,
           0,
           true,
         );
+      } else {
+        // Expressive APEX X primed sparks on outside rear corner (readable Mario Kart-style charge cue)
+        const isApexPrimed =
+          car.isPlayer &&
+          car.aeroMode === "Z" &&
+          (car.cornerMemoryTimer || 0) > 0.15 &&
+          car.speed > 28 &&
+          Math.abs(car.steerInput || 0) > 0.18;
+        if (isApexPrimed && Math.random() < 0.78) {
+          const outside = car.steerInput > 0 ? -0.92 : 0.92;
+          const chargeColor = (car.cornerMemoryTimer || 0) > 0.45 ? 0xffe875 : 0xff9d1a;
+          sparks.spawn(
+            car.x - fwdX * 1.55 + rightX * outside,
+            car.y + 0.14,
+            car.z - fwdZ * 1.55 + rightZ * outside,
+            -fwdX * (8 + Math.random() * 4) + rightX * (outside * 1.6),
+            1.1 + Math.random() * 1.8,
+            -fwdZ * (8 + Math.random() * 4) + rightZ * (outside * 1.6),
+            chargeColor,
+            0.92,
+            0.22,
+            0,
+            true,
+          );
+        }
+      }
+
+      // Clean Duel Win overtaking burst radiating golden-cyan sparks behind the car
+      if (car.isPlayer && (car.duelWinTimer || 0) > 1.05 && Math.random() < 0.95) {
+        for (const side of [-1, 1]) {
+          sparks.spawn(
+            car.x - fwdX * 1.4 + rightX * (side * 0.9),
+            car.y + 0.52,
+            car.z - fwdZ * 1.4 + rightZ * (side * 0.9),
+            -fwdX * 10 + rightX * side * (4.2 + Math.random() * 2.4),
+            1.6 + Math.random() * 1.6,
+            -fwdZ * 10 + rightZ * side * (4.2 + Math.random() * 2.4),
+            Math.random() > 0.45 ? 0xffc428 : 0x4be8ff,
+            1.12,
+            0.28,
+            0,
+            true,
+          );
+        }
       }
 
       // Celebratory P1 checkered-flag victory spark fireworks

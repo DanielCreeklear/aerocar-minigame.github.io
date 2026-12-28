@@ -6,7 +6,7 @@ import { F1_2026_RULES } from "../config/rules.js";
 import { computeRivalInput } from "../ai/driver.js";
 import { resolveCarCollisions } from "./collisions.js";
 import { createGhostTracker } from "./ghost.js";
-import { bumpFlow, createVehicleState, resolveBarrierBoundary, stepVehicle } from "./vehicle.js";
+import { createVehicleState, resolveBarrierBoundary, stepVehicle } from "./vehicle.js";
 import { getClipZoneSide, projectOntoTrack } from "../tracks/geometry.js";
 
 export function createSeededRng(seed = 1337) {
@@ -48,7 +48,6 @@ function updateSlipstreamAndNearMiss(race, dt) {
           p.nearMissIds.add(rival.id);
           p.nearMissTimer = 1.1;
           p.ersEnergy = Math.min(1, p.ersEnergy + F1_2026_RULES.nearMissRegenBonus);
-          bumpFlow(p);
         }
       } else if (Math.abs(ds) > 10 && p.nearMissIds) {
         p.nearMissIds.delete(rival.id);
@@ -123,11 +122,7 @@ function updateStandings(race) {
 
   for (let i = 0; i < sorted.length; i++) {
     const car = sorted[i];
-    const prevRank = car.positionRank || 0;
     car.positionRank = i + 1;
-    if (car.isPlayer && prevRank > 0 && car.positionRank < prevRank && race.elapsedTime > 3.5) {
-      bumpFlow(car);
-    }
     if (i === 0) {
       car.gapToLeader = 0;
       car.gapAhead = 0;
@@ -251,7 +246,81 @@ function updateClipZone(race) {
     p.clipZoneCooldown = F1_2026_RULES.clipZoneCooldownSec;
     p.clipZoneFlashTimer = 0.65;
     p.ersEnergy = Math.min(1, p.ersEnergy + F1_2026_RULES.clipZoneErsBonus);
-    bumpFlow(p);
+  }
+}
+
+function updateDuelTarget(race, dt) {
+  const p = race.player;
+  if (!p || p.finished || p.legacySurfacePhysics || race.elapsedTime < 2.2) {
+    if (p) {
+      p.duelTargetId = null;
+      p.duelTargetDist = 0;
+      p.duelDraftCharge = 0;
+    }
+    return;
+  }
+
+  const L = race.track.length;
+  const pProg = p.lap * L + p.s;
+
+  // Check if player just cleanly overtook the previously locked duel rival
+  if (p.duelTargetId) {
+    const prevTarget = race.cars.find((c) => c.id === p.duelTargetId && !c.finished);
+    if (prevTarget) {
+      const targetProg = prevTarget.lap * L + prevTarget.s;
+      const gapNow = targetProg - pProg;
+      const isCleanPass = race.elapsedTime - (p.lastWallContactTime ?? -10) > 1.2;
+      if (gapNow < -0.5 && gapNow > -38 && isCleanPass) {
+        p.duelsWon = (p.duelsWon || 0) + 1;
+        p.duelWinTimer = 1.45;
+        p.duelDraftCharge = 0;
+        p.ersEnergy = Math.min(1, p.ersEnergy + F1_2026_RULES.duelWinErsBonus);
+        const surge = F1_2026_RULES.duelWinSpeedImpulse;
+        const fwdX = Math.sin(p.yaw);
+        const fwdZ = -Math.cos(p.yaw);
+        const nextSpeed = Math.min(108, p.speed + surge);
+        if (nextSpeed > p.speed) {
+          const delta = nextSpeed - p.speed;
+          p.vx += fwdX * delta;
+          p.vz += fwdZ * delta;
+          p.speed = nextSpeed;
+        }
+        race.events.push({
+          type: "duel_won",
+          rivalId: prevTarget.id,
+          rivalName: prevTarget.name,
+          duelsWon: p.duelsWon,
+        });
+      }
+    }
+  }
+
+  // Lock onto the nearest rival strictly ahead within duelLockRangeM
+  let best = null;
+  let bestGap = F1_2026_RULES.duelLockRangeM + 0.01;
+  for (const rival of race.cars) {
+    if (rival.isPlayer || rival.finished) continue;
+    const gapM = rival.lap * L + rival.s - pProg;
+    if (gapM > 0.5 && gapM < bestGap) {
+      best = rival;
+      bestGap = gapM;
+    }
+  }
+
+  if (best) {
+    p.duelTargetId = best.id;
+    p.duelTargetDist = bestGap;
+    const drafting = bestGap < 36 && Math.abs(best.d - p.d) < 2.6 && p.speed > 28;
+    if (drafting) {
+      p.duelDraftCharge = Math.min(1, (p.duelDraftCharge || 0) + dt * 0.55);
+      p.ersEnergy = Math.min(1, p.ersEnergy + F1_2026_RULES.duelDraftBonusRate * dt);
+    } else {
+      p.duelDraftCharge = Math.max(0, (p.duelDraftCharge || 0) - dt * 0.35);
+    }
+  } else {
+    p.duelTargetId = null;
+    p.duelTargetDist = 0;
+    p.duelDraftCharge = Math.max(0, (p.duelDraftCharge || 0) - dt * 0.5);
   }
 }
 
@@ -272,6 +341,7 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
 
     const { lapCompleted, wallImpact } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
     if (wallImpact) {
+      if (car.isPlayer) car.lastWallContactTime = race.elapsedTime;
       race.events.push({
         type: "wall_hit",
         carId: car.id,
@@ -307,6 +377,7 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
       });
     }
   }
+  updateDuelTarget(race, dt);
 
   const touchedCars = new Set();
   resolveCarCollisions(race.cars, {

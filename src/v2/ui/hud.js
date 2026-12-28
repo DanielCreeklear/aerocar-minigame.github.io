@@ -13,7 +13,16 @@ export function speedCue(car) {
 
 export function formatErsTag(car) {
   const pct = Math.round(Math.max(0, Math.min(1, car.ersEnergy)) * 100);
-  const state = car.isHarvesting ? " · RECARGA" : car.isBoosting ? " · IMPULSO" : "";
+  const state =
+    (car.overdriveTimer || 0) > 0
+      ? " · OVERDRIVE"
+      : car.isHarvesting
+        ? " · RECARGA"
+        : car.isBoosting
+          ? " · IMPULSO"
+          : pct >= 80
+            ? " · OD PRONTO"
+            : "";
   return `ERS ${pct}%${state}`;
 }
 
@@ -106,9 +115,10 @@ export function createHud({
   const overtakeBoxEl = document.getElementById("hud-overtake-box");
   const overtakeLabelEl = document.getElementById("hud-overtake-label");
   const splitEl = document.getElementById("hud-sector-split");
-  const flowEl = document.getElementById("hud-flow");
-  const flowCountEl = document.getElementById("hud-flow-count");
-  const flowBarEl = document.getElementById("hud-flow-bar");
+  const duelEl = document.getElementById("hud-duel");
+  const duelLabelEl = document.getElementById("hud-duel-label");
+  const duelDistEl = document.getElementById("hud-duel-dist");
+  const duelBarEl = document.getElementById("hud-duel-bar");
   const beatCutFlashEl = document.getElementById("beat-cut-flash");
   const broadcastFrameEl = document.getElementById("broadcast-frame");
   const proxLeftEl = document.getElementById("prox-left");
@@ -156,7 +166,9 @@ export function createHud({
     perf: "",
     debugVisible: null,
     proxMask: -1,
-    flowCount: 0,
+    duelKey: "",
+    duelWonPop: false,
+    overdriveState: "",
     speedRush: false,
     overtakeKey: "",
     splitVisible: null,
@@ -295,12 +307,26 @@ export function createHud({
     const low = pct < 25;
     const blink = Math.floor(nowMs / 100) % 2 === 0;
 
+    const isOverdrive = (car.overdriveTimer || 0) > 0;
+    const isOdReady = !isOverdrive && !car.isBoosting && car.ersEnergy >= 0.8;
+    const nextOdState = isOverdrive ? "active" : isOdReady ? "ready" : "";
+    if (cache.overdriveState !== nextOdState) {
+      cache.overdriveState = nextOdState;
+      if (nextOdState) {
+        document.body.dataset.overdrive = nextOdState;
+      } else {
+        delete document.body.dataset.overdrive;
+      }
+    }
+
     for (let i = 0; i < ersNodes.length; i++) {
       let nextClass = "ers-seg";
       if (i < filled) {
-        if (car.isHarvesting) nextClass = "ers-seg regen";
+        if (isOverdrive) nextClass = blink ? "ers-seg overdrive" : "ers-seg overdrive-hot";
+        else if (car.isHarvesting) nextClass = "ers-seg regen";
         else if (car.isBoosting && i === filled - 1 && blink) nextClass = "ers-seg pulse";
         else if (low) nextClass = "ers-seg low";
+        else if (isOdReady) nextClass = "ers-seg od-ready";
         else nextClass = "ers-seg on";
       }
       if (ersClasses[i] !== nextClass) {
@@ -626,25 +652,43 @@ export function createHud({
       }
     }
 
-    if (flowEl && flowCountEl && flowBarEl) {
-      const flowCount = p.flowCount || 0;
-      const showFlow = flowCount >= 2 && (p.flowTimer || 0) > 0 && !p.finished;
-      if (showFlow) {
-        flowEl.classList.remove("hidden");
-        if (cache.flowCount !== flowCount) {
-          cache.flowCount = flowCount;
-          flowCountEl.textContent = `×${flowCount}`;
-          flowEl.classList.remove("pop");
-          // Force reflow so rapid combo increments re-trigger the crisp pop animation
-          void flowEl.offsetWidth;
-          flowEl.classList.add("pop");
+    if (duelEl && duelLabelEl && duelDistEl && duelBarEl) {
+      const won = (p.duelWinTimer || 0) > 0 && !p.finished;
+      const hunting = Boolean(p.duelTargetId) && !p.finished && race.mode !== "time_trial";
+      if (won) {
+        duelEl.classList.remove("hidden");
+        duelEl.classList.add("is-won");
+        duelEl.classList.remove("is-draft");
+        if (!cache.duelWonPop) {
+          cache.duelWonPop = true;
+          duelLabelEl.textContent = "★ DUELO";
+          duelDistEl.textContent = "ULTRAPASSOU!";
+          duelEl.classList.remove("pop");
+          void duelEl.offsetWidth;
+          duelEl.classList.add("pop");
         }
-        const ratio = Math.max(0, Math.min(1, (p.flowTimer || 0) / 7.5));
-        flowBarEl.style.transform = `scaleX(${ratio.toFixed(3)})`;
-      } else if (cache.flowCount !== 0 || !flowEl.classList.contains("hidden")) {
-        cache.flowCount = 0;
-        flowEl.classList.add("hidden");
-        flowEl.classList.remove("pop");
+        duelBarEl.style.transform = "scaleX(1)";
+      } else if (hunting) {
+        cache.duelWonPop = false;
+        duelEl.classList.remove("hidden", "is-won");
+        const drafting = (p.duelDraftCharge || 0) > 0.2;
+        duelEl.classList.toggle("is-draft", drafting);
+        const distM = Math.max(1, Math.round(p.duelTargetDist || 0));
+        const key = `${drafting ? "d" : "h"}-${distM}`;
+        if (cache.duelKey !== key) {
+          cache.duelKey = key;
+          duelLabelEl.textContent = drafting ? "▸ VÁCUO" : "▸ ALVO";
+          duelDistEl.textContent = `${distM}m`;
+        }
+        const barRatio = drafting
+          ? Math.max(0.15, Math.min(1, p.duelDraftCharge || 0))
+          : Math.max(0.06, Math.min(1, 1 - distM / 125));
+        duelBarEl.style.transform = `scaleX(${barRatio.toFixed(3)})`;
+      } else if (cache.duelKey !== "" || cache.duelWonPop || !duelEl.classList.contains("hidden")) {
+        cache.duelKey = "";
+        cache.duelWonPop = false;
+        duelEl.classList.add("hidden");
+        duelEl.classList.remove("pop", "is-won", "is-draft");
       }
     }
 
@@ -911,11 +955,14 @@ export function createHud({
       delete globalThis.document.body.dataset.apexFlash;
       delete globalThis.document.body.dataset.nearMiss;
       delete globalThis.document.body.dataset.speedRush;
+      delete globalThis.document.body.dataset.overdrive;
     }
     cache.speedRush = false;
-    cache.flowCount = 0;
-    flowEl?.classList.add("hidden");
-    flowEl?.classList.remove("pop");
+    cache.duelKey = "";
+    cache.duelWonPop = false;
+    cache.overdriveState = "";
+    duelEl?.classList.add("hidden");
+    duelEl?.classList.remove("pop", "is-won", "is-draft");
     cache.minimapTimer = 0.05;
     proxState.left.on = 0;
     proxState.left.hold = 0;

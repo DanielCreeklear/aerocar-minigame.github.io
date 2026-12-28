@@ -969,30 +969,85 @@ test("rear-end bump-draft impulse favors the car ahead regardless of array order
   assert.ok(orderAB.aheadSpeed > 52, `expected forward bump-draft push on car ahead, got ${orderAB.aheadSpeed}`);
 });
 
-test("FLOW combo chain increments across linked events, grants bonus ERS, and expires after window", async () => {
-  const { bumpFlow } = await import("../src/v2/simulation/vehicle.js");
+test("OVERDRIVE ignites when pressing ERS at >=80% charge and stays disabled in legacySurfacePhysics", async () => {
+  const { stepPowertrain } = await import("../src/v2/simulation/powertrain.js");
   const car = createVehicleState({
-    id: "flow-test",
-    name: "Flow",
+    id: "od-test",
+    name: "OD",
     number: "07",
     teamId: "apex",
     isPlayer: true,
     track,
     startS: 0,
   });
-  car.ersEnergy = 0.5;
-  assert.equal(bumpFlow(car), 1);
-  assert.equal(car.ersEnergy, 0.5, "first action starts chain without extra ERS bonus");
-  assert.equal(bumpFlow(car), 2);
-  assert.equal(car.bestFlow, 2);
-  assert.ok(car.ersEnergy > 0.51, "second chained action grants small ERS bonus");
-  assert.equal(bumpFlow(car), 3);
-  assert.equal(car.bestFlow, 3);
-  // Advance past the 7.5s window and verify chain resets cleanly while keeping bestFlow
-  car.flowTimer = 0.01;
-  stepVehicle(car, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 2);
-  assert.equal(car.flowCount, 0);
-  assert.equal(car.bestFlow, 3);
+  car.ersEnergy = 0.72;
+  const normal = stepPowertrain(car, 55, 0, true, 1 / 60);
+  assert.equal(car.overdriveTimer, 0, "below 80% ERS should not trigger Overdrive");
+  assert.equal(car.overdrivesUsed, 0);
+
+  // Release boost, top up above 80%, then engage Overdrive
+  stepPowertrain(car, 55, 0, false, 1 / 60);
+  car.ersEnergy = 0.88;
+  const od = stepPowertrain(car, 55, 0, true, 1 / 60);
+  assert.ok(car.overdriveTimer > 2.0, "expected Overdrive timer to ignite at >=80% ERS");
+  assert.equal(car.overdrivesUsed, 1);
+  assert.ok(od.ersThrust > normal.ersThrust * 1.25, "Overdrive should deliver stronger thrust");
+  assert.ok(od.boostCeiling > normal.boostCeiling + 3.0, "Overdrive should raise speed ceiling");
+
+  // Legacy physics stays bit-exact without Overdrive
+  const legacyCar = createVehicleState({
+    id: "od-legacy",
+    name: "Legacy",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 0,
+    legacySurfacePhysics: true,
+  });
+  legacyCar.ersEnergy = 1.0;
+  stepPowertrain(legacyCar, 55, 0, true, 1 / 60);
+  assert.equal(legacyCar.overdriveTimer, 0);
+  assert.equal(legacyCar.overdrivesUsed, 0);
+});
+
+test("DUEL locks nearest rival ahead, harvests draft ERS, and rewards a clean overtake", () => {
+  const race = createRace({ track, rivalCount: 1, totalLaps: 2, seed: 7 });
+  const p = race.player;
+  const rival = race.cars.find((c) => !c.isPlayer);
+  const place = (car, idx, d, speed) => {
+    const sm = track.samples[idx];
+    car.lap = 1;
+    car.s = sm.s;
+    car.d = d;
+    car.trackIndex = sm.index;
+    car.x = sm.position.x + sm.right.x * d;
+    car.y = sm.position.y + sm.right.y * d;
+    car.z = sm.position.z + sm.right.z * d;
+    car.yaw = Math.atan2(sm.tangent.x, -sm.tangent.z);
+    car.vx = sm.tangent.x * speed;
+    car.vz = sm.tangent.z * speed;
+    car.speed = speed;
+  };
+  race.elapsedTime = 4.0;
+  place(p, 20, 0, 62);
+  place(rival, 28, 0.1, 45);
+  p.ersEnergy = 0.4;
+  p.lastWallContactTime = -10;
+
+  // Step once to lock onto rival & draft
+  stepRace(race, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "X" }, 1 / 60);
+  assert.equal(p.duelTargetId, rival.id);
+  assert.ok(p.duelDraftCharge > 0, "expected slipstream draft charge behind locked rival");
+
+  // Move player cleanly ahead of rival (within 38m pass window)
+  place(p, 30, 0, 62);
+  const ersBeforePass = p.ersEnergy;
+  stepRace(race, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "X" }, 1 / 60);
+  assert.equal(p.duelsWon, 1, "cleanly passing locked rival should record a Duel Win");
+  assert.ok(p.duelWinTimer > 1.0);
+  assert.ok(p.ersEnergy > ersBeforePass + 0.15, "Duel Win should grant noticeable ERS surge");
+  assert.ok(race.events.some((e) => e.type === "duel_won"));
 });
 
 test("daily UTC challenge rotates deterministic weather modifiers across consecutive days", async () => {
@@ -1032,16 +1087,14 @@ test("CLIP ZONE awards ERS and flow only when allowClipZone is true (disabled in
     p.speed = 50;
     p.ersEnergy = 0.4;
     stepRace(race, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, 1 / 60);
-    return { ers: p.ersEnergy, flash: p.clipZoneFlashTimer, flow: p.flowCount };
+    return { ers: p.ersEnergy, flash: p.clipZoneFlashTimer };
   }
 
   const off = runClip(false);
   const on = runClip(true);
   assert.equal(off.flash, 0, "time_trial / disabled clip zone must not trigger flash");
-  assert.equal(off.flow, 0, "time_trial / disabled clip zone must not bump flow");
   assert.ok(on.flash > 0.5, "race clip zone should trigger flash timer");
-  assert.equal(on.flow, 1, "race clip zone should bump flow chain");
-  assert.ok(on.ers > off.ers + 0.04, `expected ERS gain from clip zone (${on.ers} vs ${off.ers})`);
+  assert.ok(on.ers > off.ers + 0.06, `expected strong ERS gain from clip zone (${on.ers} vs ${off.ers})`);
 });
 
 test("approaching a tunnel portal from runoff blocks hull corners from clipping the tunnel wall", () => {
@@ -1195,9 +1248,9 @@ test("arcade drift-charge fires exit mini-turbo surge + ERS + flow on straighten
   const preErs = car.ersEnergy;
   stepVehicle(car, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 5);
   assert.ok(car.speed > preSpeed + 2.0, `expected mini-turbo speed surge, got ${preSpeed} -> ${car.speed}`);
-  assert.ok(car.ersEnergy > preErs + 0.04, `expected mini-turbo ERS bonus, got ${preErs} -> ${car.ersEnergy}`);
+  assert.ok(car.ersEnergy > preErs + 0.08, `expected strong mini-turbo ERS bonus, got ${preErs} -> ${car.ersEnergy}`);
   assert.equal(car.driftCharge, 0);
-  assert.ok(car.flowCount >= 1);
+  assert.ok(car.apexXFlashTimer > 0.5, "deep mini-turbo exit should trigger visual burst flash");
 
   const legacyCar = createVehicleState({
     id: "l",
@@ -1216,7 +1269,7 @@ test("arcade drift-charge fires exit mini-turbo surge + ERS + flow on straighten
   legacyCar.driftCharge = 0.9;
   stepVehicle(legacyCar, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 5);
   assert.equal(legacyCar.driftCharge, 0.9);
-  assert.equal(legacyCar.flowCount, 0);
+  assert.equal(legacyCar.apexXFlashTimer, 0);
 });
 
 
