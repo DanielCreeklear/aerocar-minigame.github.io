@@ -5,6 +5,7 @@ import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera
 import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createWingWake } from "./wing-wake.js";
+import { createSpeedWarp } from "./speed-warp.js";
 import { createEnvironment, createSunsetSkyDome } from "./environment-3d.js";
 import { getTrackTheme } from "../config/track-themes.js";
 import { createQualityProfile } from "./quality-profile.js";
@@ -249,6 +250,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   const effects = createEffects3D(scene);
   effects.setWet(isTrackWet());
   const wingWake = createWingWake(scene);
+  const speedWarp = createSpeedWarp(scene);
 
   const tutorialLine = createTutorialLine(scene);
   const fleet = createCarFleet(scene, { compactRivals: mobile, quality });
@@ -433,6 +435,12 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       dt,
       camRig.camera.position,
     );
+    speedWarp.update(
+      interpolatedPlayer,
+      dt,
+      camRig.camera.aspect,
+      countdownState.phase === "racing" && !race.player.finished,
+    );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
     updateEnvironment(
       dt,
@@ -455,6 +463,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     window.removeEventListener("resize", resize);
     tutorialLine.dispose();
     wingWake.dispose();
+    speedWarp.dispose();
     fleet.dispose();
     for (const entry of circuitCache.values()) {
       disposeCircuitGroup(entry.group);

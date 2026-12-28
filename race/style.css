@@ -718,11 +718,11 @@ body[data-speed-rush="true"]::before {
   z-index: 4;
   pointer-events: none;
   background: radial-gradient(
-    ellipse 64% 66% at 50% 52%,
-    transparent 56%,
-    rgba(10, 14, 22, 0.28) 100%
+    ellipse 68% 70% at 50% 50%,
+    transparent 62%,
+    rgba(10, 14, 22, 0.14) 100%
   );
-  opacity: 0.85;
+  opacity: 0.7;
   transition: opacity 0.18s ease-out;
 }
 

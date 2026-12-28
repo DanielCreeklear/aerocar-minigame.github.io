@@ -77,8 +77,8 @@ export function createWingWake(scene) {
     const cameraBehindWing =
       (player.x - cameraPosition.x) * sin + (cameraPosition.z - player.z) * cos - WING_REAR_OFFSET;
     // Keep the wake framed cleanly behind the car without clipping the lens
-    const maxLen = apexFlash ? 6.4 : boosting ? 5.6 : 3.9;
-    const trailLength = Math.min(maxLen, Math.max(1.2, cameraBehindWing * 0.82));
+    const maxLen = apexFlash ? 8.2 : boosting ? 7.4 : 4.2;
+    const trailLength = Math.min(maxLen, Math.max(1.2, cameraBehindWing * 0.88));
     for (let side = 0; side < SIDES.length; side++) {
       const tip = SIDES[side] * 0.56;
       tips[side].set(
@@ -101,7 +101,7 @@ export function createWingWake(scene) {
           ? tips[side]
           : history[side][(head + SAMPLES - Math.min(i, count) + 1) % SAMPLES];
         const age = Math.min(point.distanceTo(tips[side]) / trailLength, 1);
-        const width = (boosting || apexFlash ? 0.032 : 0.022) + age * (boosting || apexFlash ? 0.055 : 0.036);
+        const width = (boosting || apexFlash ? 0.038 : 0.022) + age * (boosting || apexFlash ? 0.072 : 0.038);
         const alpha = i > count ? 0 : opacity * Math.sin(Math.PI * Math.min(age * 1.1, 1)) * (1 - age * 0.42);
         const vertex = (side * SAMPLES + i) * 2;
         positions.setXYZ(vertex, point.x - width * cos, point.y - width * 0.55, point.z - width * sin);

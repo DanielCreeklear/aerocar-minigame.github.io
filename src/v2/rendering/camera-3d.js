@@ -936,17 +936,18 @@ export function updateChaseCamera(
       apexPull +
       shiftKickDist +
       camRig.smoothAccelLag +
-      boostSurgeEnv * 0.72 +
-      aeroKickEnv * 0.44 +
+      boostSurgeEnv * 1.08 +
+      aeroKickEnv * 0.48 +
       cornerDistDelta +
-      speedRatio * 0.24 -
+      speedRatio * 0.28 -
       (playerCar.isBraking ? 0.62 : 0) +
-      (playerCar.isBoosting ? 0.36 : 0);
+      (playerCar.isBoosting ? 0.52 : 0);
     // Low bumper-hugging Action Cam height brings asphalt racing straight under the lens
     const goalHeight =
       1.92 +
       portraitHeightBoost -
-      speedRush * 0.44 -
+      speedRush * 0.48 -
+      (playerCar.isBoosting ? 0.14 : 0) -
       camRig.smoothCornerLoad * 0.06 -
       (inTunnel ? 0.2 : 0) +
       camRig.currentPitchDip;
@@ -1096,9 +1097,10 @@ export function updateChaseCamera(
     52 +
     portraitFovBoost +
     litZoom +
-    Math.pow(clamp(speedRatio, 0, 1.15), 1.45) * 24.5 +
-    (playerCar.isBoosting ? 9.8 : 0) +
-    boostSurgeEnv * 4.0 +
+    Math.pow(clamp(speedRatio, 0, 1.15), 1.45) * 27.5 +
+    (playerCar.isBoosting ? 12.0 : 0) +
+    (playerCar.isBoosting && playerCar.overtakeReady ? 2.0 : 0) +
+    boostSurgeEnv * 5.2 +
     aeroKickEnv * 3.8 +
     (playerCar.slipstreamActive ? 2.8 : 0) +
     apexEnv * 6.8 +
