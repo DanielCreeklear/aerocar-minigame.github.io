@@ -1,6 +1,6 @@
 {
   "name": "aerocar-minigame",
-  "version": "1.119.3",
+  "version": "1.119.4",
   "private": true,
   "engines": {
     "node": ">=20.8.1"
