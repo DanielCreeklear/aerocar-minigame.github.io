@@ -1472,7 +1472,8 @@ function updateSuspension(rig, carState, elapsedTime, isCountdown, beatPulse) {
   susp.lastWallHit = wallHit;
   susp.lastCarHit = carHit;
 
-  const [targetWheelFL, targetWheelFR, targetWheelRL, targetWheelRR] = carState.wheelRoadHeight;
+  const [targetWheelFL, targetWheelFR, targetWheelRL, targetWheelRR] =
+    carState.wheelVisualBump ?? carState.wheelRoadHeight;
 
   const stepSpring = (pos, vel, target, k, c) => {
     const nextVel = vel + ((target - pos) * k - vel * c) * sDt;

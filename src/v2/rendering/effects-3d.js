@@ -171,7 +171,7 @@ export function createEffects3D(scene) {
   const puffMat = new THREE.MeshBasicMaterial({
     map: createOrganicSmokeTexture(),
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.26,
     depthWrite: false,
   });
   const puffs = createParticlePool(scene, MAX_PUFFS, new THREE.PlaneGeometry(1.05, 1.05), puffMat);
@@ -329,18 +329,18 @@ export function createEffects3D(scene) {
             0.52,
           );
         }
-      } else if (wetTrack && car.speed > 24 && Math.random() < (car.isPlayer ? 0.5 : 0.3)) {
+      } else if (wetTrack && car.speed > 24 && Math.random() < (car.isPlayer ? 0.58 : 0.28)) {
         for (const side of [-0.82, 0.82]) {
           puffs.spawn(
-            car.x - fwdX * 1.95 + rightX * side + (Math.random() - 0.5) * 0.22,
-            car.y + 0.2,
-            car.z - fwdZ * 1.95 + rightZ * side + (Math.random() - 0.5) * 0.22,
-            -fwdX * (3.2 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.2,
-            0.45 + Math.random() * 0.65,
-            -fwdZ * (3.2 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.2,
-            0xd6e8f8,
-            car.isPlayer ? 0.58 : 0.48,
-            0.22,
+            car.x - fwdX * 1.65 + rightX * side + (Math.random() - 0.5) * 0.14,
+            car.y + 0.11,
+            car.z - fwdZ * 1.65 + rightZ * side + (Math.random() - 0.5) * 0.14,
+            -fwdX * (6.8 + Math.random() * 4.5) + (Math.random() - 0.5) * 0.9,
+            0.22 + Math.random() * 0.35,
+            -fwdZ * (6.8 + Math.random() * 4.5) + (Math.random() - 0.5) * 0.9,
+            0xdbe9f6,
+            car.isPlayer ? 0.36 + Math.random() * 0.12 : 0.3,
+            0.16,
           );
         }
       } else if (Math.abs(car.slipAngle) > 0.26 && car.speed > 26) {
@@ -414,7 +414,7 @@ export function createEffects3D(scene) {
       }
 
       // Tiered titanium & telemetry sparks under rear floor (APEX X gold-ivory / Overtake cyan / Mode Z amber)
-      const isApexBurst = (car.apexXFlashTimer || 0) > 0;
+      const isApexBurst = (car.apexXFlashTimer || 0) > 0 || (car.clipZoneFlashTimer || 0) > 0.25;
       const isOvertakeBoost = Boolean(car.isBoosting && car.overtakeReady);
       const highLoadSparks =
         isApexBurst ||

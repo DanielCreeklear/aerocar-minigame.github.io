@@ -1,10 +1,9 @@
 import * as THREE from "three";
 import { KERB_PROFILE } from "../tracks/wheel-surface.js";
-import { classifyLateralSurface } from "../tracks/geometry.js";
+import { classifyLateralSurface, getClipZoneSide, sampleTrackAtS } from "../tracks/geometry.js";
 import { getCircuitArt } from "./circuit-art.js";
 import { getTrackTheme } from "../config/track-themes.js";
 import { RRT4_PALETTE } from "../config/palette.js";
-import { sampleTrackAtS } from "../tracks/geometry.js";
 import {
   buildNormalMapFromHeight,
   createAsphaltMicroNormalMap,
@@ -310,9 +309,9 @@ function createRunoffTexture(art) {
       ctx.fillStyle = "#535e54";
     }
   } else if (art.apronPattern === "paint") {
-    ctx.fillStyle = "#57667e";
+    ctx.fillStyle = "#2c3344";
     ctx.fillRect(52, 0, 152, 256);
-    ctx.fillStyle = "#98a2b3";
+    ctx.fillStyle = "#5f6b80";
     ctx.fillRect(50, 0, 3, 256);
     ctx.fillRect(203, 0, 3, 256);
   }
@@ -647,6 +646,89 @@ function buildWallGeometry(samples, sideSign, height = 1.2) {
   return geo;
 }
 
+function createClipZoneStrips(samples) {
+  const n = samples.length;
+  const ds = samples[1].s - samples[0].s;
+  const positions = [];
+  const uvs = [];
+  const indices = [];
+  const STRIP_WIDTH = 0.62;
+  const LIFT = 0.036;
+
+  let i = 0;
+  while (i < n) {
+    const side = getClipZoneSide(samples[i].curvature);
+    if (side === 0) {
+      i += 1;
+      continue;
+    }
+    const start = i;
+    while (i < n && getClipZoneSide(samples[i].curvature) === side) i += 1;
+    const end = i - 1;
+    // Skip tiny single-sample spikes so apex strips only mark true corners
+    if (end - start < 2) continue;
+
+    const baseOffset = positions.length / 3;
+    const count = end - start + 1;
+    for (let k = start; k <= end; k++) {
+      const s = samples[k];
+      const outerEdge = side * (s.width * 0.5 - 0.14);
+      const innerEdge = side * (s.width * 0.5 - 0.14 - STRIP_WIDTH);
+      const leftD = Math.min(innerEdge, outerEdge);
+      const rightD = Math.max(innerEdge, outerEdge);
+      const vCoord = (k - start) * ds * 0.35;
+      positions.push(
+        s.position.x + s.right.x * leftD + s.normal.x * LIFT,
+        s.position.y + s.right.y * leftD + s.normal.y * LIFT,
+        s.position.z + s.right.z * leftD + s.normal.z * LIFT,
+        s.position.x + s.right.x * rightD + s.normal.x * LIFT,
+        s.position.y + s.right.y * rightD + s.normal.y * LIFT,
+        s.position.z + s.right.z * rightD + s.normal.z * LIFT,
+      );
+      uvs.push(0, vCoord, 1, vCoord);
+    }
+    for (let j = 0; j < count - 1; j++) {
+      const b = baseOffset + j * 2;
+      indices.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+  }
+
+  if (positions.length === 0) return null;
+
+  // Painted motorsport dashed amber-gold tarmac stripe (zero neon glow)
+  const canvas = document.createElement("canvas");
+  canvas.width = 32;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  ctx.clearRect(0, 0, 32, 64);
+  ctx.fillStyle = "rgba(235, 174, 46, 0.88)";
+  ctx.fillRect(3, 4, 26, 40);
+  ctx.fillStyle = "rgba(248, 240, 218, 0.42)";
+  ctx.fillRect(3, 4, 6, 40);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = 4;
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3,
+  });
+  return new THREE.Mesh(geo, mat);
+}
+
 function addStartGridBoxes(group, track) {
   const boxMat = new THREE.MeshBasicMaterial({ color: RRT4_PALETTE.IVORY });
   const barGeo = new THREE.PlaneGeometry(2.1, 0.22);
@@ -735,6 +817,9 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     mesh.receiveShadow = true;
     group.add(mesh);
   }
+
+  const clipStrip = createClipZoneStrips(track.samples);
+  if (clipStrip) group.add(clipStrip);
 
   const runoffMaps = createRunoffTexture(art);
   const runoffMat = new THREE.MeshStandardMaterial({

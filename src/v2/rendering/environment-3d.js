@@ -785,14 +785,15 @@ export function createEnvironment(scene, quality = null) {
     });
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xf4f0e2, toneMapped: false });
 
-    // Soft additive radial halo for fake HDR emissive bloom (zero post-processing cost)
+    // Soft additive radial halo for refined emissive bloom (zero hard-edged floating triangles)
     const haloCanvas = document.createElement("canvas");
     haloCanvas.width = 64;
     haloCanvas.height = 64;
     const hCtx = haloCanvas.getContext("2d");
     const hGrad = hCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
-    hGrad.addColorStop(0, "rgba(255, 246, 224, 0.72)");
-    hGrad.addColorStop(0.35, "rgba(180, 214, 255, 0.28)");
+    hGrad.addColorStop(0, "rgba(255, 246, 224, 0.56)");
+    hGrad.addColorStop(0.28, "rgba(186, 218, 255, 0.18)");
+    hGrad.addColorStop(0.62, "rgba(140, 185, 255, 0.05)");
     hGrad.addColorStop(1, "rgba(140, 185, 255, 0)");
     hCtx.fillStyle = hGrad;
     hCtx.fillRect(0, 0, 64, 64);
@@ -804,27 +805,7 @@ export function createEnvironment(scene, quality = null) {
       side: THREE.DoubleSide,
     });
 
-    // Subtle volumetric floodlight beam cone fading vertically toward the circuit
-    const beamCanvas = document.createElement("canvas");
-    beamCanvas.width = 16;
-    beamCanvas.height = 64;
-    const bCtx = beamCanvas.getContext("2d");
-    const bGrad = bCtx.createLinearGradient(0, 0, 0, 64);
-    bGrad.addColorStop(0, "rgba(218, 232, 255, 0.22)");
-    bGrad.addColorStop(0.45, "rgba(165, 200, 255, 0.08)");
-    bGrad.addColorStop(1, "rgba(130, 175, 255, 0)");
-    bCtx.fillStyle = bGrad;
-    bCtx.fillRect(0, 0, 16, 64);
-    const beamMat = new THREE.MeshBasicMaterial({
-      map: new THREE.CanvasTexture(beamCanvas),
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-    });
-
-    const haloGeo = new THREE.PlaneGeometry(58, 34);
-    const beamGeo = new THREE.ConeGeometry(42, 118, 10, 1, true);
+    const haloGeo = new THREE.PlaneGeometry(44, 28);
     const count = 14;
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2;
@@ -842,10 +823,7 @@ export function createEnvironment(scene, quality = null) {
       bar.position.z = 1.6;
       const halo = new THREE.Mesh(haloGeo, haloMat);
       halo.position.z = 3.2;
-      const beam = new THREE.Mesh(beamGeo, beamMat);
-      beam.position.set(0, -48, 38);
-      beam.rotation.x = -0.68;
-      head.add(arm, bar, halo, beam);
+      head.add(arm, bar, halo);
       group.add(pylon, head);
     }
     return group;
@@ -926,29 +904,47 @@ export function createEnvironment(scene, quality = null) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  // Lightweight 1-draw-call camera-centered rain drizzle (hidden on dry circuits)
-  const RAIN_COUNT = 220;
-  const RAIN_SPAN = 28;
-  const RAIN_HEIGHT = 18;
-  const rainMat = new THREE.MeshBasicMaterial({
-    color: 0xdbeaf6,
+  // Crisp 1-draw-call velocity-tilted rain streaks (zero blocky box aliasing)
+  const RAIN_COUNT = 260;
+  const RAIN_SPAN = 24;
+  const RAIN_HEIGHT = 14;
+  const rainPositions = new Float32Array(RAIN_COUNT * 2 * 3);
+  const rainColors = new Float32Array(RAIN_COUNT * 2 * 3);
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
+  rainGeo.setAttribute("color", new THREE.BufferAttribute(rainColors, 3));
+  const rainMat = new THREE.LineBasicMaterial({
+    vertexColors: true,
     transparent: true,
-    opacity: 0.2,
+    opacity: 0.44,
     depthWrite: false,
-    blending: THREE.NormalBlending,
+    blending: THREE.AdditiveBlending,
   });
-  const rainGeo = new THREE.BoxGeometry(0.016, 1.15, 0.016);
-  const rainMesh = new THREE.InstancedMesh(rainGeo, rainMat, RAIN_COUNT);
+  const rainMesh = new THREE.LineSegments(rainGeo, rainMat);
   rainMesh.frustumCulled = false;
   rainMesh.visible = false;
   const rainSeeds = Array.from({ length: RAIN_COUNT }, (_, idx) => {
     const a = ((idx * 1664525 + 1013904223) >>> 0) / 4294967296;
     const b = ((idx * 22695477 + 1) >>> 0) / 4294967296;
     const c = ((idx * 1103515245 + 12345) >>> 0) / 4294967296;
-    return { x: a * RAIN_SPAN, y: b * RAIN_HEIGHT, z: c * RAIN_SPAN, speed: 22 + c * 9 };
+    const bright = 0.5 + a * 0.5;
+    const vIdx = idx * 6;
+    // Fade from dim tail (top) to soft mist head (bottom) — zero harsh uniform bars
+    rainColors[vIdx] = 0.28 * bright;
+    rainColors[vIdx + 1] = 0.34 * bright;
+    rainColors[vIdx + 2] = 0.42 * bright;
+    rainColors[vIdx + 3] = 0.9 * bright;
+    rainColors[vIdx + 4] = 0.95 * bright;
+    rainColors[vIdx + 5] = 1.0 * bright;
+    return {
+      x: a * RAIN_SPAN,
+      y: b * RAIN_HEIGHT,
+      z: c * RAIN_SPAN,
+      speed: 22 + c * 10,
+      len: 0.65 + b * 0.6,
+    };
   });
-  const rainDummy = new THREE.Object3D();
-  rainDummy.rotation.set(0.11, 0, 0.13);
+  rainGeo.getAttribute("color").needsUpdate = true;
   scene.add(rainMesh);
 
   let baseGlitterOpacity = 1.0;
@@ -957,16 +953,31 @@ export function createEnvironment(scene, quality = null) {
   let rainTime = 0;
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 
-  function applyThemeWithOcean(trackId, rendererInstance = null) {
+  function applyThemeWithOcean(trackId, rendererInstance = null, weatherOverride = null) {
     applyTheme(trackId, rendererInstance);
     const t = getTrackTheme(trackId);
     baseGlitterOpacity = t.glitterOpacity;
-    rainIntensity = t.rain || 0;
+    if (weatherOverride === "storm") {
+      rainIntensity = 0.92;
+      scene.fog.density = Math.max(scene.fog.density, 0.00095);
+      keySun.intensity = t.sunIntensity * 0.72;
+      hemi.intensity = t.hemiIntensity * 0.86;
+      if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure * 0.93;
+    } else if (weatherOverride === "clear") {
+      rainIntensity = 0;
+      scene.fog.density = Math.min(scene.fog.density, 0.00068);
+      if (t.rain > 0) {
+        keySun.intensity = t.sunIntensity * 1.1;
+        if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure * 1.05;
+      }
+    } else {
+      rainIntensity = t.rain || 0;
+    }
     rainMesh.visible = rainIntensity > 0 && !reducedMotion?.matches;
-    rainMat.opacity = 0.09 + rainIntensity * 0.14;
+    rainMat.opacity = 0.22 + rainIntensity * 0.28;
   }
 
-  function updateEnvironment(dt, cameraPos = null) {
+  function updateEnvironment(dt, cameraPos = null, carVel = null) {
     const step = Math.min(Math.max(dt, 0), 0.05);
     if (step > 0 && seaMat.metalness > 0 && !reducedMotion?.matches) {
       waterNormal.offset.x = (waterNormal.offset.x + step * 0.014) % 1;
@@ -978,18 +989,34 @@ export function createEnvironment(scene, quality = null) {
     }
     if (rainMesh.visible && cameraPos) {
       rainTime += step;
-      const cx = cameraPos.x - RAIN_SPAN * 0.5;
-      const cy = cameraPos.y - 4;
-      const cz = cameraPos.z - RAIN_SPAN * 0.5;
+      // Tilt streaks subtly opposite to car velocity so high-speed rain flies naturally past camera
+      const vx = carVel?.vx || 0;
+      const vz = carVel?.vz || 0;
+      const speedScale = 0.018;
+      const streakDx = Math.max(-1.6, Math.min(1.6, -vx * speedScale)) + 0.08;
+      const streakDz = Math.max(-1.6, Math.min(1.6, -vz * speedScale)) + 0.05;
+      const halfSpan = RAIN_SPAN * 0.5;
+      const posArr = rainGeo.getAttribute("position").array;
+
       for (let i = 0; i < RAIN_COUNT; i++) {
         const d = rainSeeds[i];
-        const y = ((d.y - rainTime * d.speed) % RAIN_HEIGHT + RAIN_HEIGHT) % RAIN_HEIGHT;
-        rainDummy.position.set(cx + d.x, cy + y, cz + d.z);
-        rainDummy.scale.set(1, 0.78 + rainIntensity * 0.45, 1);
-        rainDummy.updateMatrix();
-        rainMesh.setMatrixAt(i, rainDummy.matrix);
+        const rx = ((d.x - cameraPos.x) % RAIN_SPAN + RAIN_SPAN) % RAIN_SPAN - halfSpan;
+        const rz = ((d.z - cameraPos.z) % RAIN_SPAN + RAIN_SPAN) % RAIN_SPAN - halfSpan;
+        const ry = ((d.y - rainTime * d.speed - cameraPos.y) % RAIN_HEIGHT + RAIN_HEIGHT) % RAIN_HEIGHT - 3.5;
+        const wx = cameraPos.x + rx;
+        const wy = cameraPos.y + ry;
+        const wz = cameraPos.z + rz;
+        const base = i * 6;
+        // Tail (dim top)
+        posArr[base] = wx - streakDx * d.len;
+        posArr[base + 1] = wy + d.len * (0.95 + rainIntensity * 0.35);
+        posArr[base + 2] = wz - streakDz * d.len;
+        // Head (soft bottom)
+        posArr[base + 3] = wx;
+        posArr[base + 4] = wy;
+        posArr[base + 5] = wz;
       }
-      rainMesh.instanceMatrix.needsUpdate = true;
+      rainGeo.getAttribute("position").needsUpdate = true;
     }
   }
 

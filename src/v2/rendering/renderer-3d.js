@@ -137,12 +137,40 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     quality,
   );
   let lightTheme = getTrackTheme(track?.id);
+  let weatherOverride = null;
+  let weatherSunScale = 1.0;
+  let weatherHemiScale = 1.0;
+  let weatherExpScale = 1.0;
   let tunnelShade = 0;
   let forceShadowRefresh = true;
   let lastStartLightsKey = "";
   const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
   scene.add(tunnelLamp);
-  applyTheme(track?.id, renderer);
+
+  function syncWeatherScales() {
+    if (weatherOverride === "storm") {
+      weatherSunScale = 0.72;
+      weatherHemiScale = 0.86;
+      weatherExpScale = 0.93;
+    } else if (weatherOverride === "clear" && lightTheme.rain > 0) {
+      weatherSunScale = 1.1;
+      weatherHemiScale = 1.0;
+      weatherExpScale = 1.05;
+    } else {
+      weatherSunScale = 1.0;
+      weatherHemiScale = 1.0;
+      weatherExpScale = 1.0;
+    }
+  }
+
+  function isTrackWet() {
+    if (weatherOverride === "storm") return true;
+    if (weatherOverride === "clear") return false;
+    return Boolean(lightTheme.wet);
+  }
+
+  syncWeatherScales();
+  applyTheme(track?.id, renderer, weatherOverride);
   if (renderer.domElement?.style) {
     renderer.domElement.style.filter = lightTheme.colorGrade || "";
   }
@@ -176,11 +204,12 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     currentTrackId = nextTrack.id;
     lightTheme = getTrackTheme(nextTrack.id);
     tunnelShade = 0;
-    applyTheme(nextTrack.id, renderer);
+    syncWeatherScales();
+    applyTheme(nextTrack.id, renderer, weatherOverride);
     if (renderer.domElement?.style) {
       renderer.domElement.style.filter = lightTheme.colorGrade || "";
     }
-    effects.setWet(Boolean(lightTheme.wet));
+    effects.setWet(isTrackWet());
     envRT = getOrBakeEnvironment(nextTrack.id);
     scene.environment = envRT.texture;
     if (circuitGroup) {
@@ -208,8 +237,17 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     lastStartLightsKey = "";
   }
 
+  function setWeather(nextWeather = null) {
+    const normalized = nextWeather === "storm" || nextWeather === "clear" ? nextWeather : null;
+    if (normalized === weatherOverride) return;
+    weatherOverride = normalized;
+    syncWeatherScales();
+    applyTheme(currentTrackId, renderer, weatherOverride);
+    effects.setWet(isTrackWet());
+  }
+
   const effects = createEffects3D(scene);
-  effects.setWet(Boolean(lightTheme.wet));
+  effects.setWet(isTrackWet());
   const wingWake = createWingWake(scene);
 
   const tutorialLine = createTutorialLine(scene);
@@ -294,11 +332,11 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
 
     const inTunnel = player.trackSurface === "tunnel";
     tunnelShade += ((inTunnel ? 1 : 0) - tunnelShade) * (1 - Math.exp(-5.5 * dt));
-    keySun.intensity = lightTheme.sunIntensity * (1 - tunnelShade * 0.87);
-    hemi.intensity = lightTheme.hemiIntensity * (1 - tunnelShade * 0.52);
+    keySun.intensity = lightTheme.sunIntensity * weatherSunScale * (1 - tunnelShade * 0.87);
+    hemi.intensity = lightTheme.hemiIntensity * weatherHemiScale * (1 - tunnelShade * 0.52);
     sunsetRim.intensity = lightTheme.rimIntensity * (1 - tunnelShade * 0.8);
     scene.environmentIntensity = quality.environmentIntensity * (1 - tunnelShade * 0.68);
-    renderer.toneMappingExposure = lightTheme.exposure * (1 - tunnelShade * 0.08);
+    renderer.toneMappingExposure = lightTheme.exposure * weatherExpScale * (1 - tunnelShade * 0.08);
 
     if (quality.shadows) {
       // Always update every frame outdoors so shadows never lag behind or strobe at high speed
@@ -396,7 +434,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       camRig.camera.position,
     );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
-    updateEnvironment(dt, camRig.camera.position);
+    updateEnvironment(dt, camRig.camera.position, isMenu ? null : interpolatedPlayer);
     renderer.render(scene, camRig.camera);
   }
 
@@ -429,6 +467,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     resize,
     syncCars,
     setTrack,
+    setWeather,
     toggleCamera: () => toggleCameraMode(camRig),
     getShowcaseShot: () => camRig.showcaseShot || null,
     getDrawCalls: () => renderer.info.render.calls,

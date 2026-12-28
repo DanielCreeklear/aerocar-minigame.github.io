@@ -38,6 +38,8 @@ export const F1_2026_RULES = {
   apexXRegenBonus: 0.08,
   apexXSpeedImpulse: 3.5,
   nearMissRegenBonus: 0.04,
+  clipZoneErsBonus: 0.05,
+  clipZoneCooldownSec: 2.6,
   flowWindowSec: 7.5,
   flowErsBonus: 0.02,
   launchPerfectWindow: 0.48,

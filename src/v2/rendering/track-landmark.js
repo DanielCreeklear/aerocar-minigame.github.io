@@ -79,24 +79,33 @@ function lighthouse(group, stone, red, glow) {
   cap.position.y = 37.2;
 
   const halo = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 24),
-    createGlowHaloMaterial("rgba(255, 224, 130, 0.72)", "rgba(255, 180, 60, 0)"),
+    new THREE.PlaneGeometry(20, 20),
+    createGlowHaloMaterial("rgba(255, 224, 130, 0.45)", "rgba(255, 180, 60, 0)"),
   );
   halo.position.set(0, 33.2, 3.2);
+  const beamCanvas = document.createElement("canvas");
+  beamCanvas.width = 16;
+  beamCanvas.height = 64;
+  const bCtx = beamCanvas.getContext("2d");
+  const bGrad = bCtx.createLinearGradient(0, 0, 0, 64);
+  bGrad.addColorStop(0, "rgba(255, 232, 164, 0.16)");
+  bGrad.addColorStop(0.5, "rgba(255, 220, 140, 0.05)");
+  bGrad.addColorStop(1, "rgba(255, 210, 120, 0)");
+  bCtx.fillStyle = bGrad;
+  bCtx.fillRect(0, 0, 16, 64);
   const beamMat = new THREE.MeshBasicMaterial({
-    color: 0xffe4a0,
+    map: new THREE.CanvasTexture(beamCanvas),
     transparent: true,
-    opacity: 0.08,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
-  const beamGeo = new THREE.ConeGeometry(11, 56, 10, 1, true);
+  const beamGeo = new THREE.ConeGeometry(9.5, 52, 12, 1, true);
   beamGeo.rotateZ(Math.PI / 2);
   const beamL = new THREE.Mesh(beamGeo, beamMat);
-  beamL.position.set(30, 33.2, 0);
+  beamL.position.set(28, 33.2, 0);
   const beamR = new THREE.Mesh(beamGeo, beamMat);
-  beamR.position.set(-30, 33.2, 0);
+  beamR.position.set(-28, 33.2, 0);
   beamR.rotation.y = Math.PI;
   group.add(base, band1, band2, gallery, lantern, cap, halo, beamL, beamR);
 }

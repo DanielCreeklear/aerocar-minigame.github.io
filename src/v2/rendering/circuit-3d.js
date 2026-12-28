@@ -763,6 +763,7 @@ function addBridgeAndTunnelStructures(group, track) {
   const portalTransforms = [];
   const tunnelRibTransforms = [];
   const tunnelMarkerTransforms = [];
+  const jetFanTransforms = [];
   const fencePostTransforms = [];
 
   const n = track.samples.length;
@@ -834,37 +835,61 @@ function addBridgeAndTunnelStructures(group, track) {
         }
       }
     } else if (s.surface === "tunnel") {
-      // Tunnel entry & exit architectural RRT4 concrete portals
+      // Grounded tunnel entry & exit architectural concrete portals with cheek piers
       if (prevS.surface !== "tunnel" || nextS.surface !== "tunnel") {
         portalTransforms.push({
           x: s.position.x,
-          y: s.position.y + 5.7,
+          y: s.position.y + 6.0,
           z: s.position.z,
           ry: -syaw,
         });
+        for (const side of [-1, 1]) {
+          const pierOff = side < 0 ? -(wallL + 0.55) : wallR + 0.55;
+          tunnelRibTransforms.push({
+            x: s.position.x + s.right.x * pierOff,
+            y: s.position.y + 2.8,
+            z: s.position.z + s.right.z * pierOff,
+            ry: -syaw,
+            sx: 3.1,
+            sy: 1.45,
+            sz: 3.6,
+          });
+        }
       }
       if (i % 6 === 0) {
         stripTransforms.push({
           x: s.position.x,
-          y: s.position.y + 6.05,
+          y: s.position.y + 6.18,
           z: s.position.z,
           ry: -syaw,
         });
-        // Vertical wall-mounted architectural steel rib & amber speed reflector
+        // Interior structural concrete pilasters anchored cleanly inside the tunnel lining
         for (const side of [-1, 1]) {
-          const ribOff = side < 0 ? -(wallL + 0.28) : wallR + 0.28;
+          const ribOff = side < 0 ? -(wallL - 0.14) : wallR - 0.14;
           tunnelRibTransforms.push({
             x: s.position.x + s.right.x * ribOff,
-            y: s.position.y + 2.2,
+            y: s.position.y + 2.05,
             z: s.position.z + s.right.z * ribOff,
             ry: -syaw,
           });
           tunnelMarkerTransforms.push({
-            x: s.position.x + s.right.x * (ribOff - side * 0.22),
-            y: s.position.y + 1.15,
-            z: s.position.z + s.right.z * (ribOff - side * 0.22),
+            x: s.position.x + s.right.x * (ribOff - side * 0.18),
+            y: s.position.y + 1.1,
+            z: s.position.z + s.right.z * (ribOff - side * 0.18),
             ry: -syaw,
           });
+        }
+        // Overhead twin jet-fan ventilation turbines every ~24m (authentic Monaco / Tokyo C1 detail)
+        if (i % 12 === 0 && prevS.surface === "tunnel" && nextS.surface === "tunnel") {
+          for (const side of [-1, 1]) {
+            const fanOff = side * 2.8;
+            jetFanTransforms.push({
+              x: s.position.x + s.right.x * fanOff,
+              y: s.position.y + 5.62,
+              z: s.position.z + s.right.z * fanOff,
+              ry: -syaw,
+            });
+          }
         }
       }
     } else if (i % 5 === 0 && s.surface !== "bridge") {
@@ -963,6 +988,16 @@ function addBridgeAndTunnelStructures(group, track) {
     stripMat,
     tunnelMarkerTransforms,
   );
+  if (jetFanTransforms.length > 0) {
+    const jetFanGeo = new THREE.CylinderGeometry(0.46, 0.46, 2.35, 10);
+    jetFanGeo.rotateX(Math.PI / 2);
+    addInstancedCollection(
+      group,
+      jetFanGeo,
+      new THREE.MeshStandardMaterial({ color: 0x262b35, roughness: 0.48, metalness: 0.65 }),
+      jetFanTransforms,
+    );
+  }
   addInstancedCollection(
     group,
     new THREE.BoxGeometry(0.11, 1.9, 0.11),

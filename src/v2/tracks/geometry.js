@@ -1,5 +1,12 @@
 import { clamp } from "../../utils/math.js";
 
+export const CLIP_ZONE_MIN_CURVATURE = 0.013;
+
+export function getClipZoneSide(curvature) {
+  if (Math.abs(curvature) <= CLIP_ZONE_MIN_CURVATURE) return 0;
+  return curvature > 0 ? 1 : -1;
+}
+
 function catmullRomValue(p0, p1, p2, p3, t) {
   const t2 = t * t;
   const t3 = t2 * t;

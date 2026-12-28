@@ -161,10 +161,10 @@ function buildCoastalHotelTunnel(group, slices) {
   addInstancedCollection(
     group,
     unitBox,
-    new THREE.MeshStandardMaterial({ color: 0x87b8d8, emissive: 0xffcf82, emissiveIntensity: 0.35, roughness: 0.22, metalness: 0.48 }),
+    new THREE.MeshStandardMaterial({ color: 0x6f98b8, emissive: 0xffc670, emissiveIntensity: 0.24, roughness: 0.22, metalness: 0.48 }),
     glassList,
   );
-  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xff8533, roughness: 0.48 }), trimList);
+  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xb55d3a, roughness: 0.56 }), trimList);
 }
 
 // 2. Cais do Guindaste: Industrial port cargo terminal + stacked shipping containers + gantry cranes
@@ -317,6 +317,8 @@ function buildDesertMesaTunnel(group, slices) {
   }
 
   const rockMaps = createStratifiedRockMaps(128);
+  const rockGeo = new THREE.CylinderGeometry(0.72, 1.0, 1, 7);
+  rockGeo.scale(0.58, 1, 0.62);
   const rProps = {
     map: rockMaps.map,
     normalMap: rockMaps.normalMap,
@@ -324,9 +326,9 @@ function buildDesertMesaTunnel(group, slices) {
     roughnessMap: rockMaps.roughnessMap,
     roughness: 0.96,
   };
-  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0x8f5534, ...rProps }), rockDark);
-  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xb87648, ...rProps }), rockMid);
-  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xd9a86c, ...rProps }), rockLight);
+  addInstancedCollection(group, rockGeo, new THREE.MeshStandardMaterial({ color: 0x8f5534, ...rProps }), rockDark);
+  addInstancedCollection(group, rockGeo, new THREE.MeshStandardMaterial({ color: 0xb87648, ...rProps }), rockMid);
+  addInstancedCollection(group, rockGeo, new THREE.MeshStandardMaterial({ color: 0xd9a86c, ...rProps }), rockLight);
   addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xe5e8ee, roughness: 0.45, metalness: 0.4 }), mastList);
 }
 
@@ -391,12 +393,21 @@ function buildMountainRidgeTunnel(group, slices) {
         });
         pineCrownList.push({
           x: treeX,
-          y: treeY + 4.8 * scale,
+          y: treeY + 4.4 * scale,
           z: treeZ,
           ry: idx * 0.7 + t,
-          sx: 2.6 * scale,
-          sy: 6.2 * scale,
-          sz: 2.6 * scale,
+          sx: 2.5 * scale,
+          sy: 4.8 * scale,
+          sz: 2.5 * scale,
+        });
+        pineCrownList.push({
+          x: treeX,
+          y: treeY + 6.9 * scale,
+          z: treeZ,
+          ry: idx * 0.7 + t + 0.52,
+          sx: 1.75 * scale,
+          sy: 4.0 * scale,
+          sz: 1.75 * scale,
         });
       }
     }
@@ -513,15 +524,15 @@ function buildArenaGrandstandTunnel(group, slices) {
   addInstancedCollection(
     group,
     unitBox,
-    new THREE.MeshStandardMaterial({ color: 0xffe29e, emissive: 0xffb94a, emissiveIntensity: 0.65, roughness: 0.24, metalness: 0.4 }),
+    new THREE.MeshStandardMaterial({ color: 0xf4cf8c, emissive: 0xffb242, emissiveIntensity: 0.42, roughness: 0.22, metalness: 0.46 }),
     glassList,
   );
-  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xf0ece0, roughness: 0.48 }), canopyList);
-  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xe52222, roughness: 0.42 }), redRibList);
+  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xe6e2d6, roughness: 0.52 }), canopyList);
+  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xb32626, roughness: 0.46, metalness: 0.2 }), redRibList);
   addInstancedCollection(
     group,
     unitBox,
-    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c8, emissiveIntensity: 1.4 }),
+    new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff0c8, emissiveIntensity: 1.2 }),
     lightList,
   );
 }

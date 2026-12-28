@@ -7,7 +7,7 @@ import { computeRivalInput } from "../ai/driver.js";
 import { resolveCarCollisions } from "./collisions.js";
 import { createGhostTracker } from "./ghost.js";
 import { bumpFlow, createVehicleState, resolveBarrierBoundary, stepVehicle } from "./vehicle.js";
-import { projectOntoTrack } from "../tracks/geometry.js";
+import { getClipZoneSide, projectOntoTrack } from "../tracks/geometry.js";
 
 export function createSeededRng(seed = 1337) {
   let state = seed >>> 0;
@@ -236,6 +236,25 @@ export function createRace({
   return race;
 }
 
+function updateClipZone(race) {
+  if (!race.allowClipZone) return;
+  const p = race.player;
+  if (!p || p.finished || p.legacySurfacePhysics) return;
+  if ((p.clipZoneCooldown || 0) > 0 || p.speed <= 36 || p.surfaceType === "runoff") return;
+  const sample = race.track.samples[p.trackIndex];
+  if (!sample) return;
+  const side = getClipZoneSide(sample.curvature);
+  if (side === 0) return;
+  const insideDist = p.d * side;
+  const halfW = sample.width * 0.5;
+  if (insideDist >= halfW - 2.35 && insideDist <= halfW + 0.9) {
+    p.clipZoneCooldown = F1_2026_RULES.clipZoneCooldownSec;
+    p.clipZoneFlashTimer = 0.65;
+    p.ersEnergy = Math.min(1, p.ersEnergy + F1_2026_RULES.clipZoneErsBonus);
+    bumpFlow(p);
+  }
+}
+
 export function stepRace(race, playerInput, dt = 1 / 60) {
   race.elapsedTime += dt;
   race.events.length = 0;
@@ -311,6 +330,7 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
     }
   }
   updateStandings(race);
+  updateClipZone(race);
   updateSectorSplits(race, prevSector, playerLapCompleted, dt);
 
   const p = race.player;

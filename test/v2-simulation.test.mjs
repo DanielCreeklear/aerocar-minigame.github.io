@@ -995,4 +995,108 @@ test("FLOW combo chain increments across linked events, grants bonus ERS, and ex
   assert.equal(car.bestFlow, 3);
 });
 
+test("daily UTC challenge rotates deterministic weather modifiers across consecutive days", async () => {
+  const { getDailyChallenge } = await import("../src/v2/config/daily.js");
+  const base = Date.parse("2026-12-28T12:00:00Z");
+  const dayMs = 86_400_000;
+  const d0 = getDailyChallenge(base);
+  const d1 = getDailyChallenge(base + dayMs);
+  const d2 = getDailyChallenge(base + dayMs * 2);
+  const d3 = getDailyChallenge(base + dayMs * 3);
+  const seen = new Set([d0.modifier, d1.modifier, d2.modifier]);
+  assert.equal(seen.size, 3, "three consecutive UTC days should cycle all 3 modifiers");
+  assert.equal(d0.modifier, d3.modifier, "modifier rotation should wrap deterministically");
+  assert.ok(d0.modifierLabel && ["storm", "clear", null].includes(d0.weather));
+});
+
+test("CLIP ZONE awards ERS and flow only when allowClipZone is true (disabled in time_trial)", async () => {
+  const { getClipZoneSide } = await import("../src/v2/tracks/geometry.js");
+  const apexSample = track.samples.find((s) => getClipZoneSide(s.curvature) !== 0);
+  assert.ok(apexSample, "expected at least one sharp apex sample on aurora-prototype");
+  const side = getClipZoneSide(apexSample.curvature);
+  const insideD = side * (apexSample.width * 0.5 - 1.0);
+
+  function runClip(allowClipZone) {
+    const race = createRace({ track, rivalCount: 0, totalLaps: 1, seed: 7 });
+    race.allowClipZone = allowClipZone;
+    const p = race.player;
+    p.s = apexSample.s;
+    p.d = insideD;
+    p.trackIndex = apexSample.index;
+    p.x = apexSample.position.x + apexSample.right.x * insideD;
+    p.y = apexSample.position.y + apexSample.right.y * insideD;
+    p.z = apexSample.position.z + apexSample.right.z * insideD;
+    p.yaw = Math.atan2(apexSample.tangent.x, -apexSample.tangent.z);
+    p.vx = apexSample.tangent.x * 50;
+    p.vz = apexSample.tangent.z * 50;
+    p.speed = 50;
+    p.ersEnergy = 0.4;
+    stepRace(race, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, 1 / 60);
+    return { ers: p.ersEnergy, flash: p.clipZoneFlashTimer, flow: p.flowCount };
+  }
+
+  const off = runClip(false);
+  const on = runClip(true);
+  assert.equal(off.flash, 0, "time_trial / disabled clip zone must not trigger flash");
+  assert.equal(off.flow, 0, "time_trial / disabled clip zone must not bump flow");
+  assert.ok(on.flash > 0.5, "race clip zone should trigger flash timer");
+  assert.equal(on.flow, 1, "race clip zone should bump flow chain");
+  assert.ok(on.ers > off.ers + 0.04, `expected ERS gain from clip zone (${on.ers} vs ${off.ers})`);
+});
+
+test("approaching a tunnel portal from runoff blocks hull corners from clipping the tunnel wall", () => {
+  const firstTunnelIdx = track.samples.findIndex((s) => s.surface === "tunnel");
+  assert.ok(firstTunnelIdx > 2, "expected a tunnel section on aurora-prototype");
+  const entry = track.samples[firstTunnelIdx];
+  const justBefore = track.samples[firstTunnelIdx - 1];
+  const car = createVehicleState({
+    id: "portal-test",
+    name: "Portal",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: justBefore.s,
+    startD: 10.6,
+  });
+  car.yaw = Math.atan2(justBefore.tangent.x, -justBefore.tangent.z);
+  car.vx = justBefore.tangent.x * 55;
+  car.vz = justBefore.tangent.z * 55;
+  car.speed = 55;
+  stepVehicle(car, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 1);
+  // Car's front corners entering the tunnel should be clamped inside the 10.1m tunnel inner wall
+  const rx = car.x - entry.position.x;
+  const rz = car.z - entry.position.z;
+  const dAfter = rx * entry.right.x + rz * entry.right.z;
+  assert.ok(
+    Math.abs(dAfter) < 9.9,
+    `expected car clamped inside tunnel inner wall (|d| < 9.9m), got ${dAfter.toFixed(2)}m`,
+  );
+});
+
+test("physical asphalt surface generates subtle deterministic micro-undulations and roadVibration", () => {
+  const straight = track.samples[10];
+  const car = createVehicleState({
+    id: "bump-test",
+    name: "Bump",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: straight.s,
+    startD: 0,
+  });
+  car.vx = straight.tangent.x * 55;
+  car.vz = straight.tangent.z * 55;
+  car.speed = 55;
+  stepVehicle(car, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 1);
+  assert.ok(
+    car.wheelVisualBump.some((h) => Math.abs(h) > 0.001),
+    `expected non-flat asphalt wheel visual bumps, got ${JSON.stringify(car.wheelVisualBump)}`,
+  );
+  assert.ok(car.roadVibration > 0, `expected positive roadVibration on asphalt, got ${car.roadVibration}`);
+});
+
+
+
 

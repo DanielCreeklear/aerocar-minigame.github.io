@@ -52,10 +52,12 @@ export function mountPrototypeApp(canvas) {
   const remoteRankingClient = createRemoteRankingClient();
   const replayRecorder = createReplayRecorder();
   const visualReplay = createVisualReplayBuffer();
+  const REPLAY_SPEEDS = [0.5, 1, 2];
   let replayActive = false;
   let replayPaused = false;
   let replayTime = 0;
   let replayCamIndex = 0;
+  let replaySpeedIndex = 1;
   const settings = settingsRepo.load().data;
   let inputController = null;
   let activeRunToken = null;
@@ -89,6 +91,7 @@ export function mountPrototypeApp(canvas) {
   const replayExitBtnEl = globalThis.document?.getElementById("btn-replay-exit");
   const replayRecBtnEl = globalThis.document?.getElementById("btn-replay-rec");
   const replayPlayBtnEl = globalThis.document?.getElementById("btn-replay-play");
+  const replaySpeedBtnEl = globalThis.document?.getElementById("btn-replay-speed");
   const replayCamBtnEl = globalThis.document?.getElementById("btn-replay-cam");
   const replayTimeEl = globalThis.document?.getElementById("replay-time");
   const replayProgressTrackEl = globalThis.document?.getElementById("replay-progress-track");
@@ -673,6 +676,7 @@ export function mountPrototypeApp(canvas) {
     visualReplay.reset(track.id, mode);
     if (watchReplayBtnEl) watchReplayBtnEl.hidden = true;
     resetTimeTrialUi();
+    graphics.run("clima do desafio", (renderer) => renderer.setWeather?.(daily?.weather ?? null));
     session.setMode(mode);
     session.setExternalGhost(trial ? ghost : null);
     activeSeed = Number.isInteger(run?.seed) ? run.seed : quick ? activeSeed : RACE_DEFAULTS.seed;
@@ -681,6 +685,7 @@ export function mountPrototypeApp(canvas) {
     session.setLegacySurfacePhysics(activeRulesVersion === LEGACY_SURFACE_RULES);
     const nextRace = session.startCountdown({ tutorial: Boolean(tutorial), quick });
     nextRace.dailyDate = daily?.date ?? null;
+    nextRace.allowClipZone = !trial;
   }
 
   function playChallenge(challenge) {
@@ -704,7 +709,7 @@ export function mountPrototypeApp(canvas) {
       challengeTrack.textContent = track.name;
       challengeScreen.showModal();
     }
-    showStatus("Carregando fantasma…");
+    showStatus("Carregando duelo…");
     const result = await remoteRankingClient.fetchGhost(runId);
     if (revision !== startRevision) return;
 
@@ -726,17 +731,19 @@ export function mountPrototypeApp(canvas) {
       lapSeconds: data.lapMs / 1000,
       samples: data.samples,
     };
-    if (!invite) return playChallenge(challenge);
+    // Direct challenge launch: skip the extra menu wall and drop straight onto the grid beside the ghost.
     linkedChallenge = challenge;
-    if (challenge.trackId && challenge.trackId !== track.id) {
-      handleSelectTrack(challenge.trackId, { persist: false });
+    if (invite) {
+      if (challenge.trackId && challenge.trackId !== track.id) {
+        handleSelectTrack(challenge.trackId, { persist: false });
+      }
+      challengeTrack.textContent = track.name;
+      showStatus(`Largando contra ${challenge.name}…`);
+      challengeTime.textContent = formatTime(data.lapMs);
+      challengeTime.hidden = false;
+      challengeStart.hidden = true;
     }
-    challengeTrack.textContent = track.name;
-    showStatus(`Fantasma de ${challenge.name}`);
-    challengeTime.textContent = formatTime(data.lapMs);
-    challengeTime.hidden = false;
-    challengeStart.hidden = false;
-    challengeStart.focus();
+    return playChallenge(challenge);
   }
 
   function exitChallenge(event) {
@@ -764,6 +771,7 @@ export function mountPrototypeApp(canvas) {
     activeDaily = null;
     tutorialView.hide();
     startRevision++;
+    graphics.run("resetar clima", (renderer) => renderer.setWeather?.(null));
     session.returnToMenu();
   }
 
@@ -1117,8 +1125,9 @@ export function mountPrototypeApp(canvas) {
       const race = session.getRace();
       if (replayActive) {
         const duration = visualReplay.getDuration();
+        const replayDt = rawDt * (REPLAY_SPEEDS[replaySpeedIndex] ?? 1);
         if (!replayPaused && duration > 0) {
-          replayTime += rawDt;
+          replayTime += replayDt;
           if (replayTime > duration) {
             if (replayIsRecording) {
               replayTime = duration;
@@ -1132,7 +1141,7 @@ export function mountPrototypeApp(canvas) {
         if (!replayPaused) {
           for (let i = 0; i < race.cars.length; i++) {
             const c = race.cars[i];
-            c.wheelSpin = (c.wheelSpin || 0) + ((c.speed || 0) / 0.35) * rawDt;
+            c.wheelSpin = (c.wheelSpin || 0) + ((c.speed || 0) / 0.35) * replayDt;
             c.prevWheelSpin = c.wheelSpin;
           }
         }
@@ -1215,6 +1224,7 @@ export function mountPrototypeApp(canvas) {
     replayExitBtnEl?.removeEventListener("click", exitReplay);
     replayRecBtnEl?.removeEventListener("click", toggleReplayRecording);
     replayPlayBtnEl?.removeEventListener("click", toggleReplayPlay);
+    replaySpeedBtnEl?.removeEventListener("click", cycleReplaySpeed);
     replayCamBtnEl?.removeEventListener("click", cycleReplayCamera);
     replayProgressTrackEl?.removeEventListener("pointerdown", handleReplayScrubDown);
     replayProgressTrackEl?.removeEventListener("pointermove", handleReplayScrubMove);

@@ -54,6 +54,8 @@ export function createVehicleState({
     cornerMemoryTimer: 0,
     apexXFlashTimer: 0,
     launchFlashTimer: 0,
+    clipZoneCooldown: 0,
+    clipZoneFlashTimer: 0,
     flowCount: 0,
     flowTimer: 0,
     bestFlow: 0,
@@ -156,6 +158,8 @@ function decayTransientTimers(car, dt) {
   car.downshiftPopTimer = Math.max(0, car.downshiftPopTimer - dt);
   car.apexXFlashTimer = Math.max(0, car.apexXFlashTimer - dt);
   car.launchFlashTimer = Math.max(0, (car.launchFlashTimer || 0) - dt);
+  car.clipZoneCooldown = Math.max(0, (car.clipZoneCooldown || 0) - dt);
+  car.clipZoneFlashTimer = Math.max(0, (car.clipZoneFlashTimer || 0) - dt);
   if ((car.flowTimer || 0) > 0) {
     car.flowTimer = Math.max(0, car.flowTimer - dt);
     if (car.flowTimer <= 0) car.flowCount = 0;
@@ -366,19 +370,26 @@ function stepChassisDynamics(
   if (absReq > availableLatGrip && nextForward > 4) {
     const excess = absReq - availableLatGrip;
     const gripRatio = availableLatGrip / absReq;
-    // RRT4 brake-initiated drift: crisp brake tap before/into a corner unlocks controllable tail-out rotation.
-    const trailDriftActive = car.brakeHeat > 0.06 && car.surfaceType !== "runoff";
+    // RRT4 brake-initiated / kerb-loaded oversteer: expressive tail-out slide that remains cleanly catchable,
+    // without making flat-out no-brake cornering faster than proper braking.
+    const kerbUnsettle = !car.legacySurfacePhysics && car.kerbLoad > 0.35 && nextForward > 36;
+    const trailDriftActive = (car.brakeHeat > 0.06 || kerbUnsettle) && car.surfaceType !== "runoff";
     const driftAssist = trailDriftActive ? (isModeX ? 0.24 : 0.34) : 0.12;
     const knee = gripRatio + (1 - gripRatio) * driftAssist * Math.tanh(excess / availableLatGrip);
     effectiveYawRate *= knee;
     targetSlipRatio =
-      clamp(excess / totalGrip, 0, trailDriftActive ? 0.42 : 0.34) * Math.sign(car.steerAngle);
+      clamp(excess / totalGrip, 0, trailDriftActive ? 0.46 : 0.34) * Math.sign(car.steerAngle);
   }
 
   car.yaw = wrapAngle(car.yaw + (effectiveYawRate + (car.hitYawVel || 0)) * dt);
 
   const targetLateralSpeed = -nextForward * targetSlipRatio * 0.46;
-  const latStiffness = car.surfaceType === "runoff" ? 5.2 : 10.5;
+  const latStiffness =
+    car.surfaceType === "runoff"
+      ? 5.2
+      : !car.legacySurfacePhysics && car.brakeHeat > 0.06 && Math.abs(targetSlipRatio) > 0.18
+        ? 8.8
+        : 10.5;
   const nextLateral =
     lateralSpeed + (targetLateralSpeed - lateralSpeed) * Math.min(1, latStiffness * dt);
 

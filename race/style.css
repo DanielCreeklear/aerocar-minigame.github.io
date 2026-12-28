@@ -666,8 +666,10 @@ body[data-apex-flash="true"]::after {
   inset: 0;
   z-index: 6;
   pointer-events: none;
-  box-shadow: inset 0 0 72px rgba(255, 196, 48, 0.55);
-  animation: apex-edge-pulse 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  background:
+    linear-gradient(90deg, rgba(255, 196, 48, 0.24) 0%, transparent 14%),
+    linear-gradient(270deg, rgba(255, 196, 48, 0.24) 0%, transparent 14%);
+  animation: apex-edge-pulse 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
 @keyframes apex-edge-pulse {
@@ -695,8 +697,10 @@ body[data-near-miss="true"]::after {
   inset: 0;
   z-index: 5;
   pointer-events: none;
-  box-shadow: inset 0 0 64px rgba(75, 232, 255, 0.42);
-  animation: apex-edge-pulse 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  background:
+    linear-gradient(90deg, rgba(96, 224, 255, 0.22) 0%, transparent 12%),
+    linear-gradient(270deg, rgba(96, 224, 255, 0.22) 0%, transparent 12%);
+  animation: apex-edge-pulse 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -706,41 +710,29 @@ body[data-near-miss="true"]::after {
   }
 }
 
-/* Zero-WebGL-cost radial arcade speed-lines along outer viewport edges */
+/* Subtle motorsport peripheral tunnel-vision focus at extreme speed (zero cartoon lines) */
 body[data-speed-rush="true"]::before {
   content: "";
   position: fixed;
   inset: 0;
   z-index: 4;
   pointer-events: none;
-  background: repeating-conic-gradient(
-    from 0deg at 50% 54%,
-    transparent 0deg 6deg,
-    rgba(243, 238, 220, 0.22) 6.3deg 7deg,
-    transparent 7.4deg 14deg
+  background: radial-gradient(
+    ellipse 64% 66% at 50% 52%,
+    transparent 56%,
+    rgba(10, 14, 22, 0.28) 100%
   );
-  -webkit-mask-image: radial-gradient(ellipse 46% 52% at 50% 54%, transparent 62%, black 100%);
-  mask-image: radial-gradient(ellipse 46% 52% at 50% 54%, transparent 62%, black 100%);
-  animation: speed-rush-pulse 0.14s linear infinite alternate;
-}
-
-@keyframes speed-rush-pulse {
-  from {
-    opacity: 0.45;
-  }
-  to {
-    opacity: 0.9;
-  }
+  opacity: 0.85;
+  transition: opacity 0.18s ease-out;
 }
 
 @media (prefers-reduced-motion: reduce) {
   body[data-speed-rush="true"]::before {
-    animation: none;
-    opacity: 0.28;
+    opacity: 0.3;
   }
 }
 
-/* Dramatic close-finish framing during final 26m photo-finish slow motion */
+/* Clean restrained framing during final 26m photo-finish slow motion */
 body[data-photo-finish="true"]::after {
   content: "";
   position: fixed;
@@ -748,9 +740,9 @@ body[data-photo-finish="true"]::after {
   z-index: 6;
   pointer-events: none;
   box-shadow:
-    inset 0 28px 0 #121216,
-    inset 0 -28px 0 #121216,
-    inset 0 0 88px rgba(255, 196, 48, 0.38);
+    inset 0 10px 0 rgba(18, 18, 22, 0.92),
+    inset 0 -10px 0 rgba(18, 18, 22, 0.92),
+    inset 0 0 42px rgba(255, 196, 48, 0.22);
 }
 
 #hud-gap-delta.delta-ahead {
@@ -5645,8 +5637,15 @@ body[data-replay="true"] .touch-btn,
 body[data-replay="true"] .touch-zone-rails,
 body[data-replay="true"] .tilt-gauge,
 body[data-replay="true"] #results-overlay,
+body[data-replay="true"] #hud-flow,
+body[data-replay="true"] #hud-debug,
 body[data-replay="true"] #driver-tag,
 body[data-replay="true"] #btn-quick-restart {
+  display: none !important;
+}
+body[data-replay="true"]::before,
+body[data-replay="true"]::after {
+  content: none !important;
   display: none !important;
 }
 

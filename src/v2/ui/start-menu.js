@@ -543,9 +543,11 @@ export function createStartMenu({
 
     const specTitle = makeEl("div", "rk-spec-title", activeTrackDef.name.toUpperCase());
     const specMeta = makeEl("div", "rk-spec-meta");
-    function updateSpec(track) {
+    function updateSpec(track, modifierLabel = "") {
       specTitle.textContent = track.name.toUpperCase();
-      specMeta.textContent = `${(track.length / 1000).toFixed(2)} km · ${track.profile}`;
+      specMeta.textContent = modifierLabel
+        ? `${(track.length / 1000).toFixed(2)} km · ${modifierLabel}`
+        : `${(track.length / 1000).toFixed(2)} km · ${track.profile}`;
       const seconds = recordsRepo.getContextBestLap(track.id, "time_trial");
       pbVal.textContent = seconds === null ? "—" : formatTime(seconds * 1000);
       drawRankingMap(mapCanvas, track);
@@ -556,7 +558,7 @@ export function createStartMenu({
 
     grid.append(sheet, spec);
     subBodyEl.replaceChildren(bar, grid);
-    let pbSeconds = updateSpec(trackObj);
+    let pbSeconds = updateSpec(trackObj, dailyScope ? dailyGuess.modifierLabel : "");
 
     const response = await remoteRankingClient?.fetchLeaderboard({
       trackId: selectedTrackId,
@@ -574,13 +576,24 @@ export function createStartMenu({
     }
 
     const data = response.data;
+    let dailyMod = dailyGuess;
     if (dailyScope) {
-      loadedDaily = { trackId: data.trackId, date: data.dailyDate };
+      const parsedDay = data.dailyDate ? Date.parse(`${data.dailyDate}T00:00:00Z`) : NaN;
+      dailyMod = Number.isFinite(parsedDay) ? getDailyChallenge(parsedDay) : dailyGuess;
+      loadedDaily = {
+        trackId: data.trackId,
+        date: data.dailyDate,
+        weather: dailyMod.weather,
+        modifierLabel: dailyMod.modifierLabel,
+      };
       launchBtn.disabled = !data.dailyDate;
-      pbSeconds = updateSpec(data.trackId === trackObj.id ? trackObj : createTrack(data.trackId));
+      pbSeconds = updateSpec(
+        data.trackId === trackObj.id ? trackObj : createTrack(data.trackId),
+        dailyMod.modifierLabel,
+      );
     }
     modeTag.textContent = dailyScope
-      ? data.dailyDate
+      ? `${data.dailyDate} · ${dailyMod.modifierLabel}`
       : scope === "weekly"
         ? data.weekKey
         : t("rank.global");

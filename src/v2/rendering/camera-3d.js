@@ -990,10 +990,17 @@ export function updateChaseCamera(
     camRig.currentLookAt.copy(targetLookAt);
   }
 
-  // Layered physical vibrations (kerb rumble, boost shimmer, near-miss buffet, multi-axis impact)
+  // Layered physical vibrations (asphalt micro-texture, kerb rumble, boost shimmer, near-miss buffet)
   const kerbAmp = playerCar.kerbIntensity > 0 ? 0.02 * playerCar.kerbIntensity : 0;
-  const kerbShakeY = kerbAmp > 0 ? Math.sin(elapsedTime * 34) * kerbAmp : 0;
-  const kerbShakeX = kerbAmp > 0 ? Math.cos(elapsedTime * 27) * kerbAmp * 0.6 : 0;
+  const roadAmp = phase === "racing" ? (playerCar.roadVibration || 0) * 0.0075 : 0;
+  const kerbShakeY =
+    kerbAmp > 0 || roadAmp > 0
+      ? Math.sin(elapsedTime * 34) * kerbAmp + Math.sin(elapsedTime * 29) * roadAmp
+      : 0;
+  const kerbShakeX =
+    kerbAmp > 0 || roadAmp > 0
+      ? Math.cos(elapsedTime * 27) * kerbAmp * 0.6 + Math.cos(elapsedTime * 21) * roadAmp * 0.45
+      : 0;
   const slipVib = playerCar.slipstreamActive && phase === "racing" ? 0.012 : 0;
   const highSpeedVib =
     phase === "racing" && speedRatio > 0.55 ? Math.pow(speedRatio - 0.55, 1.45) * 0.048 : 0;

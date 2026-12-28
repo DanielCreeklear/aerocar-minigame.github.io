@@ -16,9 +16,12 @@ const HULL = [
 ];
 
 function findContact(car, projection) {
-  if (
-    Math.min(projection.wallHalfRight - projection.d, projection.wallHalfLeft + projection.d) > 3.1
-  ) {
+  const minClear = Math.min(
+    projection.wallHalfRight - projection.d,
+    projection.wallHalfLeft + projection.d,
+  );
+  // Do not early-out when approaching a narrower tunnel portal from a wide runoff zone.
+  if (minClear > 6.8 && Math.abs(projection.d) < 7.2) {
     return null;
   }
 
@@ -55,7 +58,7 @@ export function resolveChassisBarrier(car, projection, emitImpact, recordImpact)
   const normalLength = Math.hypot(sample.right.x, sample.right.z);
   const nx = (-side * sample.right.x) / normalLength;
   const nz = (-side * sample.right.z) / normalLength;
-  const push = (depth + 0.008) / normalLength;
+  const push = (depth + 0.012) / normalLength;
   car.x += nx * push;
   car.z += nz * push;
 
@@ -86,18 +89,21 @@ export function resolveChassisBarrier(car, projection, emitImpact, recordImpact)
   if (impactSpeed > 0) {
     const turnLimit = 0.045 + directness * 0.32;
     car.yaw = wrapAngle(car.yaw + clamp(wrapAngle(exitYaw - car.yaw), -turnLimit, turnLimit));
-    // Rotation changes the footprint. Resolve that new overlap without another impulse.
-    const updated = {
-      ...projection,
-      d: projection.d + (nx * projection.sample.right.x + nz * projection.sample.right.z) * push,
-    };
+  }
+
+  // Re-verify all hull corners against the real post-push/post-rotation coordinates (up to 2 passes)
+  // so no corner or rival shove can ever leave the car clipping into a tunnel wall.
+  for (let pass = 0; pass < 2; pass++) {
+    const cx = car.x - projection.sample.position.x;
+    const cz = car.z - projection.sample.position.z;
+    const updatedD = cx * projection.sample.right.x + cz * projection.sample.right.z;
+    const updated = { ...projection, d: updatedD };
     const remainder = findContact(car, updated);
-    if (remainder) {
-      const remNormLen = Math.hypot(remainder.sample.right.x, remainder.sample.right.z) || 1;
-      const remPush = (remainder.depth + 0.012) / remNormLen;
-      car.x -= remainder.side * remainder.sample.right.x * remPush;
-      car.z -= remainder.side * remainder.sample.right.z * remPush;
-    }
+    if (!remainder) break;
+    const remNormLen = Math.hypot(remainder.sample.right.x, remainder.sample.right.z) || 1;
+    const remPush = (remainder.depth + 0.014) / remNormLen;
+    car.x -= remainder.side * remainder.sample.right.x * remPush;
+    car.z -= remainder.side * remainder.sample.right.z * remPush;
   }
 
   if (!emitImpact) return true;
