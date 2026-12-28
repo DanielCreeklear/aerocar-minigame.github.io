@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { drawTeamMark } from "../art/team-marks.js";
+import { drawTeamMark, drawTeamWordmark, getTeamPaint } from "../art/team-marks.js";
 import { RRT4_PALETTE, TEAMS } from "../config/palette.js";
 import {
   createAeroWishboneMesh,
@@ -160,9 +160,7 @@ function createSidepodDecalTexture(team) {
   ctx.fillStyle = "rgba(18, 19, 24, 0.72)";
   ctx.fillRect(114, 46, 136, 5);
 
-  ctx.fillStyle = fg;
-  ctx.font = "italic 700 32px 'Barlow Condensed', sans-serif";
-  ctx.fillText(team.name.toUpperCase(), 114, 30, 136);
+  drawTeamWordmark(ctx, team, 114, 30, 136, 32, fg);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
@@ -294,17 +292,11 @@ function createRearFlapTexture(team) {
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const { width, height } = canvas;
-  const ink = "#e9e1cb";
-  ctx.fillStyle = "#24262b";
+  const { paint, ink } = getTeamPaint(team.id);
+  ctx.fillStyle = paint;
   ctx.fillRect(0, 0, width, height);
   drawTeamMark(ctx, team.id, 28, 20, 88, ink);
-
-  ctx.fillStyle = ink;
-  ctx.fillRect(0, 0, width, 4);
-  ctx.font = "bold 58px 'Barlow Condensed', sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(team.name.toUpperCase(), 304, height * 0.54, 350);
+  drawTeamWordmark(ctx, team, 131, height * 0.54, 349, 63, ink);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;

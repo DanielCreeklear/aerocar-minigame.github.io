@@ -1,4 +1,4 @@
-import { createTeamMark } from "../art/team-marks.js";
+import { createTeamMark, styleTeamWordmark } from "../art/team-marks.js";
 import { createTeamPortrait } from "./team-portrait.js";
 import { buildGameLink } from "../config/community.js";
 import { getDailyChallenge } from "../config/daily.js";
@@ -346,11 +346,10 @@ export function createStartMenu({
 
     const infoBar = makeEl("div", "tm-spec-bar");
     const infoLeft = makeEl("div", "tm-spec-head");
-    const teamTitle = makeEl(
-      "div",
-      "tm-spec-title",
-      `#${activeTeam.number} ${activeTeam.name.toUpperCase()}`,
-    );
+    const teamTitle = makeEl("div", "tm-spec-title");
+    const teamName = makeEl("span", "tm-spec-name", activeTeam.name);
+    styleTeamWordmark(teamName, activeTeam.id);
+    teamTitle.append(`#${activeTeam.number} `, teamName);
     const stratLine = makeEl("div", "tm-spec-sub", `Rival de IA · ${t(styleKey)} · ${t(stratKey)}`);
     const identity = makeEl("div", "tm-identity");
     identity.append(createTeamMark(activeTeam.id), teamTitle);
@@ -360,7 +359,7 @@ export function createStartMenu({
       makeEl(
         "p",
         "tm-spec-sub",
-        "As barras descrevem os rivais. Escolher uma equipe muda a pintura do seu carro.",
+        "As barras são dos rivais. A equipe muda a pintura, e todas usam a mesma física para o jogador.",
       ),
     );
 

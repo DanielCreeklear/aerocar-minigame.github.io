@@ -2,7 +2,7 @@ import "./landing.css";
 import { RACE_DEFAULTS } from "./v2/config/rules.js";
 import { createTrack } from "./v2/tracks/index.js";
 import { TEAMS } from "./v2/config/palette.js";
-import { createTeamMark } from "./v2/art/team-marks.js";
+import { createTeamMark, styleTeamWordmark } from "./v2/art/team-marks.js";
 import { createTeamPortrait } from "./v2/ui/team-portrait.js";
 
 const landingUrl = new URL(window.location.href);
@@ -41,6 +41,7 @@ if (lineup) {
     number.textContent = team.number;
     const name = document.createElement("strong");
     name.textContent = team.name;
+    styleTeamWordmark(name, team.id);
     caption.append(createTeamMark(team.id), number, name);
     item.append(createTeamPortrait(team, { decorative: true }), caption);
     lineup.append(item);
