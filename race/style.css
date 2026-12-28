@@ -2982,25 +2982,26 @@ body[data-gyro-active="false"] .gyro-only-btn {
   flex: 1;
 }
 
-.tm-item-cap {
-  width: 40px;
-  height: 100%;
-  background: var(--rrt4-cap);
-  border-left: 1px solid var(--rrt4-ink);
+.tm-item .team-mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  flex: 0 0 auto;
+}
+
+.tm-identity {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  gap: 10px;
+  margin-bottom: 6px;
 }
 
-.tm-item-dot {
-  width: 10px;
-  height: 10px;
-  background: #77736d;
-}
-
-.tm-item.selected .tm-item-dot {
-  background: var(--rrt4-ink);
+.tm-identity .team-mark {
+  display: block;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 auto;
 }
 
 .tm-stage {
@@ -3108,9 +3109,6 @@ body[data-gyro-active="false"] .gyro-only-btn {
     height: 44px;
     font-size: 18px;
     gap: 8px;
-  }
-  .tm-item-cap {
-    width: 30px;
   }
 }
 
@@ -5296,8 +5294,10 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 }
 
 @media (max-width: 720px) {
-  .tm-item-cap {
-    width: 18px;
+  .tm-item .team-mark {
+    width: 23px;
+    height: 23px;
+    margin-right: 3px;
   }
   .tm-item {
     gap: 5px;

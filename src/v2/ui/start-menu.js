@@ -1,3 +1,4 @@
+import { createTeamMark } from "../art/team-marks.js";
 import { createTeamPortrait } from "./team-portrait.js";
 import { buildGameLink } from "../config/community.js";
 import { getDailyChallenge } from "../config/daily.js";
@@ -334,9 +335,7 @@ export function createStartMenu({
       stripe.style.background = hexToCss(item.primary);
       const num = makeEl("span", "tm-item-num", String(item.number).padStart(2, "0"));
       const name = makeEl("span", "tm-item-name", item.name.toUpperCase());
-      const cap = makeEl("span", "tm-item-cap");
-      cap.append(makeEl("span", "tm-item-dot"));
-      btn.append(stripe, num, name, cap);
+      btn.append(stripe, num, name, createTeamMark(item.id));
       list.append(btn);
     }
 
@@ -353,8 +352,10 @@ export function createStartMenu({
       `#${activeTeam.number} ${activeTeam.name.toUpperCase()}`,
     );
     const stratLine = makeEl("div", "tm-spec-sub", `Rival de IA · ${t(styleKey)} · ${t(stratKey)}`);
+    const identity = makeEl("div", "tm-identity");
+    identity.append(createTeamMark(activeTeam.id), teamTitle);
     infoLeft.append(
-      teamTitle,
+      identity,
       stratLine,
       makeEl(
         "p",

@@ -263,10 +263,17 @@ h1 {
 
 .team-lineup li > div {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   padding: 9px 12px;
   font: 700 clamp(16px, 2vw, 23px) / 1.1 var(--display);
+}
+
+.team-lineup .team-mark {
+  display: block;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
 }
 
 .team-lineup-number {
