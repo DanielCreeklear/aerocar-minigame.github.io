@@ -904,19 +904,25 @@ export function createEnvironment(scene, quality = null) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  // 1-draw-call full-screen clip-space GLSL rain shader driven by REAL 3D camera motion:
-  // calm parallel falling drops when camera is stopped/TV, world-locked pan/roll drift,
-  // pitch-sensitive foreshortening, radial forward-rush streaks at racing speed, and tunnel cutoff.
+  // 1-draw-call true 3D camera-relative cylindrical rain shader:
+  // Reconstructs exact world rays per pixel (works identically inside menu setViewOffset showcaseRect,
+  // steep crane/TV cameras, wheel-pod cam, and 230 km/h chase cams), aligns droplets to the real
+  // relative 3D rain velocity (world rain + breeze - camera velocity), clips below road level,
+  // and fades out inside tunnels.
   const rainUniforms = {
-    uTime: { value: 0 },
     uIntensity: { value: 0 },
-    uFwdSpeed: { value: 0 },
-    uLatVel: { value: 0 },
-    uCamPitch: { value: 0 },
-    uCamRoll: { value: 0 },
-    uPanOffset: { value: 0 },
-    uAspect: { value: 1 },
+    uRainScroll: { value: 0 },
+    uStreakMeters: { value: 0.95 },
+    uRelSpeedRatio: { value: 0 },
     uTunnel: { value: 0 },
+    uCamPos: { value: new THREE.Vector3() },
+    uCamFwd: { value: new THREE.Vector3(0, 0, -1) },
+    uRayCenter: { value: new THREE.Vector3(0, 0, -1) },
+    uRayDx: { value: new THREE.Vector3(1, 0, 0) },
+    uRayDy: { value: new THREE.Vector3(0, 1, 0) },
+    uRainE1: { value: new THREE.Vector3(1, 0, 0) },
+    uRainE2: { value: new THREE.Vector3(0, 0, 1) },
+    uRainE3: { value: new THREE.Vector3(0, 1, 0) },
   };
   const rainGeo = new THREE.PlaneGeometry(2, 2);
   const rainMat = new THREE.ShaderMaterial({
@@ -926,23 +932,27 @@ export function createEnvironment(scene, quality = null) {
     depthWrite: false,
     blending: THREE.NormalBlending,
     vertexShader: /* glsl */ `
-      varying vec2 vUv;
+      varying vec2 vNdc;
       void main() {
-        vUv = position.xy * 0.5 + 0.5;
+        vNdc = position.xy;
         gl_Position = vec4(position.xy, 0.0, 1.0);
       }
     `,
     fragmentShader: /* glsl */ `
-      uniform float uTime;
       uniform float uIntensity;
-      uniform float uFwdSpeed;
-      uniform float uLatVel;
-      uniform float uCamPitch;
-      uniform float uCamRoll;
-      uniform float uPanOffset;
-      uniform float uAspect;
+      uniform float uRainScroll;
+      uniform float uStreakMeters;
+      uniform float uRelSpeedRatio;
       uniform float uTunnel;
-      varying vec2 vUv;
+      uniform vec3 uCamPos;
+      uniform vec3 uCamFwd;
+      uniform vec3 uRayCenter;
+      uniform vec3 uRayDx;
+      uniform vec3 uRayDy;
+      uniform vec3 uRainE1;
+      uniform vec3 uRainE2;
+      uniform vec3 uRainE3;
+      varying vec2 vNdc;
 
       float hash21(vec2 p) {
         p = fract(p * vec2(123.34, 456.21));
@@ -950,52 +960,69 @@ export function createEnvironment(scene, quality = null) {
         return fract(p.x * p.y);
       }
 
-      float rainLayer(float densityX, float densityY, float fallSpeed, float streakLen, float widthPx, float seed, float layerDepth) {
-        float fwd = clamp(uFwdSpeed, 0.0, 1.35);
-        // Calm vertical rain when camera is stationary; radial tunnel-rush only when camera flies forward
-        float rush = smoothstep(0.08, 0.92, fwd);
-        float vpY = clamp(0.56 - uCamPitch * 0.42, 0.25, 0.85);
-        vec2 rel = vec2((vUv.x - 0.5) * uAspect, vUv.y - vpY);
+      float rainCylinder(
+        vec3 rayDir,
+        float radiusM,
+        float cols,
+        float cellH,
+        float streakScale,
+        float halfAngleRad,
+        float speedMul,
+        float densityKeep,
+        float seed
+      ) {
+        float dPar = dot(rayDir, uRainE3);
+        vec3 dPerp = rayDir - uRainE3 * dPar;
+        float dPerpLen = length(dPerp);
+        // Smoothly fade near the exact vanishing pole (looking straight down/up or straight into rush)
+        float poleFade = smoothstep(0.08, 0.30, dPerpLen);
+        if (poleFade <= 0.001) return 0.0;
 
-        // Rotate subtly with camera roll so banking corners leans the rain with the horizon
-        float cr = cos(uCamRoll);
-        float sr = sin(uCamRoll);
-        rel = vec2(rel.x * cr - rel.y * sr, rel.x * sr + rel.y * cr);
+        // Distance along pixel ray to infinite cylinder around camera aligned with relative rain vector
+        float t = radiusM / max(0.08, dPerpLen);
+        vec3 hitRel = rayDir * t;
 
-        // Perspective spread ramps up smoothly from flat (1.0) when stopped to radial fan at high speed
-        float persp = max(0.42, 1.0 + rel.y * rush * (0.28 + layerDepth * 0.48));
-        // Gentle constant coastal breeze + opposite lateral camera velocity slant
-        float slant = (0.045 - uLatVel * (0.14 + layerDepth * 0.22));
-        // Pan offset shifts each depth layer differently for real 3D parallax during camera turns
-        float pan = uPanOffset * (0.35 + layerDepth * 0.85);
-        vec2 q = vec2((rel.x / persp + rel.y * slant + pan) * densityX, vUv.y);
+        // Ground clipping so droplets physically stop at asphalt/sea level instead of showing underground
+        float groundFade = smoothstep(-0.6, 1.1, uCamPos.y + hitRel.y);
+        if (groundFade <= 0.001) return 0.0;
 
-        float colId = floor(q.x);
+        // Seamless azimuthal angle around uRainE3 (integer cols guarantees zero +/-PI seam)
+        float uX = dot(dPerp, uRainE1);
+        float uZ = dot(dPerp, uRainE2);
+        float ang = atan(uZ, uX) * 0.15915494309 + 0.5;
+
+        // Axial coordinate along rain velocity vector in world meters
+        float axial = (dot(uCamPos, uRainE3) + dot(hitRel, uRainE3)) / cellH;
+
+        float colF = ang * cols;
+        float colId = mod(floor(colF), cols);
         float colHash = hash21(vec2(colId, seed));
-        if (colHash < 0.24) return 0.0;
+        if (colHash < densityKeep) return 0.0;
 
-        float speedScale = mix(0.62, 1.0 + fwd * 0.72, rush);
-        float colSpeed = fallSpeed * speedScale * (0.82 + colHash * 0.42);
+        float colSpeed = speedMul * (0.82 + colHash * 0.36);
         float rowPhase = hash21(vec2(colId, seed + 17.3));
-        // Looking downward foreshortens vertical speed slightly; racing forward lengthens streaks
-        float pitchScale = clamp(1.0 + uCamPitch * 0.28, 0.78, 1.24);
-        q.y = (q.y * densityY * pitchScale) + uTime * colSpeed + rowPhase * 9.0;
-        float rowId = floor(q.y);
+        float yCoord = axial + (uRainScroll * colSpeed) / cellH + rowPhase * 13.0;
+        float rowId = floor(yCoord);
         float cellHash = hash21(vec2(colId, rowId + seed * 3.7));
-        if (cellHash < 0.46) return 0.0;
+        if (cellHash < 0.26) return 0.0;
 
-        vec2 f = fract(q);
-        float dropX = 0.18 + 0.64 * hash21(vec2(colId + 5.1, rowId + seed));
-        float dx = abs(f.x - dropX);
-        float core = 1.0 - smoothstep(0.0, widthPx / persp, dx);
+        float fx = fract(colF);
+        float fy = fract(yCoord);
+        float dropX = 0.20 + 0.60 * hash21(vec2(colId + 5.1, rowId + seed));
 
-        // Short calm droplets when camera is stopped -> sleek elongated streaks when speeding forward
-        float dynLen = streakLen * mix(0.68, 1.18, rush) * (0.62 + cellHash * 0.38);
-        float tailStart = 1.0 - clamp(dynLen, 0.18, 0.82);
-        float yNorm = clamp((f.y - tailStart) / max(0.1, 1.0 - tailStart), 0.0, 1.0);
-        float headFade = smoothstep(0.0, 0.15, yNorm) * (1.0 - smoothstep(0.74, 1.0, yNorm));
-        float taper = mix(0.22, 1.0, 1.0 - yNorm);
-        return core * headFade * taper * (0.5 + 0.5 * cellHash);
+        // Constant angular thickness keeps streaks razor-thin on portrait, landscape & cropped showcase lenses
+        float distFactor = clamp(dPerpLen, 0.35, 1.0);
+        float halfW = clamp((halfAngleRad * cols * 0.15915494309) / distFactor, 0.016, 0.22);
+        float core = 1.0 - smoothstep(0.0, halfW, abs(fx - dropX));
+        if (core <= 0.001) return 0.0;
+
+        float sLen = clamp((uStreakMeters * streakScale) / cellH * (0.68 + cellHash * 0.44), 0.13, 0.72);
+        float startY = 1.0 - sLen;
+        float yNorm = clamp((fy - startY) / max(0.05, sLen), 0.0, 1.0);
+        // Bright crisp falling head (lower end) tapering smoothly upward into the motion tail
+        float maskY = smoothstep(0.0, 0.14, yNorm) * (1.0 - smoothstep(0.76, 1.0, yNorm));
+        float taper = mix(1.0, 0.24, yNorm);
+        return core * maskY * taper * poleFade * groundFade * (0.50 + 0.50 * cellHash);
       }
 
       void main() {
@@ -1003,20 +1030,27 @@ export function createEnvironment(scene, quality = null) {
         float strength = uIntensity * tunnelFade;
         if (strength <= 0.005) discard;
 
-        float far = rainLayer(60.0, 5.4, 2.5, 0.34, 0.056, 1.7, 0.25);
-        float mid = rainLayer(35.0, 3.8, 3.4, 0.42, 0.044, 5.3, 0.62);
-        float near = rainLayer(19.0, 2.6, 4.5, 0.48, 0.036, 11.9, 1.0);
+        // Exact 3D world ray for this pixel (honors setViewOffset, FOV, aspect & roll)
+        vec3 rayDir = normalize(uRayCenter + vNdc.x * uRayDx + vNdc.y * uRayDy);
 
-        float drops = far * 0.28 + mid * 0.44 + near * 0.54;
-        float centerClear = mix(0.76, 1.0, smoothstep(0.08, 0.48, length((vUv - vec2(0.5, 0.36)) * vec2(uAspect, 1.0))));
-        float rainAlpha = clamp(drops * centerClear * (0.32 + strength * 0.36), 0.0, 0.36);
+        // 3 world-scale rain curtains: far atmospheric sheet, mid curtain, crisp near streaks
+        float far  = rainCylinder(rayDir, 21.0, 220.0, 6.0, 1.18, 0.0017, 0.86, 0.08, 1.7);
+        float mid  = rainCylinder(rayDir, 10.5, 164.0, 4.8, 1.05, 0.0021, 1.00, 0.10, 5.3);
+        float near = rainCylinder(rayDir,  4.8, 108.0, 3.8, 0.94, 0.0024, 1.16, 0.16, 11.9);
 
-        // Ultra-subtle low horizon storm mist veil (safe quadratic, zero undefined pow(neg, 2.0))
-        float mistH = (vUv.y - 0.36) * 3.8;
-        float mistBand = exp(-(mistH * mistH)) * strength * 0.055;
-        vec3 rainCol = mix(vec3(0.72, 0.82, 0.92), vec3(0.88, 0.93, 0.98), clamp(near, 0.0, 1.0));
-        vec3 mistCol = vec3(0.64, 0.72, 0.78);
-        float outAlpha = clamp(rainAlpha + mistBand, 0.0, 0.4);
+        float drops = far * 0.34 + mid * 0.48 + near * 0.62;
+        // Gently clear the center of the lens so hero cars remain crisp while framing edges stay alive
+        float offAxis = 1.0 - clamp(dot(rayDir, uCamFwd), 0.0, 1.0);
+        float centerClear = mix(0.78, 1.0, smoothstep(0.012, 0.12, offAxis));
+        float rainAlpha = clamp(drops * centerClear * (0.36 + strength * 0.38), 0.0, 0.42);
+
+        // True world-horizon storm mist veil (follows rayDir.y = 0, never floats over the road from high cams)
+        float mistH = rayDir.y * 5.2;
+        float mistBand = exp(-(mistH * mistH)) * strength * (0.045 + uRelSpeedRatio * 0.02);
+
+        vec3 rainCol = mix(vec3(0.76, 0.85, 0.94), vec3(0.92, 0.96, 1.0), clamp(near, 0.0, 1.0));
+        vec3 mistCol = vec3(0.64, 0.72, 0.79);
+        float outAlpha = clamp(rainAlpha + mistBand, 0.0, 0.45);
         vec3 outCol = mix(mistCol, rainCol, clamp(rainAlpha / max(0.001, outAlpha), 0.0, 1.0));
         gl_FragColor = vec4(outCol, outAlpha);
       }
@@ -1031,16 +1065,24 @@ export function createEnvironment(scene, quality = null) {
   let baseGlitterOpacity = 1.0;
   let shimmerTime = 0;
   let rainIntensity = 0;
-  let rainTime = 0;
+  let rainScroll = 0;
   let prevCamValid = false;
   const prevCamPos = new THREE.Vector3();
   const camVelRaw = new THREE.Vector3();
-  const camForward = new THREE.Vector3();
-  const camRight = new THREE.Vector3();
-  let smoothFwdSpeed = 0;
-  let smoothLatVel = 0;
-  let prevCamYaw = 0;
-  let panOffset = 0;
+  const smoothCamVel = new THREE.Vector3();
+  const rainWorldVel = new THREE.Vector3(2.4, -19.5, 0.9);
+  const relRainVel = new THREE.Vector3();
+  const targetE3 = new THREE.Vector3(0, 1, 0);
+  const prevE3 = new THREE.Vector3(0, 1, 0);
+  const rainE1 = new THREE.Vector3(1, 0, 0);
+  const rainE2 = new THREE.Vector3(0, 0, 1);
+  const quatDelta = new THREE.Quaternion();
+  const camQuat = new THREE.Quaternion();
+  const camFwd = new THREE.Vector3(0, 0, -1);
+  const projInv = new THREE.Matrix4();
+  const ndcCenter = new THREE.Vector3();
+  const ndcRight = new THREE.Vector3();
+  const ndcUp = new THREE.Vector3();
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 
   function applyThemeWithOcean(trackId, rendererInstance = null, weatherOverride = null) {
@@ -1065,9 +1107,12 @@ export function createEnvironment(scene, quality = null) {
     }
     rainUniforms.uIntensity.value = rainIntensity;
     rainMesh.visible = rainIntensity > 0 && !reducedMotion?.matches;
+    rainScroll = 0;
+    prevCamValid = false;
+    smoothCamVel.set(0, 0, 0);
   }
 
-  function updateEnvironment(dt, camera = null, carState = null, tunnelShade = 0, aspect = 1) {
+  function updateEnvironment(dt, camera = null, carState = null, tunnelShade = 0) {
     const step = Math.min(Math.max(dt, 0), 0.05);
     if (step > 0 && seaMat.metalness > 0 && !reducedMotion?.matches) {
       waterNormal.offset.x = (waterNormal.offset.x + step * 0.014) % 1;
@@ -1078,58 +1123,66 @@ export function createEnvironment(scene, quality = null) {
       sunGlitterMat.opacity = baseGlitterOpacity * (0.9 + Math.sin(shimmerTime * 1.6) * 0.1);
     }
     if (rainMesh.visible && camera) {
-      rainTime += step;
-      const isCameraObj = Boolean(camera.isCamera && camera.quaternion);
+      const isCameraObj = Boolean(camera.isCamera && camera.quaternion && camera.projectionMatrix);
       if (isCameraObj) {
         camera.updateMatrixWorld();
-        camForward.set(0, 0, -1).applyQuaternion(camera.quaternion);
-        camRight.set(1, 0, 0).applyQuaternion(camera.quaternion);
+        camera.getWorldQuaternion(camQuat);
+        camFwd.set(0, 0, -1).applyQuaternion(camQuat).normalize();
 
         const pos = camera.position;
         if (prevCamValid && step > 0.0005) {
           camVelRaw.subVectors(pos, prevCamPos);
-          // Ignore hard TV/menu camera cuts so rain never flashes sideways
+          // On hard TV/menu camera cuts, decay smoothly so rain doesn't flash sideways from teleport
           if (camVelRaw.lengthSq() < 225) {
             camVelRaw.divideScalar(step);
-            const rawFwd = camVelRaw.dot(camForward) / 72;
-            const rawLat = camVelRaw.dot(camRight) / 44;
-            smoothFwdSpeed += (Math.max(-0.2, Math.min(1.35, rawFwd)) - smoothFwdSpeed) * (1 - Math.exp(-8 * step));
-            smoothLatVel += (Math.max(-1.2, Math.min(1.2, rawLat)) - smoothLatVel) * (1 - Math.exp(-8 * step));
-
-            const yawNow = Math.atan2(camForward.x, -camForward.z);
-            let dYaw = yawNow - prevCamYaw;
-            while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-            while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-            if (Math.abs(dYaw) < 0.45) {
-              panOffset = (panOffset + dYaw * 0.42) % 1000;
-            }
-            prevCamYaw = yawNow;
+            const blend = 1 - Math.exp(-8.5 * step);
+            smoothCamVel.lerp(camVelRaw, blend);
           } else {
-            smoothFwdSpeed *= 0.25;
-            smoothLatVel *= 0.25;
-            prevCamYaw = Math.atan2(camForward.x, -camForward.z);
+            smoothCamVel.multiplyScalar(0.18);
           }
         } else {
-          prevCamYaw = Math.atan2(camForward.x, -camForward.z);
+          smoothCamVel.set(0, 0, 0);
           prevCamValid = true;
         }
         prevCamPos.copy(pos);
 
-        // Extract subtle roll from camera right vector's vertical component
-        const camRoll = Math.max(-0.22, Math.min(0.22, Math.asin(Math.max(-1, Math.min(1, camRight.y)))));
-        rainUniforms.uCamPitch.value = Math.max(-0.7, Math.min(0.7, camForward.y));
-        rainUniforms.uCamRoll.value = camRoll;
+        // Compute exact world-space pixel ray basis honoring setViewOffset (menu preview box!)
+        projInv.copy(camera.projectionMatrix).invert();
+        ndcCenter.set(0, 0, 0.5).applyMatrix4(projInv);
+        ndcRight.set(1, 0, 0.5).applyMatrix4(projInv);
+        ndcUp.set(0, 1, 0.5).applyMatrix4(projInv);
+        rainUniforms.uRayDx.value.subVectors(ndcRight, ndcCenter).applyQuaternion(camQuat);
+        rainUniforms.uRayDy.value.subVectors(ndcUp, ndcCenter).applyQuaternion(camQuat);
+        rainUniforms.uRayCenter.value.copy(ndcCenter).applyQuaternion(camQuat);
+        rainUniforms.uCamPos.value.copy(pos);
+        rainUniforms.uCamFwd.value.copy(camFwd);
       } else {
-        smoothFwdSpeed = carState ? Math.min(1.15, (carState.speed || 0) / 80) : 0;
-        smoothLatVel = carState?.steerInput ? -carState.steerInput * 0.35 : 0;
+        const speed = carState?.speed || 0;
+        smoothCamVel.set(0, 0, -speed);
+        rainUniforms.uCamPos.value.set(0, 2.2, 0);
       }
 
-      rainUniforms.uTime.value = rainTime;
-      rainUniforms.uFwdSpeed.value = smoothFwdSpeed;
-      rainUniforms.uLatVel.value = smoothLatVel;
-      rainUniforms.uPanOffset.value = panOffset;
-      rainUniforms.uAspect.value = Math.max(0.4, Math.min(3.0, aspect || 1));
+      // Build singularity-free orthonormal basis aligned with real relative 3D rain vector
+      relRainVel.copy(rainWorldVel).sub(smoothCamVel);
+      const relSpeed = Math.max(8, relRainVel.length());
+      targetE3.copy(relRainVel).divideScalar(-relSpeed);
+      quatDelta.setFromUnitVectors(prevE3, targetE3);
+      rainE1.applyQuaternion(quatDelta);
+      rainE1.addScaledVector(targetE3, -rainE1.dot(targetE3)).normalize();
+      rainE2.crossVectors(targetE3, rainE1).normalize();
+      prevE3.copy(targetE3);
+
+      rainScroll += step * Math.min(82, relSpeed);
+      const streakMeters = Math.min(2.65, 0.42 + relSpeed * 0.032);
+      const speedRatio = Math.max(0, Math.min(1, (relSpeed - 19) / 48));
+
+      rainUniforms.uRainScroll.value = rainScroll;
+      rainUniforms.uStreakMeters.value = streakMeters;
+      rainUniforms.uRelSpeedRatio.value = speedRatio;
       rainUniforms.uTunnel.value = tunnelShade || 0;
+      rainUniforms.uRainE1.value.copy(rainE1);
+      rainUniforms.uRainE2.value.copy(rainE2);
+      rainUniforms.uRainE3.value.copy(targetE3);
     }
   }
 
