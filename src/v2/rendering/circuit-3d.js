@@ -55,33 +55,42 @@ function createCrowdTexture() {
   canvas.width = 256;
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#262934";
+  // Muted architectural dark-concrete seating bowl base
+  ctx.fillStyle = "#1f232d";
   ctx.fillRect(0, 0, 256, 128);
 
-  const colors = ["#e52222", "#ffb808", "#f3eedc", "#3b65b0", "#ed8956", "#3d4252"];
+  const colors = ["#b8322c", "#d9a028", "#dcd6c8", "#2d4c7a", "#3a404f", "#5b6172"];
   let seed = 5501;
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const faces = ["#bc7d58", "#714b40", "#e9b383"];
-  for (let row = 8; row < 124; row += 10) {
-    ctx.fillStyle = "#454552";
-    ctx.fillRect(0, row + 5, 256, 3);
-    for (let col = 4; col < 252; col += 6) {
-      if (col % 64 < 9 || rand() < 0.08) continue;
-      const block = Math.floor(col / 64);
-      const y = row - Math.floor(rand() * 3);
-      ctx.fillStyle = colors[rand() < 0.5 ? block : Math.floor(rand() * colors.length)];
-      ctx.fillRect(col, y, 5, 6);
-      if (rand() < 0.22) ctx.fillRect(col - 1, y - 3, 1, 6);
-      ctx.fillStyle = faces[Math.floor(rand() * faces.length)];
-      ctx.fillRect(col + 1, y - 3, 3, 3);
-      ctx.fillStyle = "#171824";
-      ctx.fillRect(col + 1, y - 4, 3, 1);
+  const skinTones = ["#a97050", "#6e4b3c", "#d8a882"];
+  for (let row = 6; row < 124; row += 10) {
+    // Concrete terrace step + subtle shadow groove under each row
+    ctx.fillStyle = "#323745";
+    ctx.fillRect(0, row + 6, 256, 3);
+    ctx.fillStyle = "rgba(8, 10, 14, 0.55)";
+    ctx.fillRect(0, row + 9, 256, 1);
+    for (let col = 4; col < 252; col += 5) {
+      // Clean concrete stair aisles every 64px
+      if (col % 64 < 8) {
+        ctx.fillStyle = "#484d5c";
+        ctx.fillRect(col, row, 4, 8);
+        continue;
+      }
+      if (rand() < 0.14) continue; // Natural empty seat gaps
+      const cluster = Math.floor(col / 32);
+      const y = row + Math.floor(rand() * 2);
+      ctx.fillStyle = rand() < 0.35 ? colors[cluster % colors.length] : colors[Math.floor(rand() * colors.length)];
+      ctx.fillRect(col, y + 1, 3.5, 4.5);
+      ctx.fillStyle = skinTones[Math.floor(rand() * skinTones.length)];
+      ctx.fillRect(col + 0.8, y - 1.5, 2, 2);
     }
   }
   const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.repeat.set(3, 1);

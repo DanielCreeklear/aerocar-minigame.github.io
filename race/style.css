@@ -660,6 +660,35 @@ a,
   pointer-events: none;
 }
 
+body[data-apex-flash="true"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: inset 0 0 72px rgba(255, 196, 48, 0.55);
+  animation: apex-edge-pulse 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes apex-edge-pulse {
+  0% {
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-apex-flash="true"]::after {
+    animation: none;
+    opacity: 0.35;
+  }
+}
+
 .proximity-ring {
   position: fixed;
   inset: 0;

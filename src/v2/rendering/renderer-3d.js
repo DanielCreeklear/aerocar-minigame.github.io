@@ -173,6 +173,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     lightTheme = getTrackTheme(nextTrack.id);
     tunnelShade = 0;
     applyTheme(nextTrack.id, renderer);
+    effects.setWet(Boolean(lightTheme.wet));
     envRT = getOrBakeEnvironment(nextTrack.id);
     scene.environment = envRT.texture;
     if (circuitGroup) {
@@ -201,6 +202,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   }
 
   const effects = createEffects3D(scene);
+  effects.setWet(Boolean(lightTheme.wet));
   const wingWake = createWingWake(scene);
 
   const tutorialLine = createTutorialLine(scene);
@@ -387,7 +389,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       camRig.camera.position,
     );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
-    updateEnvironment(dt);
+    updateEnvironment(dt, camRig.camera.position);
     renderer.render(scene, camRig.camera);
   }
 

@@ -583,8 +583,10 @@ export function createHud({
     if (p.apexXFlashTimer > 0 && !apexSoundPlayed) {
       apexSoundPlayed = true;
       onEventSound?.("apex_x");
-    } else if (p.apexXFlashTimer <= 0) {
+      document.body.dataset.apexFlash = "true";
+    } else if (p.apexXFlashTimer <= 0 && apexSoundPlayed) {
       apexSoundPlayed = false;
+      delete document.body.dataset.apexFlash;
     }
 
     if (countdown?.launchResult && countdown.launchResult !== launchResultHandled) {
@@ -845,7 +847,10 @@ export function createHud({
     cache.proxMask = -1;
     cache.broadcastActive = false;
     broadcastFrameEl?.classList.remove("active");
-    if (globalThis.document?.body) globalThis.document.body.dataset.broadcast = "false";
+    if (globalThis.document?.body) {
+      globalThis.document.body.dataset.broadcast = "false";
+      delete globalThis.document.body.dataset.apexFlash;
+    }
     cache.minimapTimer = 0.05;
     proxState.left.on = 0;
     proxState.left.hold = 0;

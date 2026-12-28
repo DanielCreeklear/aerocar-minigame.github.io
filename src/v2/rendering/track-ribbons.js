@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { KERB_PROFILE } from "../tracks/wheel-surface.js";
 import { classifyLateralSurface } from "../tracks/geometry.js";
 import { getCircuitArt } from "./circuit-art.js";
+import { getTrackTheme } from "./environment-3d.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 import { buildNormalMapFromHeight, makeSeededRandom } from "./procedural-maps.js";
@@ -678,15 +679,16 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const useEnvNormals = Boolean(quality.envNormalMaps);
   const aniso = quality.anisotropy ?? 4;
   const art = getCircuitArt(track.id);
+  const isWet = Boolean(getTrackTheme(track.id).wet);
   const asphaltMaps = createAsphaltMaps();
   asphaltMaps.map.anisotropy = aniso;
   asphaltMaps.roughnessMap.anisotropy = aniso;
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
-    color: art.asphalt,
+    color: isWet ? new THREE.Color(art.asphalt).multiplyScalar(0.84) : art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
-    roughness: 0.99,
-    metalness: 0.01,
+    roughness: isWet ? 0.38 : 0.99,
+    metalness: isWet ? 0.22 : 0.01,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -709,8 +711,8 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     ...(useEnvNormals
       ? { normalMap: kerbMaps.normalMap, normalScale: new THREE.Vector2(0.55, 0.55) }
       : {}),
-    roughness: 0.58,
-    metalness: 0.06,
+    roughness: isWet ? 0.32 : 0.58,
+    metalness: isWet ? 0.14 : 0.06,
   });
   const kerbLeftGeo = buildBeveledKerbGeometry(track.samples, -1);
   const kerbRightGeo = buildBeveledKerbGeometry(track.samples, 1);
@@ -731,7 +733,8 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     ...(useEnvNormals
       ? { normalMap: runoffMaps.normalMap, normalScale: new THREE.Vector2(0.14, 0.14) }
       : {}),
-    roughness: 0.9,
+    roughness: isWet ? 0.44 : 0.9,
+    metalness: isWet ? 0.12 : 0,
   });
   const runoffL = new THREE.Mesh(
     buildRibbonGeometry(

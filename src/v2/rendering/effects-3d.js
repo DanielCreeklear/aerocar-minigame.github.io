@@ -327,6 +327,20 @@ export function createEffects3D(scene) {
             0.52,
           );
         }
+      } else if (wetTrack && car.speed > 22 && Math.random() < (car.isPlayer ? 0.55 : 0.35)) {
+        for (const side of [-0.82, 0.82]) {
+          puffs.spawn(
+            car.x - fwdX * 1.95 + rightX * side + (Math.random() - 0.5) * 0.25,
+            car.y + 0.24,
+            car.z - fwdZ * 1.95 + rightZ * side + (Math.random() - 0.5) * 0.25,
+            -fwdX * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.5,
+            0.55 + Math.random() * 0.85,
+            -fwdZ * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.5,
+            0x9fb6c9,
+            car.isPlayer ? 1.05 : 0.88,
+            0.34,
+          );
+        }
       } else if (Math.abs(car.slipAngle) > 0.26 && car.speed > 26) {
         if (car.isPlayer && Math.random() < 0.7) {
           for (const side of [-0.82, 0.82]) {
@@ -547,6 +561,11 @@ export function createEffects3D(scene) {
     }
   }
 
+  let wetTrack = false;
+  function setWet(enabled) {
+    wetTrack = Boolean(enabled);
+  }
+
   function update(cars, dt, camera) {
     emitFromCars(cars);
     const camQuat = camera ? camera.quaternion : null;
@@ -555,5 +574,5 @@ export function createEffects3D(scene) {
     stepPool(debris, dt, camQuat, 14.5, "debris");
   }
 
-  return { update };
+  return { update, setWet };
 }

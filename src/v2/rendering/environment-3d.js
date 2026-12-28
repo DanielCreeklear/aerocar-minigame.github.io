@@ -62,6 +62,8 @@ export const TRACK_THEMES = {
     sunDisc: 0,
     clouds: 0.62,
     stars: 0,
+    rain: 0.9,
+    wet: true,
     sunDir: [-0.55, 0.14, -0.82],
     fogColor: 0x737f83,
     fogDensity: 0.00054,
@@ -167,6 +169,8 @@ export const TRACK_THEMES = {
     sunDisc: 0,
     clouds: 0.12,
     stars: 1,
+    rain: 0.55,
+    wet: true,
     sunDir: [0.42, 0.08, -0.9],
     fogColor: 0x1a1738,
     fogDensity: 0.00048,
@@ -286,40 +290,71 @@ export function createSunsetSkyDome(trackId = "aurora-prototype") {
 
 function createCoastalMountainRange() {
   const segs = 88;
-  const innerR = 760;
-  const outerR = 1140;
+  const layers = [
+    {
+      innerR: 760,
+      outerR: 1120,
+      baseY: -6,
+      hBase: 46,
+      hAmpA: 34,
+      hAmpB: 22,
+      hAmpC: 16,
+      phase: 0.4,
+      baseHex: 0x5d6784,
+      peakHex: 0x22304e,
+      sunHex: 0x7c5a68,
+    },
+    {
+      innerR: 1140,
+      outerR: 1580,
+      baseY: -10,
+      hBase: 76,
+      hAmpA: 48,
+      hAmpB: 32,
+      hAmpC: 24,
+      phase: 1.9,
+      baseHex: 0x808aa6,
+      peakHex: 0x455678,
+      sunHex: 0x9b7a80,
+    },
+  ];
   const positions = [];
   const colors = [];
   const indices = [];
-  const baseCol = new THREE.Color(0x636c8c); // Warm-cool horizon atmospheric haze at mountain foot
-  const peakCol = new THREE.Color(0x1f2d4b); // Deep steel-blue ridge crest
-  const sunPeakCol = new THREE.Color(0x7c5a68); // Subtle dusk bounce on sunward peaks
+  const baseCol = new THREE.Color();
+  const peakCol = new THREE.Color();
+  const sunPeakCol = new THREE.Color();
   const tmpCol = new THREE.Color();
 
-  for (let i = 0; i <= segs; i++) {
-    const angle = (i / segs) * Math.PI * 2;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
+  for (const layer of layers) {
+    const startIdx = positions.length / 3;
+    baseCol.setHex(layer.baseHex);
+    peakCol.setHex(layer.peakHex);
+    sunPeakCol.setHex(layer.sunHex);
+    for (let i = 0; i <= segs; i++) {
+      const angle = (i / segs) * Math.PI * 2;
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+      const ridge =
+        layer.hBase +
+        Math.sin(angle * 3.0 + layer.phase) * layer.hAmpA +
+        Math.cos(angle * 7.0 - 1.1 + layer.phase * 0.6) * layer.hAmpB +
+        Math.abs(Math.sin(angle * 11.0 + 1.8 - layer.phase * 0.4)) * layer.hAmpC;
+      const bayMask = Math.max(0.18, 1.0 - Math.max(0, cos) * 0.78);
+      const height = Math.max(12, ridge * bayMask);
 
-    const ridge =
-      52 +
-      Math.sin(angle * 3.0 + 0.4) * 38 +
-      Math.cos(angle * 7.0 - 1.1) * 24 +
-      Math.abs(Math.sin(angle * 11.0 + 1.8)) * 18;
-    const bayMask = Math.max(0.16, 1.0 - Math.max(0, cos) * 0.82);
-    const height = Math.max(10, ridge * bayMask);
+      positions.push(150 + cos * layer.innerR, layer.baseY, -35 + sin * layer.innerR);
+      colors.push(baseCol.r, baseCol.g, baseCol.b);
 
-    positions.push(150 + cos * innerR, -6, -35 + sin * innerR);
-    colors.push(baseCol.r, baseCol.g, baseCol.b);
+      const sunKiss = Math.max(0, -sin * 0.6 + cos * 0.5) * Math.min(1, height / 90);
+      tmpCol.copy(peakCol).lerp(sunPeakCol, sunKiss * 0.48);
+      positions.push(150 + cos * layer.outerR, height, -35 + sin * layer.outerR);
+      colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
 
-    const sunKiss = Math.max(0, -sin * 0.6 + cos * 0.5) * Math.min(1, height / 70);
-    tmpCol.copy(peakCol).lerp(sunPeakCol, sunKiss * 0.48);
-    positions.push(150 + cos * outerR, height, -35 + sin * outerR);
-    colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
-
-    if (i < segs) {
-      const b = i * 2;
-      indices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      if (i < segs) {
+        const b = startIdx + i * 2;
+        indices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+      }
     }
   }
 
@@ -332,8 +367,8 @@ function createCoastalMountainRange() {
   const mat = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    roughness: 0.88,
-    metalness: 0.04,
+    roughness: 0.9,
+    metalness: 0.03,
     side: THREE.DoubleSide,
   });
   return new THREE.Mesh(geo, mat);
@@ -1080,17 +1115,67 @@ export function createEnvironment(scene, quality = null) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
+  // Lightweight 1-draw-call camera-centered rain volume (hidden on dry circuits)
+  const RAIN_COUNT = 160;
+  const RAIN_SPAN = 42;
+  const RAIN_HEIGHT = 24;
+  const rainMat = new THREE.MeshBasicMaterial({
+    color: 0xcfe4f5,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const rainGeo = new THREE.BoxGeometry(0.04, 1.55, 0.04);
+  const rainMesh = new THREE.InstancedMesh(rainGeo, rainMat, RAIN_COUNT);
+  rainMesh.frustumCulled = false;
+  rainMesh.visible = false;
+  const rainSeeds = Array.from({ length: RAIN_COUNT }, (_, idx) => {
+    const a = ((idx * 1664525 + 1013904223) >>> 0) / 4294967296;
+    const b = ((idx * 22695477 + 1) >>> 0) / 4294967296;
+    const c = ((idx * 1103515245 + 12345) >>> 0) / 4294967296;
+    return { x: a * RAIN_SPAN, y: b * RAIN_HEIGHT, z: c * RAIN_SPAN, speed: 24 + c * 10 };
+  });
+  const rainDummy = new THREE.Object3D();
+  rainDummy.rotation.set(0.14, 0, 0.16);
+  scene.add(rainMesh);
+
   let baseGlitterOpacity = 1.0;
   let shimmerTime = 0;
+  let rainIntensity = 0;
+  let rainTime = 0;
+  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
+
   function applyThemeWithOcean(trackId, rendererInstance = null) {
     applyTheme(trackId, rendererInstance);
-    baseGlitterOpacity = getTrackTheme(trackId).glitterOpacity;
+    const t = getTrackTheme(trackId);
+    baseGlitterOpacity = t.glitterOpacity;
+    rainIntensity = t.rain || 0;
+    rainMesh.visible = rainIntensity > 0 && !reducedMotion?.matches;
+    rainMat.opacity = 0.16 + rainIntensity * 0.24;
   }
 
-  function updateEnvironment(dt) {
-    if (baseGlitterOpacity <= 0 || dt <= 0) return;
-    shimmerTime += Math.min(dt, 0.05);
-    sunGlitterMat.opacity = baseGlitterOpacity * (0.9 + Math.sin(shimmerTime * 1.6) * 0.1);
+  function updateEnvironment(dt, cameraPos = null) {
+    const step = Math.min(Math.max(dt, 0), 0.05);
+    if (baseGlitterOpacity > 0 && step > 0) {
+      shimmerTime += step;
+      sunGlitterMat.opacity = baseGlitterOpacity * (0.9 + Math.sin(shimmerTime * 1.6) * 0.1);
+    }
+    if (rainMesh.visible && cameraPos) {
+      rainTime += step;
+      const cx = cameraPos.x - RAIN_SPAN * 0.5;
+      const cy = cameraPos.y - 6;
+      const cz = cameraPos.z - RAIN_SPAN * 0.5;
+      for (let i = 0; i < RAIN_COUNT; i++) {
+        const d = rainSeeds[i];
+        const y = ((d.y - rainTime * d.speed) % RAIN_HEIGHT + RAIN_HEIGHT) % RAIN_HEIGHT;
+        rainDummy.position.set(cx + d.x, cy + y, cz + d.z);
+        rainDummy.scale.set(1, 0.8 + rainIntensity * 0.6, 1);
+        rainDummy.updateMatrix();
+        rainMesh.setMatrixAt(i, rainDummy.matrix);
+      }
+      rainMesh.instanceMatrix.needsUpdate = true;
+    }
   }
 
   return { keySun, hemi, sunsetRim, applyTheme: applyThemeWithOcean, updateEnvironment };
