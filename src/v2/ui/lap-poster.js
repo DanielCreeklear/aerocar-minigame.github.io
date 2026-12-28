@@ -108,7 +108,25 @@ export function drawLapPoster(ctx, data, art) {
   }
   if (data.sectors.length === 3) {
     const splits = data.sectors.map(([label, ms]) => `${label} ${(ms / 1000).toFixed(3)}`);
-    text(splits.join("    "), gutter, timingY + 447, 26, paper, contentWidth, { mono: true });
+    text(
+      splits.join("    "),
+      gutter,
+      timingY + 447,
+      26,
+      paper,
+      data.bestFlow >= 2 ? contentWidth - 220 : contentWidth,
+      { mono: true },
+    );
+    if (data.bestFlow >= 2) {
+      text(`FLOW MÁX ×${data.bestFlow}`, rightEdge, timingY + 447, 26, gold, 210, {
+        right: true,
+        mono: true,
+      });
+    }
+  } else if (data.bestFlow >= 2) {
+    text(`FLOW MÁX ×${data.bestFlow}`, gutter, timingY + 447, 28, gold, contentWidth, {
+      mono: true,
+    });
   }
 
   const invitation =

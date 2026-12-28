@@ -1,7 +1,11 @@
 import * as THREE from "three";
 import { classifyLateralSurface } from "../tracks/geometry.js";
 import { addInstancedCollection } from "./mesh-optimizer.js";
-import { createCorrugatedSteelMaps, createStratifiedRockMaps } from "./procedural-maps.js";
+import {
+  createArchitecturalNormalMap,
+  createCorrugatedSteelMaps,
+  createStratifiedRockMaps,
+} from "./procedural-maps.js";
 
 function collectTunnelSlices(track, targetStep = 11) {
   const n = track.samples.length;
@@ -141,12 +145,23 @@ function buildCoastalHotelTunnel(group, slices) {
     }
   }
 
+  const hotelPanelNormal = createArchitecturalNormalMap(64, 2, 1);
   addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0x3b4354, roughness: 0.8 }), baseList);
-  addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xede6d6, roughness: 0.62 }), wallList);
   addInstancedCollection(
     group,
     unitBox,
-    new THREE.MeshStandardMaterial({ color: 0x87b8d8, emissive: 0xffcf82, emissiveIntensity: 0.35, roughness: 0.25, metalness: 0.45 }),
+    new THREE.MeshStandardMaterial({
+      color: 0xede6d6,
+      normalMap: hotelPanelNormal,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.62,
+    }),
+    wallList,
+  );
+  addInstancedCollection(
+    group,
+    unitBox,
+    new THREE.MeshStandardMaterial({ color: 0x87b8d8, emissive: 0xffcf82, emissiveIntensity: 0.35, roughness: 0.22, metalness: 0.48 }),
     glassList,
   );
   addInstancedCollection(group, unitBox, new THREE.MeshStandardMaterial({ color: 0xff8533, roughness: 0.48 }), trimList);

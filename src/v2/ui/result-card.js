@@ -27,6 +27,7 @@ export function buildResultCardData({
   s2Ms = null,
   s3Ms = null,
   verified = false,
+  bestFlow = 0,
   hasChallenge = false,
   weeklyRank = null,
   weekKey = "",
@@ -79,6 +80,7 @@ export function buildResultCardData({
       !isTimeTrial && Number.isFinite(bestLapMs) && bestLapMs > 0
         ? formatTime(Math.round(bestLapMs))
         : null,
+    bestFlow: Math.max(0, Math.floor(bestFlow || 0)),
     sectors: [
       ["S1", s1Ms],
       ["S2", s2Ms],
@@ -353,7 +355,9 @@ export function drawResultCard(ctx, data, track, art) {
       : [
           ["MODO", data.modeLabel],
           ["EQUIPE", `#${data.teamNumber} ${data.teamName}`],
-          ["EXTENSÃO", `${data.lengthKm} KM`],
+          data.bestFlow >= 2
+            ? ["FLOW MÁX", `×${data.bestFlow}`]
+            : ["EXTENSÃO", `${data.lengthKm} KM`],
         ];
 
   const colW = (CARD_W - 128) / 3;

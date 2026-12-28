@@ -388,6 +388,7 @@ export function mountPrototypeApp(canvas) {
       s2Ms: lastVerifiedMeta?.s2Ms ?? null,
       s3Ms: lastVerifiedMeta?.s3Ms ?? null,
       verified: Boolean(lastVerifiedMeta?.verified),
+      bestFlow: player.bestFlow || 0,
       weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
       weekKey: lastVerifiedMeta?.weekKey ?? "",
       challengeUrl: buildGameLink({ challengeId: lastVerifiedRunId, trackId: track.id }),
@@ -1056,6 +1057,7 @@ export function mountPrototypeApp(canvas) {
         firstDriveHint: !firstDriveHintSeen && !tutorial && session.getMode() === "race",
       });
     } else if (event.phase === "menu") {
+      if (globalThis.document?.body) delete globalThis.document.body.dataset.photoFinish;
       exitReplay();
       if (watchReplayBtnEl) watchReplayBtnEl.hidden = true;
       overlays.hideRaceModals();
@@ -1080,11 +1082,29 @@ export function mountPrototypeApp(canvas) {
     (car) => graphics.renderer?.projectDriver(car),
     () => ttNameInputEl?.value,
   );
+  function isClosePhotoFinish(race) {
+    if (!race || session.getMode() !== "race" || session.getPhase() !== "racing") return false;
+    const p = race.player;
+    if (!p || p.finished || p.lap < race.totalLaps) return false;
+    const remaining = race.track.length - p.s;
+    if (remaining > 26 || remaining < 0) return false;
+    const rank = p.positionRank || 0;
+    const nextBehind = race.standings?.[rank];
+    const closeAhead = rank > 1 && (p.gapAhead ?? 99) <= 0.28;
+    const closeBehind = Boolean(nextBehind && (nextBehind.gapAhead ?? 99) <= 0.28);
+    return closeAhead || closeBehind;
+  }
+
   const loop = createGameLoop({
     onFixedUpdate(dt) {
       if (!graphics.renderer || quickRestartPending || replayActive) return;
       if (!tutorial) {
-        driving.step(dt);
+        const photoFinish = isClosePhotoFinish(session.getRace());
+        if (globalThis.document?.body) {
+          if (photoFinish) globalThis.document.body.dataset.photoFinish = "true";
+          else delete globalThis.document.body.dataset.photoFinish;
+        }
+        driving.step(photoFinish ? dt * 0.42 : dt);
         if (session.getPhase() === "racing") visualReplay.snapshot(session.getRace());
         return;
       }

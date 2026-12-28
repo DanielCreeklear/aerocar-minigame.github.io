@@ -239,19 +239,26 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
 
   const startLights = [];
   const podHousing = new THREE.Mesh(
-    new THREE.BoxGeometry(6.2, 1.24, 0.42),
-    new THREE.MeshStandardMaterial({ color: 0x111319, roughness: 0.48, metalness: 0.25 }),
+    new THREE.BoxGeometry(6.3, 1.32, 0.48),
+    new THREE.MeshStandardMaterial({ color: 0x1d222e, roughness: 0.46, metalness: 0.34 }),
   );
   podHousing.position.set(0, 4.18, 0.62);
   gantry.add(podHousing);
-  const bezelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.14, 16);
+  const podRim = new THREE.Mesh(
+    new THREE.BoxGeometry(6.48, 0.08, 0.56),
+    trimMat,
+  );
+  podRim.position.set(0, 4.86, 0.66);
+  gantry.add(podRim);
+  const bezelGeo = new THREE.CylinderGeometry(0.43, 0.43, 0.16, 16);
   bezelGeo.rotateX(Math.PI / 2);
-  const lensGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.16, 16);
+  const lensGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.18, 16);
   lensGeo.rotateX(Math.PI / 2);
+  const visorGeo = new THREE.BoxGeometry(0.76, 0.1, 0.28);
   const bezelMat = new THREE.MeshStandardMaterial({
-    color: 0x2a2f3a,
-    roughness: 0.4,
-    metalness: 0.6,
+    color: 0x5c667d,
+    roughness: 0.38,
+    metalness: 0.62,
   });
   const haloCanvas = document.createElement("canvas");
   haloCanvas.width = 64;
@@ -264,30 +271,33 @@ function addStartGantryAndGrandstand(group, track, quality = {}) {
   hCtx.fillStyle = hGrad;
   hCtx.fillRect(0, 0, 64, 64);
   const startHaloTex = new THREE.CanvasTexture(haloCanvas);
-  const haloGeo = new THREE.PlaneGeometry(1.55, 1.55);
+  const haloGeo = new THREE.PlaneGeometry(1.6, 1.6);
 
   for (let i = -2; i <= 2; i++) {
     const bezel = new THREE.Mesh(bezelGeo, bezelMat);
-    bezel.position.set(i * 1.12, 4.18, 0.8);
+    bezel.position.set(i * 1.12, 4.18, 0.82);
+    const visor = new THREE.Mesh(visorGeo, bezelMat);
+    visor.position.set(i * 1.12, 4.56, 0.92);
     const bulbMat = new THREE.MeshStandardMaterial({
       color: RRT4_PALETTE.RACING_RED,
       emissive: 0xe52222,
-      emissiveIntensity: 0.2,
+      emissiveIntensity: 0.45,
+      roughness: 0.2,
     });
     const bulb = new THREE.Mesh(lensGeo, bulbMat);
-    bulb.position.set(i * 1.12, 4.18, 0.83);
+    bulb.position.set(i * 1.12, 4.18, 0.85);
     const haloMat = new THREE.MeshBasicMaterial({
       map: startHaloTex,
       color: 0xff2424,
       transparent: true,
-      opacity: 0,
+      opacity: 0.08,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
     const halo = new THREE.Mesh(haloGeo, haloMat);
-    halo.position.set(i * 1.12, 4.18, 0.94);
+    halo.position.set(i * 1.12, 4.18, 0.96);
     bulbMat.userData.haloMat = haloMat;
-    gantry.add(bezel, bulb, halo);
+    gantry.add(bezel, visor, bulb, halo);
     startLights.push(bulbMat);
   }
   // Secondary lower twin truss strut & vertical gold edge beacons
@@ -406,14 +416,25 @@ function addStandardGrandstands(group, track, art, darkMat, archNormalMap) {
     fascia.position.set(5.25, 6.0, 0);
 
     stand.add(baseWall, slopedBowl, pressBox, roof, fascia);
+    // Solid architectural end gable walls enclosing the grandstand bowl cleanly
+    for (const endZ of [-26.7, 26.7]) {
+      const gable = new THREE.Mesh(new THREE.BoxGeometry(9.2, 6.2, 0.55), standMat);
+      gable.position.set(0.1, 3.1, endZ);
+      gable.castShadow = true;
+      stand.add(gable);
+    }
     for (const pz of [-24, -8, 8, 24]) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(depth - 0.28, 0.22, 0.35), darkMat);
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(depth - 0.28, 0.24, 0.38), darkMat);
       rib.position.set(roof.position.x, height - 0.22, pz);
       rib.rotation.z = pitch;
       const columnHeight = height + Math.tan(pitch) * (-4.3 - roof.position.x) - 0.22;
-      const rearCol = new THREE.Mesh(new THREE.BoxGeometry(0.42, columnHeight, 0.42), darkMat);
+      const rearCol = new THREE.Mesh(new THREE.BoxGeometry(0.54, columnHeight, 0.54), darkMat);
       rearCol.position.set(-4.3, columnHeight / 2, pz);
-      stand.add(rib, rearCol);
+      // Angled structural gusset bracing the cantilevered roof overhang from the rear column
+      const gusset = new THREE.Mesh(new THREE.BoxGeometry(0.28, 4.2, 0.32), darkMat);
+      gusset.position.set(-2.5, height - 1.55, pz);
+      gusset.rotation.z = -0.92;
+      stand.add(rib, rearCol, gusset);
     }
     group.add(stand);
   }

@@ -740,6 +740,19 @@ body[data-speed-rush="true"]::before {
   }
 }
 
+/* Dramatic close-finish framing during final 26m photo-finish slow motion */
+body[data-photo-finish="true"]::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow:
+    inset 0 28px 0 #121216,
+    inset 0 -28px 0 #121216,
+    inset 0 0 88px rgba(255, 196, 48, 0.38);
+}
+
 /* Sharp RRT4 diagonal combo chain badge */
 .flow-badge {
   position: relative;
