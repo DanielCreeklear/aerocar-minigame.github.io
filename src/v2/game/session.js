@@ -1,3 +1,4 @@
+import { enableAdaptivePace } from "../ai/adaptive-pace.js";
 import { stepVehicle } from "../simulation/vehicle.js";
 import { COUNTDOWN_BEAT_SEC, F1_2026_RULES, RACE_DEFAULTS } from "../config/rules.js";
 import { createRace, stepRace } from "../simulation/race.js";
@@ -15,6 +16,7 @@ export function createRaceSession({
   initialMode = "race",
   initialDifficulty = "pro",
   recordsRepo = null,
+  adaptivePaceRepo = null,
 } = {}) {
   let track = initialTrack;
   let difficulty = initialDifficulty;
@@ -136,6 +138,10 @@ export function createRaceSession({
   function startCountdown({ tutorial = false, quick = false } = {}) {
     resetRaceData();
     race.tutorial = tutorial && mode === "practice";
+    if (mode === "race") {
+      race.paceProfileDifficulty = difficulty;
+      enableAdaptivePace(race, adaptivePaceRepo?.load(track.id, difficulty));
+    }
     countdownDuration =
       quick && mode === "time_trial" ? COUNTDOWN_BEAT_SEC : RACE_DEFAULTS.countdownDuration;
     countdownTimer = race.tutorial ? 0 : countdownDuration;
@@ -263,6 +269,9 @@ export function createRaceSession({
       }
       race.player.nearMissTimer = 0;
       setPhase("finished");
+      if (race.adaptivePace && race.paceProfileDifficulty === difficulty) {
+        adaptivePaceRepo?.record(track.id, difficulty, race.adaptivePace.samples);
+      }
       if (recordsRepo && mode !== "practice") {
         lastSaveResult = recordsRepo.recordFinish({
           bestLapSeconds: race.player.bestLapTime,
@@ -290,6 +299,7 @@ export function createRaceSession({
     setSeed,
     setLegacySurfacePhysics,
     setDifficulty(next) {
+      if (next !== difficulty && race.adaptivePace) race.paceProfileDifficulty = null;
       difficulty = next;
       race.difficulty = next;
     },

@@ -15,12 +15,18 @@ function computeSafeCornerSpeed(curvature, brakingSkill, aeroMode = "Z") {
 const scanDistances = [12, 24, 42, 66, 96, 130];
 
 function findLookaheadTarget(car, track) {
-  let minTargetSpeed = 110;
+  const adaptivePace = car.aiAdaptivePace ?? 1;
+  const paceLimit = Math.min(1, adaptivePace);
+  // Keep the slower profiles at their intended pace on long straights too.
+  const touringLimit = 70 * paceLimit;
+  const blendToStock = clamp((paceLimit - 0.96) / 0.04, 0, 1);
+  let minTargetSpeed = touringLimit + (110 - touringLimit) * blendToStock;
   let maxAbsCurv = 0;
   let upcomingCurv = 0;
   let nearAbsCurv = 0;
   const currCurv = Math.abs(sampleCurvatureAtS(track, car.s));
-  const paceFactor = (car.aiPaceFactor ?? 1.0) * (car.aiBasePace ?? 1.0);
+  const pace = car.aiAdaptivePace ?? car.aiPaceFactor ?? 1.0;
+  const paceFactor = pace * (car.aiBasePace ?? 1.0);
 
   const brakingSkill = (car.personality?.brakingSkill ?? 0.98) * clamp(paceFactor, 0.94, 1.15);
   const effectiveDecel = 22.5 * clamp(paceFactor, 0.94, 1.12);
@@ -28,7 +34,7 @@ function findLookaheadTarget(car, track) {
     const curvature = sampleCurvatureAtS(track, car.s + dist);
     const absC = Math.abs(curvature);
     const estMode = absC < 0.007 ? "X" : "Z";
-    const safeSpeed = computeSafeCornerSpeed(curvature, brakingSkill, estMode);
+    const safeSpeed = computeSafeCornerSpeed(curvature, brakingSkill, estMode) * paceLimit;
     // Kinematic braking envelope: v_allowed = sqrt(v_safe^2 + 2 * a_eff * dist)
     // (real maxBrakeDecel is 33 m/s^2; using ~22.5 m/s^2 gives confident, late F1-style braking)
     const adjustedForDist = Math.sqrt(safeSpeed * safeSpeed + 2 * effectiveDecel * dist);
@@ -102,6 +108,7 @@ export function computeRivalInput(car, allCars, track, rng, raceContext = null) 
   if (isFinalLap) ersThreshold = Math.min(ersThreshold, 0.04);
   const inDuel = battleMode === "attack" || battleMode === "draft" || car.overtakeReady;
   const chasingFar = catchUpFactor > 1.035 && nearAbsCurv < 0.008;
+  const fastPaceAttack = (car.aiAdaptivePace ?? 1) > 1.035 && isStraight && car.speed < 76;
   const launchBoost = Boolean(
     raceContext &&
       raceContext.elapsedTime > 0.9 &&
@@ -123,6 +130,7 @@ export function computeRivalInput(car, allCars, track, rng, raceContext = null) 
     car.ersEnergy > ersThreshold &&
     (launchBoost ||
       chasingFar ||
+      (launchWindowOpen && fastPaceAttack) ||
       exitBoost ||
       (isStraight &&
         launchWindowOpen &&

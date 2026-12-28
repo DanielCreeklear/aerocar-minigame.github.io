@@ -1,3 +1,5 @@
+import { mergePaceHistory } from "../ai/adaptive-pace.js";
+import { CURRENT_RULES_VERSION } from "../config/rules.js";
 import { TEAMS } from "../config/palette.js";
 import { TRACK_CATALOG } from "../tracks/index.js";
 
@@ -115,6 +117,26 @@ export function createSettingsRepository(customStorage) {
   }
 
   return { load, save };
+}
+
+export function createAdaptivePaceRepository(customStorage) {
+  const storage = resolveStorage(customStorage);
+  const key = `sector26.adaptive-pace.v1.${CURRENT_RULES_VERSION}`;
+  const context = (trackId, difficulty) => `${trackId}:${difficulty}`;
+
+  function load(trackId, difficulty) {
+    return mergePaceHistory(readJson(storage, key).data?.[context(trackId, difficulty)]);
+  }
+
+  function record(trackId, difficulty, samples) {
+    if (!VALID_TRACK_IDS.has(trackId) || !VALID_DIFFICULTIES.has(difficulty) || !samples.length)
+      return;
+    const saved = readJson(storage, key).data;
+    const id = context(trackId, difficulty);
+    return writeJson(storage, key, { ...saved, [id]: mergePaceHistory(saved?.[id], samples) });
+  }
+
+  return { load, record };
 }
 
 export function createRecordsRepository(customStorage) {

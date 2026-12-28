@@ -1,3 +1,4 @@
+import { stepAdaptivePace } from "../ai/adaptive-pace.js";
 import { updateRubberBanding } from "../ai/rival-pace.js";
 export { updateRubberBanding };
 import { wrapDelta } from "../../utils/math.js";
@@ -328,7 +329,7 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
   race.elapsedTime += dt;
   race.events.length = 0;
   updateSlipstreamAndNearMiss(race, dt);
-  updateRubberBanding(race, playerInput);
+  if (!race.adaptivePace) updateRubberBanding(race, playerInput);
 
   const prevSector = race.player.sector;
   const prevPlayerLap = race.player.lap;
@@ -404,6 +405,7 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
   updateStandings(race);
   updateClipZone(race);
   updateSectorSplits(race, prevSector, playerLapCompleted, dt);
+  stepAdaptivePace(race, playerInput, dt);
 
   const p = race.player;
   if (prevPlayerLap === 0 && p.lap === 1) {
