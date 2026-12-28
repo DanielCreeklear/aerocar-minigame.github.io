@@ -1,3 +1,4 @@
+import { enableAdaptivePace, stepAdaptivePace } from "../src/v2/ai/adaptive-pace.js";
 import { planRivalTraffic } from "../src/v2/ai/traffic.js";
 import { createRaceSession } from "../src/v2/game/session.js";
 import { createTutorial } from "../src/v2/game/tutorial.js";
@@ -569,6 +570,50 @@ test("fair rubber-banding only engages for an active player and keeps pack compe
     race.cars[1].aiPaceFactor > 1.01,
     `expected chase boost, got ${race.cars[1].aiPaceFactor}`,
   );
+});
+
+test("adaptive pace uses a saved profile while keeping a stock grid without evidence", () => {
+  const grid = (history) => {
+    const race = createRace({ track, rivalCount: 2 });
+    enableAdaptivePace(race, history);
+    return race;
+  };
+  assert.equal(grid().cars[0].aiAdaptivePace, 1);
+  assert.equal(grid([[0.86]]).cars[0].aiAdaptivePace, 1);
+  assert.ok(grid([[0.86], [0.91], [0.89]]).cars[0].aiAdaptivePace > 1.08);
+  assert.ok(grid([[1.22], [1.27], [1.25]]).cars[0].aiAdaptivePace < 0.86);
+  assert.equal(grid([[1], [1], [1, 1, 2]]).cars[0].aiAdaptivePace, 1);
+});
+
+test("a blocked sector does not train the grid and a persistent gap moves one rival", () => {
+  const race = createRace({ track, rivalCount: 2 });
+  enableAdaptivePace(race, [[1], [1], [1]]);
+  const [rival, other, player] = race.cars;
+  const { gates, samples } = race.adaptivePace;
+  const active = { throttle: 1 };
+  function place(time, distances) {
+    race.elapsedTime = time;
+    race.cars.forEach((car, index) => {
+      const distance = distances[index];
+      car.lap = distance < 0 ? 0 : 1;
+      car.s = distance < 0 ? track.length + distance : distance;
+      car.speed = 45;
+    });
+    stepAdaptivePace(race, active, 1 / 60);
+  }
+
+  place(2, [0.2, 0.2, 0.2]);
+  place(11, [gates[1] + 1, gates[1] + 60, gates[1] - 120]);
+  player.lastWallContactTime = 12;
+  place(14, [gates[1] + 130, gates[1] + 170, gates[1] + 1]);
+  assert.equal(samples.length, 0);
+  assert.equal(rival.aiAdaptivePace, 1, "a single lost sector should not change the rival");
+  place(20, [gates[2] + 1, gates[2] + 80, gates[2] - 150]);
+  place(24, [gates[2] + 130, gates[2] + 200, gates[2] + 1]);
+  assert.deepEqual(samples.map(({ sector }) => sector), [1]);
+  assert.ok(rival.aiAdaptivePace < 1);
+  assert.equal(other.aiAdaptivePace, 1);
+  assert.equal(race.adaptivePace.baseTarget, 1);
 });
 
 test("car-to-car rear-quarter contact applies angular yaw kick and scraping friction", () => {

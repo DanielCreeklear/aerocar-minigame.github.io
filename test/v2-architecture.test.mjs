@@ -10,6 +10,7 @@ import { addTunnelOverbuildings } from "../src/v2/rendering/tunnel-structures.js
 import { sampleTrackAtS } from "../src/v2/tracks/geometry.js";
 import { createTrack, listTrackDefinitions } from "../src/v2/tracks/index.js";
 import {
+  createAdaptivePaceRepository,
   createRecordsRepository,
   createSettingsRepository,
   sanitizeRecords,
@@ -121,6 +122,42 @@ function createMemoryStorage(shouldThrowWrite = false) {
     },
   };
 }
+
+test("adaptive pace history stays local to the track and assistance preset", () => {
+  const storage = createMemoryStorage();
+  const repo = createAdaptivePaceRepository(storage);
+  const samples = Array.from({ length: 9 }, (_, index) => ({ sector: 0, ratio: 1 + index / 100 }));
+  samples.push({ sector: 1, ratio: NaN }, { sector: 2, ratio: 1.18 });
+  assert.equal(repo.record("aurora-prototype", "easy", samples).persisted, true);
+  assert.deepEqual(createAdaptivePaceRepository(storage).load("aurora-prototype", "easy"), [
+    samples.slice(2, 9).map(({ ratio }) => ratio),
+    [],
+    [1.18],
+  ]);
+  assert.deepEqual(repo.load("port-meridian", "easy"), [[], [], []]);
+  assert.deepEqual(repo.load("aurora-prototype", "pro"), [[], [], []]);
+});
+
+test("only starting a race with rivals loads an adaptive pace profile", () => {
+  const track = createTrack();
+  const loaded = [];
+  const session = createRaceSession({
+    track,
+    initialDifficulty: "pro",
+    adaptivePaceRepo: {
+      load: (...args) => (loaded.push(args), [[0.9], [0.9], [0.9]]),
+    },
+  });
+  assert.equal(loaded.length, 0);
+  assert.ok(session.startCountdown().cars[0].aiAdaptivePace > 1);
+  assert.deepEqual(loaded, [[track.id, "pro"]]);
+
+  session.setMode("time_trial");
+  assert.equal(session.startCountdown().adaptivePace, undefined);
+  session.setMode("practice");
+  assert.equal(session.startCountdown({ tutorial: true }).adaptivePace, undefined);
+  assert.equal(loaded.length, 1);
+});
 
 function createSuspendedAudioContext() {
   let oscillatorStarts = 0;

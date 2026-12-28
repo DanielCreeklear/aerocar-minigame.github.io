@@ -28,7 +28,11 @@ import { createRaceGraphics } from "./rendering/race-graphics.js";
 import { createDrivingController } from "./game/driving-controller.js";
 import { createReplayRecorder } from "./simulation/replay.js";
 import { createVisualReplayBuffer } from "./simulation/visual-replay.js";
-import { createRecordsRepository, createSettingsRepository } from "./storage/repositories.js";
+import {
+  createAdaptivePaceRepository,
+  createRecordsRepository,
+  createSettingsRepository,
+} from "./storage/repositories.js";
 import { createTrack } from "./tracks/index.js";
 import { createHud } from "./ui/hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
@@ -548,6 +552,7 @@ export function mountPrototypeApp(canvas) {
     totalLaps: RACE_DEFAULTS.totalLaps,
     seed: RACE_DEFAULTS.seed,
     recordsRepo,
+    adaptivePaceRepo: createAdaptivePaceRepository(),
   });
 
   let audio = null;

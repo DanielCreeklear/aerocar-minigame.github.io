@@ -302,7 +302,9 @@ function stepChassisDynamics(
   dt,
 ) {
   const isModeX = car.aeroMode === "X";
-  const paceScale = car.isPlayer ? 1.0 : (car.aiPaceFactor ?? 1.0) * (car.aiBasePace ?? 1.0);
+  const paceScale = car.isPlayer
+    ? 1.0
+    : (car.aiAdaptivePace ?? car.aiPaceFactor ?? 1.0) * (car.aiBasePace ?? 1.0);
   const topSpeedBias = (car.personality?.topSpeedBias ?? 1.0) * paceScale;
   const maxSpeed =
     (isModeX ? VEHICLE_SPEC.maxSpeedX : VEHICLE_SPEC.maxSpeedZ) * topSpeedBias +
