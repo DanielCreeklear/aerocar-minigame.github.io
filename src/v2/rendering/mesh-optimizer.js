@@ -114,3 +114,22 @@ export function freezeStaticTransforms(root) {
     obj.matrixWorldAutoUpdate = false;
   });
 }
+
+/**
+ * Populates a single InstancedMesh draw call from an array of position/rotation/scale transforms.
+ */
+export function addInstancedCollection(group, geometry, material, transforms) {
+  if (transforms.length === 0) return;
+  const mesh = new THREE.InstancedMesh(geometry, material, transforms.length);
+  const dummy = new THREE.Object3D();
+  dummy.rotation.order = "YXZ";
+  for (let i = 0; i < transforms.length; i++) {
+    const t = transforms[i];
+    dummy.position.set(t.x, t.y, t.z);
+    dummy.rotation.set(t.rx ?? 0, t.ry ?? 0, t.rz ?? 0);
+    dummy.scale.set(t.sx ?? 1, t.sy ?? 1, t.sz ?? 1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(i, dummy.matrix);
+  }
+  group.add(mesh);
+}

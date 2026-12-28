@@ -47,6 +47,7 @@ function updateSlipstreamAndNearMiss(race, dt) {
         if (!p.nearMissIds.has(rival.id)) {
           p.nearMissIds.add(rival.id);
           p.nearMissTimer = 1.1;
+          p.ersEnergy = Math.min(1, p.ersEnergy + F1_2026_RULES.nearMissRegenBonus);
         }
       } else if (Math.abs(ds) > 10 && p.nearMissIds) {
         p.nearMissIds.delete(rival.id);
@@ -125,11 +126,12 @@ function updateStandings(race) {
       car.overtakeReady = false;
     } else {
       const carProg = car.lap * L + car.s;
-      const refSpeed = Math.max(25, car.speed);
-      car.gapToLeader = Math.max(0, (leaderProg - carProg) / refSpeed);
+      const leaderSpeed = Math.max(45, (car.speed + leader.speed) * 0.5);
+      car.gapToLeader = Math.max(0, (leaderProg - carProg) / leaderSpeed);
       const ahead = sorted[i - 1];
       const aheadProg = ahead.lap * L + ahead.s;
-      car.gapAhead = Math.max(0, (aheadProg - carProg) / refSpeed);
+      const pairSpeed = Math.max(45, (car.speed + ahead.speed) * 0.5);
+      car.gapAhead = Math.max(0, (aheadProg - carProg) / pairSpeed);
       car.overtakeReady =
         race.elapsedTime > F1_2026_RULES.overtakeMinRaceTime &&
         car.gapAhead <= F1_2026_RULES.overtakeGapSeconds;

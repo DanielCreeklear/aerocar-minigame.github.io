@@ -146,7 +146,7 @@ function updateSteeringAngle(car, rawSteer, speed, dt) {
   const delta = clamp(target - car.steerInput, -rate * dt, rate * dt);
   car.steerInput += delta;
 
-  const maxAngle = 0.56 / (1 + 0.00058 * speed * speed);
+  const maxAngle = 0.56 / (1 + 0.00072 * speed * speed);
   car.steerAngle = car.steerInput * maxAngle;
 }
 
@@ -368,7 +368,7 @@ function stepChassisDynamics(
   car.x += car.vx * dt;
   car.z += car.vz * dt;
 
-  return { longAccel, effectiveYawRate, forwardSpeed: nextForward };
+  return { longAccel, effectiveYawRate, forwardSpeed: nextForward, boostCeiling: powertrain.boostCeiling };
 }
 
 function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynamics, dt) {
@@ -424,7 +424,8 @@ function updateVehicleTelemetry(car, finalProj, prevAeroMode, brakeInput, dynami
     car.apexXFlashTimer = 1.05;
     car.cornerMemoryTimer = 0;
     car.ersEnergy = Math.min(1, car.ersEnergy + F1_2026_RULES.apexXRegenBonus);
-    const nextSpeed = Math.min(VEHICLE_SPEC.maxSpeedX, car.speed + F1_2026_RULES.apexXSpeedImpulse);
+    const apexCeiling = VEHICLE_SPEC.maxSpeedX + dynamics.boostCeiling;
+    const nextSpeed = Math.min(apexCeiling, car.speed + F1_2026_RULES.apexXSpeedImpulse);
     const fwdX = Math.sin(car.yaw);
     const fwdZ = -Math.cos(car.yaw);
     if (nextSpeed > car.speed) {

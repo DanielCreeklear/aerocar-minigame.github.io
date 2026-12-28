@@ -21,11 +21,11 @@ const PRE_RACE_SHOTS = [
     label: "PISTA",
     seconds: 5.5,
     fov: 52,
-    // Wide elevated crane / helicopter sweep showing the straight, grandstands, pit lane & horizon
-    posStart: { fwd: -26, right: -42, up: 24.0 },
-    posEnd: { fwd: 20, right: -38, up: 20.0 },
+    // Wide elevated crane / helicopter sweep clear of pit-wall lips and grandstands on all circuits
+    posStart: { fwd: -18, right: -28, up: 29.0 },
+    posEnd: { fwd: 24, right: -24, up: 23.0 },
     lookStart: { fwd: 18, right: 0.0, up: 1.4 },
-    lookEnd: { fwd: 32, right: 0.0, up: 1.6 },
+    lookEnd: { fwd: 34, right: 0.0, up: 1.6 },
   },
   {
     code: "CAM 03",

@@ -5,7 +5,8 @@ import { createChaseCamera, toggleCameraMode, updateChaseCamera } from "./camera
 import { createCircuitMesh } from "./circuit-3d.js";
 import { createEffects3D } from "./effects-3d.js";
 import { createWingWake } from "./wing-wake.js";
-import { createEnvironment, createSunsetSkyDome, getTrackTheme } from "./environment-3d.js";
+import { createEnvironment, createSunsetSkyDome } from "./environment-3d.js";
+import { getTrackTheme } from "../config/track-themes.js";
 import { createQualityProfile } from "./quality-profile.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
 
@@ -142,6 +143,9 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   const tunnelLamp = new THREE.PointLight(0xffdba6, 0, 22, 2);
   scene.add(tunnelLamp);
   applyTheme(track?.id, renderer);
+  if (renderer.domElement?.style) {
+    renderer.domElement.style.filter = lightTheme.colorGrade || "";
+  }
   if (keySun) {
     keySun.castShadow = quality.shadows;
     if (quality.shadows) {
@@ -173,6 +177,9 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     lightTheme = getTrackTheme(nextTrack.id);
     tunnelShade = 0;
     applyTheme(nextTrack.id, renderer);
+    if (renderer.domElement?.style) {
+      renderer.domElement.style.filter = lightTheme.colorGrade || "";
+    }
     effects.setWet(Boolean(lightTheme.wet));
     envRT = getOrBakeEnvironment(nextTrack.id);
     scene.environment = envRT.texture;

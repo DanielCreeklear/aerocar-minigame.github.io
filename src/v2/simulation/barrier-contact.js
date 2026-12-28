@@ -93,8 +93,10 @@ export function resolveChassisBarrier(car, projection, emitImpact, recordImpact)
     };
     const remainder = findContact(car, updated);
     if (remainder) {
-      car.x -= remainder.side * remainder.sample.right.x * (remainder.depth + 0.012);
-      car.z -= remainder.side * remainder.sample.right.z * (remainder.depth + 0.012);
+      const remNormLen = Math.hypot(remainder.sample.right.x, remainder.sample.right.z) || 1;
+      const remPush = (remainder.depth + 0.012) / remNormLen;
+      car.x -= remainder.side * remainder.sample.right.x * remPush;
+      car.z -= remainder.side * remainder.sample.right.z * remPush;
     }
   }
 

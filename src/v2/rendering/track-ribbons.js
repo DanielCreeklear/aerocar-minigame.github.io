@@ -2,10 +2,14 @@ import * as THREE from "three";
 import { KERB_PROFILE } from "../tracks/wheel-surface.js";
 import { classifyLateralSurface } from "../tracks/geometry.js";
 import { getCircuitArt } from "./circuit-art.js";
-import { getTrackTheme } from "./environment-3d.js";
+import { getTrackTheme } from "../config/track-themes.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
-import { buildNormalMapFromHeight, makeSeededRandom } from "./procedural-maps.js";
+import {
+  buildNormalMapFromHeight,
+  createAsphaltMicroNormalMap,
+  makeSeededRandom,
+} from "./procedural-maps.js";
 
 function createAsphaltMaps() {
   const size = 512;
@@ -27,16 +31,16 @@ function createAsphaltMaps() {
   rCtx.fillStyle = "rgb(224, 224, 224)";
   rCtx.fillRect(0, 0, size, size);
 
-  // Subtle paving machine pass variation
+  // Subtle paving machine pass variation (gentle so tarmac never looks corduroy)
   const laneGrad = ctx.createLinearGradient(0, 0, size, 0);
-  laneGrad.addColorStop(0.0, "#1b2029");
+  laneGrad.addColorStop(0.0, "#1c212a");
   laneGrad.addColorStop(0.32, "#1f242e");
-  laneGrad.addColorStop(0.335, "#191d26");
-  laneGrad.addColorStop(0.345, "#1f242e");
+  laneGrad.addColorStop(0.335, "#1c2129");
+  laneGrad.addColorStop(0.35, "#1f242e");
   laneGrad.addColorStop(0.66, "#1f242e");
-  laneGrad.addColorStop(0.67, "#191d26");
-  laneGrad.addColorStop(0.68, "#1e232c");
-  laneGrad.addColorStop(1.0, "#1b2029");
+  laneGrad.addColorStop(0.675, "#1c2129");
+  laneGrad.addColorStop(0.69, "#1e232c");
+  laneGrad.addColorStop(1.0, "#1c212a");
   ctx.fillStyle = laneGrad;
   ctx.fillRect(0, 0, size, size);
 
@@ -552,7 +556,7 @@ function createRubberLine(samples) {
     samples,
     (_, i) => offsets[i] - 1.85,
     (_, i) => offsets[i] + 1.85,
-    0.018,
+    0.032,
   );
   return new THREE.Mesh(
     geometry,
@@ -561,8 +565,8 @@ function createRubberLine(samples) {
       transparent: true,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -1,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
   );
 }
@@ -681,14 +685,19 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const art = getCircuitArt(track.id);
   const isWet = Boolean(getTrackTheme(track.id).wet);
   const asphaltMaps = createAsphaltMaps();
+  const asphaltMicroNormal = createAsphaltMicroNormalMap(128);
+  asphaltMicroNormal.anisotropy = aniso;
   asphaltMaps.map.anisotropy = aniso;
   asphaltMaps.roughnessMap.anisotropy = aniso;
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
-    color: isWet ? new THREE.Color(art.asphalt).multiplyScalar(0.84) : art.asphalt,
+    color: isWet ? new THREE.Color(art.asphalt).multiplyScalar(0.76) : art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
-    roughness: isWet ? 0.38 : 0.99,
-    metalness: isWet ? 0.22 : 0.01,
+    normalMap: asphaltMicroNormal,
+    normalScale: new THREE.Vector2(isWet ? 0.24 : 0.3, isWet ? 0.24 : 0.3),
+    roughness: isWet ? 0.76 : 0.99,
+    metalness: isWet ? 0.05 : 0.01,
+    envMapIntensity: isWet ? 0.56 : 1.0,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -711,8 +720,8 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     ...(useEnvNormals
       ? { normalMap: kerbMaps.normalMap, normalScale: new THREE.Vector2(0.55, 0.55) }
       : {}),
-    roughness: isWet ? 0.32 : 0.58,
-    metalness: isWet ? 0.14 : 0.06,
+    roughness: isWet ? 0.64 : 0.58,
+    metalness: isWet ? 0.04 : 0.06,
   });
   const kerbLeftGeo = buildBeveledKerbGeometry(track.samples, -1);
   const kerbRightGeo = buildBeveledKerbGeometry(track.samples, 1);
@@ -733,8 +742,8 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     ...(useEnvNormals
       ? { normalMap: runoffMaps.normalMap, normalScale: new THREE.Vector2(0.14, 0.14) }
       : {}),
-    roughness: isWet ? 0.44 : 0.9,
-    metalness: isWet ? 0.12 : 0,
+    roughness: isWet ? 0.8 : 0.9,
+    metalness: isWet ? 0.03 : 0,
   });
   const runoffL = new THREE.Mesh(
     buildRibbonGeometry(

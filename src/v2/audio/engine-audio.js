@@ -25,6 +25,78 @@ function createNoiseBuffer(ctx) {
   return buffer;
 }
 
+/**
+ * Paul Kellet-style warm pink-tilted noise buffer so wind, tire slip, and gravel
+ * feel organic and natural instead of harsh digital white-noise static.
+ */
+function createWarmNoiseBuffer(ctx) {
+  const bufferSize = ctx.sampleRate * 2;
+  const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let b0 = 0;
+  let b1 = 0;
+  let b2 = 0;
+  for (let i = 0; i < bufferSize; i++) {
+    const white = Math.random() * 2 - 1;
+    b0 = 0.997 * b0 + white * 0.029;
+    b1 = 0.985 * b1 + white * 0.032;
+    b2 = 0.95 * b2 + white * 0.048;
+    data[i] = clamp((b0 + b1 + b2 + white * 0.18) * 1.45, -1, 1);
+  }
+  return buffer;
+}
+
+/**
+ * Lightweight stereo plate/pit-lane impulse response so chimes, shifts, aero flaps,
+ * and impacts occupy a cohesive warm acoustic space instead of sounding bone-dry.
+ */
+function createSfxBus(ctx, masterGain) {
+  const input = ctx.createGain();
+  input.gain.value = 1.0;
+
+  const warmRollOff = ctx.createBiquadFilter();
+  warmRollOff.type = "lowpass";
+  warmRollOff.frequency.value = 7800;
+  warmRollOff.Q.value = 0.55;
+
+  const dryGain = ctx.createGain();
+  dryGain.gain.value = 0.96;
+
+  input.connect(warmRollOff);
+  warmRollOff.connect(dryGain);
+  dryGain.connect(masterGain);
+
+  if (typeof ctx.createConvolver === "function") {
+    const len = Math.floor(ctx.sampleRate * 0.46);
+    const impulse = ctx.createBuffer(2, len, ctx.sampleRate);
+    const earlyTaps = [0.011, 0.023, 0.039, 0.061];
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const env = Math.pow(1 - i / len, 2.8);
+        const w = (Math.random() * 2 - 1) * env;
+        lp += 0.34 * (w - lp);
+        data[i] = lp * 0.65;
+      }
+      earlyTaps.forEach((tapSec, idx) => {
+        const pos = Math.min(len - 1, Math.round((tapSec + (ch ? 0.004 : 0)) * ctx.sampleRate));
+        data[pos] += 0.24 * Math.pow(0.68, idx) * (ch ? -1 : 1);
+      });
+    }
+
+    const convolver = ctx.createConvolver();
+    convolver.buffer = impulse;
+    const wetGain = ctx.createGain();
+    wetGain.gain.value = 0.21;
+    warmRollOff.connect(convolver);
+    convolver.connect(wetGain);
+    wetGain.connect(masterGain);
+  }
+
+  return input;
+}
+
 function createCombustionWaves(ctx) {
   if (typeof ctx.createPeriodicWave !== "function") {
     return { onLoadWave: null, offLoadWave: null };
@@ -325,9 +397,11 @@ function buildAuxiliaryLayers(ctx, noiseSrc, engineMix, masterGain) {
 export function createEngineAudio({ initialMuted = false, initialMusicEnabled = true } = {}) {
   let ctx = null;
   let masterGain = null;
+  let sfxBus = null;
   let noiseBuffer = null;
   let tunnelSend = null;
   let engineGain = null;
+  let workletSilkFilter = null;
   let fallback = null;
   let aux = null;
   let workletNode = null;
@@ -343,6 +417,8 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   let lastHitBurstSeq = 0;
   let lastCollisionAudioAt = 0;
   let lastDownshiftTimer = 0;
+  let lastNearMissTimer = 0;
+  let lastNearMissChimeAt = -99;
   let lastOvertakeReady = false;
   let lastOvertakeChimeAt = -99;
   let lastLap = 0;
@@ -354,6 +430,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   const sfx = createSfxPlayer({
     getContext: () => ctx,
     getMasterGain: () => masterGain,
+    getSfxBus: () => sfxBus,
     getNoiseBuffer: () => noiseBuffer,
     isMuted: () => muted,
   });
@@ -395,8 +472,9 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
 
         const silkRolloff = ctx.createBiquadFilter();
         silkRolloff.type = "lowpass";
-        silkRolloff.frequency.value = 2100;
+        silkRolloff.frequency.value = 2150;
         silkRolloff.Q.value = 0.65;
+        workletSilkFilter = silkRolloff;
 
         const workletGain = ctx.createGain();
         workletGain.gain.value = 0;
@@ -488,6 +566,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     masterGain = ctx.createGain();
     masterGain.gain.value = muted ? 0 : MASTER_VOLUME;
     masterGain.connect(limiter);
+    sfxBus = createSfxBus(ctx, masterGain);
 
     const engineMix = ctx.createGain();
     engineMix.gain.value = 1.0;
@@ -501,11 +580,16 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     noiseSrc.buffer = noiseBuffer;
     noiseSrc.loop = true;
 
+    const warmNoiseSrc = ctx.createBufferSource();
+    warmNoiseSrc.buffer = createWarmNoiseBuffer(ctx);
+    warmNoiseSrc.loop = true;
+
     fallback = buildFallbackEngine(ctx, noiseSrc, engineGain);
-    aux = buildAuxiliaryLayers(ctx, noiseSrc, engineMix, masterGain);
+    aux = buildAuxiliaryLayers(ctx, warmNoiseSrc, engineMix, masterGain);
     initAudioWorkletEngine();
 
     noiseSrc.start();
+    warmNoiseSrc.start();
     started = true;
     if (!muted && music.isEnabled()) {
       music.unlock();
@@ -571,13 +655,14 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     lastAeroMode = car.aeroMode || "Z";
     lastHitBurstSeq = car.hitBurstSeq || 0;
     lastDownshiftTimer = car.downshiftPopTimer || 0;
+    lastNearMissTimer = car.nearMissTimer || 0;
     lastOvertakeReady = Boolean(car.overtakeReady);
   }
 
   function triggerEventSounds(car, now) {
     if (car.gear > lastGear && car.speed > 15) {
       shiftCutUntil = now + 0.052;
-      sfx.playNoiseBurst(155, 1.4, 0.055, 0.13, "lowpass");
+      sfx.playUpshift(car.gear);
       if (car.gear >= 3) {
         sfx.playWastegateChirp();
         music.triggerEvent("shift");
@@ -602,6 +687,13 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       }
       lastAeroMode = car.aeroMode;
     }
+
+    const nearMiss = car.nearMissTimer || 0;
+    if (nearMiss > lastNearMissTimer + 0.25 && car.speed > 18 && now - lastNearMissChimeAt >= 0.55) {
+      sfx.playChime("near_miss");
+      lastNearMissChimeAt = now;
+    }
+    lastNearMissTimer = nearMiss;
 
     const burstSeq = car.hitBurstSeq || 0;
     if (burstSeq === 0 && lastHitBurstSeq !== 0) {
@@ -657,6 +749,12 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       p.get("boosting")?.setTargetAtTime(car.isBoosting ? 1 : 0, now, 0.025);
       p.get("limiter")?.setTargetAtTime(onLimiter ? 1 : 0, now, 0.015);
       p.get("shiftCut")?.setTargetAtTime(now < shiftCutUntil ? 1 : 0, now, 0.008);
+      if (workletSilkFilter) {
+        const targetCutoff = car.isBraking
+          ? 1680
+          : 2050 + rpm * 520 + (car.isBoosting ? 360 : 0) + (car.aeroMode === "X" ? 180 : 0);
+        workletSilkFilter.frequency.setTargetAtTime(clamp(targetCutoff, 1600, 3150), now, 0.05);
+      }
     } else if (fallback) {
       fallback.oscSub.frequency.setTargetAtTime(firingHz * 0.5, now, 0.022);
       fallback.oscOnLoad.frequency.setTargetAtTime(firingHz, now, 0.022);
@@ -836,7 +934,9 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
       workletBlobUrl = null;
     }
     workletNode = null;
+    workletSilkFilter = null;
     workletReady = false;
+    sfxBus = null;
     if (ctx && ctx.state !== "closed") {
       ctx.close().catch(() => {});
     }

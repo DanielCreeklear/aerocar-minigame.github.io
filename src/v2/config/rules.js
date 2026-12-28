@@ -37,6 +37,7 @@ export const F1_2026_RULES = {
   minElectricTaper: 0.28,
   apexXRegenBonus: 0.08,
   apexXSpeedImpulse: 3.5,
+  nearMissRegenBonus: 0.04,
   launchPerfectWindow: 0.48,
   launchPerfectImpulse: 9.0,
   launchBogErsPenalty: 0.08,

@@ -171,7 +171,7 @@ export function createEffects3D(scene) {
   const puffMat = new THREE.MeshBasicMaterial({
     map: createOrganicSmokeTexture(),
     transparent: true,
-    opacity: 0.62,
+    opacity: 0.34,
     depthWrite: false,
   });
   const puffs = createParticlePool(scene, MAX_PUFFS, new THREE.PlaneGeometry(1.05, 1.05), puffMat);
@@ -206,6 +206,7 @@ export function createEffects3D(scene) {
   const skids = createPersistentSkidPool(scene);
   const lastGearByCar = new Map();
   const lastBurstSeqByCar = new Map();
+  let wetTrack = false;
 
   function spawnImpactBurst(car, fwdX, fwdZ) {
     const seq = car.hitBurstSeq || 0;
@@ -328,18 +329,18 @@ export function createEffects3D(scene) {
             0.52,
           );
         }
-      } else if (wetTrack && car.speed > 22 && Math.random() < (car.isPlayer ? 0.55 : 0.35)) {
+      } else if (wetTrack && car.speed > 24 && Math.random() < (car.isPlayer ? 0.5 : 0.3)) {
         for (const side of [-0.82, 0.82]) {
           puffs.spawn(
-            car.x - fwdX * 1.95 + rightX * side + (Math.random() - 0.5) * 0.25,
-            car.y + 0.24,
-            car.z - fwdZ * 1.95 + rightZ * side + (Math.random() - 0.5) * 0.25,
-            -fwdX * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.5,
-            0.55 + Math.random() * 0.85,
-            -fwdZ * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.5,
-            0x9fb6c9,
-            car.isPlayer ? 1.05 : 0.88,
-            0.34,
+            car.x - fwdX * 1.95 + rightX * side + (Math.random() - 0.5) * 0.22,
+            car.y + 0.2,
+            car.z - fwdZ * 1.95 + rightZ * side + (Math.random() - 0.5) * 0.22,
+            -fwdX * (3.2 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.2,
+            0.45 + Math.random() * 0.65,
+            -fwdZ * (3.2 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.2,
+            0xd6e8f8,
+            car.isPlayer ? 0.58 : 0.48,
+            0.22,
           );
         }
       } else if (Math.abs(car.slipAngle) > 0.26 && car.speed > 26) {
@@ -354,9 +355,9 @@ export function createEffects3D(scene) {
               (Math.random() - 0.5) * 1.2,
               0.45 + Math.random() * 0.5,
               (Math.random() - 0.5) * 1.2,
-              0xd0d4de,
-              0.75,
-              0.28,
+              0xd8dce6,
+              0.62,
+              0.24,
             );
             skids.stamp(wx, car.y, wz, car.yaw);
           }
@@ -380,21 +381,21 @@ export function createEffects3D(scene) {
 
       // Launch tire smoke + golden burnout sparks off the grid
       const perfectLaunch = (car.launchFlashTimer || 0) > 0.35;
-      const launchWheelspin = car.speed > 1.5 && car.speed < 26 && (car.throttle || 1) > 0.5;
-      if ((perfectLaunch || launchWheelspin) && Math.random() < (perfectLaunch ? 0.92 : 0.42)) {
+      const launchWheelspin = car.speed > 1.5 && car.speed < 18 && (car.throttle || 1) > 0.5;
+      if ((perfectLaunch || launchWheelspin) && Math.random() < (perfectLaunch ? 0.78 : 0.35)) {
         for (const side of [-0.82, 0.82]) {
           const wx = car.x - fwdX * 1.48 + rightX * side;
           const wz = car.z - fwdZ * 1.48 + rightZ * side;
           puffs.spawn(
-            wx + (Math.random() - 0.5) * 0.25,
-            car.y + 0.16,
-            wz + (Math.random() - 0.5) * 0.25,
-            -fwdX * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.4,
-            0.6 + Math.random() * 0.9,
-            -fwdZ * (2.5 + Math.random() * 2.5) + (Math.random() - 0.5) * 1.4,
-            perfectLaunch ? 0xffe4a8 : 0xd0d4de,
-            perfectLaunch ? 1.15 : 0.8,
-            0.34,
+            wx + (Math.random() - 0.5) * 0.22,
+            car.y + 0.14,
+            wz + (Math.random() - 0.5) * 0.22,
+            -fwdX * (2.5 + Math.random() * 2.2) + (Math.random() - 0.5) * 1.2,
+            0.48 + Math.random() * 0.65,
+            -fwdZ * (2.5 + Math.random() * 2.2) + (Math.random() - 0.5) * 1.2,
+            perfectLaunch ? 0xfff0d0 : 0xe4e8f0,
+            perfectLaunch ? 0.72 : 0.52,
+            0.24,
           );
           if (perfectLaunch) {
             sparks.spawn(
@@ -591,7 +592,6 @@ export function createEffects3D(scene) {
     }
   }
 
-  let wetTrack = false;
   function setWet(enabled) {
     wetTrack = Boolean(enabled);
   }

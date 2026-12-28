@@ -891,3 +891,81 @@ test("new mechanic-focused tracks close cleanly with upright normals and distinc
   const serra = createTrack("serra-apice");
   assert.ok(hyperion.length > serra.length, "Hyperion Flats should be longer than Serra do Ápice");
 });
+
+test("APEX X preserves speed burst above maxSpeedX when actively boosting", () => {
+  const car = createVehicleState({
+    id: "apex-boost",
+    name: "Apex",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 0,
+  });
+  car.aeroMode = "Z";
+  car.cornerMemoryTimer = 0.7;
+  car.steerInput = 0;
+  car.ersEnergy = 0.8;
+  car.vx = 0;
+  car.vz = -89.5;
+  car.speed = 89.5;
+
+  stepVehicle(
+    car,
+    { steering: 0, throttle: 1, brake: 0, boost: true, aeroMode: "X" },
+    track,
+    1 / 60,
+    1.0,
+  );
+  assert.ok(car.apexXFlashTimer > 0.9, "APEX X should trigger while boosting");
+  assert.ok(
+    car.speed > 91.5,
+    `expected APEX X impulse above 90 m/s maxSpeedX while boosting, got ${car.speed}`,
+  );
+});
+
+test("rear-end bump-draft impulse favors the car ahead regardless of array ordering", () => {
+  function runOrder(aheadFirst) {
+    const ahead = createVehicleState({
+      id: "ahead",
+      name: "Ahead",
+      number: "01",
+      teamId: "apex",
+      isPlayer: false,
+      track,
+      startS: 103.6,
+      startD: 0,
+    });
+    const behind = createVehicleState({
+      id: "behind",
+      name: "Behind",
+      number: "02",
+      teamId: "solare",
+      isPlayer: false,
+      track,
+      startS: 100.0,
+      startD: 0,
+    });
+    ahead.vx = Math.sin(ahead.yaw) * 50;
+    ahead.vz = -Math.cos(ahead.yaw) * 50;
+    behind.vx = Math.sin(behind.yaw) * 56;
+    behind.vz = -Math.cos(behind.yaw) * 56;
+    resolveCarCollisions(aheadFirst ? [ahead, behind] : [behind, ahead]);
+    return {
+      aheadSpeed: Math.hypot(ahead.vx, ahead.vz),
+      behindSpeed: Math.hypot(behind.vx, behind.vz),
+    };
+  }
+  const orderAB = runOrder(true);
+  const orderBA = runOrder(false);
+  assert.ok(
+    Math.abs(orderAB.aheadSpeed - orderBA.aheadSpeed) < 1e-6,
+    `expected symmetric ahead speed: ${orderAB.aheadSpeed} vs ${orderBA.aheadSpeed}`,
+  );
+  assert.ok(
+    Math.abs(orderAB.behindSpeed - orderBA.behindSpeed) < 1e-6,
+    `expected symmetric behind speed: ${orderAB.behindSpeed} vs ${orderBA.behindSpeed}`,
+  );
+  assert.ok(orderAB.aheadSpeed > 52, `expected forward bump-draft push on car ahead, got ${orderAB.aheadSpeed}`);
+});
+

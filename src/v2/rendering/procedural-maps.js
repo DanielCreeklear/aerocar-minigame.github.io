@@ -276,10 +276,18 @@ export function createTunnelMaps() {
   // Compact 128x128 zero-noise geometric normal map matching concrete ribs & seams
   const nSize = 128;
   const nHeight = new Float32Array(nSize * nSize);
+  const rCanvas = document.createElement("canvas");
+  rCanvas.width = nSize;
+  rCanvas.height = nSize;
+  const rCtx = rCanvas.getContext("2d");
   for (let y = 0; y < nSize; y++) {
     const vNorm = y / nSize;
     const jointY = y % 32 < 2;
     const isDado = vNorm < 0.26 || vNorm > 0.74;
+    // Painted dado walls are smoother (0.48), raw concrete vault is rougher (0.90), seams damp (0.64)
+    const baseR = jointY ? 162 : isDado ? 124 : 228;
+    rCtx.fillStyle = `rgb(${baseR},${baseR},${baseR})`;
+    rCtx.fillRect(0, y, nSize, 1);
     for (let x = 0; x < nSize; x++) {
       const jointX = x % 32 < 2;
       const rib = x % 8 === 0 ? -0.16 : 0.04;
@@ -288,12 +296,21 @@ export function createTunnelMaps() {
       nHeight[y * nSize + x] = val;
     }
   }
+  rCtx.fillStyle = "rgb(160,160,160)";
+  for (let x = 0; x < nSize; x += 32) {
+    rCtx.fillRect(x, 0, 2, nSize);
+  }
 
   const map = new THREE.CanvasTexture(albedo);
   map.colorSpace = THREE.SRGBColorSpace;
   map.wrapS = THREE.RepeatWrapping;
   map.wrapT = THREE.ClampToEdgeWrapping;
   map.anisotropy = 4;
+
+  const roughnessMap = new THREE.CanvasTexture(rCanvas);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.anisotropy = 2;
 
   const normalMap = buildNormalMapFromHeight(nHeight, nSize, {
     strength: 1.7,
@@ -302,5 +319,172 @@ export function createTunnelMaps() {
     anisotropy: 2,
   });
 
-  return { map, normalMap };
+  return { map, normalMap, roughnessMap };
 }
+
+/**
+ * Tileable corrugated shipping-container steel PBR set (albedo AO, normal, roughness).
+ * Eliminates flat "Lego block" appearance on port terminal & tunnel cargo stacks.
+ */
+export function createCorrugatedSteelMaps(size = 128) {
+  const albedo = document.createElement("canvas");
+  albedo.width = size;
+  albedo.height = size;
+  const ctx = albedo.getContext("2d");
+
+  const rough = document.createElement("canvas");
+  rough.width = size;
+  rough.height = size;
+  const rCtx = rough.getContext("2d");
+
+  const height = new Float32Array(size * size);
+  const rand = makeSeededRandom(3109);
+
+  for (let x = 0; x < size; x++) {
+    const wave = Math.sin((x / 8) * Math.PI * 2);
+    const isFrameEdge = x < 6 || x >= size - 6;
+    const hVal = isFrameEdge ? 0.78 : 0.5 + wave * 0.34;
+    const shade = Math.round(isFrameEdge ? 205 : 212 + wave * 28);
+    ctx.fillStyle = `rgb(${shade},${shade},${shade})`;
+    ctx.fillRect(x, 0, 1, size);
+
+    const rVal = Math.round(isFrameEdge ? 148 : 165 - wave * 18);
+    rCtx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+    rCtx.fillRect(x, 0, 1, size);
+
+    for (let y = 0; y < size; y++) {
+      const frameY = y < 6 || y >= size - 6;
+      height[y * size + x] = frameY ? 0.8 : hVal;
+    }
+  }
+
+  // Painted structural steel corner frames + subtle vertical weathering grime
+  const grimeBot = ctx.createLinearGradient(0, size, 0, size - 28);
+  grimeBot.addColorStop(0, "rgba(28, 26, 24, 0.42)");
+  grimeBot.addColorStop(1, "rgba(28, 26, 24, 0)");
+  ctx.fillStyle = grimeBot;
+  ctx.fillRect(0, size - 28, size, 28);
+
+  const grimeTop = ctx.createLinearGradient(0, 0, 0, 18);
+  grimeTop.addColorStop(0, "rgba(24, 24, 28, 0.25)");
+  grimeTop.addColorStop(1, "rgba(24, 24, 28, 0)");
+  ctx.fillStyle = grimeTop;
+  ctx.fillRect(0, 0, size, 18);
+
+  ctx.fillStyle = "rgba(180,180,180,0.9)";
+  ctx.fillRect(0, 0, size, 5);
+  ctx.fillRect(0, size - 5, size, 5);
+
+  for (let i = 0; i < 420; i++) {
+    const px = rand() * size;
+    const py = rand() * size;
+    ctx.fillStyle = rand() > 0.5 ? "rgba(255,255,255,0.06)" : "rgba(20,18,16,0.1)";
+    ctx.fillRect(px, py, 2, 4);
+  }
+
+  const map = new THREE.CanvasTexture(albedo);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.ClampToEdgeWrapping;
+  map.anisotropy = 4;
+
+  const roughnessMap = new THREE.CanvasTexture(rough);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+  roughnessMap.anisotropy = 2;
+
+  const normalMap = buildNormalMapFromHeight(height, size, {
+    strength: 2.0,
+    wrapX: true,
+    wrapY: false,
+    anisotropy: 4,
+  });
+
+  return { map, normalMap, roughnessMap };
+}
+
+/**
+ * Tileable fine-aggregate asphalt micro-normal map so tarmac breaks up sun & floodlight sheen.
+ */
+export function createAsphaltMicroNormalMap(size = 128) {
+  const height = new Float32Array(size * size);
+  const rand = makeSeededRandom(6143);
+  for (let y = 0; y < size; y++) {
+    const seamY = y % 32 === 0 ? -0.14 : 0;
+    for (let x = 0; x < size; x++) {
+      height[y * size + x] = 0.5 + seamY + (rand() - 0.5) * 0.28;
+    }
+  }
+  return buildNormalMapFromHeight(height, size, {
+    strength: 1.05,
+    wrapX: true,
+    wrapY: true,
+    repeatX: 2,
+    repeatY: 3,
+    anisotropy: 4,
+  });
+}
+
+/**
+ * Stratified sedimentary rock PBR set for desert sandstone mesas & alpine slate tunnel ridges.
+ */
+export function createStratifiedRockMaps(size = 128) {
+  const albedo = document.createElement("canvas");
+  albedo.width = size;
+  albedo.height = size;
+  const ctx = albedo.getContext("2d");
+
+  const rough = document.createElement("canvas");
+  rough.width = size;
+  rough.height = size;
+  const rCtx = rough.getContext("2d");
+
+  const height = new Float32Array(size * size);
+  const rand = makeSeededRandom(8837);
+
+  for (let y = 0; y < size; y++) {
+    const strata =
+      Math.sin((y / size) * Math.PI * 10) * 0.28 +
+      Math.sin((y / size) * Math.PI * 24 + 1.1) * 0.14;
+    const tone = Math.round(206 + strata * 34);
+    ctx.fillStyle = `rgb(${tone},${tone},${tone})`;
+    ctx.fillRect(0, y, size, 1);
+
+    const rVal = Math.round(224 - strata * 20);
+    rCtx.fillStyle = `rgb(${rVal},${rVal},${rVal})`;
+    rCtx.fillRect(0, y, size, 1);
+
+    for (let x = 0; x < size; x++) {
+      const crack = Math.sin((x / size) * Math.PI * 6 + strata * 2.2) * 0.08;
+      height[y * size + x] = 0.5 + strata * 0.6 + crack + (rand() - 0.5) * 0.18;
+    }
+  }
+
+  for (let i = 0; i < 600; i++) {
+    const px = rand() * size;
+    const py = rand() * size;
+    ctx.fillStyle = rand() > 0.45 ? "rgba(255,255,255,0.08)" : "rgba(18,14,10,0.14)";
+    ctx.fillRect(px, py, 3 + rand() * 8, 1 + rand() * 2);
+  }
+
+  const map = new THREE.CanvasTexture(albedo);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = 2;
+
+  const roughnessMap = new THREE.CanvasTexture(rough);
+  roughnessMap.wrapS = THREE.RepeatWrapping;
+  roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.anisotropy = 2;
+
+  const normalMap = buildNormalMapFromHeight(height, size, {
+    strength: 1.65,
+    wrapX: true,
+    wrapY: true,
+    anisotropy: 2,
+  });
+
+  return { map, normalMap, roughnessMap };
+}
+

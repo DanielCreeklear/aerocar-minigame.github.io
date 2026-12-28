@@ -120,7 +120,8 @@ function resolvePair(a, b, pass, outEvents, touchedCars, playerImpactAssist) {
   const bRightX = Math.cos(b.yaw);
   const bRightZ = Math.sin(b.yaw);
 
-  const fwdAlign = Math.abs(bestNx * aFwdX + bestNz * aFwdZ);
+  const fwdDot = bestNx * aFwdX + bestNz * aFwdZ;
+  const fwdAlign = Math.abs(fwdDot);
   const isSideRub = fwdAlign < 0.42;
   const isRearEnd = fwdAlign > 0.68;
 
@@ -153,10 +154,11 @@ function resolvePair(a, b, pass, outEvents, touchedCars, playerImpactAssist) {
     const restitution = isSideRub ? 0.22 : isRearEnd ? 0.34 : 0.3;
     const impulse = -(1 + restitution) * relNormalSpeed * 0.5;
 
-    // On gentle rear-end bump-drafts, transfer slightly more forward push to the car ahead
-    // so both cars feel alive instead of stalling awkwardly.
-    const aScale = isRearEnd && absRel < 10 ? 0.85 : 1.0;
-    const bScale = isRearEnd && absRel < 10 ? 1.15 : 1.0;
+    // On gentle rear-end bump-drafts, transfer slightly more forward push to whichever car is ahead
+    // regardless of array ordering so both cars feel alive instead of stalling awkwardly.
+    const bIsAhead = fwdDot >= 0;
+    const aScale = isRearEnd && absRel < 10 ? (bIsAhead ? 0.85 : 1.15) : 1.0;
+    const bScale = isRearEnd && absRel < 10 ? (bIsAhead ? 1.15 : 0.85) : 1.0;
     a.vx -= bestNx * impulse * aScale;
     a.vz -= bestNz * impulse * aScale;
     b.vx += bestNx * impulse * bScale;
@@ -165,7 +167,7 @@ function resolvePair(a, b, pass, outEvents, touchedCars, playerImpactAssist) {
     if (absRel > 1.8) {
       const sev = clamp((absRel - 1.4) / 16, 0.16, 1.0);
       const latSignA = Math.sign(bestNx * aRightX + bestNz * aRightZ) || 1;
-      const longSignA = Math.sign(bestNx * aFwdX + bestNz * aFwdZ) || 0;
+      const longSignA = Math.sign(fwdDot) || 0;
       const latSignB = -Math.sign(bestNx * bRightX + bestNz * bRightZ) || -1;
       const longSignB = -Math.sign(bestNx * bFwdX + bestNz * bFwdZ) || 0;
       const impactSeverityA = sev * (a.isPlayer ? 1 - playerImpactAssist : 1);
@@ -176,7 +178,7 @@ function resolvePair(a, b, pass, outEvents, touchedCars, playerImpactAssist) {
         latSignA,
         longSignA,
         hitOffsetA,
-        impactSeverityA,
+        a.isPlayer ? sev : impactSeverityA,
         -bestNx,
         -bestNz,
         contactX,
@@ -188,7 +190,7 @@ function resolvePair(a, b, pass, outEvents, touchedCars, playerImpactAssist) {
         latSignB,
         longSignB,
         hitOffsetB,
-        impactSeverityB,
+        b.isPlayer ? sev : impactSeverityB,
         bestNx,
         bestNz,
         contactX,
