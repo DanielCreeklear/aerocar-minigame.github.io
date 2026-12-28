@@ -2340,25 +2340,6 @@ body[data-touch-controls="off"] .aero-panel {
   pointer-events: none;
 }
 
-.rrt4-halftone {
-  position: absolute;
-  inset: 0;
-  background-image: radial-gradient(rgba(87, 50, 6, 0.28) 2px, transparent 2px);
-  background-size: 10px 10px;
-  mask-image: linear-gradient(
-    135deg,
-    rgba(0, 0, 0, 0.9) 0%,
-    transparent 48%,
-    rgba(0, 0, 0, 0.7) 100%
-  );
-  -webkit-mask-image: linear-gradient(
-    135deg,
-    rgba(0, 0, 0, 0.9) 0%,
-    transparent 48%,
-    rgba(0, 0, 0, 0.7) 100%
-  );
-}
-
 .rrt4-showcase-tag {
   position: absolute;
   left: 0;
@@ -2625,22 +2606,10 @@ body[data-touch-controls="off"] .aero-panel {
   animation: rrt4PanelIn 0.14s ease-out;
 }
 
-.rrt4-subpanel.is-team-showroom {
-  background: transparent;
-}
-
 .rrt4-subpanel.is-team-showroom .rrt4-sub-inner {
   max-width: none;
   padding-left: max(clamp(18px, 4vw, 48px), calc((100% - 1180px) / 2 + clamp(18px, 4vw, 48px)));
   padding-right: max(clamp(18px, 4vw, 48px), calc((100% - 1180px) / 2 + clamp(18px, 4vw, 48px)));
-}
-
-.rrt4-subpanel.is-team-showroom .rrt4-sub-headbar,
-.rrt4-subpanel.is-team-showroom .rrt4-sub-bottom,
-.rrt4-subpanel.is-team-showroom .tm-list,
-.rrt4-subpanel.is-team-showroom .tm-spec-bar {
-  position: relative;
-  z-index: 4;
 }
 
 @keyframes rrt4PanelIn {
@@ -2949,7 +2918,7 @@ body[data-gyro-active="false"] .gyro-only-btn {
   color: var(--rrt4-gold);
 }
 
-/* ==================== 01 / EQUIPE — 3D SHOWROOM ==================== */
+/* ==================== 01 / EQUIPE ==================== */
 
 .tm-grid {
   display: grid;
@@ -2985,15 +2954,13 @@ body[data-gyro-active="false"] .gyro-only-btn {
 }
 
 .tm-item:hover {
-  transform: translateX(4px);
   background: #38342f;
 }
 
 .tm-item.selected {
   background: #1d1a17;
   color: var(--rrt4-gold);
-  transform: translateX(4px);
-  border-width: 2px;
+  box-shadow: inset 0 0 0 1px var(--rrt4-gold);
 }
 
 .tm-item-stripe {
@@ -3015,57 +2982,50 @@ body[data-gyro-active="false"] .gyro-only-btn {
   flex: 1;
 }
 
-.tm-item-cap {
-  width: 40px;
-  height: 100%;
-  background: var(--rrt4-cap);
-  border-left: 1px solid var(--rrt4-ink);
+.tm-item .team-mark {
+  display: block;
+  width: 28px;
+  height: 28px;
+  margin-right: 6px;
+  flex: 0 0 auto;
+}
+
+.tm-identity {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+  gap: 10px;
+  margin-bottom: 6px;
 }
 
-.tm-item-dot {
-  width: 10px;
-  height: 10px;
-  background: #77736d;
-}
-
-.tm-item.selected .tm-item-dot {
-  background: var(--rrt4-ink);
+.tm-identity .team-mark {
+  display: block;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 auto;
 }
 
 .tm-stage {
   display: flex;
   flex-direction: column;
-  min-height: 360px;
+  align-self: start;
+  min-width: 0;
 }
 
-/* Transparent cutout revealing the live Three.js Formula car inside the RRT4 yellow canvas! */
 .tm-showcase {
   position: relative;
-  z-index: 0;
-  flex: 1;
-  min-height: 250px;
+  aspect-ratio: 1120 / 680;
   border: 2px solid var(--rrt4-ink);
-  border-bottom: none;
-  box-shadow: 0 0 0 250vmax var(--rrt4-gold);
+  border-top: 4px solid var(--team-accent, var(--rrt4-gold));
+  border-bottom: 0;
+  background: #20231f;
   overflow: hidden;
-  pointer-events: none;
 }
 
-.tm-wm-num {
-  position: absolute;
-  right: 16px;
-  bottom: -14px;
-  font-family: var(--font-display);
-  font-size: clamp(92px, 14vw, 160px);
-  font-weight: 700;
-  font-style: italic;
-  line-height: 0.85;
-  opacity: 0.3;
-  pointer-events: none;
+.tm-showcase img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .tm-spec-bar {
@@ -3140,13 +3100,6 @@ body[data-gyro-active="false"] .gyro-only-btn {
     grid-template-columns: 1fr;
     min-height: 0;
   }
-  .tm-stage {
-    order: -1;
-    min-height: 280px;
-  }
-  .tm-showcase {
-    min-height: 190px;
-  }
   .tm-list {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -3156,13 +3109,6 @@ body[data-gyro-active="false"] .gyro-only-btn {
     height: 44px;
     font-size: 18px;
     gap: 8px;
-  }
-  .tm-item:hover,
-  .tm-item.selected {
-    transform: none;
-  }
-  .tm-item-cap {
-    width: 30px;
   }
 }
 
@@ -5348,8 +5294,10 @@ body:not([data-broadcast="true"]) .broadcast-watermark {
 }
 
 @media (max-width: 720px) {
-  .tm-item-cap {
-    width: 18px;
+  .tm-item .team-mark {
+    width: 23px;
+    height: 23px;
+    margin-right: 3px;
   }
   .tm-item {
     gap: 5px;

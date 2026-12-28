@@ -1,3 +1,5 @@
+import { createTeamMark, styleTeamWordmark } from "../art/team-marks.js";
+import { createTeamPortrait } from "./team-portrait.js";
 import { buildGameLink } from "../config/community.js";
 import { getDailyChallenge } from "../config/daily.js";
 import { formatTime, hexToCss } from "../../utils/math.js";
@@ -94,7 +96,6 @@ export function createStartMenu({
     ? (initialTrack.length / 1000).toFixed(2)
     : "1.95";
   let activeSubpanel = null;
-  let teamShowcaseEl = null;
   let rankingScope = "weekly";
   let loadedDaily = null;
   let rankingTrackId = initialTrack?.id || trackList[0].id;
@@ -287,7 +288,6 @@ export function createStartMenu({
   function closeSubpanel() {
     if (!activeSubpanel) return;
     activeSubpanel = null;
-    teamShowcaseEl = null;
     syncSubTabs();
     rootEl?.classList.remove("subpanel-open");
     subpanelEl?.classList.remove("is-team-showroom");
@@ -323,53 +323,48 @@ export function createStartMenu({
 
     const grid = makeEl("div", "tm-grid");
 
-    // Left: flat team plates (no checkboxes!)
     const list = makeEl("div", "tm-list");
-    for (const item of TEAMS) {
+    for (const item of [...TEAMS].sort((a, b) => a.number.localeCompare(b.number))) {
       const selected = item.id === activeTeamId;
       const btn = makeEl("button", `tm-item${selected ? " selected" : ""}`);
       btn.type = "button";
       btn.dataset.pickTeam = item.id;
+      btn.setAttribute("aria-pressed", String(selected));
 
       const stripe = makeEl("span", "tm-item-stripe");
       stripe.style.background = hexToCss(item.primary);
       const num = makeEl("span", "tm-item-num", String(item.number).padStart(2, "0"));
       const name = makeEl("span", "tm-item-name", item.name.toUpperCase());
-      const cap = makeEl("span", "tm-item-cap");
-      cap.append(makeEl("span", "tm-item-dot"));
-      btn.append(stripe, num, name, cap);
+      btn.append(stripe, num, name, createTeamMark(item.id));
       list.append(btn);
     }
 
-    // Right: transparent 3D showroom cutout + segmented RRT4 spec strip
     const stage = makeEl("div", "tm-stage");
     const showcase = makeEl("div", "tm-showcase");
     showcase.id = "team-showcase";
-    const halftone = makeEl("div", "rrt4-halftone");
-    const watermark = makeEl("div", "tm-wm-num", String(activeTeam.number).padStart(2, "0"));
-    watermark.style.color = hexToCss(activeTeam.primary);
-    showcase.append(halftone, watermark);
-    teamShowcaseEl = showcase;
+    showcase.append(createTeamPortrait(activeTeam, { loading: "eager" }));
 
     const infoBar = makeEl("div", "tm-spec-bar");
     const infoLeft = makeEl("div", "tm-spec-head");
-    const teamTitle = makeEl(
-      "div",
-      "tm-spec-title",
-      `#${activeTeam.number} ${activeTeam.name.toUpperCase()}`,
-    );
+    const teamTitle = makeEl("div", "tm-spec-title");
+    const teamName = makeEl("span", "tm-spec-name", activeTeam.name);
+    styleTeamWordmark(teamName, activeTeam.id);
+    teamTitle.append(`#${activeTeam.number} `, teamName);
     const stratLine = makeEl("div", "tm-spec-sub", `Rival de IA · ${t(styleKey)} · ${t(stratKey)}`);
+    const identity = makeEl("div", "tm-identity");
+    identity.append(createTeamMark(activeTeam.id), teamTitle);
     infoLeft.append(
-      teamTitle,
+      identity,
       stratLine,
       makeEl(
         "p",
         "tm-spec-sub",
-        "A equipe muda a pintura e o perfil do rival. A física do carro do jogador é a mesma.",
+        "As barras são dos rivais. A equipe muda a pintura, e todas usam a mesma física para o jogador.",
       ),
     );
 
-    const accentHex = hexToCss(activeTeam.primary);
+    const accentHex = `color-mix(in srgb, ${hexToCss(activeTeam.primary)} 60%, #f3eedc)`;
+    showcase.style.setProperty("--team-accent", accentHex);
     const stats = makeEl("div", "tm-stats");
     stats.append(
       buildSegmentedBar(t("team.stat.speed"), velRatio, accentHex),
@@ -386,7 +381,6 @@ export function createStartMenu({
   async function renderRankingSubpanel() {
     subTitleEl.textContent = t("header.ranking");
     subpanelEl?.classList.remove("is-team-showroom");
-    teamShowcaseEl = null;
 
     const seq = ++rankFetchSeq;
     loadedDaily = null;
@@ -626,7 +620,6 @@ export function createStartMenu({
   function renderSettingsSubpanel() {
     subTitleEl.textContent = t("header.settings");
     subpanelEl?.classList.remove("is-team-showroom");
-    teamShowcaseEl = null;
 
     const touchMode = settings.touchControls || "auto";
     const steeringMode = settings.steeringMode || "tilt";
@@ -1123,11 +1116,8 @@ export function createStartMenu({
   }
 
   function getShowcaseRect() {
-    if (!visible) return null;
-    const targetEl =
-      activeSubpanel === "team" ? teamShowcaseEl : activeSubpanel === null ? showcaseEl : null;
-    if (!targetEl) return null;
-    const rect = targetEl.getBoundingClientRect();
+    if (!visible || activeSubpanel || !showcaseEl) return null;
+    const rect = showcaseEl.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return null;
     return {
       left: rect.left,

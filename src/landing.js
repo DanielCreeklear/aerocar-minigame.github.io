@@ -1,6 +1,9 @@
 import "./landing.css";
 import { RACE_DEFAULTS } from "./v2/config/rules.js";
 import { createTrack } from "./v2/tracks/index.js";
+import { TEAMS } from "./v2/config/palette.js";
+import { createTeamMark, styleTeamWordmark } from "./v2/art/team-marks.js";
+import { createTeamPortrait } from "./v2/ui/team-portrait.js";
 
 const landingUrl = new URL(window.location.href);
 if (landingUrl.searchParams.get("c")) {
@@ -26,6 +29,23 @@ for (const id of ["play-classic-btn", "header-play-2d"]) {
 const podcastLink = document.getElementById("spotify-link");
 if (podcastLink) {
   podcastLink.href = "https://open.spotify.com/episode/5SRXstwZdXWuUTi51n6bDD";
+}
+
+const lineup = document.getElementById("team-lineup");
+if (lineup) {
+  for (const team of [...TEAMS].sort((a, b) => a.number.localeCompare(b.number))) {
+    const item = document.createElement("li");
+    const caption = document.createElement("div");
+    const number = document.createElement("span");
+    number.className = "team-lineup-number";
+    number.textContent = team.number;
+    const name = document.createElement("strong");
+    name.textContent = team.name;
+    styleTeamWordmark(name, team.id);
+    caption.append(createTeamMark(team.id), number, name);
+    item.append(createTeamPortrait(team, { decorative: true }), caption);
+    lineup.append(item);
+  }
 }
 
 function drawAuroraPosterMap(canvas, track) {

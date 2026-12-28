@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { drawTeamMark, drawTeamWordmark, getTeamPaint } from "../art/team-marks.js";
 import { RRT4_PALETTE, TEAMS } from "../config/palette.js";
 import {
   createAeroWishboneMesh,
@@ -148,30 +149,18 @@ function createSidepodDecalTexture(team) {
   ctx.clearRect(0, 0, w, h);
 
   const fg = `#${team.secondary.toString(16).padStart(6, "0")}`;
-  const hi = `#${(team.accent === 0x25252b ? team.secondary : team.accent).toString(16).padStart(6, "0")}`;
-
-  // Bold angled RRT4 arcade graphic plate: slanted accent bar + racing number + team wordmark
-  ctx.fillStyle = hi;
-  ctx.beginPath();
-  ctx.moveTo(10, 52);
-  ctx.lineTo(26, 12);
-  ctx.lineTo(42, 12);
-  ctx.lineTo(26, 52);
-  ctx.closePath();
-  ctx.fill();
+  drawTeamMark(ctx, team.id, 3, 9, 46, fg);
 
   ctx.fillStyle = fg;
   ctx.font = "italic 700 34px 'Barlow Condensed', sans-serif";
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
-  ctx.fillText(`#${team.number}`, 46, 33);
+  ctx.fillText(`#${team.number}`, 55, 33, 53);
 
   ctx.fillStyle = "rgba(18, 19, 24, 0.72)";
-  ctx.fillRect(102, 46, 140, 5);
+  ctx.fillRect(114, 46, 136, 5);
 
-  ctx.fillStyle = fg;
-  ctx.font = "italic 700 32px 'Barlow Condensed', sans-serif";
-  ctx.fillText(team.name.toUpperCase(), 102, 30);
+  drawTeamWordmark(ctx, team, 114, 30, 136, 32, fg);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 4;
@@ -303,24 +292,11 @@ function createRearFlapTexture(team) {
   canvas.height = 128;
   const ctx = canvas.getContext("2d");
   const { width, height } = canvas;
-  const accent = "#" + team.accent.toString(16).padStart(6, "0");
-  ctx.fillStyle = "#24262b";
+  const { paint, ink } = getTeamPaint(team.id);
+  ctx.fillStyle = paint;
   ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.moveTo(19, height);
-  ctx.lineTo(53, 0);
-  ctx.lineTo(67, 0);
-  ctx.lineTo(33, height);
-  ctx.closePath();
-  ctx.fill();
-  ctx.fillStyle = "#c6c0ad";
-  ctx.fillRect(0, 0, width, 4);
-  ctx.fillStyle = "#e9e1cb";
-  ctx.font = "bold 58px 'Barlow Condensed', sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(team.name.toUpperCase(), width / 2, height * 0.54, width - 90);
+  drawTeamMark(ctx, team.id, 28, 20, 88, ink);
+  drawTeamWordmark(ctx, team, 131, height * 0.54, 349, 63, ink);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;

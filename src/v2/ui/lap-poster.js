@@ -26,7 +26,7 @@ function loadImage(path) {
 
 export async function loadLapPosterArt(teamId) {
   const [logo, car] = await Promise.all([
-    loadImage("sector26-logo.svg"),
+    loadImage("art/brand-lockup.png"),
     loadImage(`result-cars/${teamId}.webp`),
   ]);
   return { logo, car };
@@ -50,6 +50,19 @@ export function drawLapPoster(ctx, data, art) {
     ctx.fillText(value, x, y, width);
   }
 
+  function drawFitted(image, x, y, width, height) {
+    const scale = Math.min(width / image.naturalWidth, height / image.naturalHeight);
+    const imageWidth = image.naturalWidth * scale;
+    const imageHeight = image.naturalHeight * scale;
+    ctx.drawImage(
+      image,
+      x + (width - imageWidth) / 2,
+      y + (height - imageHeight) / 2,
+      imageWidth,
+      imageHeight,
+    );
+  }
+
   // The logo and all result text sit clear of the Instagram interface.
   ctx.save();
   ctx.fillStyle = paper;
@@ -60,7 +73,7 @@ export function drawLapPoster(ctx, data, art) {
   ctx.fillRect(0, 0, 1080, 16);
 
   if (art?.logo) {
-    ctx.drawImage(art.logo, 68, headerY, 370, 136);
+    drawFitted(art.logo, 68, headerY, 370, 136);
   } else {
     text("SECTOR 26", gutter, headerY + 78, 73, ink, 367);
   }
@@ -77,7 +90,7 @@ export function drawLapPoster(ctx, data, art) {
   ctx.closePath();
   ctx.fill();
   if (art?.car) {
-    ctx.drawImage(art.car, 40, carY - 17, 1000, 533);
+    drawFitted(art.car, 18, carY - 17, 1044, 533);
   }
 
   const lapLabel = trial ? "TEMPO DA VOLTA" : "TEMPO DE CORRIDA";
