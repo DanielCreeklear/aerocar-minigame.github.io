@@ -904,47 +904,101 @@ export function createEnvironment(scene, quality = null) {
     if (rendererInstance) rendererInstance.toneMappingExposure = t.exposure;
   }
 
-  // Crisp 1-draw-call velocity-tilted rain streaks (zero blocky box aliasing)
-  const RAIN_COUNT = 260;
-  const RAIN_SPAN = 24;
-  const RAIN_HEIGHT = 14;
-  const rainPositions = new Float32Array(RAIN_COUNT * 2 * 3);
-  const rainColors = new Float32Array(RAIN_COUNT * 2 * 3);
-  const rainGeo = new THREE.BufferGeometry();
-  rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPositions, 3));
-  rainGeo.setAttribute("color", new THREE.BufferAttribute(rainColors, 3));
-  const rainMat = new THREE.LineBasicMaterial({
-    vertexColors: true,
+  // 1-draw-call full-screen clip-space GLSL rain shader: 100% viewport coverage on mobile & desktop,
+  // anti-aliased tapered streaks, 3 parallax layers, forward speed perspective, and smooth tunnel cutoff.
+  const rainUniforms = {
+    uTime: { value: 0 },
+    uIntensity: { value: 0 },
+    uSpeed: { value: 0 },
+    uAspect: { value: 1 },
+    uSteer: { value: 0 },
+    uTunnel: { value: 0 },
+  };
+  const rainGeo = new THREE.PlaneGeometry(2, 2);
+  const rainMat = new THREE.ShaderMaterial({
+    uniforms: rainUniforms,
     transparent: true,
-    opacity: 0.44,
+    depthTest: false,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
+    blending: THREE.NormalBlending,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = position.xy * 0.5 + 0.5;
+        gl_Position = vec4(position.xy, 0.0, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform float uSpeed;
+      uniform float uAspect;
+      uniform float uSteer;
+      uniform float uTunnel;
+      varying vec2 vUv;
+
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      float rainLayer(float densityX, float densityY, float fallSpeed, float streakLen, float widthPx, float seed, float speedTilt) {
+        // Stable perspective converging softly toward the ahead vanishing point (never inverts on portrait mobile)
+        vec2 rel = vec2((vUv.x - 0.5 - uSteer * 0.08) * uAspect, vUv.y - 0.58);
+        float persp = max(0.38, 1.0 + rel.y * (0.28 + speedTilt * 0.48));
+        vec2 q = vec2((rel.x / persp + rel.y * 0.14) * densityX, vUv.y);
+        float colId = floor(q.x);
+        float colHash = hash21(vec2(colId, seed));
+        // Skip a fraction of columns for natural storm density without a curtain grid
+        if (colHash < 0.24) return 0.0;
+
+        float colSpeed = fallSpeed * (0.82 + colHash * 0.44);
+        float rowPhase = hash21(vec2(colId, seed + 17.3));
+        q.y = q.y * densityY + uTime * colSpeed + rowPhase * 9.0;
+        float rowId = floor(q.y);
+        float cellHash = hash21(vec2(colId, rowId + seed * 3.7));
+        if (cellHash < 0.46) return 0.0;
+
+        vec2 f = fract(q);
+        float dropX = 0.18 + 0.64 * hash21(vec2(colId + 5.1, rowId + seed));
+        float dx = abs(f.x - dropX);
+        float core = 1.0 - smoothstep(0.0, widthPx / persp, dx);
+
+        // Tapered raindrop streak: dim fading tail (top) to crisp bright head (bottom)
+        float tailStart = 1.0 - streakLen * (0.62 + cellHash * 0.38);
+        float yNorm = clamp((f.y - tailStart) / max(0.1, 1.0 - tailStart), 0.0, 1.0);
+        float headFade = smoothstep(0.0, 0.14, yNorm) * (1.0 - smoothstep(0.75, 1.0, yNorm));
+        float taper = mix(0.22, 1.0, 1.0 - yNorm);
+        return core * headFade * taper * (0.5 + 0.5 * cellHash);
+      }
+
+      void main() {
+        float tunnelFade = 1.0 - smoothstep(0.12, 0.68, uTunnel);
+        float strength = uIntensity * tunnelFade;
+        if (strength <= 0.005) discard;
+
+        float spd = clamp(uSpeed, 0.0, 1.15);
+
+        float far = rainLayer(58.0, 5.2, 3.4 + spd * 2.0, 0.36, 0.056, 1.7, spd * 0.5);
+        float mid = rainLayer(34.0, 3.6, 4.4 + spd * 2.6, 0.42, 0.044, 5.3, spd * 0.85);
+        float near = rainLayer(18.0, 2.4, 5.6 + spd * 3.2, 0.46, 0.035, 11.9, spd * 1.25);
+
+        float drops = far * 0.28 + mid * 0.44 + near * 0.54;
+        // Full-screen coverage with slight clarity around the car's apex sightline
+        float centerClear = mix(0.74, 1.0, smoothstep(0.08, 0.48, length((vUv - vec2(0.5, 0.36)) * vec2(uAspect, 1.0))));
+        float alpha = clamp(drops * centerClear * (0.34 + strength * 0.36), 0.0, 0.36);
+
+        // Cool slate-silver mist tone (natural and restrained)
+        vec3 rainCol = mix(vec3(0.72, 0.82, 0.92), vec3(0.88, 0.93, 0.98), clamp(near, 0.0, 1.0));
+        gl_FragColor = vec4(rainCol, alpha);
+      }
+    `,
   });
-  const rainMesh = new THREE.LineSegments(rainGeo, rainMat);
+  const rainMesh = new THREE.Mesh(rainGeo, rainMat);
   rainMesh.frustumCulled = false;
+  rainMesh.renderOrder = 999;
   rainMesh.visible = false;
-  const rainSeeds = Array.from({ length: RAIN_COUNT }, (_, idx) => {
-    const a = ((idx * 1664525 + 1013904223) >>> 0) / 4294967296;
-    const b = ((idx * 22695477 + 1) >>> 0) / 4294967296;
-    const c = ((idx * 1103515245 + 12345) >>> 0) / 4294967296;
-    const bright = 0.5 + a * 0.5;
-    const vIdx = idx * 6;
-    // Fade from dim tail (top) to soft mist head (bottom) — zero harsh uniform bars
-    rainColors[vIdx] = 0.28 * bright;
-    rainColors[vIdx + 1] = 0.34 * bright;
-    rainColors[vIdx + 2] = 0.42 * bright;
-    rainColors[vIdx + 3] = 0.9 * bright;
-    rainColors[vIdx + 4] = 0.95 * bright;
-    rainColors[vIdx + 5] = 1.0 * bright;
-    return {
-      x: a * RAIN_SPAN,
-      y: b * RAIN_HEIGHT,
-      z: c * RAIN_SPAN,
-      speed: 22 + c * 10,
-      len: 0.65 + b * 0.6,
-    };
-  });
-  rainGeo.getAttribute("color").needsUpdate = true;
   scene.add(rainMesh);
 
   let baseGlitterOpacity = 1.0;
@@ -958,7 +1012,7 @@ export function createEnvironment(scene, quality = null) {
     const t = getTrackTheme(trackId);
     baseGlitterOpacity = t.glitterOpacity;
     if (weatherOverride === "storm") {
-      rainIntensity = 0.92;
+      rainIntensity = 0.95;
       scene.fog.density = Math.max(scene.fog.density, 0.00095);
       keySun.intensity = t.sunIntensity * 0.72;
       hemi.intensity = t.hemiIntensity * 0.86;
@@ -973,11 +1027,11 @@ export function createEnvironment(scene, quality = null) {
     } else {
       rainIntensity = t.rain || 0;
     }
+    rainUniforms.uIntensity.value = rainIntensity;
     rainMesh.visible = rainIntensity > 0 && !reducedMotion?.matches;
-    rainMat.opacity = 0.22 + rainIntensity * 0.28;
   }
 
-  function updateEnvironment(dt, cameraPos = null, carVel = null) {
+  function updateEnvironment(dt, cameraPos = null, carState = null, tunnelShade = 0, aspect = 1) {
     const step = Math.min(Math.max(dt, 0), 0.05);
     if (step > 0 && seaMat.metalness > 0 && !reducedMotion?.matches) {
       waterNormal.offset.x = (waterNormal.offset.x + step * 0.014) % 1;
@@ -987,36 +1041,13 @@ export function createEnvironment(scene, quality = null) {
       shimmerTime += step;
       sunGlitterMat.opacity = baseGlitterOpacity * (0.9 + Math.sin(shimmerTime * 1.6) * 0.1);
     }
-    if (rainMesh.visible && cameraPos) {
+    if (rainMesh.visible) {
       rainTime += step;
-      // Tilt streaks subtly opposite to car velocity so high-speed rain flies naturally past camera
-      const vx = carVel?.vx || 0;
-      const vz = carVel?.vz || 0;
-      const speedScale = 0.018;
-      const streakDx = Math.max(-1.6, Math.min(1.6, -vx * speedScale)) + 0.08;
-      const streakDz = Math.max(-1.6, Math.min(1.6, -vz * speedScale)) + 0.05;
-      const halfSpan = RAIN_SPAN * 0.5;
-      const posArr = rainGeo.getAttribute("position").array;
-
-      for (let i = 0; i < RAIN_COUNT; i++) {
-        const d = rainSeeds[i];
-        const rx = ((d.x - cameraPos.x) % RAIN_SPAN + RAIN_SPAN) % RAIN_SPAN - halfSpan;
-        const rz = ((d.z - cameraPos.z) % RAIN_SPAN + RAIN_SPAN) % RAIN_SPAN - halfSpan;
-        const ry = ((d.y - rainTime * d.speed - cameraPos.y) % RAIN_HEIGHT + RAIN_HEIGHT) % RAIN_HEIGHT - 3.5;
-        const wx = cameraPos.x + rx;
-        const wy = cameraPos.y + ry;
-        const wz = cameraPos.z + rz;
-        const base = i * 6;
-        // Tail (dim top)
-        posArr[base] = wx - streakDx * d.len;
-        posArr[base + 1] = wy + d.len * (0.95 + rainIntensity * 0.35);
-        posArr[base + 2] = wz - streakDz * d.len;
-        // Head (soft bottom)
-        posArr[base + 3] = wx;
-        posArr[base + 4] = wy;
-        posArr[base + 5] = wz;
-      }
-      rainGeo.getAttribute("position").needsUpdate = true;
+      rainUniforms.uTime.value = rainTime;
+      rainUniforms.uSpeed.value = carState ? Math.min(1.15, (carState.speed || 0) / 80) : 0.15;
+      rainUniforms.uAspect.value = Math.max(0.4, Math.min(3.0, aspect || 1));
+      rainUniforms.uSteer.value = carState?.steerInput || 0;
+      rainUniforms.uTunnel.value = tunnelShade || 0;
     }
   }
 

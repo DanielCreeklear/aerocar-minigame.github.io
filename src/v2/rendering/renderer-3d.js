@@ -434,7 +434,13 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       camRig.camera.position,
     );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
-    updateEnvironment(dt, camRig.camera.position, isMenu ? null : interpolatedPlayer);
+    updateEnvironment(
+      dt,
+      camRig.camera.position,
+      isMenu ? null : interpolatedPlayer,
+      tunnelShade,
+      camRig.camera.aspect,
+    );
     renderer.render(scene, camRig.camera);
   }
 
