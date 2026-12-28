@@ -10,7 +10,7 @@ import {
   makeSeededRandom,
 } from "./procedural-maps.js";
 
-function createAsphaltMaps() {
+function createAsphaltMaps(isWet = false) {
   const size = 512;
   const albedo = document.createElement("canvas");
   albedo.width = size;
@@ -23,11 +23,11 @@ function createAsphaltMaps() {
   const rCtx = rough.getContext("2d");
 
   // Deep motorsport slate-charcoal tarmac so track pops cleanly against concrete aprons
-  ctx.fillStyle = "#1d222b";
+  ctx.fillStyle = isWet ? "#171c24" : "#1d222b";
   ctx.fillRect(0, 0, size, size);
 
-  // Roughness base: matte mineral asphalt (225/255 ~ 0.88 roughness)
-  rCtx.fillStyle = "rgb(224, 224, 224)";
+  // Roughness base: damp semi-gloss when wet (~0.66), matte mineral asphalt when dry (~0.88)
+  rCtx.fillStyle = isWet ? "rgb(172, 172, 172)" : "rgb(224, 224, 224)";
   rCtx.fillRect(0, 0, size, size);
 
   // Subtle paving machine pass variation (gentle so tarmac never looks corduroy)
@@ -56,7 +56,7 @@ function createAsphaltMaps() {
     ctx.fillStyle = `rgba(${shade}, ${shade + 4}, ${shade + 9}, 0.28)`;
     ctx.fillRect(x, y, 1, 1);
 
-    const rVal = 205 + Math.floor(rand() * 32);
+    const rVal = isWet ? 148 + Math.floor(rand() * 42) : 205 + Math.floor(rand() * 32);
     rCtx.fillStyle = `rgba(${rVal}, ${rVal}, ${rVal}, 0.25)`;
     rCtx.fillRect(x, y, 1, 1);
   }
@@ -81,6 +81,61 @@ function createAsphaltMaps() {
     ctx.fillRect(x, y, 1.5 + rand() * 3.5, 1 + rand() * 1.5);
   }
 
+  // Organic wet standing-water puddles & damp wheel-track sheen (tiling cleanly along Y)
+  if (isWet) {
+    const puddles = [
+      [78, 92, 46, 86, 0.92],
+      [430, 148, 42, 74, 0.88],
+      [112, 310, 52, 96, 0.9],
+      [392, 396, 56, 88, 0.86],
+      [256, 214, 62, 68, 0.62],
+      [196, 446, 54, 64, 0.68],
+      [318, 46, 48, 60, 0.6],
+    ];
+    for (const [px, py, rx, ry, depth] of puddles) {
+      for (const offsetY of [-size, 0, size]) {
+        const cy = py + offsetY;
+        if (cy + ry < 0 || cy - ry > size) continue;
+        rCtx.save();
+        rCtx.translate(px, cy);
+        rCtx.scale(rx, ry);
+        const rGrad = rCtx.createRadialGradient(0, 0, 0.1, 0, 0, 1.0);
+        const innerR = Math.round(38 + (1 - depth) * 44);
+        rGrad.addColorStop(0.0, `rgba(${innerR}, ${innerR}, ${innerR}, ${0.88 * depth})`);
+        rGrad.addColorStop(0.58, `rgba(${innerR + 28}, ${innerR + 28}, ${innerR + 28}, ${0.55 * depth})`);
+        rGrad.addColorStop(1.0, "rgba(172, 172, 172, 0)");
+        rCtx.fillStyle = rGrad;
+        rCtx.beginPath();
+        rCtx.arc(0, 0, 1, 0, Math.PI * 2);
+        rCtx.fill();
+        rCtx.restore();
+
+        // Darken tarmac subtly under standing water so puddles read cleanly even from aerial cams
+        ctx.save();
+        ctx.translate(px, cy);
+        ctx.scale(rx, ry);
+        const aGrad = ctx.createRadialGradient(0, 0, 0.1, 0, 0, 1.0);
+        aGrad.addColorStop(0.0, `rgba(6, 10, 18, ${0.20 * depth})`);
+        aGrad.addColorStop(0.65, `rgba(10, 15, 24, ${0.09 * depth})`);
+        aGrad.addColorStop(1.0, "rgba(10, 15, 24, 0)");
+        ctx.fillStyle = aGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+    // Glossy damp streaks along the left/right drainage margins
+    for (const sideX of [36, size - 36]) {
+      const sGrad = rCtx.createLinearGradient(sideX - 24, 0, sideX + 24, 0);
+      sGrad.addColorStop(0, "rgba(172, 172, 172, 0)");
+      sGrad.addColorStop(0.5, "rgba(56, 56, 56, 0.65)");
+      sGrad.addColorStop(1, "rgba(172, 172, 172, 0)");
+      rCtx.fillStyle = sGrad;
+      rCtx.fillRect(sideX - 24, 0, 48, size);
+    }
+  }
+
   // Subtle side drainage shoulder shading (keeps track center completely clean)
   const edgeShadeL = ctx.createLinearGradient(0, 0, 72, 0);
   edgeShadeL.addColorStop(0, "rgba(6, 8, 12, 0.56)");
@@ -99,7 +154,7 @@ function createAsphaltMaps() {
   ctx.fillStyle = "#f2ede0";
   ctx.fillRect(8, 0, 10, size);
   ctx.fillRect(size - 18, 0, 10, size);
-  rCtx.fillStyle = "rgb(186, 186, 186)";
+  rCtx.fillStyle = isWet ? "rgb(112, 112, 112)" : "rgb(186, 186, 186)";
   rCtx.fillRect(8, 0, 10, size);
   rCtx.fillRect(size - 18, 0, 10, size);
 
@@ -766,20 +821,20 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
   const aniso = quality.anisotropy ?? 4;
   const art = getCircuitArt(track.id);
   const isWet = Boolean(getTrackTheme(track.id).wet);
-  const asphaltMaps = createAsphaltMaps();
+  const asphaltMaps = createAsphaltMaps(isWet);
   const asphaltMicroNormal = createAsphaltMicroNormalMap(128);
   asphaltMicroNormal.anisotropy = aniso;
   asphaltMaps.map.anisotropy = aniso;
   asphaltMaps.roughnessMap.anisotropy = aniso;
   const asphaltMat = new THREE.MeshStandardMaterial({
     map: asphaltMaps.map,
-    color: isWet ? new THREE.Color(art.asphalt).multiplyScalar(0.76) : art.asphalt,
+    color: isWet ? new THREE.Color(art.asphalt).multiplyScalar(0.84) : art.asphalt,
     roughnessMap: asphaltMaps.roughnessMap,
     normalMap: asphaltMicroNormal,
-    normalScale: new THREE.Vector2(isWet ? 0.24 : 0.3, isWet ? 0.24 : 0.3),
-    roughness: isWet ? 0.76 : 0.99,
-    metalness: isWet ? 0.05 : 0.01,
-    envMapIntensity: isWet ? 0.56 : 1.0,
+    normalScale: new THREE.Vector2(isWet ? 0.16 : 0.3, isWet ? 0.16 : 0.3),
+    roughness: isWet ? 0.92 : 0.99,
+    metalness: isWet ? 0.16 : 0.01,
+    envMapIntensity: isWet ? 1.25 : 1.0,
   });
   const asphalt = new THREE.Mesh(
     buildRibbonGeometry(
@@ -802,8 +857,9 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     ...(useEnvNormals
       ? { normalMap: kerbMaps.normalMap, normalScale: new THREE.Vector2(0.55, 0.55) }
       : {}),
-    roughness: isWet ? 0.64 : 0.58,
-    metalness: isWet ? 0.04 : 0.06,
+    roughness: isWet ? 0.42 : 0.58,
+    metalness: isWet ? 0.08 : 0.06,
+    envMapIntensity: isWet ? 0.95 : 0.72,
   });
   const kerbLeftGeo = buildBeveledKerbGeometry(track.samples, -1);
   const kerbRightGeo = buildBeveledKerbGeometry(track.samples, 1);

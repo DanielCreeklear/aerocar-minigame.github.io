@@ -446,6 +446,11 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       countdownState.phase === "racing" && !race.player.finished,
     );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
+    const allowLensFx =
+      !isMenu &&
+      !isFinished &&
+      (countdownState.phase === "racing" ||
+        (isReplay && camRig.lastReplayCam !== "tv" && camRig.lastReplayCam !== "heli"));
     updateEnvironment(
       effectDt,
       camRig.camera,
@@ -454,6 +459,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       canvas.clientWidth || 390,
       canvas.clientHeight || 844,
       Boolean(countdownState.replayReset),
+      allowLensFx,
     );
     renderer.render(scene, camRig.camera);
   }

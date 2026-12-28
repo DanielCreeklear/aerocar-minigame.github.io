@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-const MAX_PUFFS = 72;
+const MAX_PUFFS = 120;
 const MAX_SPARKS = 112;
 const MAX_DEBRIS = 48;
 const MAX_SKIDS = 180;
@@ -339,19 +339,54 @@ export function createEffects3D(scene) {
             0.52,
           );
         }
-      } else if (wetTrack && car.speed > 24 && Math.random() < (car.isPlayer ? 0.58 : 0.28)) {
-        for (const side of [-0.82, 0.82]) {
-          puffs.spawn(
-            car.x - fwdX * 1.65 + rightX * side + (Math.random() - 0.5) * 0.14,
-            car.y + 0.11,
-            car.z - fwdZ * 1.65 + rightZ * side + (Math.random() - 0.5) * 0.14,
-            -fwdX * (6.8 + Math.random() * 4.5) + (Math.random() - 0.5) * 0.9,
-            0.22 + Math.random() * 0.35,
-            -fwdZ * (6.8 + Math.random() * 4.5) + (Math.random() - 0.5) * 0.9,
-            0xdbe9f6,
-            car.isPlayer ? 0.36 + Math.random() * 0.12 : 0.3,
-            0.16,
-          );
+      } else if (wetTrack && car.speed > 14) {
+        const sp = Math.min(1.2, (car.speed - 14) / 56);
+        if (Math.random() < (car.isPlayer ? 0.45 + sp * 0.45 : 0.34 + sp * 0.38)) {
+          for (const side of [-0.82, 0.82]) {
+            puffs.spawn(
+              car.x - fwdX * 1.72 + rightX * side + (Math.random() - 0.5) * 0.16,
+              car.y + 0.16 + Math.random() * 0.12,
+              car.z - fwdZ * 1.72 + rightZ * side + (Math.random() - 0.5) * 0.16,
+              -fwdX * (8.5 + sp * 8.0 + Math.random() * 3.5) + rightX * (side * (0.4 + sp * 0.9)),
+              0.42 + sp * 0.95 + Math.random() * 0.45,
+              -fwdZ * (8.5 + sp * 8.0 + Math.random() * 3.5) + rightZ * (side * (0.4 + sp * 0.9)),
+              0xd8e8f8,
+              (car.isPlayer ? 0.48 : 0.56) + sp * 0.58 + Math.random() * 0.16,
+              0.20 + sp * 0.16,
+            );
+          }
+          // Center diffuser rooster-tail softly backlit by the red rain light (iconic F1 wet wake)
+          if (car.speed > 26 && Math.random() < (car.isPlayer ? 0.52 : 0.68)) {
+            puffs.spawn(
+              car.x - fwdX * 2.15 + (Math.random() - 0.5) * 0.24,
+              car.y + 0.32 + Math.random() * 0.16,
+              car.z - fwdZ * 2.15 + (Math.random() - 0.5) * 0.24,
+              -fwdX * (10.0 + sp * 8.5) + (Math.random() - 0.5) * 1.1,
+              0.72 + sp * 1.05 + Math.random() * 0.42,
+              -fwdZ * (10.0 + sp * 8.5) + (Math.random() - 0.5) * 1.1,
+              car.isHarvesting ? 0xd2e9ff : 0xead4dc,
+              0.62 + sp * 0.66,
+              0.24 + sp * 0.14,
+            );
+          }
+        }
+        // Wet kerb splash droplets fanning cleanly off the tires
+        if (car.kerbIntensity > 0.25 && car.speed > 20 && Math.random() < 0.72) {
+          for (const side of [-0.9, 0.9]) {
+            sparks.spawn(
+              car.x - fwdX * 1.3 + rightX * side,
+              car.y + 0.14,
+              car.z - fwdZ * 1.3 + rightZ * side,
+              -fwdX * (6 + Math.random() * 5) + rightX * side * (1.8 + Math.random() * 2.2),
+              1.6 + Math.random() * 2.2,
+              -fwdZ * (6 + Math.random() * 5) + rightZ * side * (1.8 + Math.random() * 2.2),
+              0xcfe9ff,
+              0.78,
+              0.22,
+              0,
+              true,
+            );
+          }
         }
       } else if (Math.abs(car.slipAngle) > 0.26 && car.speed > 26) {
         if (car.isPlayer && Math.random() < 0.7) {
