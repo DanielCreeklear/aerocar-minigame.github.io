@@ -3,6 +3,7 @@ import { KERB_PROFILE } from "../tracks/wheel-surface.js";
 import { classifyLateralSurface, getClipZoneSide, sampleTrackAtS } from "../tracks/geometry.js";
 import { getCircuitArt } from "./circuit-art.js";
 import { getTrackTheme } from "../config/track-themes.js";
+import { createWallSignage } from "./wall-signage.js";
 import { RRT4_PALETTE } from "../config/palette.js";
 import {
   buildNormalMapFromHeight,
@@ -433,46 +434,25 @@ function createBarrierTexture(art) {
   ctx.fillStyle = art.wall;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-  // 8 crisp championship sponsor panels matched 1:1 to 38.4m wall repeat (256x44 ~= 5.82:1)
-  const sponsors = [
-    { bg: "#1c222e", fg: "#f3eedc", accent: "#e8a825", label: "SECTOR 26" },
-    { bg: "#b52626", fg: "#f7f3ea", accent: "#e8a825", label: "RUBRA" },
-    { bg: "#e2a628", fg: "#1b1c22", accent: "#a82424", label: "SOLARE" },
-    { bg: "#22467c", fg: "#f3eedc", accent: "#6cb8e6", label: "VECTOR" },
-    { bg: "#e8e3d5", fg: "#1c222e", accent: "#b52626", label: "LINHA PRATA" },
-    { bg: "#1b5954", fg: "#f3eedc", accent: "#e2a628", label: "KAIRO" },
-    { bg: "#292c36", fg: "#e8a825", accent: "#f3eedc", label: "APEX X" },
-    { bg: "#c45e28", fg: "#f7f3ea", accent: "#1c222e", label: "TURBO" },
-  ];
-  const bandW = canvas.width / sponsors.length;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  for (let i = 0; i < sponsors.length; i++) {
-    const sp = sponsors[i];
-    const x = i * bandW;
-    ctx.fillStyle = sp.bg;
-    ctx.fillRect(x, 8, bandW, 44);
-    ctx.fillStyle = sp.accent;
-    ctx.fillRect(x, 8, 10, 44);
-    ctx.fillRect(x, 47, bandW, 5);
-    ctx.fillStyle = sp.fg;
-    ctx.font = "italic 700 28px Barlow Condensed, sans-serif";
-    ctx.fillText(sp.label, x + bandW * 0.52, 29, bandW - 34);
+  const panelCount = Math.max(1, Math.round(art.panels / 2));
+  const panelWidth = canvas.width / panelCount;
+  const random = makeSeededRandom(724);
+  for (let i = 0; i < 2200; i++) {
+    ctx.fillStyle = i % 3 ? "rgba(17, 18, 18, 0.12)" : "rgba(245, 241, 224, 0.16)";
+    ctx.fillRect(random() * canvas.width, 8 + random() * 44, 1 + random() * 6, 1);
   }
 
   ctx.fillStyle = art.rail;
   ctx.fillRect(0, 0, canvas.width, 8);
   ctx.fillRect(0, 52, canvas.width, 12);
-  const panelCount = sponsors.length;
-  const panelWidth = canvas.width / panelCount;
   for (let i = 0; i < panelCount; i++) {
     const x = i * panelWidth;
-    ctx.fillStyle = "rgba(15, 18, 22, 0.5)";
-    ctx.fillRect(x, 8, 4, 44);
+    ctx.fillStyle = "rgba(15, 18, 22, 0.44)";
+    ctx.fillRect(x, 8, 3, 44);
     ctx.fillStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.fillRect(x + 4, 8, 2, 44);
+    ctx.fillRect(x + 3, 8, 2, 44);
     ctx.fillStyle = art.reflector;
-    ctx.fillRect(x + panelWidth / 2 - 9, 8, 18, 5);
+    ctx.fillRect(x + panelWidth * 0.5 - 6, 10, 12, 3);
   }
 
   // Baked Ambient Occlusion at barrier base (ground contact) and subtle lip under top rail
@@ -498,7 +478,7 @@ function createBarrierTexture(art) {
   // Compact 128x128 normal map matching rail bevels, vertical panel seams & reflector caps
   const nSize = 128;
   const nHeight = new Float32Array(nSize * nSize);
-  const pW = nSize / Math.max(1, Math.round(art.panels / 4));
+  const pW = nSize / panelCount;
   for (let y = 0; y < nSize; y++) {
     const topRail = y < 16;
     const botPlinth = y > 104;
@@ -625,11 +605,30 @@ function createRubberLine(samples) {
   );
 }
 
+function wallPoint(sample, side, height, inset = 0) {
+  const bounds = classifyLateralSurface(sample, 0);
+  const wallHalf = side < 0 ? bounds.wallHalfLeft : bounds.wallHalfRight;
+  const offset = side * (wallHalf - inset);
+  return [
+    sample.position.x + sample.right.x * offset + sample.normal.x * height,
+    sample.position.y + sample.right.y * offset + sample.normal.y * height - 0.1,
+    sample.position.z + sample.right.z * offset + sample.normal.z * height,
+  ];
+}
+
+function sampleWallSignagePoint(samples, distance, side, height) {
+  const sampleIndex = distance / (samples[1].s - samples[0].s);
+  const first = Math.floor(sampleIndex);
+  const a = wallPoint(samples[first], side, height, 0.026);
+  const b = wallPoint(samples[(first + 1) % samples.length], side, height, 0.026);
+  return a.map((value, axis) => THREE.MathUtils.lerp(value, b[axis], sampleIndex - first));
+}
+
 function buildWallGeometry(samples, sideSign, height = 1.2) {
   const n = samples.length;
   const ds = samples[1].s - samples[0].s;
   const WALL_THICKNESS = 0.36;
-  const U_SCALE = 0.026; // 1 repeat ~= 38.46m -> 8 panels ~= 4.81m x 0.82m (matches 256x44)
+  const U_SCALE = 0.026; // One construction texture repeat every 38.46 m.
   const positions = [];
   const uvs = [];
   const indices = [];
@@ -639,21 +638,9 @@ function buildWallGeometry(samples, sideSign, height = 1.2) {
     const baseVertex = positions.length / 3;
     for (let i = 0; i <= n; i++) {
       const s = samples[i % n];
-      const bounds = classifyLateralSurface(s, 0);
-      const wallInner = sideSign < 0 ? -bounds.wallHalfLeft : bounds.wallHalfRight;
-      const offset = wallInner + sideSign * latOffset;
       const uCoord = uDir * i * ds * U_SCALE;
-      const bx = s.position.x + s.right.x * offset;
-      const by = s.position.y + s.right.y * offset - 0.1;
-      const bz = s.position.z + s.right.z * offset;
-      positions.push(
-        bx,
-        by,
-        bz,
-        bx + s.normal.x * height,
-        by + s.normal.y * height,
-        bz + s.normal.z * height,
-      );
+      positions.push(...wallPoint(s, sideSign, 0, -latOffset));
+      positions.push(...wallPoint(s, sideSign, height, -latOffset));
       uvs.push(uCoord, 0, uCoord, 1);
       if (i < n) {
         const b = baseVertex + i * 2;
@@ -672,19 +659,9 @@ function buildWallGeometry(samples, sideSign, height = 1.2) {
   const topBase = positions.length / 3;
   for (let i = 0; i <= n; i++) {
     const s = samples[i % n];
-    const bounds = classifyLateralSurface(s, 0);
-    const wallInner = sideSign < 0 ? -bounds.wallHalfLeft : bounds.wallHalfRight;
-    const innerOff = wallInner;
-    const outerOff = wallInner + sideSign * WALL_THICKNESS;
     const uCoord = i * ds * U_SCALE;
-    positions.push(
-      s.position.x + s.right.x * innerOff + s.normal.x * height,
-      s.position.y + s.right.y * innerOff + s.normal.y * height - 0.1,
-      s.position.z + s.right.z * innerOff + s.normal.z * height,
-      s.position.x + s.right.x * outerOff + s.normal.x * height,
-      s.position.y + s.right.y * outerOff + s.normal.y * height - 0.1,
-      s.position.z + s.right.z * outerOff + s.normal.z * height,
-    );
+    positions.push(...wallPoint(s, sideSign, height));
+    positions.push(...wallPoint(s, sideSign, height, -WALL_THICKNESS));
     uvs.push(uCoord, 0.92, uCoord, 0.98);
     if (i < n) {
       const b = topBase + i * 2;
@@ -926,6 +903,11 @@ export function addTrackSurfaceRibbons(group, track, quality = {}) {
     new THREE.Mesh(buildWallGeometry(track.samples, -1, 1.2), barrierMat),
     new THREE.Mesh(buildWallGeometry(track.samples, 1, 1.2), barrierMat),
   );
+
+  const signage = createWallSignage(track, aniso, (distance, side, height) =>
+    sampleWallSignagePoint(track.samples, distance, side, height),
+  );
+  if (signage) group.add(signage);
 
   const startStripe = sampleTrackAtS(track, 0);
   const stripeYaw = Math.atan2(startStripe.tangent.x, -startStripe.tangent.z);
