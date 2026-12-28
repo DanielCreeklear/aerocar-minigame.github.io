@@ -431,13 +431,11 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       showcaseRect,
       countdownState,
     );
-    wingWake.update(
-      countdownState.phase === "racing" && !race.player.finished && camRig.mode !== "hood"
-        ? interpolatedPlayer
-        : null,
-      dt,
-      camRig.camera.position,
-    );
+    const showWingWake =
+      !race.player.finished &&
+      ((countdownState.phase === "racing" && camRig.mode !== "hood") ||
+        (countdownState.phase === "replay" && camRig.lastReplayCam !== "onboard"));
+    wingWake.update(showWingWake ? interpolatedPlayer : null, dt, camRig.camera.position);
     speedWarp.update(
       interpolatedPlayer,
       dt,

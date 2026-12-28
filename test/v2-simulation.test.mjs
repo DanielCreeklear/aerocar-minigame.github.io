@@ -1097,6 +1097,27 @@ test("physical asphalt surface generates subtle deterministic micro-undulations 
   assert.ok(car.roadVibration > 0, `expected positive roadVibration on asphalt, got ${car.roadVibration}`);
 });
 
+test("visualReplay highlight tracker jumps just before peak wheel-to-wheel boost/overtake moment", async () => {
+  const { createVisualReplayBuffer } = await import("../src/v2/simulation/visual-replay.js");
+  const buf = createVisualReplayBuffer();
+  buf.reset("aurora-prototype", "race");
+  const mkRace = (t, boost, ovt, nearRival, rank) => ({
+    elapsedTime: t,
+    cars: [
+      { x: 0, y: 0, z: 0, yaw: 0, speed: 70, isPlayer: true, isBoosting: boost, overtakeReady: ovt, positionRank: rank },
+      { x: nearRival ? 3 : 80, y: 0, z: 0, yaw: 0, speed: 68, isPlayer: false, positionRank: 2 },
+    ],
+  });
+  for (let i = 0; i < 40; i++) {
+    const t = i * 0.5;
+    const isPeak = t === 12.0;
+    buf.snapshot(mkRace(t, isPeak, isPeak, isPeak, isPeak ? 1 : 2));
+  }
+  const hl = buf.getHighlightTime();
+  assert.ok(hl >= 9.0 && hl <= 10.0, `expected highlight lead-in near 9.4s (before 12s peak), got ${hl}`);
+});
+
+
 
 
 

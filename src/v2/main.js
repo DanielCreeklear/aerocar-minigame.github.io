@@ -90,6 +90,7 @@ export function mountPrototypeApp(canvas) {
   const replayCamLabelEl = globalThis.document?.getElementById("replay-cam-label");
   const replayExitBtnEl = globalThis.document?.getElementById("btn-replay-exit");
   const replayRecBtnEl = globalThis.document?.getElementById("btn-replay-rec");
+  const replayHlBtnEl = globalThis.document?.getElementById("btn-replay-hl");
   const replayPlayBtnEl = globalThis.document?.getElementById("btn-replay-play");
   const replaySpeedBtnEl = globalThis.document?.getElementById("btn-replay-speed");
   const replayCamBtnEl = globalThis.document?.getElementById("btn-replay-cam");
@@ -271,6 +272,14 @@ export function mountPrototypeApp(canvas) {
     updateReplayHud();
   }
 
+  function jumpToReplayHighlight() {
+    if (!replayActive) return;
+    replayTime = visualReplay.getHighlightTime();
+    replayCamIndex = 0; // CAM 01 · DIRETOR
+    replayPaused = false;
+    updateReplayHud();
+  }
+
   function cycleReplayCamera() {
     if (!replayActive) return;
     replayCamIndex = (replayCamIndex + 1) % REPLAY_CAMERAS.length;
@@ -303,6 +312,7 @@ export function mountPrototypeApp(canvas) {
   watchReplayBtnEl?.addEventListener("click", enterReplay);
   replayExitBtnEl?.addEventListener("click", exitReplay);
   replayRecBtnEl?.addEventListener("click", toggleReplayRecording);
+  replayHlBtnEl?.addEventListener("click", jumpToReplayHighlight);
   replayPlayBtnEl?.addEventListener("click", toggleReplayPlay);
   replayCamBtnEl?.addEventListener("click", cycleReplayCamera);
   replayProgressTrackEl?.addEventListener("pointerdown", handleReplayScrubDown);
@@ -1223,6 +1233,7 @@ export function mountPrototypeApp(canvas) {
     watchReplayBtnEl?.removeEventListener("click", enterReplay);
     replayExitBtnEl?.removeEventListener("click", exitReplay);
     replayRecBtnEl?.removeEventListener("click", toggleReplayRecording);
+    replayHlBtnEl?.removeEventListener("click", jumpToReplayHighlight);
     replayPlayBtnEl?.removeEventListener("click", toggleReplayPlay);
     replaySpeedBtnEl?.removeEventListener("click", cycleReplaySpeed);
     replayCamBtnEl?.removeEventListener("click", cycleReplayCamera);

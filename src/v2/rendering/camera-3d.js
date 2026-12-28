@@ -189,13 +189,17 @@ function updateMenuShowcaseCamera(camRig, playerCar, dt, showcaseRect) {
 }
 
 export const REPLAY_CAMERAS = [
-  { id: "tv", label: "TV", code: "CAM 01" },
-  { id: "heli", label: "HELI", code: "CAM 02" },
-  { id: "chase", label: "CHASE", code: "CAM 03" },
-  { id: "onboard", label: "T-CAM", code: "CAM 04" },
+  { id: "director", label: "DIRETOR", code: "CAM 01" },
+  { id: "tv", label: "TV", code: "CAM 02" },
+  { id: "wheel", label: "RODA", code: "CAM 03" },
+  { id: "heli", label: "HELI", code: "CAM 04" },
+  { id: "chase", label: "CHASE", code: "CAM 05" },
+  { id: "onboard", label: "T-CAM", code: "CAM 06" },
 ];
 
-function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCameraId = "tv") {
+const DIRECTOR_SEQUENCE = ["tv", "wheel", "arm", "onboard", "tv", "wheel", "chase"];
+
+function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCameraId = "director") {
   const { camera } = camRig;
   camera.clearViewOffset();
 
@@ -206,8 +210,101 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
   const t = elapsedTime || 0;
   const kerbAmp = playerCar.kerbIntensity > 0 ? 0.025 * playerCar.kerbIntensity : 0;
 
-  if (replayCameraId === "tv") {
-    // Authentic F1 / RRT4 trackside TV broadcast camera with crisp cuts & telephoto zoom
+  // Auto-Director edits between iconic racing-cinema angles, cutting sharper on high action spikes
+  let activeCam = replayCameraId;
+  if (replayCameraId === "director") {
+    const dir =
+      camRig.replayDirector ??
+      (camRig.replayDirector = { index: 0, age: 0 });
+    dir.age += safeDt;
+    const isActionSpike =
+      Boolean(playerCar.isBoosting && playerCar.overtakeReady) ||
+      Math.abs(playerCar.slipAngle || 0) > 0.24 ||
+      (playerCar.apexXFlashTimer || 0) > 0.3;
+    const holdTime = isActionSpike ? 2.6 : 3.9;
+    if (dir.age >= holdTime) {
+      dir.age = 0;
+      dir.index = (dir.index + 1) % DIRECTOR_SEQUENCE.length;
+    }
+    activeCam = DIRECTOR_SEQUENCE[dir.index];
+  }
+
+  // F1: The Movie / GT7 viral low wheel-pod action cam (tire, glowing brake disc & tarmac flying underneath)
+  if (activeCam === "wheel") {
+    const fwdX = Math.sin(playerCar.yaw);
+    const fwdZ = -Math.cos(playerCar.yaw);
+    const rightX = Math.cos(playerCar.yaw);
+    const rightZ = Math.sin(playerCar.yaw);
+    const side = (playerCar.steerAngle || 0) > 0.05 ? 1 : (playerCar.steerAngle || 0) < -0.05 ? -1 : -1;
+    const vib = 0.008 + speedRatio * 0.016 + kerbAmp * 0.9 + (playerCar.isBoosting ? 0.012 : 0);
+    const vx = (Math.sin(t * 53) * 0.65 + Math.cos(t * 81) * 0.35) * vib;
+    const vy = (Math.cos(t * 47) * 0.65 + Math.sin(t * 73) * 0.35) * vib;
+
+    const targetPos = _camTargetPos.set(
+      playerCar.x - fwdX * 1.95 + rightX * (side * 1.48 + vx),
+      playerCar.y + (inTunnel ? 0.62 : 0.56) + vy,
+      playerCar.z - fwdZ * 1.95 + rightZ * (side * 1.48 + vx),
+    );
+    const targetLook = _camTargetLook.set(
+      playerCar.x + fwdX * 9.5 + rightX * (-side * 0.25),
+      playerCar.y + 0.44,
+      playerCar.z + fwdZ * 9.5 + rightZ * (-side * 0.25),
+    );
+    const blend = camRig.lastReplayCam !== "wheel" ? 1 : 1 - Math.exp(-8.5 * safeDt);
+    camRig.currentPos.lerp(targetPos, blend);
+    camRig.currentLookAt.lerp(targetLook, blend);
+    camera.position.copy(camRig.currentPos);
+    camera.lookAt(camRig.currentLookAt);
+    camera.rotateZ(-side * 0.045 + (playerCar.roll || 0) * 0.28);
+
+    const targetFov = 68 + speedRatio * 14 + (playerCar.isBoosting ? 6.5 : 0);
+    camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-7.5 * safeDt));
+    if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
+      camera.fov = camRig.currentFov;
+      camera.updateProjectionMatrix();
+    }
+    camRig.lastReplayCam = "wheel";
+    return;
+  }
+
+  // Ford v Ferrari / F1 U-Crane "Russian Arm" sweeping low rear-3/4 tracking shot
+  if (activeCam === "arm") {
+    const fwdX = Math.sin(playerCar.yaw);
+    const fwdZ = -Math.cos(playerCar.yaw);
+    const rightX = Math.cos(playerCar.yaw);
+    const rightZ = Math.sin(playerCar.yaw);
+    const sweep = Math.sin(t * 0.62);
+    const lat = inTunnel ? sweep * 1.6 : sweep * 3.1;
+    const back = inTunnel ? 5.2 : 5.8 + speedRatio * 0.9;
+    const targetPos = _camTargetPos.set(
+      playerCar.x - fwdX * back + rightX * lat,
+      playerCar.y + (inTunnel ? 1.35 : 1.48) + Math.cos(t * 0.8) * 0.14,
+      playerCar.z - fwdZ * back + rightZ * lat,
+    );
+    const targetLook = _camTargetLook.set(
+      playerCar.x + fwdX * 7.5,
+      playerCar.y + 0.62,
+      playerCar.z + fwdZ * 7.5,
+    );
+    const blend = camRig.lastReplayCam !== "arm" ? 1 : 1 - Math.exp(-6.2 * safeDt);
+    camRig.currentPos.lerp(targetPos, blend);
+    camRig.currentLookAt.lerp(targetLook, blend);
+    camera.position.copy(camRig.currentPos);
+    camera.lookAt(camRig.currentLookAt);
+    camera.rotateZ(clamp(-sweep * 0.032 + (playerCar.slipAngle || 0) * -0.05, -0.075, 0.075));
+
+    const targetFov = 54 + speedRatio * 14 + (playerCar.isBoosting ? 7.5 : 0);
+    camRig.currentFov += (targetFov - camRig.currentFov) * (1 - Math.exp(-6.5 * safeDt));
+    if (Math.abs(camera.fov - camRig.currentFov) > 0.05) {
+      camera.fov = camRig.currentFov;
+      camera.updateProjectionMatrix();
+    }
+    camRig.lastReplayCam = "arm";
+    return;
+  }
+
+  if (activeCam === "tv") {
+    // Authentic F1 / RRT4 trackside TV broadcast camera with low curb whip-pasts & telephoto zoom
     const state =
       camRig.replayTv ??
       (camRig.replayTv = {
@@ -232,18 +329,18 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
     const needsCut =
       !state.active ||
       camRig.lastReplayCam !== "tv" ||
-      (state.shotAge >= 3.2 && (carPassedMeters > 48 || distToAnchor > 125)) ||
-      distToAnchor > 170;
+      (state.shotAge >= 3.0 && (carPassedMeters > 42 || distToAnchor > 118)) ||
+      distToAnchor > 165;
 
     if (needsCut) {
       state.shotIndex += 1;
       state.shotAge = 0;
 
       // Pick a clear trackside vantage ahead so the car charges in, whips past, and blasts away
-      let leadDist = inTunnel ? 36 : 58 + (state.shotIndex % 3) * 16;
+      let leadDist = inTunnel ? 34 : 52 + (state.shotIndex % 3) * 16;
       let anchor = sampleTrackAtS(track, playerCar.s + leadDist);
       if (!inTunnel && anchor.surface === "tunnel") {
-        leadDist = 38;
+        leadDist = 36;
         anchor = sampleTrackAtS(track, playerCar.s + leadDist);
       }
 
@@ -257,13 +354,13 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
             ? 1
             : -1;
 
-      // Keep camera just on the track/barrier edge, elevated enough to clear grandstands & walls
+      // Alternate dramatic low-curb whip-past (0.98m) with mid apex (3.1m) & high broadcast (6.4m)
       const latOffset = anchorInTunnel
         ? side * (anchor.width * 0.44)
-        : side * (anchor.width * 0.5 + 0.75);
-      const curveLift = Math.min(2.2, Math.abs(anchor.curvature) * 160);
-      const heightPreset = state.shotIndex % 3 === 0 ? 4.4 : state.shotIndex % 3 === 1 ? 6.2 : 7.8;
-      const camH = anchorInTunnel ? 2.65 : heightPreset + curveLift;
+        : side * (anchor.width * 0.5 + (state.shotIndex % 3 === 0 ? 0.55 : 0.85));
+      const curveLift = state.shotIndex % 3 === 0 ? 0.25 : Math.min(2.0, Math.abs(anchor.curvature) * 140);
+      const heightPreset = state.shotIndex % 3 === 0 ? 0.98 : state.shotIndex % 3 === 1 ? 3.1 : 6.4;
+      const camH = anchorInTunnel ? 2.15 : heightPreset + curveLift;
 
       state.pos.set(
         anchor.position.x + anchor.right.x * latOffset,
@@ -271,7 +368,7 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
         anchor.position.z + anchor.right.z * latOffset,
       );
       state.lookPos.set(playerCar.x, playerCar.y + 0.65, playerCar.z);
-      state.roll = side * 0.016;
+      state.roll = side * (state.shotIndex % 3 === 0 ? 0.032 : 0.016);
       state.active = true;
       camera.position.copy(state.pos);
     }
@@ -301,7 +398,7 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
     return;
   }
 
-  if (replayCameraId === "heli") {
+  if (activeCam === "heli") {
     // Low diagonal broadcast drone actively chasing behind the player's car
     const sample = sampleTrackAtS(track, playerCar.s);
     const sweep = Math.sin(t * 0.38);
@@ -349,7 +446,7 @@ function updateReplayCamera(camRig, playerCar, track, dt, elapsedTime, replayCam
     return;
   }
 
-  if (replayCameraId === "onboard") {
+  if (activeCam === "onboard") {
     const fwdX = Math.sin(playerCar.yaw);
     const fwdZ = -Math.cos(playerCar.yaw);
     const rightX = Math.cos(playerCar.yaw);

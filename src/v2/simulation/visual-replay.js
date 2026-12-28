@@ -13,12 +13,18 @@ export function createVisualReplayBuffer() {
   let duration = 0;
   let lastSampleTime = -1;
   let meta = null;
+  let peakTime = 0;
+  let peakScore = -1;
+  let prevPlayerRank = 0;
 
   function reset(trackId = "", mode = "race") {
     frames = [];
     duration = 0;
     lastSampleTime = -1;
     meta = { trackId, mode };
+    peakTime = 0;
+    peakScore = -1;
+    prevPlayerRank = 0;
   }
 
   function snapshot(race) {
@@ -30,9 +36,10 @@ export function createVisualReplayBuffer() {
     duration = t;
 
     const cars = new Array(race.cars.length);
+    let playerSnap = null;
     for (let i = 0; i < race.cars.length; i++) {
       const c = race.cars[i];
-      cars[i] = {
+      const snap = {
         x: c.x,
         y: c.y,
         z: c.z,
@@ -54,11 +61,43 @@ export function createVisualReplayBuffer() {
         isBraking: Boolean(c.isBraking),
         isBoosting: Boolean(c.isBoosting),
         isHarvesting: Boolean(c.isHarvesting),
+        overtakeReady: Boolean(c.overtakeReady),
+        apexXFlashTimer: c.apexXFlashTimer || 0,
+        nearMissTimer: c.nearMissTimer || 0,
         trackSurface: c.trackSurface || "asphalt",
         surfaceType: c.surfaceType || "asphalt",
         positionRank: c.positionRank || i + 1,
         lap: c.lap || 1,
       };
+      cars[i] = snap;
+      if (c.isPlayer) playerSnap = snap;
+    }
+
+    // Score viral highlight drama (wheel-to-wheel battles, overtakes, cyan boost, big slides, apex exits)
+    if (playerSnap && t > 2.2) {
+      let score = playerSnap.speed > 55 ? 0.6 : 0;
+      if (playerSnap.isBoosting && playerSnap.overtakeReady) score += 3.2;
+      else if (playerSnap.isBoosting) score += 1.4;
+      if (playerSnap.apexXFlashTimer > 0.2) score += 2.2;
+      if (playerSnap.nearMissTimer > 0.2) score += 2.6;
+      if (Math.abs(playerSnap.slipAngle) > 0.22 && playerSnap.speed > 34) score += 1.8;
+      if (playerSnap.brakeHeat > 0.72 && playerSnap.speed > 42) score += 1.3;
+      if (prevPlayerRank > 0 && playerSnap.positionRank < prevPlayerRank) score += 2.8;
+      prevPlayerRank = playerSnap.positionRank;
+
+      for (let i = 0; i < cars.length; i++) {
+        const other = cars[i];
+        if (other === playerSnap) continue;
+        const distSq = (other.x - playerSnap.x) ** 2 + (other.z - playerSnap.z) ** 2;
+        if (distSq < 64) {
+          score += 2.0;
+          break;
+        }
+      }
+      if (score > peakScore) {
+        peakScore = score;
+        peakTime = t;
+      }
     }
     frames.push({ t, cars });
   }
@@ -116,6 +155,9 @@ export function createVisualReplayBuffer() {
       dst.isBraking = src.isBraking;
       dst.isBoosting = src.isBoosting;
       dst.isHarvesting = src.isHarvesting;
+      dst.overtakeReady = Boolean(src.overtakeReady);
+      dst.apexXFlashTimer = src.apexXFlashTimer || 0;
+      dst.nearMissTimer = src.nearMissTimer || 0;
       dst.trackSurface = src.trackSurface;
       dst.surfaceType = src.surfaceType;
       dst.positionRank = src.positionRank;
@@ -132,6 +174,7 @@ export function createVisualReplayBuffer() {
     hasData: () => frames.length >= 6 && duration > 0.5,
     getDuration: () => duration,
     getFrameCount: () => frames.length,
+    getHighlightTime: () => Math.max(0, peakTime - 2.6),
     getMeta: () => meta,
   };
 }

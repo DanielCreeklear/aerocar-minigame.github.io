@@ -297,20 +297,30 @@ export function createEffects3D(scene) {
       const rightX = Math.cos(car.yaw);
       const rightZ = Math.sin(car.yaw);
 
-      // Downshift exhaust backfire pop while braking hard
-      if (car.gear < prevGear && car.isBraking && car.speed > 18) {
-        const popCount = car.isPlayer ? 4 : 2;
+      // Downshift exhaust backfire pop while braking hard OR crisp high-RPM upshift flame bark
+      const isDownshiftPop = car.gear < prevGear && car.isBraking && car.speed > 18;
+      const isUpshiftPop = car.gear > prevGear && car.speed > 32;
+      if (isDownshiftPop || isUpshiftPop) {
+        const popCount = car.isPlayer ? (isDownshiftPop ? 4 : 3) : 2;
         for (let f = 0; f < popCount; f++) {
+          const popColor =
+            isUpshiftPop && car.isBoosting && car.overtakeReady
+              ? 0x4be8ff
+              : f % 2 === 0
+                ? 0xff9b26
+                : 0xfff4c2;
           sparks.spawn(
             car.x - fwdX * 2.18 + (Math.random() - 0.5) * 0.14,
             car.y + 0.36 + (Math.random() - 0.5) * 0.06,
             car.z - fwdZ * 2.18 + (Math.random() - 0.5) * 0.14,
-            -fwdX * (10 + Math.random() * 6) + (Math.random() - 0.5) * 2.2,
-            0.3 + (Math.random() - 0.5) * 1.1,
-            -fwdZ * (10 + Math.random() * 6) + (Math.random() - 0.5) * 2.2,
-            f % 2 === 0 ? 0xff9b26 : 0xfff4c2,
-            car.isPlayer ? 1.05 : 0.78,
-            0.14,
+            -fwdX * (10 + Math.random() * 6) + (Math.random() - 0.5) * 2.0,
+            0.3 + (Math.random() - 0.5) * 1.0,
+            -fwdZ * (10 + Math.random() * 6) + (Math.random() - 0.5) * 2.0,
+            popColor,
+            car.isPlayer ? (isDownshiftPop ? 1.05 : 0.92) : 0.78,
+            isDownshiftPop ? 0.14 : 0.11,
+            0,
+            isUpshiftPop && car.isBoosting && car.overtakeReady,
           );
         }
       }
