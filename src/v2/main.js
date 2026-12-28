@@ -389,6 +389,7 @@ export function mountPrototypeApp(canvas) {
       s3Ms: lastVerifiedMeta?.s3Ms ?? null,
       verified: Boolean(lastVerifiedMeta?.verified),
       bestFlow: player.bestFlow || 0,
+      sectorBadges: Array.isArray(race.bestSectorBadges) ? [...race.bestSectorBadges] : [],
       weeklyRank: lastVerifiedMeta?.weeklyRank ?? null,
       weekKey: lastVerifiedMeta?.weekKey ?? "",
       challengeUrl: buildGameLink({ challengeId: lastVerifiedRunId, trackId: track.id }),

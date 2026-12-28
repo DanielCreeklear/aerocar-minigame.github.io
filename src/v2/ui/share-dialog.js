@@ -6,6 +6,40 @@ import {
   downloadCard,
 } from "./result-card.js";
 
+const BADGE_EMOJI = {
+  purple: "🟪",
+  gold: "🟩",
+  red: "🟨",
+};
+
+export function formatShareScorecard({
+  track,
+  bestLapMs,
+  timeMs,
+  totalCars = 1,
+  positionRank = 1,
+  bestFlow = 0,
+  sectorBadges = [],
+  hasChallenge = false,
+  challengeUrl = "",
+} = {}) {
+  const lap = totalCars > 1 ? timeMs : (bestLapMs ?? timeMs);
+  const time = formatTime(lap);
+  const trackName = String(track?.name ?? "SECTOR 26").toUpperCase();
+  const headline = totalCars > 1 ? `P${positionRank}/${totalCars} · ${time}` : time;
+  const flowPart = bestFlow >= 2 ? ` · FLOW ×${bestFlow}` : "";
+  const badges = Array.isArray(sectorBadges) ? sectorBadges.slice(0, 3) : [];
+  const row =
+    badges.filter(Boolean).length === 3
+      ? badges.map((b, i) => `S${i + 1} ${BADGE_EMOJI[b] || "⬜"}`).join("  ")
+      : "";
+  const cta = hasChallenge ? "Duvido bater meu fantasma:" : "Jogue no navegador:";
+  const lines = [`SECTOR 26 · ${trackName}`, `🏁 ${headline}${flowPart}`];
+  if (row) lines.push(row);
+  if (challengeUrl) lines.push(`${cta} ${challengeUrl}`);
+  return lines.join("\n");
+}
+
 export function bindShareDialog() {
   const open = document.getElementById("btn-share-result");
   const dialog = document.getElementById("story-dialog");
@@ -42,7 +76,7 @@ export function bindShareDialog() {
     options = nextOptions;
     clearImage();
     title.textContent = options.hasChallenge ? "Desafiar amigo" : "Compartilhar resultado";
-    link.textContent = options.hasChallenge ? "Copiar link do desafio" : "Copiar link do jogo";
+    link.textContent = options.hasChallenge ? "Copiar placar + desafio" : "Copiar placar + link";
     status.textContent = "Preparando cartão…";
     send.disabled = false;
     save.disabled = true;
@@ -74,16 +108,8 @@ export function bindShareDialog() {
   listen(send, "click", async () => {
     if (!options) return;
     const revision = generation;
-    const { challengeUrl, hasChallenge, track, bestLapMs, timeMs, totalCars, positionRank } =
-      options;
-    const lap = totalCars > 1 ? timeMs : (bestLapMs ?? timeMs);
-    const time = formatTime(lap);
-    const result = totalCars > 1 ? `${positionRank}º de ${totalCars} · ${time}` : time;
-    const text = hasChallenge
-      ? `Fiz ${time} em ${track.name} no SECTOR 26 — duvido bater!`
-      : positionRank === 1 && totalCars > 1
-        ? `P1 em ${track.name} (${time}) no SECTOR 26!`
-        : `SECTOR 26 · ${track.name} · ${result}`;
+    const text = formatShareScorecard(options);
+    const { challengeUrl } = options;
     send.disabled = true;
     const shared = card ? await sharePreparedCard(card, challengeUrl) : { method: "unavailable" };
     if (revision !== generation) return;
@@ -93,17 +119,18 @@ export function bindShareDialog() {
         : shared;
     if (revision !== generation) return;
     send.disabled = false;
-    if (outcome.method === "copied") status.textContent = "Link copiado.";
+    if (outcome.method === "copied") status.textContent = "Placar + link copiados!";
     else if (outcome.method === "shared") status.textContent = "Compartilhado.";
-    else if (outcome.method === "unavailable") status.textContent = challengeUrl;
+    else if (outcome.method === "unavailable") status.textContent = text;
   });
   listen(link, "click", async () => {
     const revision = generation;
     const url = options?.challengeUrl;
     if (!url) return;
+    const text = formatShareScorecard(options);
     try {
-      await navigator.clipboard.writeText(url);
-      if (revision === generation) status.textContent = "Link copiado.";
+      await navigator.clipboard.writeText(text);
+      if (revision === generation) status.textContent = "Placar + link copiados!";
     } catch {
       if (revision === generation) status.textContent = url;
     }

@@ -406,6 +406,18 @@ export function createHud({
       const rivalPrefix = nextGapRival && nextGapDelta ? `${nextGapRival} · ` : nextGapRival;
       setText(gapRivalEl, "gapRival", rivalPrefix);
       setText(gapDeltaEl, "gapDelta", nextGapDelta);
+      const isGhostAhead = Boolean(
+        race.challenge &&
+          Number.isFinite(race.ghostSample?.s) &&
+          p.s - race.ghostSample.s > 0,
+      );
+      const isTightBattle = Boolean(
+        totalCars > 1 &&
+          ((rank === 1 && race.standings[1] && race.standings[1].gapAhead <= 0.5) ||
+            (rank > 1 && p.gapAhead <= 0.5)),
+      );
+      gapDeltaEl.classList.toggle("delta-ahead", isGhostAhead || rank === 1);
+      gapDeltaEl.classList.toggle("delta-close", isTightBattle);
     } else {
       const nextGap =
         nextGapRival && nextGapDelta

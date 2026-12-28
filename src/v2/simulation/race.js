@@ -92,6 +92,9 @@ function updateSectorSplits(race, prevSector, lapCompleted, dt) {
     delta = prevPersonal !== null ? sectorTime - prevPersonal : 0;
     race.personalBestSectors[idx] = sectorTime;
   }
+  if (race.bestSectorBadges) {
+    race.bestSectorBadges[idx] = badge;
+  }
 
   race.lastSectorSplit = {
     sector: finishedSector,
@@ -223,6 +226,7 @@ export function createRace({
     sectorStartTime: 0,
     personalBestSectors: [null, null, null],
     sessionBestSectors: [null, null, null],
+    bestSectorBadges: [null, null, null],
     lastSectorSplit: null,
     sectorBannerTimer: 0,
     events: [],

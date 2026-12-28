@@ -753,6 +753,24 @@ body[data-photo-finish="true"]::after {
     inset 0 0 88px rgba(255, 196, 48, 0.38);
 }
 
+#hud-gap-delta.delta-ahead {
+  color: #4be89e;
+}
+
+#hud-gap-delta.delta-close {
+  color: var(--rrt4-gold);
+  animation: delta-tension-pulse 0.32s ease-in-out infinite alternate;
+}
+
+@keyframes delta-tension-pulse {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Sharp RRT4 diagonal combo chain badge */
 .flow-badge {
   position: relative;
