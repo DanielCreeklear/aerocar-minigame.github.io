@@ -107,6 +107,13 @@ a {
   max-width: 440px;
 }
 
+.hero-badge {
+  display: block;
+  width: min(250px, 100%);
+  height: auto;
+  margin-bottom: 12px;
+}
+
 h1,
 h2 {
   font-family: var(--display);
