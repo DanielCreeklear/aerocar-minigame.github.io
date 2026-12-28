@@ -26,7 +26,7 @@ function loadImage(path) {
 
 export async function loadLapPosterArt(teamId) {
   const [logo, car] = await Promise.all([
-    loadImage("art/brand-lockup.png"),
+    loadImage("sector26-logo.svg"),
     loadImage(`result-cars/${teamId}.webp`),
   ]);
   return { logo, car };
