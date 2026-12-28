@@ -614,7 +614,8 @@ export function createHud({
       }
     }
 
-    updateCurveIndicator(upcoming, p, dt, race.mode === "time_trial" ? "pro" : difficulty);
+    const warningDifficulty = race.mode === "time_trial" || race.tutorial ? "pro" : difficulty;
+    updateCurveIndicator(upcoming, p, dt, warningDifficulty);
     if (debugEl) {
       if (cache.debugVisible !== debugVisible) {
         cache.debugVisible = debugVisible;

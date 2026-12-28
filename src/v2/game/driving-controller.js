@@ -16,6 +16,7 @@ export function createDrivingController({
 }) {
   let autoClosedAero = false;
   let assistedBrake = 0;
+  let lastAeroAction = 0;
 
   function step(dt) {
     const phase = session.getPhase();
@@ -35,6 +36,15 @@ export function createDrivingController({
       session.stepFixed(quantized, dt);
       return;
     }
+    if (race.tutorial) {
+      session.stepFixed(controls, dt);
+      return;
+    }
+
+    if ((controls.aeroActionCount ?? 0) !== lastAeroAction) {
+      autoClosedAero = false;
+      lastAeroAction = controls.aeroActionCount ?? 0;
+    }
     const isAssisted = settings.difficulty === "easy" || settings.difficulty === "guided";
     const upcoming =
       isAssisted && session.getPhase() === "racing"
@@ -44,15 +54,16 @@ export function createDrivingController({
       ? getAssistCornerWarning(upcoming, player.speed, controls.aeroMode, settings.difficulty)
       : null;
     const targetBrake = warning?.autoBrake ?? 0;
-    const response = targetBrake > assistedBrake ? 6 : 10;
-    assistedBrake += (targetBrake - assistedBrake) * (1 - Math.exp(-response * dt));
+    const response = targetBrake > assistedBrake ? 11 : 8;
+    assistedBrake = isAssisted
+      ? assistedBrake + (targetBrake - assistedBrake) * (1 - Math.exp(-response * dt))
+      : 0;
     if (assistedBrake < 0.005) assistedBrake = 0;
     const brakeAssistedControls = applyCornerBrakeAssist(
       controls,
-      warning && {
-        ...warning,
-        autoBrake: assistedBrake,
-      },
+      warning || assistedBrake > 0
+        ? { closeAero: warning?.closeAero, autoBrake: assistedBrake }
+        : null,
     );
     const nextControls = applyDrivingAssist(
       brakeAssistedControls,
@@ -63,7 +74,7 @@ export function createDrivingController({
 
     // In ARCADE (easy) mode, only close Aero X on genuine tight corners and reopen cleanly on exits.
     if (settings.difficulty === "easy" && upcoming) {
-      if (warning?.closeAero) {
+      if (warning?.closeAero && !controls.brake) {
         autoClosedAero = true;
         input.setAeroMode?.("Z");
       } else if (
@@ -88,7 +99,6 @@ export function createDrivingController({
     }
 
     if (
-      !race.tutorial &&
       phase === "racing" &&
       !controls.brake &&
       nextControls.aeroMode !== controls.aeroMode &&
@@ -101,6 +111,7 @@ export function createDrivingController({
   function reset() {
     autoClosedAero = false;
     assistedBrake = 0;
+    lastAeroAction = 0;
     input.resetAero();
   }
   return { step, reset };

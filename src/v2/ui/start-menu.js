@@ -726,7 +726,8 @@ export function createStartMenu({
       makeEl(
         "p",
         "cfg-manual-tip",
-        "A assistência vale para Corrida e Treino. Contra o relógio e Desafio diário usam as mesmas regras sem assistência.",
+        t("settings.assistHelp." + diffMode) +
+          " Contra o relógio e Desafio diário são sem assistência.",
       ),
     );
     if (onStartTutorial) {

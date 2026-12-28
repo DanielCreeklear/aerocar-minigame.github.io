@@ -3,10 +3,11 @@ import { VEHICLE_SPEC } from "../config/rules.js";
 import { sampleCurvatureAtS, sampleTrackAtS } from "../tracks/geometry.js";
 
 const LOOKAHEAD_DISTANCES = [0, 8, 16, 26, 38, 52, 68, 86, 108, 134, 164, 198, 236];
-const CHORD_HALF_SPAN = 22;
+const CHORD_HALF_SPAN = 18;
 const ROLLING_DECEL = 0.35;
 const ARCADE_BRAKE_DECEL = VEHICLE_SPEC.maxBrakeDecel * 0.72;
 const GUIDED_BRAKE_DECEL = VEHICLE_SPEC.maxBrakeDecel * 0.84;
+const curvatureByTrack = new WeakMap();
 
 /**
  * Geometric chord curvature over a racing-line arc (2 * CHORD_HALF_SPAN meters).
@@ -24,11 +25,20 @@ function sampleChordCurvature(track, s) {
 }
 
 export function getUpcomingCurveSamples(track, s) {
-  return LOOKAHEAD_DISTANCES.map((distance) => ({
-    curvature: sampleChordCurvature(track, s + distance),
-    rawCurvature: sampleCurvatureAtS(track, s + distance),
-    distance,
-  }));
+  let profile = curvatureByTrack.get(track);
+  if (!profile) {
+    // The track is immutable. Reuse these samples in the fixed step and the HUD.
+    profile = Float32Array.from(track.samples, (point) => sampleChordCurvature(track, point.s));
+    curvatureByTrack.set(track, profile);
+  }
+  return LOOKAHEAD_DISTANCES.map((distance) => {
+    const wrapped = (((s + distance) % track.length) + track.length) % track.length;
+    const index = wrapped / track.spacing;
+    const base = Math.floor(index);
+    const a = profile[base % profile.length];
+    const b = profile[(base + 1) % profile.length];
+    return { curvature: a + (b - a) * (index - base), distance };
+  });
 }
 
 function getAeroDrag(aeroMode) {
@@ -106,19 +116,19 @@ export function getAssistCornerWarning(samples, speed, aeroMode, difficulty = "e
   const isEasy = difficulty === "easy";
   const decel = isEasy ? ARCADE_BRAKE_DECEL : GUIDED_BRAKE_DECEL;
   // On wide tracks a player carrying momentum uses a wider arc and forgiving drift knee.
-  const gripScale = isEasy ? 1.18 : 1.08;
+  const gripScale = isEasy ? 1.12 : 1.08;
   // First evaluate what the car can safely carry in high-downforce Z mode.
   // Fast sweeping bends that Z can carry never activate auto-brake.
-  const plan = getBrakeWarning(samples, speed, "Z", isEasy ? -1 : 2, decel, gripScale);
+  const plan = getBrakeWarning(samples, speed, "Z", isEasy ? 9 : 2, decel, gripScale);
   if (plan) {
     // Only engage auto-brake when speed meaningfully exceeds the corner's real Z-mode limit.
     // Small overshoots on fast sweepers are handled smoothly by closing Aero X -> Z.
     const requiredDecel = computeRequiredDecel(speed, plan.targetSpeed, plan.distance, "Z");
-    const minSpeedExcess = isEasy ? 6.5 : 3.0;
+    const minSpeedExcess = isEasy ? 5.5 : 3.0;
     const isGenuineHardZone = plan.speedExcess >= minSpeedExcess;
     const autoBrake =
       isEasy && isGenuineHardZone
-        ? Math.min(0.88, requiredDecel / VEHICLE_SPEC.maxBrakeDecel)
+        ? 0.94 * Math.tanh(requiredDecel / (VEHICLE_SPEC.maxBrakeDecel * 0.86))
         : 0;
     return { ...plan, autoBrake, closeAero: aeroMode === "X" };
   }
