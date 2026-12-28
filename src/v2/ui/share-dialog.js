@@ -80,8 +80,10 @@ export function bindShareDialog() {
     const time = formatTime(lap);
     const result = totalCars > 1 ? `${positionRank}º de ${totalCars} · ${time}` : time;
     const text = hasChallenge
-      ? `Bata meu tempo de ${time} em ${track.name} no SECTOR 26.`
-      : `SECTOR 26 · ${track.name} · ${result}`;
+      ? `Fiz ${time} em ${track.name} no SECTOR 26 — duvido bater!`
+      : positionRank === 1 && totalCars > 1
+        ? `P1 em ${track.name} (${time}) no SECTOR 26!`
+        : `SECTOR 26 · ${track.name} · ${result}`;
     send.disabled = true;
     const shared = card ? await sharePreparedCard(card, challengeUrl) : { method: "unavailable" };
     if (revision !== generation) return;

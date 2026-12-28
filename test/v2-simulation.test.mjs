@@ -969,3 +969,30 @@ test("rear-end bump-draft impulse favors the car ahead regardless of array order
   assert.ok(orderAB.aheadSpeed > 52, `expected forward bump-draft push on car ahead, got ${orderAB.aheadSpeed}`);
 });
 
+test("FLOW combo chain increments across linked events, grants bonus ERS, and expires after window", async () => {
+  const { bumpFlow } = await import("../src/v2/simulation/vehicle.js");
+  const car = createVehicleState({
+    id: "flow-test",
+    name: "Flow",
+    number: "07",
+    teamId: "apex",
+    isPlayer: true,
+    track,
+    startS: 0,
+  });
+  car.ersEnergy = 0.5;
+  assert.equal(bumpFlow(car), 1);
+  assert.equal(car.ersEnergy, 0.5, "first action starts chain without extra ERS bonus");
+  assert.equal(bumpFlow(car), 2);
+  assert.equal(car.bestFlow, 2);
+  assert.ok(car.ersEnergy > 0.51, "second chained action grants small ERS bonus");
+  assert.equal(bumpFlow(car), 3);
+  assert.equal(car.bestFlow, 3);
+  // Advance past the 7.5s window and verify chain resets cleanly while keeping bestFlow
+  car.flowTimer = 0.01;
+  stepVehicle(car, { steering: 0, throttle: 1, brake: 0, boost: false, aeroMode: "Z" }, track, 1 / 60, 2);
+  assert.equal(car.flowCount, 0);
+  assert.equal(car.bestFlow, 3);
+});
+
+

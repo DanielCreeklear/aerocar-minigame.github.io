@@ -456,6 +456,52 @@ export function createEffects3D(scene) {
         );
       }
 
+      // Expressive APEX X primed sparks on outside rear corner (readable Mario Kart-style charge cue)
+      const isApexPrimed =
+        car.isPlayer &&
+        car.aeroMode === "Z" &&
+        (car.cornerMemoryTimer || 0) > 0.15 &&
+        car.speed > 28 &&
+        Math.abs(car.steerInput || 0) > 0.18;
+      if (isApexPrimed && Math.random() < 0.78) {
+        const outside = car.steerInput > 0 ? -0.92 : 0.92;
+        const chargeColor = (car.cornerMemoryTimer || 0) > 0.45 ? 0xffe875 : 0xff9d1a;
+        sparks.spawn(
+          car.x - fwdX * 1.55 + rightX * outside,
+          car.y + 0.14,
+          car.z - fwdZ * 1.55 + rightZ * outside,
+          -fwdX * (8 + Math.random() * 4) + rightX * (outside * 1.6),
+          1.1 + Math.random() * 1.8,
+          -fwdZ * (8 + Math.random() * 4) + rightZ * (outside * 1.6),
+          chargeColor,
+          0.92,
+          0.22,
+          0,
+          true,
+        );
+      }
+
+      // Celebratory P1 checkered-flag victory spark fireworks
+      if (car.isPlayer && car.finished && car.positionRank === 1 && Math.random() < 0.75) {
+        const palette = [0xffc428, 0xf3eedc, 0xe52222, 0x4be8ff];
+        for (let f = 0; f < 2; f++) {
+          const c = palette[Math.floor(Math.random() * palette.length)];
+          sparks.spawn(
+            car.x - fwdX * 1.9 + (Math.random() - 0.5) * 1.2,
+            car.y + 0.85 + Math.random() * 0.4,
+            car.z - fwdZ * 1.9 + (Math.random() - 0.5) * 1.2,
+            -fwdX * 5 + (Math.random() - 0.5) * 8,
+            4.2 + Math.random() * 4.5,
+            -fwdZ * 5 + (Math.random() - 0.5) * 8,
+            c,
+            1.1,
+            0.48,
+            0,
+            true,
+          );
+        }
+      }
+
       // Electric-cyan slipstream airburst sparks on high-speed near-miss passes
       if (car.isPlayer && (car.nearMissTimer || 0) > 0.88 && Math.random() < 0.85) {
         for (const side of [-1, 1]) {

@@ -706,6 +706,96 @@ body[data-near-miss="true"]::after {
   }
 }
 
+/* Zero-WebGL-cost radial arcade speed-lines along outer viewport edges */
+body[data-speed-rush="true"]::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 54%,
+    transparent 0deg 6deg,
+    rgba(243, 238, 220, 0.22) 6.3deg 7deg,
+    transparent 7.4deg 14deg
+  );
+  -webkit-mask-image: radial-gradient(ellipse 46% 52% at 50% 54%, transparent 62%, black 100%);
+  mask-image: radial-gradient(ellipse 46% 52% at 50% 54%, transparent 62%, black 100%);
+  animation: speed-rush-pulse 0.14s linear infinite alternate;
+}
+
+@keyframes speed-rush-pulse {
+  from {
+    opacity: 0.45;
+  }
+  to {
+    opacity: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-speed-rush="true"]::before {
+    animation: none;
+    opacity: 0.28;
+  }
+}
+
+/* Sharp RRT4 diagonal combo chain badge */
+.flow-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  align-self: flex-end;
+  padding: 2px 9px 4px;
+  background: #1b1b21;
+  border-left: 3px solid var(--rrt4-gold);
+  border-top: 1px solid rgba(255, 185, 0, 0.65);
+  color: var(--rrt4-cream);
+  font: italic 700 13px/1 var(--font-display);
+  letter-spacing: 0.08em;
+  overflow: hidden;
+  transform: skewX(-10deg);
+  font-variant-numeric: tabular-nums;
+}
+
+.flow-badge.hidden {
+  display: none;
+}
+
+.flow-badge.pop {
+  animation: flow-pop 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+@keyframes flow-pop {
+  0% {
+    transform: skewX(-10deg) scale(1.26);
+  }
+  100% {
+    transform: skewX(-10deg) scale(1);
+  }
+}
+
+.flow-badge .flow-label {
+  font-size: 10px;
+  color: var(--rrt4-gold);
+}
+
+.flow-badge .flow-count {
+  font-size: 17px;
+  color: #fff6d6;
+}
+
+.flow-badge .flow-bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 2px;
+  width: 100%;
+  background: var(--rrt4-gold);
+  transform-origin: left center;
+}
+
 .proximity-ring {
   position: fixed;
   inset: 0;

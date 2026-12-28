@@ -106,6 +106,9 @@ export function createHud({
   const overtakeBoxEl = document.getElementById("hud-overtake-box");
   const overtakeLabelEl = document.getElementById("hud-overtake-label");
   const splitEl = document.getElementById("hud-sector-split");
+  const flowEl = document.getElementById("hud-flow");
+  const flowCountEl = document.getElementById("hud-flow-count");
+  const flowBarEl = document.getElementById("hud-flow-bar");
   const beatCutFlashEl = document.getElementById("beat-cut-flash");
   const broadcastFrameEl = document.getElementById("broadcast-frame");
   const proxLeftEl = document.getElementById("prox-left");
@@ -153,6 +156,8 @@ export function createHud({
     perf: "",
     debugVisible: null,
     proxMask: -1,
+    flowCount: 0,
+    speedRush: false,
     overtakeKey: "",
     splitVisible: null,
     railBrake: null,
@@ -597,6 +602,40 @@ export function createHud({
       delete document.body.dataset.nearMiss;
     }
 
+    const rushActive = Boolean(
+      p.speed > 68 && (p.isBoosting || p.apexXFlashTimer > 0.1 || (p.overtakeReady && p.aeroMode === "X")),
+    );
+    if (cache.speedRush !== rushActive) {
+      cache.speedRush = rushActive;
+      if (rushActive) {
+        document.body.dataset.speedRush = "true";
+      } else {
+        delete document.body.dataset.speedRush;
+      }
+    }
+
+    if (flowEl && flowCountEl && flowBarEl) {
+      const flowCount = p.flowCount || 0;
+      const showFlow = flowCount >= 2 && (p.flowTimer || 0) > 0 && !p.finished;
+      if (showFlow) {
+        flowEl.classList.remove("hidden");
+        if (cache.flowCount !== flowCount) {
+          cache.flowCount = flowCount;
+          flowCountEl.textContent = `×${flowCount}`;
+          flowEl.classList.remove("pop");
+          // Force reflow so rapid combo increments re-trigger the crisp pop animation
+          void flowEl.offsetWidth;
+          flowEl.classList.add("pop");
+        }
+        const ratio = Math.max(0, Math.min(1, (p.flowTimer || 0) / 7.5));
+        flowBarEl.style.transform = `scaleX(${ratio.toFixed(3)})`;
+      } else if (cache.flowCount !== 0 || !flowEl.classList.contains("hidden")) {
+        cache.flowCount = 0;
+        flowEl.classList.add("hidden");
+        flowEl.classList.remove("pop");
+      }
+    }
+
     if (countdown?.launchResult && countdown.launchResult !== launchResultHandled) {
       launchResultHandled = countdown.launchResult;
       if (countdown.launchResult === "perfect") {
@@ -859,7 +898,12 @@ export function createHud({
       globalThis.document.body.dataset.broadcast = "false";
       delete globalThis.document.body.dataset.apexFlash;
       delete globalThis.document.body.dataset.nearMiss;
+      delete globalThis.document.body.dataset.speedRush;
     }
+    cache.speedRush = false;
+    cache.flowCount = 0;
+    flowEl?.classList.add("hidden");
+    flowEl?.classList.remove("pop");
     cache.minimapTimer = 0.05;
     proxState.left.on = 0;
     proxState.left.hold = 0;

@@ -1660,10 +1660,22 @@ function updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse) {
     carState.isBoosting ? 1.15 : isCountdown ? 0.76 + beatPulse * 0.38 : 0.85,
   );
 
+  const apexPrimed =
+    !isCountdown &&
+    carState.aeroMode === "Z" &&
+    (carState.cornerMemoryTimer || 0) > 0.1 &&
+    (carState.speed || 0) > 26;
+  const overtakeActive = Boolean(carState.overtakeReady && carState.isBoosting);
+
   if (isCountdown) {
     rig.rearLightMat.emissive.setHex(beatPulse > 0.45 ? 0xffb900 : 0xff4518);
     rig.rearLightMat.emissiveIntensity = 0.75 + beatPulse * 2.1;
     rig.lightHaloMat.opacity = 0.16 + beatPulse * 0.48;
+  } else if (overtakeActive) {
+    const shimmer = 0.65 + Math.sin(elapsedTime * 28) * 0.12;
+    rig.rearLightMat.emissive.setHex(0x00e5ff);
+    rig.rearLightMat.emissiveIntensity = 2.6;
+    rig.lightHaloMat.opacity = shimmer;
   } else if (carState.isHarvesting) {
     const blink = Math.floor(elapsedTime * 8) % 2 === 0;
     rig.rearLightMat.emissive.setHex(blink ? 0x00e5ff : 0xff1e1e);
@@ -1677,6 +1689,12 @@ function updateCarLights(rig, carState, elapsedTime, isCountdown, beatPulse) {
     rig.rearLightMat.emissive.setHex(0xffb900);
     rig.rearLightMat.emissiveIntensity = 2.0 + Math.sin(elapsedTime * 22) * 0.6;
     rig.lightHaloMat.opacity = 0.55;
+  } else if (apexPrimed) {
+    // Expressive visual charge cue: rear rain-light pulses bright gold when ready to snap into APEX X
+    const pulse = 0.5 + 0.5 * Math.sin(elapsedTime * 18);
+    rig.rearLightMat.emissive.setHex(0xffc428);
+    rig.rearLightMat.emissiveIntensity = 1.65 + pulse * 0.95;
+    rig.lightHaloMat.opacity = 0.36 + pulse * 0.32;
   } else {
     rig.rearLightMat.emissive.setHex(0xff1111);
     rig.rearLightMat.emissiveIntensity = 0.25;

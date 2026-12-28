@@ -6,7 +6,7 @@ import { F1_2026_RULES } from "../config/rules.js";
 import { computeRivalInput } from "../ai/driver.js";
 import { resolveCarCollisions } from "./collisions.js";
 import { createGhostTracker } from "./ghost.js";
-import { createVehicleState, resolveBarrierBoundary, stepVehicle } from "./vehicle.js";
+import { bumpFlow, createVehicleState, resolveBarrierBoundary, stepVehicle } from "./vehicle.js";
 import { projectOntoTrack } from "../tracks/geometry.js";
 
 export function createSeededRng(seed = 1337) {
@@ -48,6 +48,7 @@ function updateSlipstreamAndNearMiss(race, dt) {
           p.nearMissIds.add(rival.id);
           p.nearMissTimer = 1.1;
           p.ersEnergy = Math.min(1, p.ersEnergy + F1_2026_RULES.nearMissRegenBonus);
+          bumpFlow(p);
         }
       } else if (Math.abs(ds) > 10 && p.nearMissIds) {
         p.nearMissIds.delete(rival.id);
@@ -119,7 +120,11 @@ function updateStandings(race) {
 
   for (let i = 0; i < sorted.length; i++) {
     const car = sorted[i];
+    const prevRank = car.positionRank || 0;
     car.positionRank = i + 1;
+    if (car.isPlayer && prevRank > 0 && car.positionRank < prevRank && race.elapsedTime > 3.5) {
+      bumpFlow(car);
+    }
     if (i === 0) {
       car.gapToLeader = 0;
       car.gapAhead = 0;

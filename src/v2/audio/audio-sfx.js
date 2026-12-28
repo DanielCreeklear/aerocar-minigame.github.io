@@ -583,9 +583,25 @@ export function createSfxPlayer({
     }
   }
 
+  /** Pitch-escalating arcade combo chime (+1 semitone per chain step, capped at x8). */
+  function playFlowChime(chain = 2) {
+    const step = Math.max(0, Math.min(6, (chain | 0) - 2));
+    const ratio = Math.pow(2, step / 12);
+    playAnalogVoice(659.25 * ratio, 659.25 * ratio, 0.14, 0.048, {
+      wave: "triangle",
+      delay: 0.01,
+      spreadCents: 4.5,
+      filterPeak: 3800,
+      filterEnd: 1400,
+    });
+    playTone(987.77 * ratio, 1318.51 * ratio, 0.18, 0.042, "sine", 0.045, { attack: 0.005 });
+    playNoiseBurst(3200 * ratio, 3.0, 0.06, 0.022, "bandpass", 0.01, 4800 * ratio);
+  }
+
   return {
     playNoiseBurst,
     playChime,
+    playFlowChime,
     playUpshift,
     playWastegateChirp,
     playOverrunCrackles,
