@@ -209,7 +209,7 @@ function createPaintRoughness() {
   return texture;
 }
 
-function createChassisLivery(team, bodyColor) {
+function createChassisLivery(team, bodyColor, pattern = "factory") {
   const canvas = document.createElement("canvas");
   canvas.width = 256;
   canvas.height = 512;
@@ -218,8 +218,11 @@ function createChassisLivery(team, bodyColor) {
   ctx.fillStyle = hex(bodyColor);
   ctx.fillRect(0, 0, 256, 512);
 
-  // U wraps both shoulders. V runs from the nose to the gearbox.
   ctx.fillStyle = hex(team.secondary);
+  if (pattern === "stripe") ctx.fillRect(115, 0, 26, 512);
+  if (pattern === "split") ctx.fillRect(128, 0, 128, 512);
+
+  // U wraps both shoulders. V runs from the nose to the gearbox.
   ctx.beginPath();
   ctx.moveTo(54, 0);
   ctx.lineTo(78, 0);
@@ -249,7 +252,7 @@ function createChassisLivery(team, bodyColor) {
   return texture;
 }
 
-function createSidepodPaint(team, bodyColor) {
+function createSidepodPaint(team, bodyColor, pattern = "factory") {
   const canvas = document.createElement("canvas");
   canvas.width = 128;
   canvas.height = 256;
@@ -270,6 +273,8 @@ function createSidepodPaint(team, bodyColor) {
   ctx.closePath();
   ctx.fill();
   ctx.fillStyle = "#" + team.secondary.toString(16).padStart(6, "0");
+  if (pattern === "split") ctx.fillRect(18, 94, 42, 76);
+  if (pattern === "stripe") ctx.fillRect(24, 0, 8, 224);
   for (const [edge, direction] of [[3, 1], [61, -1]]) {
     ctx.beginPath();
     ctx.moveTo(edge, 13);
@@ -1220,14 +1225,16 @@ export function createFormulaCarMesh(
   const root = new THREE.Group();
   root.name = ghostMode ? "GhostFormulaCar" : "FormulaCar";
   const mats = createCarMaterials(team, ghostMode, quality);
-  function setPaintColor(color) {
+  function setLivery({ primary, secondary, pattern } = {}) {
     if (ghostMode) return;
-    const bodyColor = color ?? (team.id === "apex" ? 0xb1302e : team.primary);
+    const bodyColor = primary ?? (team.id === "apex" ? 0xb1302e : team.primary);
+    const scheme = { ...team, secondary: secondary ?? team.secondary };
     mats.paint.color.set(bodyColor);
+    mats.secondary.color.set(scheme.secondary);
     mats.chassis.map.dispose();
-    mats.chassis.map = createChassisLivery(team, bodyColor);
+    mats.chassis.map = createChassisLivery(scheme, bodyColor, pattern);
     mats.pod.map.dispose();
-    mats.pod.map = createSidepodPaint(team, bodyColor);
+    mats.pod.map = createSidepodPaint(scheme, bodyColor, pattern);
   }
 
   if (!ghostMode) {
@@ -1404,7 +1411,7 @@ export function createFormulaCarMesh(
       lastCarHit: 0,
       lastTime: null,
     },
-    setPaintColor,
+    setLivery,
     ghostMode,
   };
 }

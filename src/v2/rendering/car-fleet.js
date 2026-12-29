@@ -18,7 +18,7 @@ function fillInterpolatedPose(car, alpha, target) {
 }
 
 // The pool is bounded by the team catalog. Reuse meshes across menu, retries and practice.
-export function createCarFleet(scene, { compactRivals = false, quality = {} } = {}) {
+export function createCarFleet(scene, { compactRivals = false, quality = {}, playerLivery } = {}) {
   const pool = new Map();
   const active = new Map();
   let ghost;
@@ -26,14 +26,13 @@ export function createCarFleet(scene, { compactRivals = false, quality = {} } = 
   function acquire(team, role) {
     const key = role + ":" + team;
     if (!pool.has(key)) {
-      pool.set(
-        key,
-        createFormulaCarMesh(team, role === "player", {
-          ghostMode: role === "ghost",
-          compact: compactRivals && role === "rival",
-          quality,
-        }),
-      );
+      const rig = createFormulaCarMesh(team, role === "player", {
+        ghostMode: role === "ghost",
+        compact: compactRivals && role === "rival",
+        quality,
+      });
+      if (role === "player" && playerLivery?.teamId === team) rig.setLivery(playerLivery);
+      pool.set(key, rig);
     }
     const rig = pool.get(key);
     scene.add(rig.root);

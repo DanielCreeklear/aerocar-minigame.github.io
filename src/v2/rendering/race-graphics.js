@@ -55,9 +55,10 @@ export function createRaceGraphics({ canvas, getScene, renderFirstFrame, onFailu
         const { createRenderer3D } = await import("./renderer-3d.js");
         if (revision !== generation) return false;
         stage = "inicialização";
-        const { track, cars, cameraMode } = getScene();
+        const { track, cars, cameraMode, playerLivery } = getScene();
         renderer = createRenderer3D(canvas, track, cars, {
           cameraMode,
+          playerLivery,
           onResizeError: (error) => fail("redimensionamento", error),
         });
         stage = "primeiro quadro";

@@ -1,4 +1,5 @@
 import { TEAMS } from "../config/palette.js";
+import { createTrack, TRACK_CATALOG } from "../tracks/index.js";
 
 export const PILOTS = [
   {
@@ -55,6 +56,14 @@ export const PAINTS = [
   { id: "graphite", name: "Grafite", color: "#42454d" },
 ];
 
+export const PAINT_PATTERNS = [
+  { id: "factory", name: "De fábrica" },
+  { id: "stripe", name: "Faixa central" },
+  { id: "split", name: "Dois tons" },
+];
+
+const COLOR = /^#[0-9a-f]{6}$/i;
+
 export const STRATEGIES = [
   {
     id: "attack",
@@ -105,7 +114,18 @@ export function normalizeGarage(value) {
     const strategy = STRATEGIES.find(({ id }) => id === slot?.strategy)?.id ?? fallback.strategy;
     drivers.push({ pilot, strategy });
   }
-  return { team, paint, drivers };
+  const track = TRACK_CATALOG.find(({ id }) => id === value?.track)?.id ?? TRACK_ID;
+  const pattern = PAINT_PATTERNS.find(({ id }) => id === value?.pattern)?.id ?? "factory";
+  const bodyColor =
+    typeof value?.bodyColor === "string" && COLOR.test(value.bodyColor)
+      ? value.bodyColor.toLowerCase()
+      : null;
+  const trimColor =
+    typeof value?.trimColor === "string" && COLOR.test(value.trimColor)
+      ? value.trimColor.toLowerCase()
+      : null;
+  const pilotSeat = value?.pilotSeat === 2 || value?.pilotSeat === "2" ? 2 : 1;
+  return { team, paint, bodyColor, trimColor, pattern, track, pilotSeat, drivers };
 }
 
 export function readSharedGarage(params) {
@@ -113,6 +133,11 @@ export function readSharedGarage(params) {
   return normalizeGarage({
     team: params.get("team"),
     paint: params.get("paint"),
+    bodyColor: params.get("body"),
+    trimColor: params.get("trim"),
+    pattern: params.get("pattern"),
+    track: params.get("track"),
+    pilotSeat: params.get("seat"),
     drivers: [1, 2].map((n) => ({
       pilot: params.get(`p${n}`),
       strategy: params.get(`s${n}`),
@@ -126,6 +151,11 @@ export function garageShareUrl(href, garage) {
   url.hash = "";
   url.searchParams.set("team", garage.team);
   url.searchParams.set("paint", garage.paint);
+  url.searchParams.set("track", garage.track);
+  if (garage.bodyColor) url.searchParams.set("body", garage.bodyColor);
+  if (garage.trimColor) url.searchParams.set("trim", garage.trimColor);
+  if (garage.pattern !== "factory") url.searchParams.set("pattern", garage.pattern);
+  if (garage.pilotSeat === 2) url.searchParams.set("seat", "2");
   garage.drivers.forEach(({ pilot, strategy }, index) => {
     url.searchParams.set(`p${index + 1}`, pilot);
     url.searchParams.set(`s${index + 1}`, strategy);
@@ -133,9 +163,45 @@ export function garageShareUrl(href, garage) {
   return url.href;
 }
 
-export function simulateGarageEvent(value) {
+export function garageRaceUrl(href, garage) {
+  const url = new URL(garageShareUrl(new URL("../race/", href), garage));
+  url.searchParams.set("garage", "1");
+  return url.href;
+}
+
+export function garagePaint(garage) {
+  const primary = garage.bodyColor ?? PAINTS.find(({ id }) => id === garage.paint)?.color;
+  return {
+    teamId: garage.team,
+    primary: primary ? Number.parseInt(primary.slice(1), 16) : null,
+    secondary: garage.trimColor ? Number.parseInt(garage.trimColor.slice(1), 16) : null,
+    pattern: garage.pattern,
+  };
+}
+
+export function garageSectorBounds(track) {
+  return [
+    0,
+    track.samples.find(({ sector }) => sector === 2).s / track.length,
+    track.samples.find(({ sector }) => sector === 3).s / track.length,
+    1,
+  ];
+}
+
+export function simulateGarageEvent(value, circuit) {
   const garage = normalizeGarage(value);
   const team = TEAMS.find(({ id }) => id === garage.team);
+  const track = circuit ?? createTrack(garage.track);
+  const bounds = garageSectorBounds(track);
+  const baseTimes = BASE_TIMES.map((base, index) =>
+    track.id === TRACK_ID ? base : ((bounds[index + 1] - bounds[index]) * track.length) / 65,
+  );
+  const profileBias =
+    track.profile === "Curvas técnicas"
+      ? [0.85, 1.24, 1]
+      : track.profile === "Alta velocidade"
+        ? [1.25, 0.86, 1]
+        : [1, 1, 1];
   const chosen = garage.drivers.map(({ pilot, strategy }, index) => ({
     ...PILOTS.find(({ id }) => id === pilot),
     team,
@@ -175,8 +241,8 @@ export function simulateGarageEvent(value) {
       const traffic = inTraffic ? (0.48 - boost) * 0.95 : 0;
       const wearPenalty = entrant.tireLoad * 0.09 + 0.025 * Math.max(0, entrant.tireLoad - 2) ** 2;
       const time =
-        BASE_TIMES[sector] +
-        entrant.pace[sector] +
+        baseTimes[sector] +
+        entrant.pace[sector] * profileBias[sector] +
         (entrant.adjustment ?? 0) +
         launch +
         wearPenalty +

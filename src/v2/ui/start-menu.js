@@ -73,9 +73,10 @@ export function createStartMenu({
     btnAjustes,
     btnTraining,
     btnDaily,
+    document.getElementById("btn-menu-garage"),
     btnCycleTrack,
     soundBtn,
-  ];
+  ].filter(Boolean);
   const tutorialBtn = document.getElementById("btn-start-tutorial");
   const modes = new Map([
     [
@@ -373,7 +374,7 @@ export function createStartMenu({
     );
     infoBar.append(infoLeft, stats);
     const garageLink = makeEl("a", "tm-garage-link", "Abrir garagem de equipe ›");
-    garageLink.href = `${import.meta.env.BASE_URL}garage/`;
+    garageLink.href = document.getElementById("btn-menu-garage").href;
     stage.append(showcase, infoBar, garageLink);
 
     grid.append(list, stage);

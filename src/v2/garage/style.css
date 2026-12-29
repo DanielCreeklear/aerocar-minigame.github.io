@@ -93,11 +93,6 @@ h1 {
   font-style: italic;
   text-transform: uppercase;
 }
-.garage-title p {
-  margin-top: 8px;
-  color: var(--muted);
-  font-size: 21px;
-}
 .garage-grid,
 .event-grid {
   display: grid;
@@ -238,7 +233,7 @@ select,
   background: var(--paint);
   border: 1px solid #8d8a80;
 }
-.paint input:checked + .swatch {
+.paints:not(.custom-active) .paint input:checked + .swatch {
   outline: 2px solid var(--gold);
   outline-offset: 2px;
 }
@@ -301,7 +296,7 @@ button {
 button:hover {
   border-color: var(--gold);
 }
-button.primary {
+.primary {
   background: var(--gold);
   color: #19190f;
   border-color: var(--gold);
@@ -310,7 +305,7 @@ button.primary {
   align-items: center;
   justify-content: space-between;
 }
-button.primary:hover {
+.primary:hover {
   background: #ffd163;
 }
 button.quiet {
@@ -447,5 +442,135 @@ button.quiet {
   }
   .back {
     font-size: 17px;
+  }
+}
+
+.garage-sections {
+  display: flex;
+  gap: 18px;
+  margin-top: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.garage-sections a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 9px;
+  min-height: 44px;
+  font-weight: 700;
+  font-size: 20px;
+  text-decoration-color: var(--gold);
+  text-underline-offset: 5px;
+}
+
+#carro,
+#pilotos,
+#pista {
+  scroll-margin-top: 14px;
+}
+
+#rotate-car {
+  position: absolute;
+  bottom: 12px;
+  right: 12px;
+  background: #181a19;
+}
+
+.paint-editor {
+  flex: 1 1 100%;
+  border-top: 1px solid var(--line);
+}
+
+.paint-editor summary {
+  display: list-item;
+  min-height: 44px;
+  padding: 11px 0;
+  font-size: 19px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.paint-editor summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.paint-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 8px;
+}
+
+.paint-fields input[type="color"] {
+  display: block;
+  width: 100%;
+  height: 44px;
+  padding: 5px;
+  background: #191b1b;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+
+#reset-paint {
+  margin-top: 8px;
+}
+
+.track-panel {
+  grid-column: 1 / -1;
+}
+
+.track-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+
+.track-panel .garage-actions {
+  grid-template-columns: minmax(0, 1.3fr) repeat(2, minmax(0, 1fr));
+}
+
+a.primary {
+  min-height: 44px;
+  padding: 7px 12px;
+  text-decoration: none;
+  font-weight: 700;
+  gap: 12px;
+}
+
+@media (max-width: 510px) {
+  .track-panel .garage-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  #drive {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 360px) {
+  .paint-fields {
+    grid-template-columns: 1fr 1fr;
+  }
+  .paint-fields > :last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 761px) {
+  .garage-grid {
+    grid-template-rows: auto 1fr;
+    align-items: start;
+  }
+  .workbench {
+    grid-row: span 2;
+  }
+  .track-panel {
+    grid-column: 2;
+  }
+  .track-panel .garage-actions {
+    grid-template-columns: 1fr 1fr;
+  }
+  #drive {
+    grid-column: 1 / -1;
   }
 }

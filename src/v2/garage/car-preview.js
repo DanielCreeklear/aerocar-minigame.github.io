@@ -25,6 +25,7 @@ export function createCarPreview(container, onContextLost) {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 45);
   const rigs = new Map();
   let activeRig;
+  let rearView = false;
   let lost = false;
 
   function render() {
@@ -34,7 +35,7 @@ export function createCarPreview(container, onContextLost) {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     const distance = Math.max(1, 1.52 / camera.aspect);
-    camera.position.set(7.05 * distance, 3.1 * distance, -4.63 * distance);
+    camera.position.set(7.05 * distance, 3.65 * distance, (rearView ? 6.15 : -4.63) * distance);
     camera.lookAt(0, 0.45, 0);
     renderer.render(scene, camera);
   }
@@ -50,23 +51,30 @@ export function createCarPreview(container, onContextLost) {
   container.append(renderer.domElement);
 
   return {
-    paint(team, color) {
+    paint(livery) {
+      const { teamId: team, primary, secondary, pattern } = livery;
+      const key = `${primary}|${secondary}|${pattern}`;
       if (lost) return;
       if (!rigs.has(team)) {
         rigs.set(team, {
           rig: createFormulaCarMesh(team, true, { quality: { carClearcoat: true } }),
-          color: undefined,
+          key: "null|null|factory",
         });
       }
       if (activeRig) scene.remove(activeRig.root);
       const entry = rigs.get(team);
       activeRig = entry.rig;
-      if (color !== entry.color) {
-        activeRig.setPaintColor(color ? Number.parseInt(color.slice(1), 16) : null);
-        entry.color = color;
+      if (key !== entry.key) {
+        activeRig.setLivery(livery);
+        entry.key = key;
       }
       scene.add(activeRig.root);
       render();
+    },
+    rotate() {
+      rearView = !rearView;
+      render();
+      return rearView;
     },
   };
 }

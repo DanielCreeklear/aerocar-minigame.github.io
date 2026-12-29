@@ -4,12 +4,17 @@ import "@fontsource/barlow-condensed/700-italic.css";
 import "./style.css";
 import { createTeamMark } from "../art/team-marks.js";
 import { TEAMS } from "../config/palette.js";
+import { createRecordsRepository } from "../storage/repositories.js";
+import { createTrack, TRACK_CATALOG } from "../tracks/index.js";
 import {
   PAINTS,
+  PAINT_PATTERNS,
   PILOTS,
   STRATEGIES,
   eventProgress,
   garageShareUrl,
+  garageRaceUrl,
+  garagePaint,
   normalizeGarage,
   readSharedGarage,
   simulateGarageEvent,
@@ -28,7 +33,14 @@ const event = byId("event");
 const eventTitle = byId("event-title");
 const standings = byId("standings");
 const playback = byId("playback");
-const drawMap = createEventMap(byId("map"));
+const records = createRecordsRepository();
+const trackSelect = byId("track");
+const pilotSeat = byId("pilot-seat");
+const patternSelect = byId("paint-pattern");
+const bodyColorInput = byId("body-color");
+const trimColorInput = byId("trim-color");
+let track;
+let drawMap;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 let garage = readSharedGarage(new URLSearchParams(location.search)) ?? readLocalGarage();
 let preview;
@@ -55,14 +67,14 @@ function saveGarage() {
 }
 
 function selectedPaint() {
-  return PAINTS.find(({ id }) => id === garage.paint).color;
+  return garage.bodyColor ?? PAINTS.find(({ id }) => id === garage.paint).color;
 }
 
 function selectedTeam() {
   return TEAMS.find(({ id }) => id === garage.team);
 }
 
-function drawFallback(team, paint) {
+function drawFallback(team, paint, trim, pattern) {
   const ctx = fallback.getContext("2d");
   ctx.clearRect(0, 0, fallback.width, fallback.height);
   ctx.save();
@@ -97,6 +109,14 @@ function drawFallback(team, paint) {
   }
   ctx.closePath();
   ctx.fill();
+  if (pattern !== "factory" || garage.trimColor) {
+    ctx.save();
+    ctx.clip();
+    ctx.fillStyle = trim;
+    if (pattern === "split") ctx.fillRect(-130, 0, 230, 43);
+    else ctx.fillRect(-130, -3, 230, 6);
+    ctx.restore();
+  }
   ctx.strokeStyle = "#ffffff6b";
   ctx.lineWidth = 2;
   ctx.stroke();
@@ -117,18 +137,27 @@ function updatePaint() {
   const paint = PAINTS.find(({ id }) => id === garage.paint);
   byId("team-number").textContent = `#${team.number}`;
   byId("team-mark").replaceChildren(createTeamMark(team.id));
-  byId("paint-name").textContent = paint.name;
+  byId("paint-name").textContent = garage.bodyColor ? "Cor personalizada" : paint.name;
+  paints.classList.toggle("custom-active", Boolean(garage.bodyColor));
+  bodyColorInput.value = color ?? hex(team.id === "apex" ? 0xb1302e : team.primary);
+  trimColorInput.value = garage.trimColor ?? hex(team.secondary);
+  patternSelect.value = garage.pattern;
   paints
     .querySelector('[value="team"]')
     .parentElement.style.setProperty("--paint", `#${team.primary.toString(16).padStart(6, "0")}`);
-  drawFallback(team, color);
-  preview?.paint(team.id, color);
+  drawFallback(team, color, trimColorInput.value, garage.pattern);
+  preview?.paint(garagePaint(garage));
+}
+
+function hex(value) {
+  return `#${value.toString(16).padStart(6, "0")}`;
 }
 
 function showFallback() {
   preview = undefined;
   previewEl.hidden = true;
   fallback.hidden = false;
+  byId("rotate-car").hidden = true;
 }
 
 function pilotFields(slot, index) {
@@ -158,6 +187,13 @@ function pilotFields(slot, index) {
 }
 
 function updateDrivers() {
+  pilotSeat.replaceChildren(
+    ...garage.drivers.map(({ pilot }, index) => {
+      const { name } = PILOTS.find(({ id }) => id === pilot);
+      return new Option(name, String(index + 1));
+    }),
+  );
+  pilotSeat.value = String(garage.pilotSeat);
   garage.drivers.forEach(({ pilot, strategy }, index) => {
     const otherPilot = garage.drivers[1 - index].pilot;
     const select = byId(`pilot-${index}`);
@@ -175,6 +211,26 @@ teamSelect.replaceChildren(
   ...TEAMS.map(({ name, number, id }) => new Option(`#${number} · ${name}`, id)),
 );
 teamSelect.value = garage.team;
+patternSelect.replaceChildren(...PAINT_PATTERNS.map(({ name, id }) => new Option(name, id)));
+trackSelect.replaceChildren(...TRACK_CATALOG.map(({ name, id }) => new Option(name, id)));
+trackSelect.value = garage.track;
+
+function updateTrack() {
+  track = createTrack(garage.track);
+  drawMap = createEventMap(byId("map"), track);
+  byId("track-facts").textContent =
+    `${track.profile} · ${(track.length / 1000).toFixed(2).replace(".", ",")} km`;
+  const best = records.getContextBestLap(track.id, "time_trial");
+  byId("track-record").textContent = best
+    ? `Seu melhor tempo no Contra o Relógio: ${formatTime(best)}`
+    : "";
+}
+
+function updateRaceLinks() {
+  const href = garageRaceUrl(location.href, garage);
+  byId("drive").href = href;
+  byId("drive-result").href = href;
+}
 for (const { id, color, name } of PAINTS) {
   const label = document.createElement("label");
   label.className = "paint";
@@ -194,6 +250,8 @@ for (const { id, color, name } of PAINTS) {
 garage.drivers.forEach((slot, index) => slots.append(pilotFields(slot, index)));
 updateDrivers();
 updatePaint();
+updateTrack();
+updateRaceLinks();
 if (byId("car-stage").clientWidth && "WebGL2RenderingContext" in window) {
   import("./car-preview.js")
     .then(({ createCarPreview }) => {
@@ -201,27 +259,61 @@ if (byId("car-stage").clientWidth && "WebGL2RenderingContext" in window) {
       previewEl.hidden = false;
       updatePaint();
       fallback.hidden = true;
+      byId("rotate-car").hidden = false;
     })
     .catch(showFallback);
 }
 
+byId("rotate-car").addEventListener("click", (event) => {
+  if (!preview) return;
+  const rear = preview.rotate();
+  event.currentTarget.setAttribute("aria-pressed", String(rear));
+  event.currentTarget.textContent = rear ? "Ver frente" : "Ver traseira";
+});
+
+function persistForm() {
+  byId("share-fallback").hidden = true;
+  byId("share-status").textContent = "";
+  updateRaceLinks();
+  saveGarage();
+}
+
+byId("reset-paint").addEventListener("click", () => {
+  garage = { ...garage, paint: "team", bodyColor: null, trimColor: null, pattern: "factory" };
+  paints.querySelector('[value="team"]').checked = true;
+  updatePaint();
+  persistForm();
+});
+
+paints.addEventListener("click", ({ target }) => {
+  if (!garage.bodyColor || target.name !== "paint" || target.value !== garage.paint) return;
+  garage = { ...garage, bodyColor: null };
+  updatePaint();
+  persistForm();
+});
+
 form.addEventListener("change", ({ target }) => {
-  const oldTeam = garage.team;
-  const oldPaint = garage.paint;
+  const oldTrack = garage.track;
   const data = new FormData(form);
   garage = normalizeGarage({
+    ...garage,
     team: data.get("team"),
     paint: data.get("paint"),
+    pattern: data.get("pattern"),
+    track: data.get("track"),
+    pilotSeat: data.get("pilotSeat"),
+    bodyColor:
+      target === bodyColorInput ? target.value : target.name === "paint" ? null : garage.bodyColor,
+    trimColor: target === trimColorInput ? target.value : garage.trimColor,
     drivers: [0, 1].map((index) => ({
       pilot: data.get(`pilot-${index}`),
       strategy: data.get(`strategy-${index}`),
     })),
   });
-  if (oldTeam !== garage.team || oldPaint !== garage.paint) updatePaint();
+  if (["team", "paint", "pattern", "bodyColor", "trimColor"].includes(target.name)) updatePaint();
   if (target.name.startsWith("pilot-") || target.name.startsWith("strategy-")) updateDrivers();
-  byId("share-fallback").hidden = true;
-  byId("share-status").textContent = "";
-  saveGarage();
+  if (oldTrack !== garage.track) updateTrack();
+  persistForm();
 });
 
 byId("share").addEventListener("click", async () => {
@@ -341,7 +433,9 @@ function setPlayback(running) {
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   saveGarage();
-  const results = simulateGarageEvent(garage);
+  const results = simulateGarageEvent(garage, track);
+  byId("event-circuit").textContent = `${track.name} · 2 voltas`;
+  byId("map").setAttribute("aria-label", `Mapa do circuito ${track.name}`);
   session = {
     results,
     paint: selectedPaint(),

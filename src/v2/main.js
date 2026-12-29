@@ -20,6 +20,7 @@ import {
   VEHICLE_SPEC,
 } from "./config/rules.js";
 import { createGameLoop } from "./game/game-loop.js";
+import { garagePaint, garageShareUrl, PILOTS, readSharedGarage } from "./garage/event.js";
 import { createRaceSession } from "./game/session.js";
 import { createInputController } from "./input/input.js";
 import { createRemoteRankingClient } from "./ranking/remote-client.js";
@@ -68,6 +69,15 @@ export function mountPrototypeApp(canvas) {
   let replayCamIndex = 0;
   let replaySpeedIndex = 1;
   const settings = settingsRepo.load().data;
+  const pageParams = new URLSearchParams(globalThis.window?.location?.search ?? "");
+  const garageEntry =
+    pageParams.get("garage") === "1" && !pageParams.has("c") && !pageParams.has("challenge")
+      ? readSharedGarage(pageParams)
+      : null;
+  const garagePilot =
+    garageEntry &&
+    PILOTS.find(({ id }) => id === garageEntry.drivers[garageEntry.pilotSeat - 1].pilot);
+  const garageStatus = document.getElementById("menu-garage-status");
   let inputController = null;
   let activeRunToken = null;
   let activeDaily = null;
@@ -268,14 +278,12 @@ export function mountPrototypeApp(canvas) {
         ? ` · ${REPLAY_SUBCAM_LABELS[replayActiveSubCam]}`
         : "";
     const pauseTag = replayPaused ? " · PAUSA" : "";
-    if (replayCamLabelEl) replayCamLabelEl.textContent = `${cam.code} · ${cam.label}${subLabel}${pauseTag}`;
+    if (replayCamLabelEl)
+      replayCamLabelEl.textContent = `${cam.code} · ${cam.label}${subLabel}${pauseTag}`;
     if (replayPlayBtnEl) {
       replayPlayBtnEl.textContent = replayPaused ? "▶" : "II";
       replayPlayBtnEl.setAttribute("aria-pressed", String(replayPaused));
-      replayPlayBtnEl.setAttribute(
-        "aria-label",
-        replayPaused ? "Retomar replay" : "Pausar replay",
-      );
+      replayPlayBtnEl.setAttribute("aria-label", replayPaused ? "Retomar replay" : "Pausar replay");
     }
   }
 
@@ -543,10 +551,11 @@ export function mountPrototypeApp(canvas) {
 
   ttSubmitBtnEl.addEventListener("click", handleSubmitTimeTrial);
 
-  let track = createTrack(settings.trackId || RACE_DEFAULTS.trackId);
+  let track = createTrack(garageEntry?.track ?? (settings.trackId || RACE_DEFAULTS.trackId));
   const session = createRaceSession({
     track,
-    initialTeamId: settings.teamId,
+    initialTeamId: garageEntry?.team ?? settings.teamId,
+    playerIdentity: garagePilot ? { teamId: garageEntry.team, name: garagePilot.name } : null,
     initialDifficulty: settings.difficulty,
     rivalCount: RACE_DEFAULTS.rivalCount,
     totalLaps: RACE_DEFAULTS.totalLaps,
@@ -628,7 +637,12 @@ export function mountPrototypeApp(canvas) {
 
   const graphics = createRaceGraphics({
     canvas,
-    getScene: () => ({ track, cars: session.getRace().cars, cameraMode: settings.cameraMode }),
+    getScene: () => ({
+      track,
+      cars: session.getRace().cars,
+      cameraMode: settings.cameraMode,
+      playerLivery: garageEntry ? garagePaint(garageEntry) : undefined,
+    }),
     renderFirstFrame: (renderer) =>
       renderer.render(
         session.getRace(),
@@ -1027,6 +1041,7 @@ export function mountPrototypeApp(canvas) {
     onSelectTeam: (teamId) => {
       settingsRepo.save({ teamId });
       session.selectTeam(teamId);
+      if (garageStatus) garageStatus.hidden = teamId !== garageEntry?.team;
       callAudio("triggerMusicEvent", "team_switch", teamId);
     },
     onSelectTrack: (trackId) => {
@@ -1287,12 +1302,21 @@ export function mountPrototypeApp(canvas) {
   startMenu.drawMinimap(session.getRace().cars);
   loop.start();
 
+  if (garageEntry) {
+    garageStatus.textContent = `Da garagem · ${garagePilot.name}`;
+    garageStatus.hidden = false;
+    for (const id of ["btn-menu-garage", "results-garage"]) {
+      const link = document.getElementById(id);
+      link.href = garageShareUrl(link.href, garageEntry);
+      link.hidden = false;
+    }
+  }
+
   // Keep previously shared challenge and track parameters working.
   try {
-    const params = new URLSearchParams(globalThis.window?.location?.search ?? "");
-    const paramTrack = params.get("track");
-    const challengeId = params.get("c") || params.get("challenge");
-    if (paramTrack && paramTrack !== track.id) {
+    const paramTrack = pageParams.get("track");
+    const challengeId = pageParams.get("c") || pageParams.get("challenge");
+    if (!garageEntry && paramTrack && paramTrack !== track.id) {
       handleSelectTrack(paramTrack, { persist: !challengeId });
     }
     openingChallenge = challengeId;

@@ -63,7 +63,7 @@ export function createRenderer3D(
   canvas,
   track,
   cars,
-  { cameraMode = "chase", onResizeError } = {},
+  { cameraMode = "chase", onResizeError, playerLivery } = {},
 ) {
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -77,14 +77,14 @@ export function createRenderer3D(
     throw new Error([pLog, vLog, fLog].filter(Boolean).join(" | ") || "Shader WebGL inválido.");
   };
   try {
-    return createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeError);
+    return createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeError, playerLivery);
   } catch (error) {
     renderer.dispose();
     throw error;
   }
 }
 
-function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeError) {
+function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeError, playerLivery) {
   const softwareRenderer = isSoftwareWebGL(renderer.getContext());
   // Touch devices retain contact shadows under cars, without a second scene pass.
   const mobile = window.matchMedia("(pointer: coarse)").matches;
@@ -256,7 +256,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   const speedWarp = createSpeedWarp(scene);
 
   const tutorialLine = createTutorialLine(scene);
-  const fleet = createCarFleet(scene, { compactRivals: mobile, quality });
+  const fleet = createCarFleet(scene, { compactRivals: mobile, quality, playerLivery });
   const { syncCars } = fleet;
 
   syncCars(cars);
@@ -446,8 +446,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       countdownState.phase === "racing" && !race.player.finished,
     );
     updateCrowd?.(simTime, isMenu || isCountdown || isFinished);
-    const isFixedBroadcast =
-      isMenu || isCountdown || (isReplay && camRig.lastReplayCam === "tv");
+    const isFixedBroadcast = isMenu || isCountdown || (isReplay && camRig.lastReplayCam === "tv");
     const allowLensFx =
       !isMenu &&
       !isFinished &&

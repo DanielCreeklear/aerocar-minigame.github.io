@@ -10,6 +10,7 @@ import { createRace, stepRace } from "../simulation/race.js";
 export function createRaceSession({
   track: initialTrack,
   initialTeamId = RACE_DEFAULTS.teamId,
+  playerIdentity = null,
   rivalCount = RACE_DEFAULTS.rivalCount,
   totalLaps = RACE_DEFAULTS.totalLaps,
   seed: initialSeed = RACE_DEFAULTS.seed,
@@ -49,6 +50,8 @@ export function createRaceSession({
       seed,
       legacySurfacePhysics,
     });
+    if (nextRace.player.teamId === playerIdentity?.teamId)
+      nextRace.player.name = playerIdentity.name;
     nextRace.mode = mode;
     nextRace.difficulty = difficulty;
     if (mode === "time_trial" && externalGhost?.samples?.length) {

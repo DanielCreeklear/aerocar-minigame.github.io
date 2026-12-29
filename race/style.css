@@ -5190,7 +5190,7 @@ body[data-replay="true"] .duel-pin {
   padding: 6px 0;
 }
 
-.res-secondary-links button {
+.res-secondary-links :is(button, a) {
   border: 0;
   background: transparent;
   color: var(--rrt4-ivory);
@@ -5426,7 +5426,6 @@ body[data-replay="true"] .duel-pin {
 }
 
 #menu-main #btn-menu-daily {
-  grid-column: 1 / -1;
   border-color: #1b1a1a;
   color: var(--rrt4-gold);
   background: #25252b;
@@ -5898,4 +5897,24 @@ body[data-replay="true"]::after {
   font-weight: 700;
   font-size: 18px;
   text-underline-offset: 3px;
+}
+
+
+#btn-menu-garage {
+  text-decoration: none;
+}
+
+@media (pointer: coarse) {
+  #menu-main #btn-menu-garage,
+  #menu-main #btn-menu-daily {
+    min-height: 44px;
+  }
+}
+
+#menu-garage-status:not([hidden]) {
+  color: var(--rrt4-gold);
+}
+
+#results-garage[hidden] {
+  display: none;
 }

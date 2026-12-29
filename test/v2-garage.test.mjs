@@ -1,8 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createRaceSession } from "../src/v2/game/session.js";
+import { createTrack, TRACK_CATALOG } from "../src/v2/tracks/index.js";
 import {
   eventProgress,
   garageShareUrl,
+  garageRaceUrl,
+  garagePaint,
+  garageSectorBounds,
   normalizeGarage,
   readSharedGarage,
   simulateGarageEvent,
@@ -49,4 +54,45 @@ test("race simulation is repeatable and strategy changes when the driver gains t
   const save = simulateGarageEvent(conserved).find(({ id }) => id === "maia");
   assert.ok(attack.splits[3] < save.splits[3]);
   assert.ok(attack.time - attack.splits[3] > save.time - save.splits[3]);
+});
+
+test("custom paint, driver and circuit survive the garage-to-race handoff", () => {
+  const setup = normalizeGarage({
+    team: "vector",
+    paint: "cream",
+    bodyColor: "#A039A0",
+    trimColor: "#fbac00",
+    pattern: "split",
+    track: "serra-apice",
+    pilotSeat: 2,
+  });
+  const url = new URL(garageRaceUrl("https://example.com/sector26/garage/", setup));
+  assert.equal(url.pathname, "/sector26/race/");
+  assert.equal(url.searchParams.get("garage"), "1");
+  assert.deepEqual(readSharedGarage(url.searchParams), setup);
+  assert.deepEqual(garagePaint(setup), {
+    teamId: "vector",
+    primary: 0xa039a0,
+    secondary: 0xfbac00,
+    pattern: "split",
+  });
+  assert.equal(normalizeGarage({ bodyColor: "#f0f", track: "unknown" }).bodyColor, null);
+  const session = createRaceSession({
+    track: createTrack(setup.track),
+    initialTeamId: setup.team,
+    playerIdentity: { teamId: setup.team, name: "Rui Vilar" },
+  });
+  assert.equal(session.startCountdown().player.name, "Rui Vilar");
+  session.selectTeam("apex");
+  assert.equal(session.startCountdown().player.name, "Oficina Rubra");
+});
+
+test("garage pacing uses the selected circuit and valid sector boundaries", () => {
+  const times = TRACK_CATALOG.map(({ id }) => {
+    const track = createTrack(id);
+    const [start, s2, s3, finish] = garageSectorBounds(track);
+    assert.ok(start < s2 && s2 < s3 && s3 < finish);
+    return simulateGarageEvent({ track: id }, track)[0].time;
+  });
+  assert.equal(new Set(times).size, TRACK_CATALOG.length);
 });

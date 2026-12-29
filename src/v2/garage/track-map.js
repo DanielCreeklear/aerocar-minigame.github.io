@@ -1,9 +1,7 @@
-import { createTrack } from "../tracks/index.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
-import { TRACK_ID } from "./event.js";
+import { garageSectorBounds } from "./event.js";
 
-export function createEventMap(canvas) {
-  const track = createTrack(TRACK_ID);
+export function createEventMap(canvas, track) {
   const ctx = canvas.getContext("2d");
   const { width, height } = canvas;
   const points = track.samples.map(({ position }) => position);
@@ -23,7 +21,7 @@ export function createEventMap(canvas) {
     else path.lineTo(x, y);
   });
   path.closePath();
-  const boundaries = [0, 0.33, 0.58, 1];
+  const boundaries = garageSectorBounds(track);
 
   return function draw(entries, paint) {
     ctx.clearRect(0, 0, width, height);

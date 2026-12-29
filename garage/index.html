@@ -19,11 +19,15 @@
     <main>
       <div class="garage-title">
         <h1>Garagem de equipe</h1>
-        <p>Monte sua dupla e decida quando cada piloto deve usar o ERS.</p>
+        <nav class="garage-sections" aria-label="Seções da garagem">
+          <a href="#carro">Carro</a>
+          <a href="#pilotos">Pilotos</a>
+          <a href="#pista">Pista</a>
+        </nav>
       </div>
 
       <form id="garage" class="garage-grid">
-        <section class="workbench" aria-labelledby="paint-title">
+        <section id="carro" class="workbench" aria-labelledby="paint-title">
           <div class="car-stage" id="car-stage">
             <div class="bay-lines"></div>
             <canvas
@@ -34,6 +38,7 @@
               aria-label="Vista superior da pintura do carro"
             ></canvas>
             <div id="car-preview" hidden></div>
+            <button id="rotate-car" type="button" aria-pressed="false" hidden>Ver traseira</button>
             <div class="bay-label">
               <span id="team-mark"></span>
               <strong id="team-number"></strong>
@@ -48,16 +53,52 @@
               <legend id="paint-title">Pintura <span id="paint-name"></span></legend>
               <div id="paints" class="paints"></div>
             </fieldset>
+            <details id="paint-editor" class="paint-editor">
+              <summary>Personalizar pintura</summary>
+              <div class="paint-fields">
+                <div>
+                  <label for="body-color">Carroceria</label>
+                  <input id="body-color" name="bodyColor" type="color" />
+                </div>
+                <div>
+                  <label for="trim-color">Detalhes</label>
+                  <input id="trim-color" name="trimColor" type="color" />
+                </div>
+                <div>
+                  <label for="paint-pattern">Estilo</label>
+                  <select id="paint-pattern" name="pattern"></select>
+                </div>
+              </div>
+              <button id="reset-paint" class="quiet" type="button">
+                Restaurar pintura original
+              </button>
+            </details>
           </div>
         </section>
 
-        <section class="lineup" aria-labelledby="lineup-title">
+        <section id="pilotos" class="lineup" aria-labelledby="lineup-title">
           <h2 id="lineup-title">Dupla e estratégia</h2>
           <div id="driver-slots"></div>
+        </section>
+        <section id="pista" class="lineup track-panel" aria-labelledby="track-title">
+          <h2 id="track-title">Pista e largada</h2>
+          <div class="track-controls">
+            <div>
+              <label for="track">Circuito</label>
+              <select name="track" id="track"></select>
+              <p id="track-facts" class="driver-skill"></p>
+            </div>
+            <div>
+              <label for="pilot-seat">Pilotar como</label>
+              <select name="pilotSeat" id="pilot-seat"></select>
+              <p id="track-record" class="driver-skill"></p>
+            </div>
+          </div>
           <div class="garage-actions">
-            <button class="primary" type="submit">
-              Iniciar prova <span aria-hidden="true">›</span>
-            </button>
+            <a id="drive" class="primary" href="../race/"
+              >Pilotar em 3D <span aria-hidden="true">›</span></a
+            >
+            <button type="submit">Simular prova</button>
             <button id="share" class="quiet" type="button">Compartilhar equipe</button>
           </div>
           <div id="share-fallback" hidden>
@@ -71,7 +112,7 @@
       <section id="event" class="event" aria-labelledby="event-title" hidden>
         <div class="event-header">
           <div>
-            <p class="circuit-name">Ponte do Poente · 2 voltas</p>
+            <p id="event-circuit" class="circuit-name"></p>
             <h2 id="event-title" tabindex="-1">Prova simulada</h2>
           </div>
           <div id="event-controls" class="event-controls">
@@ -86,7 +127,7 @@
               width="576"
               height="348"
               role="img"
-              aria-label="Mapa da Ponte do Poente"
+              aria-label="Mapa do circuito"
             ></canvas>
             <p id="event-clock"></p>
           </div>
@@ -94,7 +135,12 @@
           <div id="debrief" hidden>
             <h3>Resumo da sua dupla</h3>
             <ul id="debrief-list"></ul>
-            <button id="edit" type="button">Voltar à garagem</button>
+            <div class="event-controls">
+              <a id="drive-result" class="primary" href="../race/"
+                >Pilotar em 3D <span aria-hidden="true">›</span></a
+              >
+              <button id="edit" type="button">Voltar à garagem</button>
+            </div>
           </div>
         </div>
       </section>
