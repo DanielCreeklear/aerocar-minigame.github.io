@@ -1220,6 +1220,15 @@ export function createFormulaCarMesh(
   const root = new THREE.Group();
   root.name = ghostMode ? "GhostFormulaCar" : "FormulaCar";
   const mats = createCarMaterials(team, ghostMode, quality);
+  function setPaintColor(color) {
+    if (ghostMode) return;
+    const bodyColor = color ?? (team.id === "apex" ? 0xb1302e : team.primary);
+    mats.paint.color.set(bodyColor);
+    mats.chassis.map.dispose();
+    mats.chassis.map = createChassisLivery(team, bodyColor);
+    mats.pod.map.dispose();
+    mats.pod.map = createSidepodPaint(team, bodyColor);
+  }
 
   if (!ghostMode) {
     if (!sharedBlobTex)
@@ -1395,6 +1404,7 @@ export function createFormulaCarMesh(
       lastCarHit: 0,
       lastTime: null,
     },
+    setPaintColor,
     ghostMode,
   };
 }

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#171819" />
+    <link rel="icon" href="../sector26-icon.svg" type="image/svg+xml" />
+    <title>Garagem de Equipe — Sector 26</title>
+    <script type="module" src="../src/v2/garage/main.js"></script>
+  </head>
+  <body>
+    <header class="garage-header">
+      <a class="brand" href="../" aria-label="Sector 26, página inicial">
+        <img src="../sector26-badge.svg" alt="" width="87" height="30" />
+        <span>SECTOR 26</span>
+      </a>
+      <a class="back" href="../race/">‹ Voltar à corrida</a>
+    </header>
+    <main>
+      <div class="garage-title">
+        <h1>Garagem de equipe</h1>
+        <p>Monte sua dupla e decida quando cada piloto deve usar o ERS.</p>
+      </div>
+
+      <form id="garage" class="garage-grid">
+        <section class="workbench" aria-labelledby="paint-title">
+          <div class="car-stage" id="car-stage">
+            <div class="bay-lines"></div>
+            <canvas
+              id="car-fallback"
+              width="640"
+              height="374"
+              role="img"
+              aria-label="Vista superior da pintura do carro"
+            ></canvas>
+            <div id="car-preview" hidden></div>
+            <div class="bay-label">
+              <span id="team-mark"></span>
+              <strong id="team-number"></strong>
+            </div>
+          </div>
+          <div class="workbench-controls">
+            <div class="team-control">
+              <label for="team">Equipe</label>
+              <select name="team" id="team"></select>
+            </div>
+            <fieldset>
+              <legend id="paint-title">Pintura <span id="paint-name"></span></legend>
+              <div id="paints" class="paints"></div>
+            </fieldset>
+          </div>
+        </section>
+
+        <section class="lineup" aria-labelledby="lineup-title">
+          <h2 id="lineup-title">Dupla e estratégia</h2>
+          <div id="driver-slots"></div>
+          <div class="garage-actions">
+            <button class="primary" type="submit">
+              Iniciar prova <span aria-hidden="true">›</span>
+            </button>
+            <button id="share" class="quiet" type="button">Compartilhar equipe</button>
+          </div>
+          <div id="share-fallback" hidden>
+            <label for="share-link">Copie o link da equipe</label>
+            <input id="share-link" type="url" readonly />
+          </div>
+          <p id="share-status" class="sr-only" role="status"></p>
+        </section>
+      </form>
+
+      <section id="event" class="event" aria-labelledby="event-title" hidden>
+        <div class="event-header">
+          <div>
+            <p class="circuit-name">Ponte do Poente · 2 voltas</p>
+            <h2 id="event-title" tabindex="-1">Prova simulada</h2>
+          </div>
+          <div id="event-controls" class="event-controls">
+            <button id="playback" type="button">Pausar</button>
+            <button id="skip" type="button">Ver resultado</button>
+          </div>
+        </div>
+        <div class="event-grid">
+          <div id="event-map">
+            <canvas
+              id="map"
+              width="576"
+              height="348"
+              role="img"
+              aria-label="Mapa da Ponte do Poente"
+            ></canvas>
+            <p id="event-clock"></p>
+          </div>
+          <ol id="standings" aria-label="Classificação"></ol>
+          <div id="debrief" hidden>
+            <h3>Resumo da sua dupla</h3>
+            <ul id="debrief-list"></ul>
+            <button id="edit" type="button">Voltar à garagem</button>
+          </div>
+        </div>
+      </section>
+      <noscript>Ative o JavaScript para montar a equipe e simular a prova.</noscript>
+    </main>
+  </body>
+</html>

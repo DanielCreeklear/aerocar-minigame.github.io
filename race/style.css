@@ -5889,3 +5889,13 @@ body[data-replay="true"]::after {
   }
 }
 
+
+.tm-garage-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--rrt4-ink);
+  font-weight: 700;
+  font-size: 18px;
+  text-underline-offset: 3px;
+}

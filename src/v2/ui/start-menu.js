@@ -372,7 +372,9 @@ export function createStartMenu({
       buildSegmentedBar(t("team.stat.aggression"), aggRatio, accentHex),
     );
     infoBar.append(infoLeft, stats);
-    stage.append(showcase, infoBar);
+    const garageLink = makeEl("a", "tm-garage-link", "Abrir garagem de equipe ›");
+    garageLink.href = `${import.meta.env.BASE_URL}garage/`;
+    stage.append(showcase, infoBar, garageLink);
 
     grid.append(list, stage);
     subBodyEl.replaceChildren(grid);
