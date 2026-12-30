@@ -72,8 +72,8 @@ flowchart TD
 | **`A1`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
 | **`B1`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
 | **`B3`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
-| **`A3`** | 1    | **`DISPONÍVEL`**       | _(livre para outro agente na nuvem)_ | 2026-12-30    |
-| **`B2`** | 1    | **`DISPONÍVEL`**       | _(livre para outro agente na nuvem)_ | 2026-12-30    |
+| **`A3`** | 1    | `EM ANDAMENTO`         | Codex (sessão 2)                     | 2026-12-30    |
+| **`B2`** | 1    | `EM ANDAMENTO`         | Codex (sessão 2)                     | 2026-12-30    |
 | **`A2`** | 2    | `AGUARDANDO A1 + A3`   | —                                    | 2026-12-30    |
 | **`C1`** | 3    | `AGUARDANDO ONDAS 1–2` | —                                    | 2026-12-30    |
 
