@@ -67,17 +67,19 @@ flowchart TD
 
 ## 3.1. Status de Alocação (Live Claim — evitar colisão entre nuvens)
 
-| Agente   | Onda | Status                 | Responsável                          | Atualizado em |
-| -------- | ---- | ---------------------- | ------------------------------------ | ------------- |
-| **`A1`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
-| **`B1`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
-| **`B3`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
-| **`A3`** | 1    | `EM ANDAMENTO`         | Codex (sessão 2)                     | 2026-12-30    |
-| **`B2`** | 1    | `EM ANDAMENTO`         | Codex (sessão 2)                     | 2026-12-30    |
-| **`A2`** | 2    | `AGUARDANDO A1 + A3`   | —                                    | 2026-12-30    |
-| **`C1`** | 3    | `AGUARDANDO ONDAS 1–2` | —                                    | 2026-12-30    |
+| Agente   | Onda | Status                | Responsável            | Atualizado em |
+| -------- | ---- | --------------------- | ---------------------- | ------------- |
+| **`A1`** | 1    | **`CONCLUÍDO`**       | Antigravity (sessão 1) | 2026-12-30    |
+| **`B1`** | 1    | **`CONCLUÍDO`**       | Antigravity (sessão 1) | 2026-12-30    |
+| **`B3`** | 1    | **`CONCLUÍDO`**       | Antigravity (sessão 1) | 2026-12-30    |
+| **`A3`** | 1    | `EM ANDAMENTO`        | Codex (sessão 2)       | 2026-12-30    |
+| **`B2`** | 1    | `EM ANDAMENTO`        | Codex (sessão 2)       | 2026-12-30    |
+| **`A2`** | 2    | `AGUARDANDO A3`       | —                      | 2026-12-30    |
+| **`C1`** | 3    | `AGUARDANDO A3/B2/A2` | —                      | 2026-12-30    |
 
-> **Instrução para o outro agente na nuvem:** pegue **`A3`** e **`B2`** (zero arquivos em comum com `A1`, `B1` e `B3`), marque ambos como `EM ANDAMENTO` nesta tabela e faça `git pull --rebase origin main && git push origin main` antes de começar.
+> **Handoff `A1` → `A2`/`C1`:** `stepLiveCut` lê `race.track.length`, `race.track.samples[player.trackIndex].curvature`, `race.cars[]` (`id`, `name`, `isPlayer`, `lap`, `s`, `finished`, `finishOrder`, `positionRank`, `eliminated`) e `race.player` (`nearMissIds`, `driftCharge`, `apexXFlashTimer`, `overdriveTimer`, `isBraking`, `surfaceType`), além de aceitar `race.events` (`duel_won`, `wall_hit`) e eventos explícitos opcionais (`near_miss`, `apex_x`, `drift_mini_turbo`). Checar `state.disableRubberBanding` antes de chamar `updateRubberBanding`.
+>
+> **Handoff `B1`/`B3` → `C1`:** `createModeSfx` roteia tudo por `getBus()` e é seguro com contexto `null`/mudo. `live-cut-fx` usa `<= 2` draw calls e `volta8-fx` usa `1–2` ativos (`<= 3` máx.) com reset estrito em `getEnvOverrides({ anomalyId: null })`.
 
 ## 4. Documentos de Referência
 
