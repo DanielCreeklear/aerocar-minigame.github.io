@@ -34,6 +34,7 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./style.css" />
+    <link rel="stylesheet" href="./modes.css" />
   </head>
   <body>
     <canvas id="proto-canvas"></canvas>
@@ -300,19 +301,35 @@
 
         <main class="rrt4-body">
           <nav id="menu-main" class="rrt4-menu" aria-label="Menu principal">
-            <button id="btn-menu-race" class="rrt4-btn primary" type="button">
-              <span class="rrt4-btn-label">Correr</span>
+            <button
+              id="btn-menu-live-cut"
+              class="rrt4-btn primary"
+              type="button"
+              data-mode="live_cut"
+            >
+              <span class="rrt4-btn-label">CORTE AO VIVO</span>
               <span class="rrt4-btn-cap" aria-hidden="true"
                 ><span class="rrt4-btn-dot"></span
               ></span>
             </button>
-            <button id="btn-start-timetrial" class="rrt4-btn" type="button">
-              <span class="rrt4-btn-label">Contra o relógio</span>
+            <button id="btn-menu-volta8" class="rrt4-btn" type="button" data-mode="volta8">
+              <span class="rrt4-btn-label">Volta 8</span>
               <span class="rrt4-btn-cap" aria-hidden="true"
                 ><span class="rrt4-btn-dot"></span
               ></span>
             </button>
             <div class="menu-secondary">
+              <button id="btn-menu-race" class="rrt4-btn" type="button" data-mode="race">
+                <span class="rrt4-btn-label">Clássico</span>
+              </button>
+              <button
+                id="btn-start-timetrial"
+                class="rrt4-btn"
+                type="button"
+                data-mode="time_trial"
+              >
+                <span class="rrt4-btn-label">Relógio</span>
+              </button>
               <button id="btn-menu-team" class="rrt4-btn" type="button">
                 <span class="rrt4-btn-label">
                   <span>Equipe</span>
@@ -528,7 +545,9 @@
               <span class="rk-launch-cap"><span class="rk-launch-dot"></span></span>
             </button>
             <button id="btn-watch-replay" class="res-sec-btn res-replay-btn" type="button" hidden>
-              <span class="res-replay-left"><span class="replay-dot" aria-hidden="true"></span>Ver replay</span>
+              <span class="res-replay-left"
+                ><span class="replay-dot" aria-hidden="true"></span>Ver replay</span
+              >
               <span class="res-replay-tag" aria-hidden="true">TV</span>
             </button>
             <button id="btn-share-result" class="res-sec-btn" type="button" aria-haspopup="dialog">
@@ -586,7 +605,9 @@
     <section id="replay-hud" class="replay-hud hidden" aria-label="Controles de replay">
       <div class="replay-top">
         <div class="replay-badge-group">
-          <span class="replay-live-badge"><span class="replay-dot" aria-hidden="true"></span>REPLAY</span>
+          <span class="replay-live-badge"
+            ><span class="replay-dot" aria-hidden="true"></span>REPLAY</span
+          >
           <span id="replay-cam-label" class="replay-cam-label">CAM 01 · DIRETOR</span>
         </div>
         <button id="btn-replay-exit" class="replay-btn replay-exit-btn" type="button">Sair</button>
@@ -643,9 +664,7 @@
             >
               1×
             </button>
-            <button id="btn-replay-cam" class="replay-btn replay-cam-btn" type="button">
-              CAM
-            </button>
+            <button id="btn-replay-cam" class="replay-btn replay-cam-btn" type="button">CAM</button>
           </div>
         </div>
       </div>

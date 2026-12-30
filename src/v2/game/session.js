@@ -22,7 +22,15 @@ export function createRaceSession({
   let track = initialTrack;
   let difficulty = initialDifficulty;
   let teamId = initialTeamId;
-  let mode = initialMode === "time_trial" || initialMode === "practice" ? initialMode : "race";
+  function normalizeMode(value) {
+    return value === "time_trial" ||
+      value === "practice" ||
+      value === "live_cut" ||
+      value === "volta8"
+      ? value
+      : "race";
+  }
+  let mode = normalizeMode(initialMode);
   let seed = initialSeed;
   let externalGhost = null;
   let legacySurfacePhysics = false;
@@ -42,13 +50,15 @@ export function createRaceSession({
 
   function buildRace() {
     const isSolo = mode === "time_trial" || mode === "practice";
+    const isNewMode = mode === "live_cut" || mode === "volta8";
     const nextRace = createRace({
       track,
       playerTeamId: teamId,
       rivalCount: isSolo ? 0 : rivalCount,
-      totalLaps: isSolo ? 1 : totalLaps,
+      totalLaps: isSolo ? 1 : isNewMode ? 16 : totalLaps,
       seed,
       legacySurfacePhysics,
+      liveCut: mode === "live_cut",
     });
     if (nextRace.player.teamId === playerIdentity?.teamId)
       nextRace.player.name = playerIdentity.name;
@@ -95,15 +105,14 @@ export function createRaceSession({
     lastSaveResult = null;
     boostHeldBeforeGo = false;
     launchWindowElapsed = 0;
-    launchEvaluated = mode !== "race";
+    launchEvaluated = mode !== "race" && mode !== "live_cut";
     launchResult = null;
     launchBannerTimer = 0;
     return race;
   }
 
   function setMode(nextMode) {
-    const normalized = nextMode === "time_trial" || nextMode === "practice" ? nextMode : "race";
-    mode = normalized;
+    mode = normalizeMode(nextMode);
     emit({ type: "mode_changed", mode });
     return mode;
   }
@@ -252,7 +261,7 @@ export function createRaceSession({
       emit({ type: "simulation_events", events: race.events });
     }
 
-    if (race.player.finished && !finishRecorded) {
+    if (race.player.finished && !finishRecorded && mode !== "live_cut" && mode !== "volta8") {
       finishRecorded = true;
       // Snap previous poses and clear vibration timers so the finish view never jitters.
       for (const car of race.cars) {

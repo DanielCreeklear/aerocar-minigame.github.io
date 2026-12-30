@@ -245,3 +245,47 @@
     animation: none;
   }
 }
+
+/* Keep CORTE AO VIVO within <= 4 cognitive chunks on mobile portrait (Sweller/Cowan). */
+body[data-game-mode="live_cut"] #hud-position,
+body[data-game-mode="live_cut"] #hud-gap,
+body[data-game-mode="live_cut"] #hud-lap,
+body[data-game-mode="live_cut"] #hud-time,
+body[data-game-mode="live_cut"] #hud-best,
+body[data-game-mode="live_cut"] #hud-sector-split,
+body[data-game-mode="live_cut"] #hud-duel {
+  display: none !important;
+}
+
+/* Keep Volta 8 HUD focused on lap badge, binary lane hint, and anomalies. */
+body[data-game-mode="volta8"] #hud-position,
+body[data-game-mode="volta8"] #hud-gap,
+body[data-game-mode="volta8"] #hud-lap,
+body[data-game-mode="volta8"] #hud-time,
+body[data-game-mode="volta8"] #hud-best,
+body[data-game-mode="volta8"] #hud-sector-split,
+body[data-game-mode="volta8"] #hud-duel,
+body[data-game-mode="volta8"] #hud-minimap {
+  display: none !important;
+}
+
+/* Clear the dedicated top bar so ERS, minimap, and pause button never overlap on 390x844. */
+body[data-game-mode="live_cut"] #race-hud {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 58px);
+}
+
+body[data-game-mode="volta8"] #race-hud {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 86px);
+}
+
+/* Keep live_cut and volta8 retry buttons comfortably clickable (>= 44px) on mobile. */
+#lc-retry-btn,
+#v8-retry-btn {
+  min-height: 48px;
+  min-width: 140px;
+}
+
+/* Ensure the compact secondary menu stays crisp with 2 extra entries. */
+.menu-secondary .rrt4-btn {
+  min-height: 44px;
+}

@@ -28,7 +28,7 @@ function updateSlipstreamAndNearMiss(race, dt) {
   for (const car of race.cars) {
     car.slipstreamActive = false;
     for (const ahead of race.cars) {
-      if (ahead.id === car.id) continue;
+      if (ahead.id === car.id || ahead.eliminated) continue;
       const ds = wrapDelta(car.s, ahead.s, trackLength);
       if (ds > 3 && ds < 36 && Math.abs(ahead.d - car.d) < 2.2 && car.speed > 30) {
         car.slipstreamActive = true;
@@ -40,7 +40,7 @@ function updateSlipstreamAndNearMiss(race, dt) {
   // Near-Miss check for player passing closely at high speed without contact
   if (p.speed > 55 && p.carHitTimer <= 0) {
     for (const rival of race.cars) {
-      if (rival.isPlayer) continue;
+      if (rival.isPlayer || rival.eliminated) continue;
       const ds = wrapDelta(p.s, rival.s, trackLength);
       const dd = Math.abs(p.d - rival.d);
       if (Math.abs(ds) < 3.6 && dd >= 1.9 && dd < 3.3 && p.speed > rival.speed + 4) {
@@ -109,6 +109,7 @@ function updateSectorSplits(race, prevSector, lapCompleted, dt) {
 function updateStandings(race) {
   const L = race.track.length;
   const sorted = [...race.cars].sort((a, b) => {
+    if (Boolean(a.eliminated) !== Boolean(b.eliminated)) return a.eliminated ? 1 : -1;
     if (a.finished && b.finished) return a.finishOrder - b.finishOrder;
     if (a.finished) return -1;
     if (b.finished) return 1;
@@ -150,6 +151,7 @@ export function createRace({
   totalLaps = 3,
   seed = 42,
   legacySurfacePhysics = false,
+  liveCut = false,
 } = {}) {
   const playerTeam = TEAMS.find((t) => t.id === playerTeamId) ?? TEAMS[0];
   // Sort rivals from hardest (tier 1 Boss on Pole) to easiest (tier 6 Rookie in front of the player)
@@ -161,13 +163,21 @@ export function createRace({
   const cars = [];
   const totalCars = 1 + rivalTeams.length;
   const rng = createSeededRng(seed);
+  const gridSpacing = liveCut ? 5.8 : 8.5;
 
   // Place rivals ahead in staggered F1 grid order so the player launches looking down the full pack.
   for (let slot = 0; slot < rivalTeams.length; slot++) {
     const team = rivalTeams[slot];
-    const startS = track.length - 16 - slot * 8.5;
+    const startS = track.length - 16 - slot * gridSpacing;
     const startD = slot % 2 === 0 ? -2.4 : 2.4;
     const laneSign = slot % 2 === 0 ? -1 : 1;
+    const normalizedPersonality = liveCut
+      ? {
+          ...(team.personality || {}),
+          topSpeedBias: Math.min(0.965, team.personality?.topSpeedBias ?? 1.0),
+          basePace: rivalTeams.length > 1 ? 0.94 - (slot / (rivalTeams.length - 1)) * 0.1 : 0.94,
+        }
+      : team.personality;
     const car = createVehicleState({
       id: `rival-${team.id}`,
       name: team.name,
@@ -177,11 +187,12 @@ export function createRace({
       track,
       startS,
       startD,
-      personality: team.personality,
+      personality: normalizedPersonality,
       legacySurfacePhysics,
     });
+    if (liveCut) car.ersEnergy = 0.35;
     car.laneBias = laneSign * (2.2 + (slot % 3) * 0.55);
-    car.aiBasePace = team.personality?.basePace ?? 1.0;
+    car.aiBasePace = liveCut ? normalizedPersonality.basePace : (team.personality?.basePace ?? 1.0);
     const isTopTier = (team.personality?.tier ?? 3) <= 2;
     const isRookie = team.personality?.style === "rookie";
     car.launchReactionDelay = isTopTier
@@ -193,7 +204,7 @@ export function createRace({
     cars.push(car);
   }
 
-  const playerStartS = track.length - 16 - rivalTeams.length * 8.5;
+  const playerStartS = track.length - 16 - rivalTeams.length * gridSpacing;
   const playerStartD = rivalTeams.length % 2 === 0 ? -2.4 : 2.4;
   const player = createVehicleState({
     id: "player",
@@ -300,7 +311,7 @@ function updateDuelTarget(race, dt) {
   let best = null;
   let bestGap = F1_2026_RULES.duelLockRangeM + 0.01;
   for (const rival of race.cars) {
-    if (rival.isPlayer || rival.finished) continue;
+    if (rival.isPlayer || rival.finished || rival.eliminated) continue;
     const gapM = rival.lap * L + rival.s - pProg;
     if (gapM > 0.5 && gapM < bestGap) {
       best = rival;
@@ -336,10 +347,21 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
   let playerLapCompleted = false;
 
   // Plan against one frame of traffic before any car's position is advanced.
+  const activeCars = race.cars.filter((c) => !c.eliminated);
   const inputs = race.cars.map((car) =>
-    car.isPlayer ? playerInput : computeRivalInput(car, race.cars, race.track, race.rng, race),
+    car.eliminated
+      ? null
+      : car.isPlayer
+        ? playerInput
+        : computeRivalInput(car, activeCars, race.track, race.rng, race),
   );
   for (const [index, car] of race.cars.entries()) {
+    if (car.eliminated) {
+      car.speed = 0;
+      car.vx = 0;
+      car.vz = 0;
+      continue;
+    }
     const input = inputs[index];
     const { lapCompleted, wallImpact } = stepVehicle(car, input, race.track, dt, race.elapsedTime);
     if (wallImpact) {
@@ -382,7 +404,7 @@ export function stepRace(race, playerInput, dt = 1 / 60) {
   updateDuelTarget(race, dt);
 
   const touchedCars = new Set();
-  resolveCarCollisions(race.cars, {
+  resolveCarCollisions(activeCars, {
     outEvents: race.events,
     touchedCars,
     playerImpactAssist: playerInput?.collisionAssist ?? 0,

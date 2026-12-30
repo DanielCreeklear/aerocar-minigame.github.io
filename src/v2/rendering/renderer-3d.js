@@ -7,6 +7,8 @@ import { createEffects3D } from "./effects-3d.js";
 import { createWingWake } from "./wing-wake.js";
 import { createSpeedWarp } from "./speed-warp.js";
 import { createEnvironment, createSunsetSkyDome } from "./environment-3d.js";
+import { createLiveCutVisuals } from "./live-cut-visuals.js";
+import { createVolta8Visuals } from "./volta8-visuals.js";
 import { getTrackTheme } from "../config/track-themes.js";
 import { createQualityProfile } from "./quality-profile.js";
 import { sampleTrackAtS } from "../tracks/geometry.js";
@@ -136,10 +138,14 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
   scene.environment = envRT.texture;
   scene.environmentIntensity = quality.environmentIntensity;
 
-  const { keySun, hemi, sunsetRim, applyTheme, updateEnvironment } = createEnvironment(
-    scene,
-    quality,
-  );
+  const { keySun, hemi, sunsetRim, applyTheme, applyEnvOverrides, updateEnvironment } =
+    createEnvironment(scene, quality);
+  const liveCutVisuals = createLiveCutVisuals(scene);
+  let volta8Visuals = null;
+  let volta8TrackId = null;
+  let currentLiveCutModel = null;
+  let currentVolta8Directives = null;
+  let activeModeId = "race";
   let lightTheme = getTrackTheme(track?.id);
   let weatherOverride = null;
   let weatherSunScale = 1.0;
@@ -452,6 +458,38 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
       !isFinished &&
       !isFixedBroadcast &&
       (countdownState.phase === "racing" || (isReplay && camRig.lastReplayCam !== "heli"));
+
+    const liveCutActive =
+      activeModeId === "live_cut" && (countdownState.phase === "racing" || isCountdown);
+    liveCutVisuals.setActive(liveCutActive);
+    if (liveCutActive) {
+      liveCutVisuals.update({ model: currentLiveCutModel, cars: race.cars, dt: effectDt });
+    }
+
+    const volta8Active =
+      activeModeId === "volta8" && (countdownState.phase === "racing" || isCountdown);
+    if (volta8Active && (!volta8Visuals || volta8TrackId !== race.track?.id)) {
+      volta8Visuals?.dispose();
+      volta8Visuals = createVolta8Visuals(scene, race.track);
+      volta8TrackId = race.track?.id || null;
+    }
+    if (volta8Visuals) {
+      volta8Visuals.setActive(volta8Active);
+      if (volta8Active) {
+        const envOverrides = volta8Visuals.getEnvOverrides(currentVolta8Directives);
+        applyEnvOverrides(envOverrides, renderer);
+        volta8Visuals.update({
+          directives: currentVolta8Directives,
+          playerCar: interpolatedPlayer,
+          rivalCars: race.cars,
+          elapsedTime: simTime,
+          dt: effectDt,
+        });
+      } else if (currentVolta8Directives === null) {
+        applyEnvOverrides(null, renderer);
+      }
+    }
+
     updateEnvironment(
       effectDt,
       camRig.camera,
@@ -474,8 +512,20 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     return screenPoint;
   }
 
+  function setModeVisuals({ mode = "race", liveCutModel = null, volta8Directives = null } = {}) {
+    const prevMode = activeModeId;
+    activeModeId = mode;
+    currentLiveCutModel = liveCutModel;
+    currentVolta8Directives = volta8Directives;
+    if (prevMode === "volta8" && mode !== "volta8") {
+      applyEnvOverrides(null, renderer);
+    }
+  }
+
   function dispose() {
     window.removeEventListener("resize", resize);
+    liveCutVisuals.dispose();
+    volta8Visuals?.dispose();
     tutorialLine.dispose();
     wingWake.dispose();
     speedWarp.dispose();
@@ -498,6 +548,7 @@ function createRaceScene(renderer, canvas, track, cars, cameraMode, onResizeErro
     syncCars,
     setTrack,
     setWeather,
+    setModeVisuals,
     toggleCamera: () => toggleCameraMode(camRig),
     getShowcaseShot: () => camRig.showcaseShot || null,
     getReplayActiveCamera: () => camRig.lastReplayCam || null,

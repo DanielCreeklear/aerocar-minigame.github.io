@@ -1,6 +1,7 @@
 import { clamp } from "../../utils/math.js";
 import { createSfxPlayer } from "./audio-sfx.js";
 import { ENGINE_WORKLET_SOURCE } from "./combustion-worklet.js";
+import { createModeSfx } from "./mode-sfx.js";
 import { createPsytranceMusic } from "./psytrance-music.js";
 
 const MASTER_VOLUME = 0.48;
@@ -409,6 +410,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   let workletBlobUrl = null;
 
   let muted = initialMuted;
+  let engineSilent = false;
   let started = false;
   let shouldResumeAfterHidden = false;
   let lastResumeTryMs = 0;
@@ -428,6 +430,12 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
   let shiftCutUntil = 0;
   let downshiftBlipUntil = 0;
   let nextCrackleAt = 0;
+
+  const modeSfx = createModeSfx({
+    getContext: () => ctx,
+    getBus: () => sfxBus,
+    isMuted: () => muted,
+  });
 
   const sfx = createSfxPlayer({
     getContext: () => ctx,
@@ -693,7 +701,11 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     }
 
     const nearMiss = car.nearMissTimer || 0;
-    if (nearMiss > lastNearMissTimer + 0.25 && car.speed > 18 && now - lastNearMissChimeAt >= 0.55) {
+    if (
+      nearMiss > lastNearMissTimer + 0.25 &&
+      car.speed > 18 &&
+      now - lastNearMissChimeAt >= 0.55
+    ) {
       sfx.playChime("near_miss");
       lastNearMissChimeAt = now;
     }
@@ -794,7 +806,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     }
 
     const baseLevel = isIdle ? 0.22 : car.isBraking ? 0.26 : 0.34;
-    engineGain.gain.setTargetAtTime(baseLevel * shiftGainFactor, now, 0.025);
+    engineGain.gain.setTargetAtTime(engineSilent ? 0 : baseLevel * shiftGainFactor, now, 0.025);
     return shiftGainFactor;
   }
 
@@ -953,6 +965,7 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     workletSilkFilter = null;
     workletReady = false;
     sfxBus = null;
+    modeSfx.dispose();
     if (ctx && ctx.state !== "closed") {
       ctx.close().catch(() => {});
     }
@@ -968,6 +981,10 @@ export function createEngineAudio({ initialMuted = false, initialMusicEnabled = 
     toggleMute,
     toggleMusic,
     setMusicEnabled,
+    setEngineSilent: (silent) => {
+      engineSilent = Boolean(silent);
+    },
+    modeSfx,
     nextTrack: () => music.nextTrack(),
     getTrackInfo: () => music.getTrackInfo(),
     isMusicEnabled: () => music.isEnabled(),

@@ -9,6 +9,7 @@ export function updateRubberBanding(race, playerInput) {
   if (race.cars.length < 2) return;
   const player = race.player;
   const active =
+    !race.disableRubberBanding &&
     race.difficulty !== "pro" &&
     race.elapsedTime > 4 &&
     !player.finished &&

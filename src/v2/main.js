@@ -35,7 +35,13 @@ import {
   createSettingsRepository,
 } from "./storage/repositories.js";
 import { createTrack } from "./tracks/index.js";
+import { sampleTrackAtS } from "./tracks/geometry.js";
+import { VOLTA8_CONFIG } from "./config/volta8-anomalies.js";
+import { createLiveCutState, getLiveCutHudModel, stepLiveCut } from "./simulation/live-cut.js";
+import { createVolta8State, getVolta8VisualDirectives, stepVolta8 } from "./simulation/volta8.js";
 import { createHud } from "./ui/hud.js";
+import { createLiveCutHud } from "./ui/live-cut-hud.js";
+import { createVolta8Hud } from "./ui/volta8-hud.js";
 import { createRaceOverlays } from "./ui/overlays.js";
 import { createStartMenu } from "./ui/start-menu.js";
 
@@ -631,6 +637,96 @@ export function mountPrototypeApp(canvas) {
     onEventSound: (kind) => callAudio("playChime", kind),
   });
 
+  const liveCutHud = createLiveCutHud(document.body);
+  const volta8Hud = createVolta8Hud(document.body);
+  const speedNumEl = document.getElementById("hud-speed");
+  const shiftLedsEl = document.getElementById("hud-shift-leds");
+  let liveCutState = null;
+  let volta8State = null;
+  let volta8HeartbeatTimer = 0;
+  let volta8LastPlayerLap = 0;
+  let savedTrackBeforeVolta8 = null;
+
+  liveCutHud.onRetry(() => restartCurrentMode());
+  volta8Hud.onRetry(() => restartCurrentMode());
+
+  function clearNewModes() {
+    liveCutState = null;
+    volta8State = null;
+    volta8HeartbeatTimer = 0;
+    volta8LastPlayerLap = 0;
+    liveCutHud.setActive(false);
+    volta8Hud.setActive(false);
+    audio?.setEngineSilent?.(false);
+    if (globalThis.document?.body) {
+      delete globalThis.document.body.dataset.gameMode;
+    }
+    graphics.renderer?.setModeVisuals?.({
+      mode: "race",
+      liveCutModel: null,
+      volta8Directives: null,
+    });
+    if (savedTrackBeforeVolta8 && savedTrackBeforeVolta8 !== track.id) {
+      const restore = savedTrackBeforeVolta8;
+      savedTrackBeforeVolta8 = null;
+      handleSelectTrack(restore, { persist: false });
+    } else {
+      savedTrackBeforeVolta8 = null;
+    }
+  }
+
+  function applyVolta8CarBehavior(race, directives, dt) {
+    const behavior = directives?.carBehavior ?? null;
+    let firstRival = true;
+    let slot = 0;
+    for (const car of race.cars) {
+      if (car.isPlayer) continue;
+      car.volta8Scale = 1;
+      if (behavior === "giant_rival" && firstRival) {
+        car.volta8Scale = 2.2;
+        firstRival = false;
+      } else if (behavior === "frozen_grid") {
+        const parkS = 68 + slot * 7.5;
+        const laneD = (slot % 2 === 0 ? -1 : 1) * (1.8 + Math.floor(slot / 2) * 1.4);
+        const sSample = sampleTrackAtS(race.track, parkS);
+        const baseYaw = Math.atan2(sSample.tangent.x, -sSample.tangent.z);
+        car.s = parkS;
+        car.d = laneD;
+        car.x = sSample.position.x + sSample.right.x * laneD;
+        car.y = sSample.position.y + sSample.right.y * laneD;
+        car.z = sSample.position.z + sSample.right.z * laneD;
+        car.prevX = car.x;
+        car.prevY = car.y;
+        car.prevZ = car.z;
+        car.yaw = baseYaw + Math.PI;
+        car.prevYaw = car.yaw;
+        car.speed = 0;
+        car.vx = 0;
+        car.vz = 0;
+        slot += 1;
+      } else if (behavior === "wrong_way" && firstRival) {
+        const len = race.track.length || 1931;
+        let nextS = car.s - 34 * dt;
+        if (nextS < 0) nextS += len;
+        const laneD = 3.2;
+        const sSample = sampleTrackAtS(race.track, nextS);
+        const baseYaw = Math.atan2(sSample.tangent.x, -sSample.tangent.z);
+        car.s = nextS;
+        car.d = laneD;
+        car.x = sSample.position.x + sSample.right.x * laneD;
+        car.y = sSample.position.y + sSample.right.y * laneD;
+        car.z = sSample.position.z + sSample.right.z * laneD;
+        car.prevX = car.x;
+        car.prevY = car.y;
+        car.prevZ = car.z;
+        car.yaw = baseYaw + Math.PI;
+        car.prevYaw = car.yaw;
+        car.speed = 34;
+        firstRival = false;
+      }
+    }
+  }
+
   const tutorialView = createTutorialView(settings, finishTutorial, (kind) =>
     callAudio("playChime", kind),
   );
@@ -762,16 +858,40 @@ export function mountPrototypeApp(canvas) {
     visualReplay.reset(track.id, mode);
     if (watchReplayBtnEl) watchReplayBtnEl.hidden = true;
     resetTimeTrialUi();
+    clearNewModes();
+    if (mode === "volta8" && track.id !== VOLTA8_CONFIG.trackId) {
+      savedTrackBeforeVolta8 = track.id;
+      handleSelectTrack(VOLTA8_CONFIG.trackId, { persist: false });
+    }
     graphics.run("clima do desafio", (renderer) => renderer.setWeather?.(daily?.weather ?? null));
     session.setMode(mode);
     session.setExternalGhost(trial ? ghost : null);
-    activeSeed = Number.isInteger(run?.seed) ? run.seed : quick ? activeSeed : RACE_DEFAULTS.seed;
+    activeSeed = Number.isInteger(run?.seed)
+      ? run.seed
+      : mode === "volta8" || mode === "live_cut"
+        ? Date.now() & 0x7fffffff
+        : quick
+          ? activeSeed
+          : RACE_DEFAULTS.seed;
     activeRulesVersion = run?.rulesVersion ?? (quick ? activeRulesVersion : CURRENT_RULES_VERSION);
     session.setSeed(activeSeed);
     session.setLegacySurfacePhysics(activeRulesVersion === LEGACY_SURFACE_RULES);
     const nextRace = session.startCountdown({ tutorial: Boolean(tutorial), quick });
     nextRace.dailyDate = daily?.date ?? null;
     nextRace.allowClipZone = !trial;
+    if (globalThis.document?.body) {
+      globalThis.document.body.dataset.gameMode = mode;
+    }
+    if (mode === "live_cut") {
+      liveCutState = createLiveCutState();
+      liveCutHud.setActive(true);
+      volta8Hud.setActive(false);
+    } else if (mode === "volta8") {
+      volta8State = createVolta8State(activeSeed);
+      volta8LastPlayerLap = nextRace.player.lap || 0;
+      volta8Hud.setActive(true);
+      liveCutHud.setActive(false);
+    }
   }
 
   function playChallenge(challenge) {
@@ -1012,6 +1132,8 @@ export function mountPrototypeApp(canvas) {
     recordsRepo,
     onStartDaily: startDaily,
     remoteRankingClient,
+    onStartLiveCut: () => startMode("live_cut"),
+    onStartVolta8: () => startMode("volta8"),
     onStartRace: () => startMode("race"),
     onStartTimeTrial: () => startMode("time_trial"),
     onStartTutorial: startTutorial,
@@ -1154,6 +1276,7 @@ export function mountPrototypeApp(canvas) {
       });
     } else if (event.phase === "menu") {
       if (globalThis.document?.body) delete globalThis.document.body.dataset.photoFinish;
+      clearNewModes();
       exitReplay();
       if (watchReplayBtnEl) watchReplayBtnEl.hidden = true;
       overlays.hideRaceModals();
@@ -1196,13 +1319,91 @@ export function mountPrototypeApp(canvas) {
     onFixedUpdate(dt) {
       if (!graphics.renderer || quickRestartPending || replayActive) return;
       if (!tutorial) {
-        const photoFinish = isClosePhotoFinish(session.getRace());
+        const mode = session.getMode();
+        const race = session.getRace();
+        const phase = session.getPhase();
+        if (mode === "live_cut" && liveCutState) {
+          const isTerminal =
+            liveCutState.phase === "lost_audience" ||
+            liveCutState.phase === "lost_cut" ||
+            liveCutState.phase === "lost_sp" ||
+            liveCutState.phase === "won";
+          if (!isTerminal) {
+            const freeze =
+              liveCutState.eliminationFreezeTimer > 0 || liveCutState.koHitstopTimer > 0;
+            race.disableRubberBanding = Boolean(liveCutState.disableRubberBanding);
+            driving.step(freeze ? dt * 0.15 : dt);
+            if (phase === "racing") {
+              const lcEvents = stepLiveCut({
+                state: liveCutState,
+                race,
+                dt,
+                events: race.events,
+              });
+              race.disableRubberBanding = Boolean(liveCutState.disableRubberBanding);
+              for (const ev of lcEvents) {
+                if (ev.type === "live_cut_warning_tick") {
+                  audio?.modeSfx?.playCutCountdownTick(ev.secondsLeft);
+                } else if (ev.type === "live_cut_target_swapped") {
+                  audio?.modeSfx?.playTargetSwapped();
+                } else if (ev.type === "live_cut_eliminated") {
+                  audio?.modeSfx?.playRivalEliminated();
+                } else if (ev.type === "live_cut_recharge") {
+                  audio?.modeSfx?.playAudienceRecharge(ev.source);
+                } else if (ev.type === "live_cut_end") {
+                  if (ev.outcome === "lost_audience" || ev.outcome === "lost_cut") {
+                    audio?.modeSfx?.playSignalLost();
+                  } else {
+                    audio?.modeSfx?.playSpKo();
+                  }
+                }
+              }
+              visualReplay.snapshot(race);
+            }
+          }
+          return;
+        }
+        if (mode === "volta8" && volta8State) {
+          if (volta8State.status !== "won") {
+            const directives = getVolta8VisualDirectives(volta8State);
+            driving.step(dt);
+            if (phase === "racing") {
+              applyVolta8CarBehavior(race, directives, dt);
+              const lapCompleted = race.player.lap > volta8LastPlayerLap;
+              if (lapCompleted) volta8LastPlayerLap = race.player.lap;
+              const v8Events = stepVolta8(volta8State, dt, lapCompleted, race.player.d);
+              for (const ev of v8Events) {
+                if (ev.type === "volta8_correct") {
+                  audio?.modeSfx?.playVolta8Correct();
+                } else if (ev.type === "volta8_reset") {
+                  audio?.modeSfx?.playVolta8Reset();
+                } else if (ev.type === "volta8_won") {
+                  audio?.modeSfx?.playSpKo();
+                }
+              }
+              const nextDirectives = getVolta8VisualDirectives(volta8State);
+              audio?.setEngineSilent?.(nextDirectives.muteEngineWithHeartbeat);
+              if (nextDirectives.muteEngineWithHeartbeat) {
+                volta8HeartbeatTimer -= dt;
+                if (volta8HeartbeatTimer <= 0) {
+                  volta8HeartbeatTimer = 0.92;
+                  audio?.modeSfx?.playHeartbeatPulse(1.0);
+                }
+              } else {
+                volta8HeartbeatTimer = 0;
+              }
+            }
+          }
+          return;
+        }
+
+        const photoFinish = isClosePhotoFinish(race);
         if (globalThis.document?.body) {
           if (photoFinish) globalThis.document.body.dataset.photoFinish = "true";
           else delete globalThis.document.body.dataset.photoFinish;
         }
         driving.step(photoFinish ? dt * 0.42 : dt);
-        if (session.getPhase() === "racing") visualReplay.snapshot(session.getRace());
+        if (phase === "racing") visualReplay.snapshot(race);
         return;
       }
       if (session.getPhase() !== "racing") return;
@@ -1260,6 +1461,16 @@ export function mountPrototypeApp(canvas) {
         return;
       }
       const countdown = session.getCountdownView();
+      const activeMode = session.getMode();
+      const liveCutModel =
+        activeMode === "live_cut" && liveCutState ? getLiveCutHudModel(liveCutState, race) : null;
+      const volta8Directives =
+        activeMode === "volta8" && volta8State ? getVolta8VisualDirectives(volta8State) : null;
+      graphics.renderer?.setModeVisuals?.({
+        mode: activeMode,
+        liveCutModel,
+        volta8Directives,
+      });
       startMenu.drawMinimap(race.cars);
       if (
         !graphics.run("quadro da corrida", (renderer) => {
@@ -1295,6 +1506,23 @@ export function mountPrototypeApp(canvas) {
         countdown,
         session.getLastSaveResult(),
       );
+      if (activeMode === "live_cut" && liveCutModel) {
+        liveCutHud.setActive(countdown.phase !== "menu");
+        liveCutHud.update(liveCutModel);
+      } else {
+        liveCutHud.setActive(false);
+      }
+      if (activeMode === "volta8" && volta8State && volta8Directives) {
+        const distToStartM = Math.max(0, (race.track?.length || 0) - (race.player?.s || 0));
+        volta8Hud.setActive(countdown.phase !== "menu");
+        volta8Hud.update(volta8State, volta8Directives, distToStartM);
+        if (volta8Directives.speedoOverride != null && speedNumEl) {
+          speedNumEl.textContent = String(volta8Directives.speedoOverride);
+          shiftLedsEl?.classList.add("redline");
+        }
+      } else {
+        volta8Hud.setActive(false);
+      }
     },
   });
 

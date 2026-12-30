@@ -16,6 +16,8 @@ export function createStartMenu({
   recordsRepo,
   onStartDaily,
   remoteRankingClient = null,
+  onStartLiveCut,
+  onStartVolta8,
   onStartRace,
   onStartTimeTrial,
   onStartPractice,
@@ -57,6 +59,8 @@ export function createStartMenu({
 
   const mainNav = document.getElementById("menu-main");
   const raceNav = document.getElementById("menu-race-modes");
+  const btnLiveCut = document.getElementById("btn-menu-live-cut");
+  const btnVolta8 = document.getElementById("btn-menu-volta8");
   const btnCorrer = document.getElementById("btn-menu-race");
   const btnTraining = document.getElementById("btn-menu-training");
   const btnDaily = document.getElementById("btn-menu-daily");
@@ -66,6 +70,8 @@ export function createStartMenu({
   const btnRanking = document.getElementById("btn-menu-ranking");
   const btnAjustes = document.getElementById("btn-menu-settings");
   const mainButtons = [
+    btnLiveCut,
+    btnVolta8,
     btnCorrer,
     btnTrial,
     btnEquipe,
@@ -990,6 +996,14 @@ export function createStartMenu({
     }
   }
 
+  const onLiveCut = () => {
+    onMenuSound?.("start");
+    onStartLiveCut?.();
+  };
+  const onVolta8 = () => {
+    onMenuSound?.("start");
+    onStartVolta8?.();
+  };
   const onCorrer = () => {
     onMenuSound?.("start");
     onStartRace();
@@ -1091,6 +1105,8 @@ export function createStartMenu({
   rootEl?.addEventListener("pointerdown", onFirstPointerDown, { passive: true });
   rootEl?.addEventListener("pointermove", onPointerMoveMenu);
   rootEl?.addEventListener("pointerout", onPointerOutMenu);
+  btnLiveCut?.addEventListener("click", onLiveCut);
+  btnVolta8?.addEventListener("click", onVolta8);
   btnCorrer.addEventListener("click", onCorrer);
   btnTrial.addEventListener("click", onTrial);
   btnTraining.addEventListener("click", onTraining);
@@ -1157,6 +1173,8 @@ export function createStartMenu({
     rootEl?.removeEventListener("pointerdown", onFirstPointerDown);
     rootEl?.removeEventListener("pointermove", onPointerMoveMenu);
     rootEl?.removeEventListener("pointerout", onPointerOutMenu);
+    btnLiveCut?.removeEventListener("click", onLiveCut);
+    btnVolta8?.removeEventListener("click", onVolta8);
     btnCorrer.removeEventListener("click", onCorrer);
     btnTrial.removeEventListener("click", onTrial);
     btnTraining.removeEventListener("click", onTraining);

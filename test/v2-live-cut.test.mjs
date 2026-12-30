@@ -58,10 +58,10 @@ test("LIVE_CUT_RULES matches frozen contract values", () => {
     warningWindowSec: 5.0,
     eliminationFreezeSec: 0.5,
     audienceStart: 100,
-    audienceDrainPerSec: 6.0,
-    audienceFinalDrainPerSec: 3.0,
-    audienceDrySpellFactor: 0.25,
-    drySpellRivalDistM: 110,
+    audienceDrainPerSec: 2.6,
+    audienceFinalDrainPerSec: 1.3,
+    audienceDrySpellFactor: 0.18,
+    drySpellRivalDistM: 75,
     drySpellCurvatureMax: 0.008,
     gainNearMiss: 22,
     gainDriftShort: 14,
@@ -72,7 +72,7 @@ test("LIVE_CUT_RULES matches frozen contract values", () => {
     spStart: 100,
     spGapThresholdM: 8,
     spDrainMaxPerSec: 18,
-    spDrainPerMeter: 0.28,
+    spDrainPerMeter: 0.34,
     spWallHitPenalty: 10,
     spKoHitstopSec: 0.08,
     minActiveCarsForCut: 2,
@@ -190,8 +190,10 @@ test("player in last place when cut hits zero triggers lost_cut", () => {
   assert.ok(hud.outcomeReason.split(/\s+/).length <= 4);
 });
 
-test("audience hits 0 -> lost_audience and dry spell cuts drain to 25%", () => {
-  // Case 1: Normal drain (rival within 110m on straight)
+test("audience hits 0 -> lost_audience and dry spell cuts drain to factor", () => {
+  const drain = LIVE_CUT_RULES.audienceDrainPerSec;
+  const dryFactor = LIVE_CUT_RULES.audienceDrySpellFactor;
+  // Case 1: Normal drain (rival within drySpellRivalDistM on straight)
   const r1 = makeCar("r1", 150);
   const r2 = makeCar("r2", 200);
   const p1 = makeCar("player", 100, { isPlayer: true });
@@ -200,9 +202,9 @@ test("audience hits 0 -> lost_audience and dry spell cuts drain to 25%", () => {
   stepLiveCut({ state: s1, race: closeRace, dt: 12.0 });
   stepLiveCut({ state: s1, race: closeRace, dt: 5.0 });
   assert.equal(s1.audienceDrySpell, false);
-  assert.ok(Math.abs(s1.audience - 70.0) < 1e-6);
+  assert.ok(Math.abs(s1.audience - (100 - drain * 5.0)) < 1e-6);
 
-  // Case 2: Dry spell (>110m from nearest rival and |curvature| < 0.008)
+  // Case 2: Dry spell (>drySpellRivalDistM from nearest rival and |curvature| < 0.008)
   const farRace = makeRace({
     cars: [makeCar("r1", 300), makeCar("r2", 350), makeCar("player", 100, { isPlayer: true })],
     curvature: 0.002,
@@ -211,7 +213,7 @@ test("audience hits 0 -> lost_audience and dry spell cuts drain to 25%", () => {
   stepLiveCut({ state: s2, race: farRace, dt: 12.0 });
   stepLiveCut({ state: s2, race: farRace, dt: 5.0 });
   assert.equal(s2.audienceDrySpell, true);
-  assert.ok(Math.abs(s2.audience - 92.5) < 1e-6); // 6.0 * 0.25 * 5 = 7.5 drained
+  assert.ok(Math.abs(s2.audience - (100 - drain * dryFactor * 5.0)) < 1e-6);
 
   // Case 3: Far from rival BUT inside a corner (|curvature| >= 0.008) -> NOT dry spell
   const cornerRace = makeRace({
@@ -222,7 +224,7 @@ test("audience hits 0 -> lost_audience and dry spell cuts drain to 25%", () => {
   stepLiveCut({ state: s3, race: cornerRace, dt: 12.0 });
   stepLiveCut({ state: s3, race: cornerRace, dt: 5.0 });
   assert.equal(s3.audienceDrySpell, false);
-  assert.ok(Math.abs(s3.audience - 70.0) < 1e-6);
+  assert.ok(Math.abs(s3.audience - (100 - drain * 5.0)) < 1e-6);
 
   // Case 4: Wraparound distance check (player at 990, rival at 20 on 1000m track -> 30m away)
   const wrapRace = makeRace({
@@ -236,7 +238,7 @@ test("audience hits 0 -> lost_audience and dry spell cuts drain to 25%", () => {
   assert.equal(s4.audienceDrySpell, false);
 
   // Case 5: Reaching 0% audience ends run with lost_audience
-  const endEvents = stepLiveCut({ state: s1, race: closeRace, dt: 12.0 });
+  const endEvents = stepLiveCut({ state: s1, race: closeRace, dt: 40.0 });
   assert.equal(s1.phase, "lost_audience");
   assert.equal(s1.audience, 0);
   assert.ok(endEvents.some((e) => e.type === "live_cut_end" && e.outcome === "lost_audience"));
@@ -316,9 +318,15 @@ test("spectacle recharges work via explicit events and defensive race.player fla
   player.apexXFlashTimer = 0.55;
   ev = stepLiveCut({ state, race, dt: 1 / 60 });
   // 40 - 0.2 (two 1/60s frames of drain) + 14 (drift short) = 53.8 (NO extra +12 apex_x!)
-  assert.ok(Math.abs(state.audience - 53.8) < 1e-6);
+  assert.ok(
+    Math.abs(
+      state.audience -
+        (40 - (LIVE_CUT_RULES.audienceDrainPerSec * 2) / 60 + LIVE_CUT_RULES.gainDriftShort),
+    ) < 1e-6,
+  );
 
   // Deep drift mini-turbo drop (>= 0.85s) -> +22
+  const tickDrain = (LIVE_CUT_RULES.audienceDrainPerSec * 2) / 60;
   state.audience = 40;
   player.driftCharge = 0.9;
   player.apexXFlashTimer = 0;
@@ -326,7 +334,7 @@ test("spectacle recharges work via explicit events and defensive race.player fla
   player.driftCharge = 0;
   player.apexXFlashTimer = 0.85;
   stepLiveCut({ state, race, dt: 1 / 60 });
-  assert.ok(Math.abs(state.audience - 61.8) < 1e-6);
+  assert.ok(Math.abs(state.audience - (40 - tickDrain + LIVE_CUT_RULES.gainDriftDeep)) < 1e-6);
 
   // Braking cancel drops driftCharge to 0 -> NO drift award
   state.audience = 40;
@@ -336,14 +344,18 @@ test("spectacle recharges work via explicit events and defensive race.player fla
   player.isBraking = true;
   player.driftCharge = 0;
   stepLiveCut({ state, race, dt: 1 / 60 });
-  assert.ok(Math.abs(state.audience - 39.8) < 1e-6);
+  assert.ok(Math.abs(state.audience - (40 - tickDrain)) < 1e-6);
   player.isBraking = false;
 
   // Standalone apexXFlashTimer jump -> +12
   state.audience = 40;
   player.apexXFlashTimer = 1.05;
   stepLiveCut({ state, race, dt: 1 / 60 });
-  assert.ok(Math.abs(state.audience - 51.9) < 1e-6);
+  assert.ok(
+    Math.abs(
+      state.audience - (40 - LIVE_CUT_RULES.audienceDrainPerSec / 60 + LIVE_CUT_RULES.gainApexX),
+    ) < 1e-6,
+  );
 
   assertInBounds(state);
 });
@@ -366,11 +378,12 @@ test("final 1v1 disables rubber banding, halves audience drain, applies SP gap &
   assert.equal(state.rivalSp, 100);
   assert.ok(cutEvents.some((e) => e.type === "live_cut_phase" && e.phase === "final"));
 
-  // Inside final: audience drains at 3.0%/s; gap = 20m -> excess 12m -> 12 * 0.28 = 3.36 SP/s
+  // Inside final: audience drains at audienceFinalDrainPerSec; gap = 20m -> excess 12m * spDrainPerMeter
   state.audience = 80;
   const spEvents = stepLiveCut({ state, race, dt: 1.0 });
-  assert.ok(Math.abs(state.audience - 77.0) < 1e-6);
-  assert.ok(Math.abs(state.playerSp - (100 - 3.36)) < 1e-6);
+  assert.ok(Math.abs(state.audience - (80 - LIVE_CUT_RULES.audienceFinalDrainPerSec)) < 1e-6);
+  const expectedSpDrain = (20 - LIVE_CUT_RULES.spGapThresholdM) * LIVE_CUT_RULES.spDrainPerMeter;
+  assert.ok(Math.abs(state.playerSp - (100 - expectedSpDrain)) < 1e-6);
   assert.equal(state.rivalSp, 100);
   assert.ok(spEvents.some((e) => e.type === "live_cut_sp_hit" && e.isPlayer === true));
 

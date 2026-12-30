@@ -495,7 +495,11 @@ function createCoastalTrees(isClearOfAllTracks) {
     lowerCanopies.setColorAt(i, tmpColor.setHex(darkPalette[pIdx]));
 
     dummy.rotation.set(sp.lean + 0.15, sp.yaw + 0.85, sp.lean * 0.7);
-    dummy.position.set(sp.x + Math.cos(sp.yaw) * 0.8 * sp.s, 7.0 * sp.s, sp.z + Math.sin(sp.yaw) * 0.8 * sp.s);
+    dummy.position.set(
+      sp.x + Math.cos(sp.yaw) * 0.8 * sp.s,
+      7.0 * sp.s,
+      sp.z + Math.sin(sp.yaw) * 0.8 * sp.s,
+    );
     dummy.scale.set(sp.s * 0.95, sp.s * 0.88, sp.s * 0.95);
     dummy.updateMatrix();
     upperCanopies.setMatrixAt(i, dummy.matrix);
@@ -964,6 +968,8 @@ export function createEnvironment(scene, quality = null) {
     uRainE1: { value: new THREE.Vector3(1, 0, 0) },
     uRainE2: { value: new THREE.Vector3(0, 0, 1) },
     uRainE3: { value: new THREE.Vector3(0, 1, 0) },
+    uRainTint: { value: new THREE.Color(1, 1, 1) },
+    uRainTintMix: { value: 0 },
   };
   const rainGeo = new THREE.PlaneGeometry(2, 2);
   const rainMat = new THREE.ShaderMaterial({
@@ -1007,6 +1013,8 @@ export function createEnvironment(scene, quality = null) {
       uniform vec3 uRainE1;
       uniform vec3 uRainE2;
       uniform vec3 uRainE3;
+      uniform vec3 uRainTint;
+      uniform float uRainTintMix;
       varying vec2 vNdc;
 
       float hash21(vec2 p) {
@@ -1219,6 +1227,7 @@ export function createEnvironment(scene, quality = null) {
         float lensAlpha = clamp(lens.x + lens.y, 0.0, 0.26);
         float outAlpha = clamp(baseAlpha + lensAlpha * (1.0 - baseAlpha), 0.0, 0.54);
         vec3 outCol = mix(baseCol, lensCol, clamp(lensAlpha / max(0.001, outAlpha), 0.0, 1.0));
+        outCol = mix(outCol, uRainTint * (0.65 + 0.55 * dot(outCol, vec3(0.333))), uRainTintMix);
         gl_FragColor = vec4(outCol, outAlpha);
       }
     `,
@@ -1262,7 +1271,17 @@ export function createEnvironment(scene, quality = null) {
   const tmpDy = new THREE.Vector3();
   const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)");
 
+  let lastThemeTrackId = "aurora-prototype";
+  let lastThemeWeather = null;
+  let overrideRainDir = 1;
+  let activeSkyMode = null;
+
   function applyThemeWithOcean(trackId, rendererInstance = null, weatherOverride = null) {
+    lastThemeTrackId = trackId;
+    lastThemeWeather = weatherOverride;
+    activeSkyMode = null;
+    overrideRainDir = 1;
+    rainUniforms.uRainTintMix.value = 0;
     applyTheme(trackId, rendererInstance);
     const t = getTrackTheme(trackId);
     baseGlitterOpacity = t.glitterOpacity;
@@ -1294,6 +1313,74 @@ export function createEnvironment(scene, quality = null) {
     stormFlash = 0;
     prevCamValid = false;
     smoothCamVel.set(0, 0, 0);
+  }
+
+  function applyEnvOverrides(overrides = null, rendererInstance = null) {
+    const skyMode = overrides?.skyMode ?? null;
+    const rainTint = overrides?.rainTint ?? null;
+    const rainDir = overrides?.rainDirection === -1 ? -1 : 1;
+    const forceRain = Boolean(overrides?.rainForceActive);
+
+    overrideRainDir = rainDir;
+    if (rainTint) {
+      rainUniforms.uRainTint.value.set(rainTint);
+      rainUniforms.uRainTintMix.value = 0.88;
+    } else {
+      rainUniforms.uRainTintMix.value = 0;
+    }
+
+    const baseRain =
+      lastThemeWeather === "storm"
+        ? 0.95
+        : lastThemeWeather === "clear"
+          ? 0
+          : getTrackTheme(lastThemeTrackId).rain || 0;
+    const nextIntensity = forceRain ? Math.max(baseRain, 0.88) : baseRain;
+    rainIntensity = nextIntensity;
+    rainUniforms.uIntensity.value = nextIntensity;
+    rainMesh.visible = nextIntensity > 0 && !reducedMotion?.matches;
+
+    if (skyMode !== activeSkyMode) {
+      activeSkyMode = skyMode;
+      if (!skyMode) {
+        applyTheme(lastThemeTrackId, rendererInstance);
+        if (lastThemeWeather === "storm") {
+          scene.fog.density = Math.max(scene.fog.density, 0.00095);
+        }
+        return;
+      }
+      const u = sky.material.uniforms;
+      if (skyMode === "blackout") {
+        u.topColor.value.setHex(0x02040a);
+        u.midColor.value.setHex(0x050812);
+        u.horizonColor.value.setHex(0x0d1220);
+        u.sunDisc.value = 0;
+        u.clouds.value = 0.05;
+        u.stars.value = 0.85;
+        scene.fog.color.setHex(0x060912);
+        scene.fog.density = 0.0014;
+        hemi.intensity = 0.16;
+        keySun.intensity = 0.22;
+        sunsetRim.intensity = 0.28;
+        if (rendererInstance) rendererInstance.toneMappingExposure = 0.62;
+      } else if (skyMode === "eclipse") {
+        u.topColor.value.setHex(0x0c0b24);
+        u.midColor.value.setHex(0x2d1638);
+        u.horizonColor.value.setHex(0xe86b1a);
+        u.sunDisc.value = 1.15;
+        u.clouds.value = 0.35;
+        u.stars.value = 0.55;
+        scene.fog.color.setHex(0x3a1c28);
+        scene.fog.density = 0.00085;
+        hemi.color.setHex(0x52396e);
+        hemi.intensity = 0.42;
+        keySun.color.setHex(0xff8c2a);
+        keySun.intensity = 0.95;
+        sunsetRim.color.setHex(0xff5a1f);
+        sunsetRim.intensity = 1.35;
+        if (rendererInstance) rendererInstance.toneMappingExposure = 0.88;
+      }
+    }
   }
 
   function updateEnvironment(
@@ -1403,12 +1490,17 @@ export function createEnvironment(scene, quality = null) {
       rainE2.crossVectors(targetE3, rainE1).normalize();
       prevE3.copy(targetE3);
 
-      rainScroll += step * Math.min(82, relSpeed);
+      rainScroll += step * Math.min(82, relSpeed) * overrideRainDir;
       rainClock = (rainClock + step) % 1000;
       lensTime += step;
 
       // Rare restrained distant cloud sheet-flash during heavy storms (never strobes; freezes on pause)
-      if (step > 0 && rainIntensity >= 0.85 && !reducedMotion?.matches && (tunnelShade || 0) < 0.35) {
+      if (
+        step > 0 &&
+        rainIntensity >= 0.85 &&
+        !reducedMotion?.matches &&
+        (tunnelShade || 0) < 0.35
+      ) {
         stormTimer -= step;
         if (stormTimer <= 0) {
           stormTimer = 11.5 + Math.random() * 6.0;
@@ -1428,7 +1520,7 @@ export function createEnvironment(scene, quality = null) {
 
       const streakMeters = Math.min(2.45, 0.36 + relSpeed * 0.026);
       const speedRatio = Math.max(0, Math.min(1, (relSpeed - 19) / 48));
-      lensFlow = (lensFlow + step * (0.18 + speedRatio * 1.15)) % 1000;
+      lensFlow = (lensFlow + step * (0.18 + speedRatio * 1.15) * overrideRainDir) % 1000;
 
       rainUniforms.uRainScroll.value = rainScroll;
       rainUniforms.uRainTime.value = rainClock;
@@ -1439,8 +1531,11 @@ export function createEnvironment(scene, quality = null) {
       rainUniforms.uStreakMeters.value = streakMeters;
       rainUniforms.uRelSpeedRatio.value = speedRatio;
       rainUniforms.uTunnel.value = tunnelShade || 0;
-      rainUniforms.uAspect.value = Math.max(0.4, Math.min(3.0, (viewportW || 390) / Math.max(1, viewportH || 844)));
-      rainUniforms.uLensFx.value = allowLensFx && !isFixedBroadcast ? (1 - smoothTele) : 0;
+      rainUniforms.uAspect.value = Math.max(
+        0.4,
+        Math.min(3.0, (viewportW || 390) / Math.max(1, viewportH || 844)),
+      );
+      rainUniforms.uLensFx.value = allowLensFx && !isFixedBroadcast ? 1 - smoothTele : 0;
       rainUniforms.uLensTime.value = lensTime;
       rainUniforms.uLensFlow.value = lensFlow;
       rainUniforms.uStormFlash.value = Math.max(0, Math.min(1, flashPulse));
@@ -1450,5 +1545,12 @@ export function createEnvironment(scene, quality = null) {
     }
   }
 
-  return { keySun, hemi, sunsetRim, applyTheme: applyThemeWithOcean, updateEnvironment };
+  return {
+    keySun,
+    hemi,
+    sunsetRim,
+    applyTheme: applyThemeWithOcean,
+    applyEnvOverrides,
+    updateEnvironment,
+  };
 }
