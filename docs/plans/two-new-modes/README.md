@@ -65,6 +65,20 @@ flowchart TD
 | **`A2`** | 2    | `A1`, `A3` | `scripts/validate-new-modes.mjs`, `test/v2-mode-gates.test.mjs` _(tuning de `live-cut-rules.js` apenas se G1–G6 falhar)_                                                                                                                                                                      | [A2-monte-carlo-qa.md](./tasks/A2-monte-carlo-qa.md)         |
 | **`C1`** | 3    | Waves 1–2  | `race/index.html`, `src/v2/main.js`, `src/v2/game/session.js`, `src/v2/simulation/race.js`, `src/v2/ai/rival-pace.js`, `src/v2/rendering/renderer-3d.js`, `src/v2/rendering/environment-3d.js`, `src/v2/audio/engine-audio.js`, `src/v2/ui/hud.js`, `src/v2/ui/start-menu.js`, `package.json` | [C1-integration-verify.md](./tasks/C1-integration-verify.md) |
 
+## 3.1. Status de Alocação (Live Claim — evitar colisão entre nuvens)
+
+| Agente   | Onda | Status                 | Responsável                          | Atualizado em |
+| -------- | ---- | ---------------------- | ------------------------------------ | ------------- |
+| **`A1`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
+| **`B1`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
+| **`B3`** | 1    | `EM ANDAMENTO`         | Antigravity (sessão 1)               | 2026-12-30    |
+| **`A3`** | 1    | **`DISPONÍVEL`**       | _(livre para outro agente na nuvem)_ | 2026-12-30    |
+| **`B2`** | 1    | **`DISPONÍVEL`**       | _(livre para outro agente na nuvem)_ | 2026-12-30    |
+| **`A2`** | 2    | `AGUARDANDO A1 + A3`   | —                                    | 2026-12-30    |
+| **`C1`** | 3    | `AGUARDANDO ONDAS 1–2` | —                                    | 2026-12-30    |
+
+> **Instrução para o outro agente na nuvem:** pegue **`A3`** e **`B2`** (zero arquivos em comum com `A1`, `B1` e `B3`), marque ambos como `EM ANDAMENTO` nesta tabela e faça `git pull --rebase origin main && git push origin main` antes de começar.
+
 ## 4. Documentos de Referência
 
 - [CONTRACTS.md](./CONTRACTS.md) — **Contratos congelados** (tipos, assinaturas, constantes, eventos, IDs DOM, classes CSS, overrides de shader/áudio).
